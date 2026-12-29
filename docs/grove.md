@@ -173,6 +173,41 @@ The [riverbank benchmark](../scripts/riparian/terraces.mjs) measured complete GP
 
 Replaying both complete [opening routes](../tests/opening.mjs) under control conditions retained the exact camera pose, lens, simulation time and sliding door travel. The meter changed by −.0055 EV at the touch approach and −.0012 EV at the desktop loggia. The bedroom exposure remained unchanged.
 
+## Depth and leaf coverage
+
+At walking height a single line of sight can intersect many leaves. Each needs its own wind deformation, outline and sunlight. The nearest covered sample can be found before evaluating detailed bark, foliage, bounced light, reflections and atmospheric scattering. That saves the most work when looking along a planted bed or through a hedge.
+
+In the full desktop renderer at levels 2 and 3, this pass becomes active when a visible planting's bounding sphere has an estimated diameter above 36% of the image height. The estimate is the radius divided by the eye-to-centre distance, multiplied by the camera's vertical projection scale. Neighbouring plants admitted solely to cast a shadow cannot trigger it. Compact clients, logarithmic depth, the two lower levels and distant woodland keep the single shading pass.
+
+Both passes share geometry, texture maps, transforms and one linked shader program. The first writes depth at each covered sample. The second uses an equal-depth comparison and retains the same cutouts, transitions and multisample coverage. Repeating the mask matters at exact depth ties. The index buffers, wind, light probes and shadow casters are unchanged. The counters `stats.draws` and `stats.triangles` include the additional work, broken out as `stats.primed` and `stats.depthTriangles`. The instance counts and detail levels still describe the plantings.
+
+### Verification
+
+With the project running, use `node scripts/grove/samples.mjs` on a desktop with reversed depth. The default target is the local development server on port 5178. Set `WORLD_URL` to test another instance. This check isolates the planted group in the running world and compares the resolved colour, alpha and 32-bit depth of each pixel at identical wind and lighting times. For a negative control the test withholds the first pass while keeping equal-depth shading active.
+
+In Chrome with four samples at 1920 × 1080, five comparisons from the doorstep, evening path, market, river shelf and doorstep at night found zero differing colour, alpha or depth values. At the doorstep the group covered 1,035,808 pixels. Withholding the depth pass changed 989,438 of those depth values. Both materials used the same linked program in all five views. Preflight warms that one camera program for both materials.
+
+Across 12 full-scene desktop images, 17 of 24,883,200 pixels differed by one 8-bit level. The sun maps matched exactly. In 12 compact touch simulations, every resolved pixel, HDR buffer and sun map matched after the rail geometry queue had drained. The CPU comparison used 280 camera and quality combinations. All 404,008 plant instance submissions and 1,000,792 solar caster transforms matched the previous renderer.
+
+### Camera-pass timings
+
+Use `node tests/street-timer.mjs '{"frames":24}'` to replay the standard views. The timer alternates whole GPU frames with groups of submissions. Its intervals include state changes and the timers themselves can affect batching. The table reports milliseconds for the planted group in the main camera pass, with the additional depth submissions included. It excludes other types of woodland, street shadow updates and GPU presentation.
+
+Headless Chrome on the GB10 ran two pairs of compiled builds at 1920 × 1080, level 2, with adaptive resolution disabled. The second pair reversed the order. Each cell gives the earlier and revised timings from 48 readings per build and view. The shelf is an additional view on the riverbank. Run it with `node tests/street-timer.mjs '{"frames":24,"views":{"shelf":{"pose":[[-77,-2.2,-322],0.405,-0.034],"hour":9.9}}}'`.
+
+| View | Group median ms | Group p90 ms | Whole GPU frame median ms | Group draws |
+|---|---:|---:|---:|---:|
+| doorstep | 5.389 → 2.571 | 5.710 → 2.630 | 16.11 → 14.24 | 31 → 60 |
+| shelf | 5.407 → 2.556 | 6.113 → 3.300 | 14.66 → 12.55 | 23 → 44 |
+| amber | 2.805 → 1.845 | 3.572 → 1.911 | 17.45 → 16.65 | 26 → 50 |
+| market | 1.955 → 1.528 | 2.022 → 1.579 | 13.53 → 12.83 | 19 → 36 |
+| veranda | 1.072 → 0.719 | 1.099 → 0.741 | 12.77 → 12.53 | 13 → 24 |
+| loggia | 0.517 → 0.572 | 0.552 → 0.602 | 13.52 → 13.57 | 22 → 42 |
+| morning | 0.513 → 0.514 | 0.562 → 0.544 | 12.00 → 11.54 | 14 → 14 |
+| wheat | 0.022 → 0.024 | 0.084 → 0.085 | 10.87 → 11.04 | 2 → 2 |
+
+At the doorstep, submitted triangles increased from 619,530 to 1,229,200. Avoiding repeated shading more than offset that cost. The smaller loggia view cost 0.055 ms more in the planted group. On the evening path the whole GPU frame median of 16.65 ms leaves little margin at 60 Hz. These timings do not measure sustained frame rates. The compact run used 24 readings on the same desktop GPU with touch emulation. Its doorstep group median was 0.918 ms before and 0.920 ms after. Physical phone performance remains unmeasured here.
+
 ## Scan credits
 
 The source materials are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The original geometry, arrangements and procedural flower drawings were created for this scene. The tree names describe their growth habits. Some leaves and bark use close visual analogues.

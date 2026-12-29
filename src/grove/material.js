@@ -142,6 +142,9 @@ uniform sampler2D sprigFinish;
   varying float vRow;
   uniform bool uLeafAA;
 #endif
+#ifdef COVERAGE_PASS
+  uniform bool uCoverageOnly;
+#endif
 uniform bool receiveShadow;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
@@ -230,6 +233,14 @@ void main(){
       if(sampleLeaf.a<threshold)discard;
     #endif
     albedo=sampleLeaf.rgb;
+  }
+  #ifdef COVERAGE_PASS
+    if(uCoverageOnly){
+      gl_FragColor=vec4(0.,0.,0.,sampleArea);
+      return;
+    }
+  #endif
+  if(tissue){
     finish=textureGrad(sprigFinish,vMap,du,dv).rgb;
   } else {
     float species=floor(vParams.x+.5);
@@ -336,6 +347,22 @@ export function woodlands(maps,uniforms,clouds,shadows){
     `)
   }
   return {surface,depth}
+}
+
+// The camera pass resolves the nearest sample once among all the
+// moving layers. The two materials use one linked program, so vertex
+// transforms, cutouts, mip selection and multisample masks match.
+export function groveMask(surface){
+  surface.defines.COVERAGE_PASS=1
+  surface.uniforms.uCoverageOnly={value:false}
+  return sampleLeaves(new T.ShaderMaterial({
+    name:surface.name,side:surface.side,lights:true,
+    defines:{...surface.defines},
+    uniforms:{...surface.uniforms,uCoverageOnly:{value:true}},
+    vertexShader:surface.vertexShader,
+    fragmentShader:surface.fragmentShader,
+    colorWrite:false
+  }))
 }
 
 // Render targets change at runtime, including single-sample reflection and

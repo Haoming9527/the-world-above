@@ -9,6 +9,8 @@ import {waitingRoom} from './wait.js';
 import {canopy} from './canopy.js';
 import {signage} from './clocks.js';
 import {liftSocket,raiseStationLift} from './elevate.js';
+import {platformBounds} from './cull.js';
+import {prepareCabins} from './lift-batches.js';
 
 function farStation(app,root,st){
   const {m}=app.quay;
@@ -16,6 +18,7 @@ function farStation(app,root,st){
   for(const s of sides)castDeck(K,m,st,s,true);
   canopy(K,m,st,true);
   K.commit();
+  platformBounds(K.group);
   return K;
 }
 function approach(app,root,st){
@@ -38,6 +41,7 @@ function approach(app,root,st){
   const displays=signage(app,local,K,st,platforms);
   app.trip.install(platforms);
   K.commit();
+  platformBounds(local);
   function update(camera){
     displays.update(camera);
     K.update(camera);
@@ -54,6 +58,7 @@ function approach(app,root,st){
 
 export function createStations(app){
   const root=group(app.scene,'Passenger stations');
+  prepareCabins(root,app.quay.m);
   const centre=new T.Vector3();
   const list=[],byId=new Map(),active=[];
   for(const line of Object.values(app.railtime.lines)){

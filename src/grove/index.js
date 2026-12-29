@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {loadGrove} from './decode.js'
-import {woodlands,sampleLeaves} from './material.js'
+import {woodlands,sampleLeaves,groveMask} from './material.js'
 import {crownMaterial,crownShell} from './canopy.js'
 import {streetDepth,crownDepth} from './shade.js'
 
@@ -52,6 +52,20 @@ function batch(parent,geometry,material,count,level,shadowDepth){
   }
   parent.add(mesh)
   return {mesh,level,area:geometry.index.count/3,matrices:mesh.instanceMatrix.array,colours:mesh.instanceColor?.array}
+}
+
+// A second view of the exact same buffers. Its only output is the
+// depth of the samples covered by bark and leaf cutouts.
+function addCoverage(draw,mask){
+  const lit=draw.mesh
+  const pre=new T.InstancedMesh(lit.geometry,mask,0)
+  pre.name='Coverage • '+lit.name
+  pre.matrixAutoUpdate=pre.frustumCulled=pre.visible=false
+  pre.instanceMatrix=lit.instanceMatrix
+  pre.instanceColor=lit.instanceColor
+  pre.renderOrder=-1
+  lit.parent.add(pre)
+  draw.cover=pre
 }
 
 function publish(mesh){
@@ -121,6 +135,7 @@ export async function createGrove(assets,rig,{
   surface.defines.SURVEY_TREE=1
   surface.defines.PLANTED=1
   sampleLeaves(surface)
+  const mask=source||assets?.compact?null:groveMask(surface)
   const crowns=[0,1].map(i=>({
     geometry:crownShell(!!i),
     material:crownMaterial(maps,rig.uniforms,clouds,shadows,!!i)
@@ -138,7 +153,7 @@ export async function createGrove(assets,rig,{
   const batches=[],casters=[]
   const eye=new T.Vector3(),shadowCentre=new T.Vector3()
   const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
-  const stats={total:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
+  const stats={total:0,primed:0,depthTriangles:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
   let dirty=false,invalidate=true,shadowsDirty=true
   function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0){
     const spec=GROVE[id]
@@ -200,13 +215,18 @@ export async function createGrove(assets,rig,{
   function clear(){
     extension=null
     for(const draws of [batches,casters]){
-      for(const {mesh} of draws){
+      for(const {mesh,cover} of draws){
+        if(cover){
+          cover.removeFromParent()
+          cover.dispose()
+        }
         mesh.removeFromParent()
         mesh.dispose()
       }
       draws.length=0
     }
     stats.visible=stats.submitted=stats.draws=stats.triangles=stats.street=stats.activeCells=0
+    stats.primed=stats.depthTriangles=0
     stats.lod.fill(0)
     invalidate=shadowsDirty=true
   }
@@ -227,6 +247,7 @@ export async function createGrove(assets,rig,{
     }
     for(const family of families.values()){
       family.layers=family.shapes.map((g,i)=>batch(group,g,surface,family.count,i,depth))
+      if(mask)for(const draw of family.layers)addCoverage(draw,mask)
       batches.push(...family.layers)
       if(family.tree&&!family.trained)family.layers.push(...common)
       if(street){
@@ -299,6 +320,12 @@ export async function createGrove(assets,rig,{
     for(const draw of batches)draw.mesh.count=0
     stats.visible=stats.submitted=stats.draws=stats.triangles=stats.activeCells=0
     stats.lod.fill(0)
+    // A second submission pays off only if a nearby plant covers a
+    // substantial part of the frame. Distant woodland and compact
+    // clients keep one pass. Logarithmic depth disables early testing.
+    const eligible=mask&&camera.reversedDepth&&quality>=2
+    const focalScale=camera.projectionMatrix.elements[5]
+    let prime=false
     for(const {sphere,rows} of cells.values()){
       if(!frustum.intersectsSphere(sphere)&&sphere.distanceToPoint(eye)>visibleReach)continue
       stats.activeCells++
@@ -310,17 +337,41 @@ export async function createGrove(assets,rig,{
         const caster=scaled<near*1.13&&distance<visibleReach+row.bounds.radius
         if(!caster&&!frustum.intersectsSphere(row.bounds))continue
         const keep=range&&distance>range[0]?1-smooth((distance-range[0])/(range[1]-range[0])):1
-        if(select(row,scaled,near,keep,lens,focal,clearRange[quality]))stats.visible++
+        if(select(row,scaled,near,keep,lens,focal,clearRange[quality])){
+          stats.visible++
+          if(!prime&&eligible&&row.bounds.radius*focalScale>distance*.36){
+            // Off-screen plants can still cast a nearby shadow. Keep
+            // them out of the estimate of visible leaf coverage.
+            prime=!caster||frustum.intersectsSphere(row.bounds)
+          }
+        }
       }
     }
-    for(const {mesh,level,area} of batches){
+    if(mask){
+      surface.depthFunc=prime?T.EqualDepth:T.LessEqualDepth
+      surface.depthWrite=!prime
+      // Let the opaque street and shopfronts write depth first.
+      group.renderOrder=prime?1:0
+    }
+    stats.primed=stats.depthTriangles=0
+    for(const {mesh,level,area,cover} of batches){
       publish(mesh)
+      if(cover){
+        cover.count=mesh.count
+        cover.visible=prime&&mesh.visible
+        if(cover.visible){
+          stats.primed++
+          stats.depthTriangles+=area*mesh.count
+        }
+      }
       if(!mesh.visible)continue
       stats.draws++
       stats.lod[level]+=mesh.count
       stats.submitted+=mesh.count
       stats.triangles+=mesh.count*area
     }
+    stats.draws+=stats.primed
+    stats.triangles+=stats.depthTriangles
     return stats
   }
   function setQuality(n){
@@ -331,6 +382,7 @@ export async function createGrove(assets,rig,{
     if(!libraries.delete(layer))return
     reset()
     for(const {geometry,material} of crowns){geometry.dispose();material.dispose()}
+    mask?.dispose()
     surface.dispose()
     depth.dispose()
     street?.dispose()

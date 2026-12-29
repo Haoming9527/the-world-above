@@ -5,6 +5,7 @@ import {Frame,works} from '../quay/works.js';
 import {stationLevel} from './piazza.js';
 import {connectLift} from '../controls/drive.js';
 import {cabins} from '../quay/lift.js';
+import {cabinStreams} from './lift-batches.js';
 import {sides,platformId,squareTurn} from './axis.js';
 
 export function liftSocket(app,st,side){
@@ -55,6 +56,7 @@ export function raiseStationLift(app,st,side,root){
     frame.align(lift.group);
     lift.group.updateMatrixWorld(true);
     light.decorate(lift.group);
+    cabinStreams(lift.group,m);
   }
   const a=frame.point(0,floor,1.325),axis=frame.point(0,st.H+3.1,1.325).sub(a);
   const inv=1/axis.lengthSq(),v=new T.Vector3();
