@@ -26,7 +26,7 @@ export function profile(params){
 // from reallocating targets while the user is moving a lighting control.
 export function display(settings,camera,view,renderer,pipeline){
   let ratio=1,automatic=1,elapsed=0,windowStart=0,streak=0,count=0,slow=0,cooldown=2;
-  let w=0,h=0,changed=0,scaleLimit=1,restoreAfter=0;
+  let w=0,h=0,plate=0,changed=0,scaleLimit=1,restoreAfter=0;
   const transitions=[];
   const engines=pipeline;
   const choose=()=>{
@@ -44,8 +44,10 @@ export function display(settings,camera,view,renderer,pipeline){
     const width=Math.max(1,innerWidth),height=Math.max(1,innerHeight);
     ratio=choose();
     const W=Math.max(1,Math.round(width*ratio)),H=Math.max(1,Math.round(height*ratio));
-    if(w!==W||h!==H){
-      w=W;h=H;view.resize(w,h);
+    const headroom=settings.mobile&&settings.tier<2?(settings.adaptive?automatic:1):0;
+    if(w!==W||h!==H||headroom!==plate){
+      plate=headroom;
+      w=W;h=H;view.resize(w,h,plate);
       changed++;cooldown=1.2;
     }
     camera.aspect=width/height;
@@ -57,7 +59,7 @@ export function display(settings,camera,view,renderer,pipeline){
   }
   function setTier(n){
     if(n===settings.tier||![0,1,2,3].includes(n))return;
-    settings.tier=n;automatic=1;restoreAfter=0;streak=0;cooldown=2;
+    settings.tier=n;plate=-1;automatic=1;restoreAfter=0;streak=0;cooldown=2;
     for(const engine of engines)engine?.setQuality?.(n);
     remember();resize();
   }

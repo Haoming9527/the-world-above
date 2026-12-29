@@ -16,6 +16,9 @@ def rms(a):
 def regions(tag):
     if tag=='touch':
         return {
+           'bird':(211,698,245,731),'leg':(200,714,244,737),
+           'landingTop':(341,692,410,731),'skyline':(61,643,412,690),
+           'upperRail':(65,714,258,750),'grip':(152,745,197,856),
            'post':(148,854,180,979),'landing':(145,856,325,893),
            'pier':(176,884,417,909),'wall':(240,934,392,951),
            'box':(225,915,435,953),'brace':(203,946,235,975),
@@ -56,6 +59,7 @@ def read(path):
         result={}
         for name,(x0,y0,x1,y1) in regions(path.name).items():
             r=np.s_[y0-y:y1-y,x0-x:x1-x]
+            if x0<x or y0<y or x1>x+w or y1>y+h:continue
             v=residual[r]
             result[name]=dict(
                 flicker=rms(v),p95=float(np.percentile(v,95)),
@@ -71,6 +75,7 @@ def read(path):
     for pair,profiles in summary.items():
         print(pair,' '.join(profiles))
         for label in regions(path.name):
+            if any(label not in p for p in profiles.values()):continue
             print('%9s'%label,' '.join('%6.2f'%p[label]['flicker'] for p in profiles.values()),' ',
                   ' '.join('%6.2f'%p[label]['fine'] for p in profiles.values()))
     (path/'variation.json').write_text(json.dumps(summary,indent=2))

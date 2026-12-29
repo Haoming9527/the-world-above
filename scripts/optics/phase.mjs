@@ -11,13 +11,14 @@ for(const mode of devices){
  if(!['touch','desktop'].includes(mode))throw Error('The pan chart supports touch and desktop');
  const out=resolve(root,mode);
  const {page,browser,errors,hz,touch}=await walk(mode,out);
- const box=touch?[28,790,458,252]:[500,824,416,256];
+ const box=touch?[12,628,473,376]:[500,824,416,256];
  try{
-   const info=await page.evaluate(async ({hz,touch,box,frames,warmup,compare})=>{
+   const info=await page.evaluate(async ({hz,touch,box,frames,warmup,compare,native})=>{
      const {view:v,camera:c,renderer:r,time,portals}=app;
      const gl=r.getContext();
      for(let i=Math.round(.4*hz);i<(touch?128:307);i++)app.step(1/hz);
-     const {target,u,emulsion}=v,{width,height}=target;
+     const {target,u,emulsion}=v,{width,height}=app.canvas;
+     if(native||compare)v.resize(width,height);
      const [x,y,w,h]=box;
      const meter=new Uint8Array(4);
      r.readRenderTargetPixels(v.transport.meter,0,0,1,1,meter);
@@ -40,6 +41,7 @@ for(const mode of devices){
            u.uResolved.value=uniforms.uResolved.value;u.uUseFilm.value=uniforms.uUseFilm.value;
          },close:lens.close});
        }else Object.assign(emulsion,main);
+       if(!sampleCount&&target.width!==width)v.resize(width,height);
        if(target.samples!==sampleCount){target.dispose();target.samples=sampleCount}
        lens.reset();
        const angles=[],measure=new Uint8Array(w*h*4*frames);
@@ -61,12 +63,12 @@ for(const mode of devices){
        const name=prefix+'.rgba';
        const posted=await fetch('/__sensor/'+name,{method:'POST',body:measure});
        if(!posted.ok)throw Error(name);
-       return {name,angles,speed,sampleCount,legacy,age:lens.age,gl:gl.getError()};
+       return {name,angles,speed,sampleCount,raster:[target.width,target.height],legacy,age:lens.age,gl:gl.getError()};
      }
      window.measureFilm=expose;
      return {width,height,hz,box,ev,p:c.projectionMatrix.toArray(),eye:c.position.toArray(),
           samples:target.samples,frames,warmup,seconds:time.elapsed,gl:gl.getError()};
-   },{hz,touch,box,frames,warmup,compare:opts.compare});
+   },{hz,touch,box,frames,warmup,compare:opts.compare,native:opts.native});
    assert.equal(info.gl,0);console.log(new Date().toISOString(),mode,'ready',info.samples,info.eye);
    const results=[];
    const samples=opts.single&&touch?[info.samples,0]:[info.samples];

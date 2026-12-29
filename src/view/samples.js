@@ -17,3 +17,19 @@ export function sceneSamples(renderer){
     globalThis.navigator?.deviceMemory,globalThis.navigator?.hardwareConcurrency);
 }
 
+// Some high-density handsets have headroom between the delivered film
+// size and the pixel budget of the next quality tier. Resolve that area
+// into the existing display buffer. Never upgrade a fallback sample
+// count, a restored context, an unknown memory limit or a desktop.
+export function plateBudget(w,h,tier,counts,max,headroom){
+  const native={w,h,samples:counts[tier]};
+  if(tier>1||!headroom||native.samples!==2||counts[2]!==4||Math.min(w,h)<96)return native;
+  // The adaptive controller can take all the extra work back. A smaller
+  // display buffer must not cause a jump back up in the scene raster.
+  const cap=tier===0?1310720:1572864;
+  const density=Math.min(tier===0?1.5:1.24,max/Math.max(w,h),Math.sqrt(cap/(w*h)))*Math.min(1,headroom);
+  if(density<1.16)return native;
+  const x=Math.round(w*density);
+  const y=Math.min(Math.round(h*density),Math.floor(cap/x));
+  return {w:x,h:y,samples:4};
+}

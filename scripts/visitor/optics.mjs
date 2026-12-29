@@ -22,7 +22,10 @@ try{
     if(view.target.texture.type!==T.HalfFloatType)throw Error('Expected a half-float HDR target');
     // Keep a repro of the two-sample offset that exposed the defect even
     // when the default exposure sequence changes.
-    if(exact)view.emulsion.stagger=.82;
+    if(exact){
+      view.resize(app.canvas.width,app.canvas.height);
+      view.emulsion.stagger=.82;
+    }
     Object.assign(time,{meter:true,snap:true,elapsed:1.625,hour:6.3,rate:1});
     user.reset();app.draw(0);time.snap=false;
     let frame=0;

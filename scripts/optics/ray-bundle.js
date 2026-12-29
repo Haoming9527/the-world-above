@@ -37,17 +37,26 @@ export function prepare(app,options){
   const {time,user,view:v,renderer:r}=a;
   a.settings.freeze=false;a.settings.adaptive=false;a.settings.reduce=false;
   a.display.resize();
+  // A native control keeps the same delivery size and disables only
+  // the extra density. Override the coverage count separately if needed.
+  if(opt.native)v.resize(a.canvas.width,a.canvas.height);
   if(msaa!==undefined&&msaa!==v.target.samples){
     v.target.dispose();v.target.samples=msaa;
   }
   time.meter=true;time.snap=true;user.reset();a.draw(0);
   time.snap=false;time.rate=1;
   for(let i=0;i<Math.round(.4*hz);i++)a.step(1/hz);
-  const {width:w,height:h,samples}=v.target;
+  const {width:w,height:h}=a.canvas;
+  const {width:rw,height:rh,samples}=v.target;
+  opt.nativePlate=w===rw&&h===rh;
   historyBox=touch?[38,747,458,297]:w>2200?[1068,1620,544,540]:[460,780,392,300];
   refBox=touch?[76,836,408,158]:w>2200?[1140,1830,340,290]:[566,888,298,180];
+  if(touch&&opt.upper){
+    historyBox=[0,617,w,427];
+    refBox=[14,638,w-30,357];
+  }
   if(v.target.texture.type!==T.HalfFloatType)throw Error('Requires half float target');
-  return {w,h,samples,historyBox,refBox,age:v.emulsion.age,
+  return {w,h,raster:[rw,rh],samples,historyBox,refBox,age:v.emulsion.age,
     q:a.settings.tier,eye:a.camera.position.toArray(),
     hash:a.indirect.hash,error:r.getContext().getError()};
 }
@@ -62,14 +71,14 @@ export async function walk(){
     if(i<=until-recent)continue;
     route.push(settings());
     if(history||i===until){
-      backlog.push(['sharp-'+i+'.f16',read(v.field.targets.frame,historyBox)]);
+      if(opt.nativePlate)backlog.push(['sharp-'+i+'.f16',read(v.field.targets.frame,historyBox)]);
       backlog.push(['live-'+i+'.f16',read(v.u.uResolved.value.renderTarget,historyBox)]);
     }
     if(i===until){
       const glow=v.u.uScattered.value.renderTarget;
       const [x,y,w,h]=historyBox;
       backlog.push(['glow.f16',read(glow,[0,0,glow.width,glow.height])]);
-      backlog.push(['source.f16',read(v.u.uFrame.value.renderTarget,[x,y,w,h])]);
+      if(opt.nativePlate)backlog.push(['source.f16',read(v.u.uFrame.value.renderTarget,[x,y,w,h])]);
     }
   }
   const glow=v.u.uScattered.value.renderTarget;
@@ -84,17 +93,19 @@ export async function walk(){
 }
 export async function measure(){
   const {scene,settings,portals,camera:c,renderer:r,view:v}=a;
-  const {u,target}=v,{width:w,height:h}=target;
+  const {u}=v,{width:w,height:h}=a.canvas;
   const samples=opt.reference;
   const single=hdrTarget(r,w,h,0);
   const projection=c.projectionMatrix.clone(),lens=u.uLens.value.clone();
   const previous=r.getRenderTarget(),shadow=r.shadowMap.autoUpdate,redraw=r.shadowMap.needsUpdate,depth=u.uSceneDepth.value,
     frame=u.uFrame.value,cloud=u.uClouds.value;
   const points=[];
+  const nativeSize=u.uSize.value.clone();
   try{
     portals.predraw();
     r.shadowMap.autoUpdate=false;
     r.shadowMap.needsUpdate=false;
+    u.uSize.value.set(w,h);
     u.uSceneDepth.value=single.depthTexture;
     for(let j=0;j<samples;j++){
       let line=[];
@@ -124,6 +135,7 @@ export async function measure(){
   }finally{
     portals.restore();r.shadowMap.autoUpdate=shadow;r.shadowMap.needsUpdate=redraw;
     r.setRenderTarget(previous);
+    u.uSize.value.copy(nativeSize);
     u.uLens.value.copy(lens);
     u.uSceneDepth.value=depth;u.uFrame.value=frame;u.uClouds.value=cloud;
     c.projectionMatrix.copy(projection);

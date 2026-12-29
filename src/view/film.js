@@ -1,5 +1,5 @@
 import {createDepthOfField,depthOfFieldGLSL} from '../optics/index.js';
-import {sceneSamples} from './samples.js';
+import {sceneSamples,plateBudget} from './samples.js';
 import {integration} from '../optics/integration.js';
 import {lensTransport} from './optics.js';
 import {contacts,contactFilter} from './contact.js';
@@ -46,6 +46,8 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
   const samples=sceneSamples(renderer);
   if(rescue)samples[0]=0;
   const target=hdrTarget(renderer,32,32,samples[quality]);
+  const gate=renderer.domElement;
+  const canFilter=target.texture.type===T.HalfFloatType&&!rescue;
   const ray=lens();
   const relief=contacts(renderer,screenPass,ray,quality);
   const transport=lensTransport(screenPass,hdrTarget,renderer,camera,rig,quality);
@@ -91,20 +93,24 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
   return {
     target,u,samples,clouds:null,relief,transport,field,emulsion,
     setQuality(tier){
-      const n=samples[tier];
-      if(n!==target.samples){
-        target.dispose();
-        target.samples=n;
-      }
       quality=tier;transport.setQuality(tier);emulsion.reset();
+      this.resize(gate.width,gate.height);
     },
-    resize(w,h){
-      target.setSize(w,h);u.uSize.value.set(w,h);
-      renderer.setSize(w,h,false);
+    resize(w,h,headroom=0){
+      const next=plateBudget(w,h,quality,samples,renderer.capabilities.maxTextureSize,
+        canFilter?headroom:0);
+      if(next.samples!==target.samples){
+        target.dispose();
+        target.samples=next.samples;
+      }
+      if(next.w!==target.width||next.h!==target.height)emulsion.reset();
+      target.setSize(next.w,next.h);
+      u.uSize.value.set(next.w,next.h);
+      if(gate.width!==w||gate.height!==h)renderer.setSize(w,h,false);
     },
     render(dt,auto=false,snap=false,enclosed=false,focus=null){
       renderer.info.reset();
-      const record=emulsion.expose(target,quality,dt,snap,focus);
+      const record=emulsion.expose(target,quality,dt,snap,focus,gate);
       try{
         renderer.setRenderTarget(target);renderer.render(scene,camera);
         ray.update(camera,target);

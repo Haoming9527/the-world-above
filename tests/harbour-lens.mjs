@@ -14,7 +14,9 @@ try{
   await page.evaluate(()=>{
     const {time,user,settings,display}=app;
     settings.freeze=false;settings.adaptive=false;settings.reduce=false;
-    display.resize();time.meter=true;time.snap=true;user.reset();
+    // Isolate the single-sample and paired native raster modes.
+    display.resize();app.view.resize(app.canvas.width,app.canvas.height);
+    time.meter=true;time.snap=true;user.reset();
     app.draw(0);time.snap=false;time.rate=1;
     for(let i=0;i<12;i++)app.step(1/30);
   });

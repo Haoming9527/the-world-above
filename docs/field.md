@@ -99,3 +99,46 @@ The separate 100-ray full-screen interior test at 1920 × 1080 measured RGB RMS 
 ```sh
 node tests/footprint.mjs ../camera-room '{"n":10,"variants":{"live":{}}}'
 ```
+
+## Sampling small displays
+
+The [display controller](../src/view/performance.js) can now give the scene a finer raster than the output pixels. This matters at an oblique railing, where a few stationary coverage positions on one diagonal miss parts of the wood or the foot resting on it. A comparison with four coverage samples alone improved the perched bird but left much of the staircase in the brightest rail, pier and crossing.
+
+The extra work applies to touch layouts on Lite and Balanced, on a normal half-float context reporting at least 8 GB and six logical processors with both two and four shared coverage samples available. On the 390 × 844 CSS test the scene uses 749 × 1620 four-sample pixels. The image, UI, lens history and reprojection still use 499 × 1080. No extra view of the world is drawn. Lite caps these allocations at 1,310,720 scene pixels, Balanced at 1,572,864. A timing deficit takes away the extra scene density as well as reducing the output resolution. Below 1.16 times the display density the renderer uses the native path. The same native path handles unknown memory, low-memory devices, unsupported multisampling and context recovery.
+
+For each axis the [filter](../src/optics/integration.js) gathers four samples around the ray in scene coordinates. It is a cubic B-spline for a variance of one third of a square scene pixel. For other widths, let *f* denote the centre within the source cell and *v* the required variance after allowing for the raster coverage. The two outer weights sum to max(0, (*v* − *f* (1 − *f*)) / 2). The inner weights follow from the centre of mass and the unit total. Limiting the third moment keeps all four contributions positive or zero. The centred width on the final sensor is 0.458 pixel with the same off-axis increase as before. The eight ray offsets cover 75% of a scene pixel on this path. At display density the previous three weights per axis still apply.
+
+A WebGL pinhole comb isolated all sixteen taps in 648 tests across RGB, phase, position, orientation and pitch. Maximum energy discrepancy was 0.00073, maximum centroid error 0.00013 pixel. Every measured weight was nonnegative. The geometry and lighting were held fixed while checking the scene below. The underlying 64-ray reference arrays were identical. Each comparison uses the same exposure, white balance and veiling light. The normal automatic meter changed by 0.00394 EV.
+
+| Patch in the 499 × 1080 walk | Luminance RMS before → after | Contour before → after | Fine detail relative to 64-ray reference |
+| --- | ---: | ---: | ---: |
+| Sparrow | 9.89 → 5.07 | 16.56 → 9.90 | 0.966 |
+| Feet | 10.07 → 5.95 | 18.37 → 13.56 | 0.992 |
+| Upper rail | 8.20 → 4.62 | 9.95 → 6.35 | 0.982 |
+| Vertical post | 8.38 → 5.64 | 14.99 → 8.61 | 1.027 |
+| Bridge landing | 13.32 → 10.12 | 30.42 → 16.94 | 0.917 |
+| Shelter roof | 8.80 → 6.33 | 18.06 → 13.04 | 0.965 |
+| Pontoon | 9.92 → 6.99 | 19.40 → 13.85 | 0.928 |
+
+At a 0.53 pixel per frame pan, registration on corresponding rays reduced standard deviation from 2.78 to 1.55 display levels on the bird, 4.38 to 2.15 at the bridge entrance and 4.04 to 2.48 at the roof. At 5.65 pixels per frame, the roof changed from 6.06 to 3.98. The feet can still merge with the narrow highlight. The rails at the bridge remain slightly soft. This procedure tests camera movement across a fixed world. Independent motion and the water require separate tests.
+
+The memory ledger on a 414 × 896 CSS touch layout at DPR 2.75 measured 874.52 → 935.35 MiB for the first draw and 880.02 → 940.85 MiB on the balcony. Both runs peaked at 1482.80 MiB in Ultra. Two complete changes to Ultra and back to Lite left final Lite allocations within 0.86 MiB of the first Lite return. No additional shader program appeared on the trip outside the requested quality changes. Measurements use desktop Chrome with touch emulation on the GB10. A physical handset can have tighter bandwidth and thermal limits.
+
+### Repeat the checks
+
+```sh
+node --test tests/samples.test.mjs tests/adaptive.test.mjs
+node tests/area.mjs
+node tests/integration-field.mjs ../scratch/native-impulse
+node scripts/optics/native.mjs ../scratch/existing '{"devices":["touch"],"upper":true,"native":true}'
+node scripts/optics/native.mjs ../scratch/filtered '{"devices":["touch"],"upper":true}'
+python3 scripts/optics/negative.py ../scratch/existing ../scratch/filtered
+node scripts/optics/phase.mjs ../scratch/rays-before '{"devices":["touch"],"native":true}'
+node scripts/optics/phase.mjs ../scratch/rays-after '{"devices":["touch"],"single":true}'
+python3 scripts/optics/phase.py ../scratch/rays-before ../scratch/rays-after
+node tests/argon.mjs
+node scripts/visitor/optics.mjs --compact --original-phase
+node scripts/visitor/optics.mjs --compact
+```
+
+Use a new directory for each series. The native control selects the original paired profile on compatible hardware. The reference grid always uses the delivered raster and the original camera. On a finer raster the chart saves only the resolved frame at delivery size. Read the scene size from `status.json`. For the memory comparison, run the [memory ledger](memory.md) with `PROFILES=touch FRAMES=4 ASSERT_WARM=1` against each production bundle.

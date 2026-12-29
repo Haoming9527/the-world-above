@@ -74,7 +74,8 @@ class Plate:
         self.grid=coords(a,b,u,v)
         self.subset=np.s_[y-v:y-v+h,x-u:x-u+w]
         self.film=load16(self.path/('live-%d.f16'%self.nfull),a,b)[0].astype(np.float32)
-        self.sharp=load16(self.path/('sharp-%d.f16'%self.nfull),a,b)[0].astype(np.float32)
+        raw=self.path/('sharp-%d.f16'%self.nfull)
+        self.sharp=load16(raw,a,b)[0].astype(np.float32) if raw.exists() else None
         self.glow=load16(self.path/'glow.f16',*self.log['glow'])[0,...,:3]
         actual=self.path/'actual.png'
         self.img=np.array(Image.open(actual).convert('RGB').crop((x,y,x+w,y+h)),dtype=float)
@@ -83,7 +84,13 @@ class Plate:
             self.reference()
     def modes(self):
         if self.tag=='touch':
-            return dict(roof=(145,856,325,893),lip=(184,872,302,892),pier=(176,884,417,909),
+            upper={} if self.box[1]>685 else dict(
+                bird=(212,698,245,731),feet=(220,714,243,729),
+                railtop=(29,709,263,743),sunrail=(250,713,343,737),
+                posttop=(148,721,184,850),landing=(340,692,414,732),
+                span=(400,744,471,798),grove=(19,646,185,708),
+                ripples=(242,760,323,850),walk=(180,884,455,912))
+            return dict(**upper,roof=(145,856,325,893),lip=(184,872,302,892),pier=(176,884,417,909),
                 wall=(240,934,392,951),boxes=(225,915,457,953),
                 post=(148,854,180,979),rail=(86,956,467,989),leaves=(203,851,321,922),pavement=(78,905,232,946),
                 pad=(185,906,228,936),metal=(189,946,264,978))

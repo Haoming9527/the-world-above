@@ -18,7 +18,7 @@ for(const mode of devices){
     const bundle=await import('/scripts/optics/ray-bundle.js');
     window.opticalBundle=bundle;
     return bundle.prepare(app,config);
-  },{...profile,reference:n,recent:history?18:1,history,msaa});
+  },{...profile,reference:n,recent:history?18:1,history,msaa,upper:!!options.upper,native:!!options.native});
   const {initial,page,browser,errors,until}=await walk(mode,folder,{prepare});
   const log=(name,info)=>writeFile(resolve(folder,name+'.json'),JSON.stringify(info,null,2));
   try{

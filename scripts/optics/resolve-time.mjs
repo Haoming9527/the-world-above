@@ -21,7 +21,8 @@ for(const mode of devices){
      const {view:v,camera:c,renderer:r}=app;
      const gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
      if(!ext)throw Error('GPU timer unavailable');
-     const {target,u,emulsion}=v,{width,height}=target;
+     const {target,u,emulsion}=v,{width,height}=app.canvas;
+     if(compare)v.resize(width,height);
      const start=Math.max(Math.round(.4*hz),Math.floor((touch?128:307)-pairs*.5));
      for(let i=Math.round(.4*hz);i<start-warmup;i++)app.step(1/hz);
      let reference=null;
