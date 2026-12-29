@@ -100,7 +100,7 @@ async function enter(){
   const forestry=roots(scene,depot,land,rig,clouds,shadows,quality,barriers,sun,renderer);
   visitor.body.position.set(-.6,HOME+1.094,-6.465);scene.add(visitor.body);
   view.clouds=clouds;
-  const river=createRiver({renderer,rig,survey:land.survey,clouds,landMap:land.ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms});
+  const river=createRiver({renderer,rig,network:land.network,survey:land.survey,clouds,landMap:land.ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms});
   const reflection=silver(renderer,scene,home,quality);
   const studio=studioProbe(renderer,scene,rig,home,camera,time);
   let indirect;

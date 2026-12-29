@@ -92,3 +92,31 @@ The integrated habitat was measured on the same shared GB10 in Chromium using We
 | Night bank | 2.468 | 2.948 | 3.624 |
 
 Across 17 high-quality views the median change in per-view medians was +0.344 ms. Additional runs used 54 pairs per view. Median increases were 0.012 ms across seven compact portrait views at 446 × 920, 0.042 ms across seven compact landscape views at 920 × 446, 0.122 ms across eight balanced views at 1,366 × 768 and 0.453 ms across ten cinematic views at 1,920 × 1,080. The mobile dimensions were emulated on desktop. None of the 49 comparisons reported a disjoint timer or a WebGL error.
+
+## Reflections below the crossings
+
+Aerial photographs of the [Liniebrug at Nigtevecht](https://www.nationalestaalprijs.nl/project/liniebrug-nigtevecht) and the [Vechtroute](https://www.hollandsewaterlinies.nl/nl/routes/2613325421/vechtroute) show how the water breaks up the dark response under a pale cycle deck. The angle of the view and the position of the sun can move the reflection and the shadow in quite different directions. These were study references only.
+
+A camera high above the water sees timber and paving where a reflection needs the lower surface. A depth buffer can carry the former yet lose the latter. The [crossing profiles](../src/river/crossings.js) address this by projecting each reflected beam into the construction frame of a bridge. Ten rows of 257 stations store the height of the steel floor, the upper shoulder and the height and width of both bowed girders. The data is generated at startup from the alignment, grade and bow functions used by the mesh builders. Its 16-bit channels occupy 20,560 bytes. It requires no additional file downloads.
+
+The viewing ray first intersects the curved canal and the wave field determines how it turns. The projected width of the water’s unresolved slopes determines how much of the deck or girder the beam sees. A nearer depth return can shorten the ray, for instance at the hull of a boat. Sun occlusion comes from the orbital relay’s depth map. Changing the camera angle leaves the shadow in place. The foreground sample and the reflection both pass through the existing film response.
+
+
+Diffuse light reaches the water from many different directions. The projected corners of a bridge give the [fraction of the upper hemisphere](https://fchartsoftware.com/ees/heat_transfer_library/shape_factors/hs301.htm) covered at the water surface, weighted by the cosine of incidence. The plate uses the bottom of the beam above that station, with the deeper girder and the tapered webs projected onto it. A small part of the intercepted light returns as diffuse reflection from the underside.
+
+The profile is an approximation. It interpolates between stations, treats the plate as level when estimating sky coverage and uses an average paint and steel response. Thin stays, small fittings and piers still depend on the visible scene. The local correction fades out between 218 and 315 m along a reflected ray, and between 1,140 and 1,530 m between eye and water. Distant reflection continues through the habitat survey.
+
+### Verification
+
+`node scripts/river/reflect.mjs` sends rays to a WebGL 2 draw of the crossing shader. The independent reference uses triangle intersections on the actual ten bridges. With the default seed of 51843, the results were
+
+| Ray test | Samples | Classification agreement |
+| --- | ---: | ---: |
+| Deck | 23,287 | 99.68% |
+| Bowed girders | 6,239 | 99.66% |
+| Open water | 22,963 | 99.19% |
+| A closer obstruction on the path | 1,342 | 100% |
+
+Median spatial errors along returned rays were 0.108 m on a deck and 0.391 m on a girder. Coverage of 1,821 beams differed from a 128-ray reference by 2.27 percentage points on average. At 480 water locations the mean absolute error in the fraction of diffuse light blocked was 0.74 percentage points against 1,536 cosine-weighted directions per location. Repeats with `RIVER_SEED=300918` and `RIVER_SEED=1214` also passed. These are geometric tests. They do not validate paint reflectance or the accuracy of an inferred screen obstruction.
+
+After `npm run build`, run `node scripts/river/motion.mjs` and repeat with `--touch` for the portrait camera. This holds the eye at a balcony position and draws each wave time twice, reversing the order of the pair on alternating frames. Its control sets the number of active crossings to zero in the same shader. The test compares the three regions from the final displayed canvas and reports GPU query timings when available.

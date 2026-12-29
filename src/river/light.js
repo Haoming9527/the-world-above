@@ -85,7 +85,7 @@ vec3 throughWater(vec3 source, float projectedDepth, float range, vec3 p, vec3 u
   sediment+=.12*(textureLod(canalGrain,bed*.00234,0.).r-.5);
   vec3 scatter=mix(vec3(.008,.034,.044),vec3(.026,.053,.047),sediment);
   vec3 direct=uFlux*(access*sunLevel/hPi)*(1.-fresnelWater(dot(n,dirLight(p))));
-  vec3 ambient=uSkylight*.83;
+  vec3 ambient=uSkylight*(.83*overhead(p,range));
   vec3 foam=vec3(.67,.72,.72)*(ambient+direct);
   float weight=(1.-smoothstep(16.,36.,range))*(1.-smoothstep(1.3,2.28,min(depthM,projectedDepth)));
   vec3 body=vec3(0.);

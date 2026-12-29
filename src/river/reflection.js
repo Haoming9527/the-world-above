@@ -1,3 +1,5 @@
+import {crossingsGLSL} from './crossings.js';
+
 export const projectionGLSL=/*glsl*/`
 vec2 canalProject(vec3 p){
   return .5+.5*(p.xy/(-p.z*uLens.xy)-uLens.zw);
@@ -46,7 +48,10 @@ vec3 outsideView(vec3 p,vec3 r) {
   return lightThroughAir(c,hit);
 }
 
-vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
+${crossingsGLSL}
+
+vec3 sceneMirror(vec3 p,vec3 r,vec3 up,float metres,float rough,out float stopRay) {
+  stopRay=640.;
   float spread=rough*uSize.y*.85/uLens.y;
   // Attenuate directions blocked by a neighbouring facet.
   float elevation=dot(up,r);
@@ -98,6 +103,7 @@ vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
       float margin=.037+.146*nearField*smoothstep(2.5,14.,b);
       confidence*=smoothstep(0.,margin,screenEdge(uv))*clear;
       if(confidence>.001){
+        if(confidence>.48)stopRay=b+.18+.007*b;
         result=sceneRay(uv,distanceZ,normalize(ray),spread*b/distanceZ);
         if(confidence>.996)return result*(.52+.48*mask);
         break;
@@ -122,6 +128,17 @@ vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
     }
   }
   return mix(env,result,confidence)*(.52+.48*mask);
+}
+vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
+  float limit;
+  vec3 frame=sceneMirror(p,r,up,metres,rough,limit);
+  if(metres>1530.||canalSpanCount==0)return frame;
+  float alt=dot(up,r);
+  r=normalize(r+up*max(0.,.008-alt));
+  float range;
+  vec4 span=crossed(p,r,up,rough,limit,range);
+  float f=span.w*(1.-smoothstep(1140.,1530.,metres));
+  return mix(frame,span.rgb*(.52+.48*smoothstep(-.12,.029,alt)),f);
 }
 `;
 

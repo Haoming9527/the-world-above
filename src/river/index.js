@@ -3,6 +3,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { toXYZ, WATER, L, smooth, clamp } from '../base/space.js';
 import { lens } from '../view/rays.js';
 import { current, turbulence, waves, wakeField, span } from './fields.js';
+import { riverSections } from './crossings.js';
 import { maxVessels } from './surface.js';
 import { waterVertex, waterFragment, radianceFragment } from './light.js';
 
@@ -52,12 +53,14 @@ export function relativeSpeed(flow,s,z,ds,dz){
   return Math.hypot(ds-k*vx,dz-k*vz);
 }
 
-export async function createRiver({renderer,rig,survey,clouds,landMap,shadowGLSL,shadowUniforms}){
+export async function createRiver({renderer,rig,survey,network,clouds,landMap,shadowGLSL,shadowUniforms}){
   const volumePromise=Promise.all([waves(),wakeField()]);
   const flow=current(survey.river),grain=turbulence();
   const [volume,wake]=await volumePromise;
   const cameraRay=lens(),visible=visibleWater(survey.river);
+  const spans=riverSections(network);
   const uniform={
+    ...spans.uniforms,
     ...cameraRay.uniforms,...rig.uniforms,...clouds.shadowUniforms,...shadowUniforms,
     uDEM:{value:survey.land.map},uPort:{value:survey.quay.map},uHorizon:{value:survey.horizon},
     canalFrame:{value:null},canalSoft:{value:null},uClouds:{value:null},
@@ -142,6 +145,7 @@ export async function createRiver({renderer,rig,survey,clouds,landMap,shadowGLSL
     uniform.uClouds.value=cloudMap;
     uniform.canalQuality.value=quality;
     updateVessels(camera,quality);
+    spans.update(camera.position);
     const previous=renderer.getRenderTarget();
     const scale=quality===0 ? .25 : .5;
     softTarget.setSize(Math.ceil(source.width*scale),Math.ceil(source.height*scale));
@@ -162,7 +166,7 @@ export async function createRiver({renderer,rig,survey,clouds,landMap,shadowGLSL
     return output.texture;
   }
   function dispose(){
-    softTarget.dispose();softMaterial.dispose();filter.dispose();
+    spans.dispose();softTarget.dispose();softMaterial.dispose();filter.dispose();
     target.dispose();water.dispose();pass.dispose();flow.dispose();volume.dispose();grain.dispose();wake.dispose();
   }
   return {render,setVessels,dispose};
