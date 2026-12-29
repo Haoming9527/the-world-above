@@ -18,6 +18,16 @@ export const legUV=tile(960,1024,288,256),beakUV=tile(1248,1024,288,256);
 export const vaneUV=Array.from({length:18},(_,i)=>tile(960+i%6*96,i<6?0:640+Math.floor((i-6)/6)*192,96,i<6?640:192));
 export const coat=0,vane=1,horn=2,eye=3,lid=4;
 
+// A vane or claw may cover a single MSAA sample far from the pixel centre.
+// Extrapolation there can even give a negative pigment under a square root.
+// Interpolate the surface at a covered point, keeping the shadow and depth
+// declarations and the renderer’s shared shader chunks untouched.
+function covered(source){
+  return source
+    .replace(/#include <((?:uv|color|normal)_pars_(?:vertex|fragment))>/g,(_,slot)=>T.ShaderChunk[slot])
+    .replace(/varying (vec[234] (?:vNormal|vViewPosition|vPlume|vMapUv|vNormalMapUv|vColor));/g,'centroid varying $1;');
+}
+
 export function materials({loader,compact},rig){
   const map=loader.load('/visitor/plumage.webp'),normalMap=loader.load('/visitor/relief.webp');
   map.colorSpace=T.SRGBColorSpace;
@@ -112,7 +122,7 @@ export function materials({loader,compact},rig){
           float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
           float back=max(0.,dot(-mat3(viewMatrix)*birdSun,normalize(vViewPosition)));
           float chord=.55-.26*facing+.86*(1.-facing)*(1.-facing);
-          vec3 pigment=sqrt(diffuseColor.rgb*vec3(3.,6.,8.));
+          vec3 pigment=sqrt(max(vec3(0.),diffuseColor.rgb)*vec3(3.,6.,8.));
           outgoingLight+=tissue*pigment*(.018*birdSky+
             incidentSun*vec3(.028,.013,.007)*back*back*chord);
           outgoingLight+=(1.-tissue)*pigment*(.041*birdSky+
@@ -125,6 +135,8 @@ export function materials({loader,compact},rig){
         ${featherLight(i===vane)}`}`;
         shader.fragmentShader='uniform float wingOpen,birdSolar,birdPerched;uniform vec3 birdSun,birdFlux,birdSky,birdAnchor;\n'+shader.fragmentShader
           .replace('#include <opaque_fragment>',rail+extra+'\n#include <opaque_fragment>');
+        shader.vertexShader=covered(shader.vertexShader);
+        shader.fragmentShader=covered(shader.fragmentShader);
       };
     }
   }
@@ -145,7 +157,7 @@ function featherLight(flight){
     float scatter=clamp(-dot(N,L),0.,1.);
     float sunward=smoothstep(-.31,.39,dot(N,L+look*back));
     float margin=(1.-facing)*(1.-facing)*(.17+.83*sunward);
-    vec3 tint=sqrt(diffuseColor.rgb);
+    vec3 tint=sqrt(max(vec3(0.),diffuseColor.rgb));
     // Broad sky return from the interlocking barbs. Light crossing
     // only a feather tip takes a shorter path through its pigment.
     outgoingLight+=.043*birdSky*tint;

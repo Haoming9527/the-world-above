@@ -34,6 +34,12 @@ When the renderer retains separate multisample buffers, the river reads the reso
 
 For a raw bed read, inject `installFrameProbe` from `tests/raw-frame.mjs` into the Playwright page, then call `drawForwardFrame(destination)` there. It reads the resolved forward colour immediately before water in the same draw. Rooms that skip water use the completed frame. There is no runtime readback.
 
+## Fine feathers and feet
+
+One camera pixel spans about 8.31 mm at the rail from the bed, 4.15 mm at 4K and 1.63 mm after the morning walk at 1080p. The tarsus therefore projects to roughly 0.22, 0.43 and 1.1 pixels respectively. The first view can convey leg contrast over a couple of rows. Individual scales and toes resolve as the viewer approaches.
+
+A narrow triangle can cover a subsample while missing the pixel centre. Extrapolating its attributes to the centre sometimes placed the texture lookup on a different tract and even produced negative pigment. The sparrow materials use centroid interpolation for colour, texture coordinates, surface normal, view position and plume coordinates. The rasterizer chooses a covered location for those inputs. The pigment square roots also enforce nonnegative inputs. The same scene optics then integrate the bird, the timber and the water.
+
 ## Regeneration and checks
 
 Run from the project directory. The texture generator uses Python with Pillow, NumPy and SciPy. The browser checks use Playwright Core and an installed Chrome. Set `CHROME_BIN` for an alternate executable.
@@ -51,9 +57,15 @@ After editing the construction functions in `src/visitor`, rebuild the packed me
 
 Run these checks against a local development server. The visit exercises an approach, departure, wait and landing. The water probe draws a diagonal foreground with known radiance and lens distance over open water. It reads linear HDR before bloom or display conversion.
 
+The optics check uses the project's shared Chrome launcher, which accepts `CHROME` for an alternate executable. It follows keyboard or touch input through eight sample offsets at each stop and checks every HDR channel around the bird before the river pass. The compact reproduction preserves the two-sample offset that exposed a negative blue value on a flight feather at frame 128, pixel (226, 713) from the top left of a 499 × 1080 target.
+
 ```sh
 export WORLD_URL=http://127.0.0.1:5173/
 node scripts/visitor/visit.mjs "$WORLD_URL"
+node scripts/visitor/optics.mjs
+node scripts/visitor/optics.mjs --compact
+node scripts/visitor/optics.mjs --compact --original-phase
+node scripts/visitor/optics.mjs --4k
 node tests/river-samples.mjs
 node tests/river-samples.mjs --compact
 node tests/river-samples.mjs --compact --single

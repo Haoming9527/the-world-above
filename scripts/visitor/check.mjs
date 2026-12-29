@@ -27,6 +27,20 @@ const size=readFileSync(new URL('../../public/visitor/plumage.webp',import.meta.
 note({vertices:n,triangles:mesh.geometry.index.count/3,bones:mesh.skeleton.bones.length,maps:size,geometryBytes:bytes.length,total:size+bytes.length});
 check(size+bytes.length<=1300000,'Sparrow exceeds its transfer budget');
 check(mesh.geometry.index.count/3<30000,'Over 30k triangles');
+
+// A pigment floor keeps a shader finite even if a Three.js update changes
+// a declaration. Check covered interpolation independently of that floor.
+for(const [i,material] of mesh.material.slice(0,4).entries()){
+  const shader={...T.ShaderLib.standard,uniforms:{}};
+  material.onBeforeCompile(shader);
+  const inputs=['vColor','vNormal','vViewPosition'];
+  if(material.map)inputs.push('vMapUv','vNormalMapUv');
+  if(i<2)inputs.push('vPlume');
+  for(const stage of ['vertexShader','fragmentShader']){
+    const declared=new Set(Array.from(shader[stage].matchAll(/centroid varying \w+ (\w+)/g),m=>m[1]));
+    for(const input of inputs)check(declared.has(input),[material.name,stage,input,'needs centroid'].join(' '));
+  }
+}
 const v=new T.Vector3(),w=new T.Vector3();
 const weight=new T.Vector4();
 const visited=new Set(mesh.geometry.index.array);
