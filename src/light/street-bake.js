@@ -57,6 +57,7 @@ export function streetIntegral(roots,definition,cache,rig,{gain=1.13,base=.178}=
     positionWeights:{value:weights},lampGain:{value:0},bounceGain:{value:1}
   };
   const packing={
+    compact:cache.compact,
     material:m=>streetMaterial(m,u),
     fill(rec,g){
       const count=g.attributes.position.count;

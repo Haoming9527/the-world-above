@@ -53,10 +53,14 @@ export function batchRoom(root,records=surfaceSet(root),gi=null){
   const group=new T.Group();
   group.name='17D · rigid assemblies';
   root.add(group);
-  const copies=new Map();
-  for(const [mat,parts] of buckets){
+  const copies=new Map(),streams=gi?.compact?new Map():null;
+  function merged(parts){
     const geo=parts.length===1?parts[0]:mergeGeometries(parts,false);
     geo.computeBoundingSphere();
+    return geo;
+  }
+  for(const [mat,parts] of buckets){
+    const geo=streams?new T.BufferGeometry():merged(parts);
     const shade=gi?gi.material(mat):mat;
     copies.set(mat,shade);
     const mesh=new T.Mesh(geo,shade);
@@ -64,7 +68,9 @@ export function batchRoom(root,records=surfaceSet(root),gi=null){
     mesh.name=(mat.name||'Joinery')+' · '+parts.length;
     mesh.matrixAutoUpdate=false;
     group.add(mesh);
+    streams?.set(mesh,parts);
   }
-  uniteDepth(group);
+  uniteDepth(group,streams);
+  if(streams)for(const [mesh,parts] of streams)mesh.geometry=merged(parts);
   return {group,copies};
 }

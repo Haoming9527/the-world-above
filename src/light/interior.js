@@ -37,7 +37,10 @@ export async function loadCache(depot,path='/light'){
     fetch(path+'/index.json').then(r=>r.json()),details(path),tex('sky'),tex('sun'),tex('lamp'),tex('aux')
   ]);
   const lighting=depot.lightComponents?.(maps,path)??maps;
-  return [meta,values,...lighting];
+  const result=[meta,values,...lighting];
+  // Keep the runtime asset profile with the maps, outside the solve metadata.
+  if(depot.compact)result.compact=true;
+  return result;
 }
 
 export function illuminate(home,rig,cache,studio){
@@ -84,7 +87,7 @@ export function illuminate(home,rig,cache,studio){
     return m;
   }
   const footShade=rugContacts(atlas.records,home.breakfast);
-  const fixed=batchRoom(room,atlas.records,{fill,material});
+  const fixed=batchRoom(room,atlas.records,{fill,material,compact:cache.compact});
   footShade?.(fixed.copies);
   const pool=new Set();
   room.traverse(o=>{

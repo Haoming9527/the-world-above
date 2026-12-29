@@ -308,3 +308,42 @@ DIST=dist node scripts/portable/views.mjs recovery off ../private/checks/recover
 DIST=dist node scripts/portable/views.mjs recovery retry ../private/checks/recovery-retry
 .portable-venv/bin/python scripts/portable/compare.py ../private/checks/recovery-off ../private/checks/recovery-retry --max 1
 ```
+
+## Shared room geometry on compact devices
+
+The apartment, gallery, café, workshop, archive and graft room use the same rigid triangles for surface shading and directional shadows. Separate position and index buffers for the light previously duplicated those triangles on the compact profile. The room builder now writes a shared set of buffers for each group of compatible finishes. Each finish keeps its own material, index range and original culling sphere. The light reads the complete position and index buffers for that group. Transparent, displaced and cutout materials keep their separate shadow paths.
+
+Groups have a common shadow side, vertex layout and packing policy. A group can use up to 65,535 vertices with 16-bit indices. The largest index is 65,534 because WebGL2 reserves 65,535 for primitive restart. Larger single finishes retain 32-bit indices. The compact normal and colour conversions run once per shared attribute, with the existing 96-vertex eligibility test applied to each source finish. The groups share a lifetime with their static assembly. Future code replacing one finish must account for the other users of its attributes.
+
+An audit of the six assembled spaces matched 1,453,957 triangles across the material ranges, all 28,588,939 source attribute components after the usual compact conversion, and the original culling spheres. The 648 test rays produced 851 matching hits, including points, normals and UV coordinates. The source exports used for the six lighting solves were byte-identical. The 318 visible meshes use 415 distinct attributes and indices including the shadow pass, down from 2,941. With all six spaces resident the underlying arrays occupy 78,194,374 bytes, a saving of 31,041,852 bytes (29.60 MiB). The tradeoff is 40 potential shadow draws across those spaces in place of 10. The apartment uses 12 extra draws when its shadow group is visible. The renderer still culls each complete shadow group against its original sphere.
+
+Chrome on the NVIDIA GB10 ran the paired production bundles `index-CTjq6SZc.js` and `index-CuJB1Tr2.js`. Touch emulation used a 414 × 896 viewport and device scale factor of 2.75. These are requested WebGL stores in MiB. Actual driver overhead and performance on a phone will differ.
+
+| Touch route | Before | Shared | Reduction |
+| --- | ---: | ---: | ---: |
+| First draw | 890.20 | 873.97 | 16.24 |
+| Gallery | 919.05 | 901.82 | 17.22 |
+| Café | 997.30 | 975.28 | 22.02 |
+| Archive | 1051.79 | 1022.97 | 28.82 |
+| Peak at Q3 | 1518.16 | 1488.78 | 29.38 |
+| Return home | 1103.29 | 1073.91 | 29.37 |
+
+Differences use unrounded byte counts. The route uploads the geometry needed by each view. At the end 2,469 fewer GL buffers remained live. Triangle counts, texture and renderbuffer bytes, and linked program counts matched on all 23 stages. The first frame used 324 programs and manual quality changes added five. The largest observed increase was 15 draws on a shadow refresh.
+
+Two quality tiers and 13 poses covered the apartment, gallery, street and shop interiors. All 136,314,880 directional shadow depth samples matched exactly after WebGL2 readback.
+The same checks with ASTC and `Float16Array` unavailable matched a second set of 136,314,880 depth samples. In the 44 standard portable architecture views, four of 48,964,608 displayed RGB components differed by one code value. Three were in the seat view and one in the flight view. The remaining 42 views matched exactly.
+
+The desktop profile kept the original room buffers. The paired desktop runs matched on first draw, peak (3117.92 MiB) and return. From the gallery through the intake, the candidate retained 226,464 additional bytes of Aster express guideway buffers. Both runs held the same stores by arrival. All room buffer families matched at every desktop stage. The 13 fixed desktop poses also matched all 54,525,952 directional shadow samples and kept the same draw counts. In these poses only the apartment view had any display difference, with four RGB components differing by one code value.
+
+Touch input testing exercised standing up, walking to the balcony, looking around and rotating the display. The 324 program fingerprints matched, including all 108 programs with a local sunlight uniform. The two builds stayed within the 16-sampler limit per shader stage. No late program appeared during this walk.
+
+The live comparison sampled 80 frames in each of five interiors per run. After the first pair, the builds ran again in reverse order. Both held the 60 Hz presentation limit throughout the sampled views on this workstation. Across the ten view samples per build, mean GPU query time moved from 8.15 to 8.24 ms and mean JavaScript submission time from 6.70 to 6.55 ms. The time differences were small compared with run-to-run variation.
+
+Run the room tests on the new revision. For a paired comparison, run the build and both browser commands from separate copies of the two revisions. Use distinct output directories and compare the two `architecture` folders with `scripts/portable/compare.py`.
+
+```sh
+node --test tests/room-buffers.test.mjs tests/pack.test.mjs
+npm run build
+DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.mjs ../private/checks/room-pages
+DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/room-pages/architecture
+```
