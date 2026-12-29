@@ -79,4 +79,3 @@ if __name__=='__main__':
         for folder in sorted(Path(root).iterdir()):
             if (folder/'log.json').exists():
                 read(folder)
-

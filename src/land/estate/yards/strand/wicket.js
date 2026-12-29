@@ -98,4 +98,3 @@ export function displayGate(app,b,entry,signs){
   b.box(m.steel,0,2.601,.765,2.608,.412,.107,{color:0x80543d});
   signs.inscription(b.at(0,2.601,.82),2.528,.357,1);
 }
-

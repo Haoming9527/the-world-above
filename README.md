@@ -75,6 +75,6 @@ node tests/reply.mjs --touch
 
 `node tests/cross-axis.mjs` uses keyboard flight to cross the core and return home. `node tests/release-assets.mjs` checks the deployed bytes of every distribution file on a local production preview. Supply `WORLD_URL` to either command to check a served build.
 
-The location chapters describe more specific checks. Some scripts write measurements to a sibling directory or launch a separate production preview. Keep these outside the published folder.
+[Cross-browser checks](docs/browsers.md) cover Firefox, Chrome, WebKit, glass at normal incidence and devices without floating-point colour attachments. The location chapters describe more specific checks. Some scripts write measurements to a sibling directory or launch a separate production preview. Keep these outside the published folder.
 
 Terrain adapted from SWISSIMAGE, swissALTI3D and swissTLM3D ©swisstopo. Keep this attribution with exported views. See [Sources and licenses](public/credits.html) for incorporated works and notices.

@@ -136,4 +136,3 @@ export function currentMarker(app,b){
   app.shadows?.add(mesh,{side:T.DoubleSide});
   return ()=>{if(mesh.visible)settle(app.time.elapsed)};
 }
-

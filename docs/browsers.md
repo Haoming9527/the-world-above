@@ -1,0 +1,59 @@
+# Browser checks
+
+The apartment, river and street share a WebGL 2 renderer. Mobile controls and the compact graphics tier are separate settings. A desktop visitor can select Lite. A touchscreen visitor can select High.
+
+## Run from a fresh build
+
+Build with `npm ci` and `npm run build`. Use a machine with working hardware WebGL 2 and the Linux browser libraries Playwright needs. Chrome defaults to `/usr/bin/google-chrome`. Set `CHROME` to change it. Playwright Core supplies the launcher. Install its matching Firefox and WebKit browsers separately. A custom launcher can be passed through `TEST_BROWSER` for a single command.
+
+```sh
+node node_modules/playwright-core/cli.js install firefox webkit
+node tests/engines.mjs chromium --walk
+node tests/engines.mjs firefox --walk
+node tests/engines.mjs webkit --walk
+node tests/engines.mjs chromium --touch --walk
+Q=0 node tests/engines.mjs firefox --walk
+node tests/engines.mjs webkit --touch --walk
+```
+
+[The engine test](../tests/engines.mjs) serves the local distribution unless given a `WORLD_URL` ending in a slash. It checks loading, shader startup, the room light cache, GL error state, frame data, a physical walk and the open sliding panels. It runs six seconds of keyboard input at a fixed 30 Hz, including on the portrait profiles. The square, pier and evening views use fixed camera poses. Each run leaves six lossless images and the camera and renderer measurements in `../scratch/engines`. Use a new `OUT` directory to keep successive runs. The separate [visitor tests](../tests/visit.mjs) exercise gestures.
+
+### Development results
+
+These checks used a Linux ARM64 workstation with an NVIDIA GB10. All six runs reached the balcony stop at axial distance −6.169 m with the panels fully open. The light cache matched c8be01ea. All 36 views drew with clean GL state and no failed requests or page errors.
+
+| Engine | High | Lite |
+| --- | --- | --- |
+| Chrome 159.0.8154.112 | 1024 × 576 | 390 × 844, touch |
+| Playwright Firefox 162.0.1 | 1024 × 576 | 1024 × 576 |
+| Playwright WebKit 27.2 | 1024 × 576 | 390 × 844, touch |
+
+The viewports above are CSS pixels. The portrait configuration uses DPR 2 and a frozen canvas at CSS resolution. These tests measure correctness at a known simulation cadence. The engines share one physical GPU. Playwright WebKit on Linux differs from Safari on a phone.
+
+## When a valid program skips a draw
+
+In Firefox a check after the first image returned `INVALID_OPERATION`. Checking each individual submission found 94 rejected draws in the first group. Solar depth and two families of architectural glass were affected. Program validation alone reported success. Moving the elevation sampler away from unit zero restored the terrain draws. Moving only the rail sampler did nothing. A separate change to the shadow sampler restored a pane. This implicated sampler allocation. The tests do not establish which compiler or driver step caused the failure.
+
+The [solar depth variant](../src/light/blocks.js) now leaves out the [estate light coordinates](../src/land/estate/diffuse.js) and lot texture used only for shading. The [pane material](../src/light/civic.js) evaluates its own outgoing light. It skips the yard and [district](../src/peninsula/index.js) volume samplers whose results it discarded. The resulting trace had zero rejected draws. Across four fixed Chrome views the biggest display difference was a single 8-bit step.
+
+## A ray normal to the sliding glass
+
+The [glazing test](../tests/argon.mjs) holds a particularly sensitive point in the approach. It uses touch input, a 499 × 1080 drawing buffer and a fixed optical offset of (0.25625, 0.05125) pixels. At frame 59 it reads a 9 × 9 patch around (124, 518) before the water and display passes.
+
+A ray there reached the second panel on the left. The two normalized vectors produced a cosine of 1 + 2⁻²³ in float32. That left a negative base for the Schlick fifth power. [GLSL ES 3.00, §8.2](https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf#page=94) leaves that result undefined. All three colour components became NaNs. Bounding incidence to [0, 1] preserves normal reflectance of 0.063 and absorption of 0.016 on both faces. The three invalid values became finite. In the isolated draw the other 2,155,677 half-floats stayed unchanged.
+
+## Reduced capabilities
+
+Run these checks with `npm run dev` active or supply a served build through `WORLD_URL`.
+
+```sh
+node tests/argon.mjs
+node tests/compat.mjs
+node tests/compat.mjs --desktop
+node tests/compat.mjs --rgba8
+node tests/compat.mjs --rgba8 --desktop
+```
+
+[Compatibility checks](../tests/compat.mjs) disable clip control and browser stream decompression. They verify logarithmic depth and the bundled decompressor. The optional byte path also withholds both floating-point colour extensions. Three r188’s prefiltered reflection generator requires a floating-point cube attachment. An earlier build tried to use it on this profile and produced incomplete framebuffers. With byte attachments the [room probes](../src/light/reflection.js) capture the same six directions at each room’s position and regenerate the mip chain after the sixth face. These filtered levels approximate the rough reflections. They clip strong highlights, and the byte pipeline loses precision in the shadows. The usual floating-point path retains the GGX convolution.
+
+On Chrome both 390 × 844 and 1366 × 768 completed four views with no GL errors in the byte test. It read six levels of six faces for each of the day room, washroom and night room. Mean RGB channel values over the 36 equally weighted face levels fell from 14.20 to 3.20 after dark in portrait and from 14.29 to 3.20 on desktop. The two washroom means were 15.85 and 15.88. These checks exercise an emulated feature set. Device memory, driver and thermal limits still apply on physical handsets.

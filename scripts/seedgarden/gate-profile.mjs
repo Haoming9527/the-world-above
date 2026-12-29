@@ -82,4 +82,3 @@ for(const scale of [.0004,.002,.006,.011,.021,.057]){
 }
 console.log('Visible timber and bearer intervals',{count,high,where});
 assert(high<.000011);
-

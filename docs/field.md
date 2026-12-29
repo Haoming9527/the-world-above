@@ -92,6 +92,8 @@ Each exposure uses one draw, nine current texture reads and up to five previous 
 node scripts/optics/resolve-time.mjs ../paired-resolve '{"devices":["touch","desktop","print"],"pairs":96,"compare":"/src/optics/previous.js"}'
 ```
 
+The same change also softened some stationary details. In the opening view from the bed, fine luminance RMS fell from 3.280 to 3.182 (−2.98%) while broad contrast rose 0.002%. In the sunlit floor patch the changes were −4.62% and −0.028%. For this comparison the fine signal subtracts a Gaussian of standard deviation 0.84 pixel. Broad contrast is the standard deviation after a 1.8 pixel Gaussian. The tradeoff was clearest on the timber. The narrow highlights and moving edges above made the wider response worthwhile.
+
 The separate 100-ray full-screen interior test at 1920 × 1080 measured RGB RMS errors of 1.411 at the bed, 1.355 at the rail, 0.592 near the furniture and 0.702 facing inward. The corresponding single-sample errors were 4.088, 4.402, 1.745 and 2.138. The production build passed both approaching walks. The compatibility checks reached the bed, rail, square and pier on compact and desktop profiles using logarithmic depth.
 
 ```sh

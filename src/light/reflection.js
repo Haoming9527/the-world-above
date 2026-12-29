@@ -24,8 +24,28 @@ vec3 sampleStudio(vec3 ray,vec3 origin,float roughness){
   return textureLod(uStudio,r,lod).rgb*uStudioWeight;
 }
 `;
+// PMREM in Three r188 always allocates floating-point colour attachments.
+// A low-capability device can still capture real parallax and changing
+// light in a byte cube. Its mip chain approximates the wide gloss lobes.
+function byteCube(renderer,scene,near,far,position){
+  const face=new T.WebGLCubeRenderTarget(256,{
+    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter
+  });
+  const lens=new T.CubeCamera(near,far,face);
+  lens.position.copy(position);
+  const was=renderer.autoClear;
+  try{
+    renderer.autoClear=true;
+    lens.update(renderer,scene);
+    return face;
+  }catch(error){
+    face.dispose();
+    throw error;
+  }finally{renderer.autoClear=was}
+}
 export function studioProbe(renderer,scene,rig,home,camera,time){
-  const pmrem=new T.PMREMGenerator(renderer);
+  const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float');
+  const pmrem=hdr?new T.PMREMGenerator(renderer):null;
   const center=new T.Vector3(.02,HOME+1.395,-.85);
   const u={
     uStudio:{value:null},uStudioWeight:{value:0},uStudioCenter:{value:center},
@@ -62,8 +82,9 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
         if(mirror)mirror.visible=false;
         room.visible=true;
         for(const o of hidden)o.visible=false;
-        rt=pmrem.fromScene(scene,0,small?.055:.07,small?7:20000,
-          {position:block.uStudioCenter.value,size:256});
+        const position=block.uStudioCenter.value,near=small?.055:.07,far=small?7:20000;
+        rt=pmrem?pmrem.fromScene(scene,0,near,far,{position,size:256}):
+          byteCube(renderer,scene,near,far,position);
         block.uStudio.value=rt.texture;
       }finally{
         if(mirror)mirror.visible=mask;
@@ -109,5 +130,5 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
   }
   return {uniforms:u,bath,bathLight,update,refresh,
     history:{room:room.record,wash:wash.record},
-    dispose(){wash.dispose();room.dispose();pmrem.dispose()}};
+    dispose(){wash.dispose();room.dispose();pmrem?.dispose()}};
 }
