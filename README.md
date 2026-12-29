@@ -63,6 +63,14 @@ python3 scripts/credits/build.py --check
 
 After building, `npm run test:browser` opens the production build in fresh browser sessions for each desktop and touch journey. It writes to `../scratch/visits` by default. To capture the four 3840 × 2160 photographs from the same build, use `npm run photos -- ../Photographs`. These commands use Playwright Core with Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable.
 
+The [performance route](tests/circuit.json) uses real animation frames, the default quality selection and adaptive resolution. Keep the local display active. Run two or more trials in separate folders for a combined profile. To test a hosted build, export `WORLD_URL` with a trailing slash before running the same commands.
+
+```sh
+node tests/playback.mjs ../scratch/first "$(cat tests/circuit.json)"
+node tests/playback.mjs ../scratch/second "$(cat tests/circuit.json)"
+node tests/playback-report.mjs ../scratch/first ../scratch/second
+```
+
 To test individual interactions during development, leave the development server running and run the commands below in a second terminal. Touch checks use emulated browser input.
 
 ```sh

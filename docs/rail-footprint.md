@@ -34,6 +34,8 @@ On the gangway the seats' sunlit faces measured 0.202 and 0.211 pixel. The table
 
 The comparison preserved every measured depth across 18 moving frames in each mode, with 2,448,468 readings per mode. Two walking approaches, a quay view, a view just outside the structure, a shallow view across the water and an evening view from the deck all returned identical scene colours with the gangway calculation enabled or disabled. The two elevated views changed the sampled rail surfaces. In the measured touch frame the gangway adds two draws and 144 triangles, sharing the garden's compiled programs. These counts describe work submitted to the renderer. Device speed depends on the GPU.
 
+Following 364 points at 10 cm intervals along the rails gave a separate motion test. The balcony partly hid the metal in frames 111 to 116. In the fully visible stretch from 117 to 128, the RMS change in luma along those tracks fell from 34.64 to 19.48 for one sample, from 17.30 to 10.14 for two and from 9.74 to 5.95 for four. These numbers include any real change in illumination and perspective between frames.
+
 Run the following checks from the project root. They compare the fitted members with the original instance buffers, exercise the level changes, verify the plate overlaps and deck intersections, and check walking and flight landings.
 
 ```sh
