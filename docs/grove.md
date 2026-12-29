@@ -222,6 +222,36 @@ Run `node --test tests/ferry-walk.test.mjs` to check the grade, traffic marks an
 
 In Chrome at 499 × 1080, the two trees flanking the ferry entrance changed 2,709 and 754 pixels by more than four levels of 8-bit luma in the morning approach. Previously those counts were 1,547 and 1,663. At 11:48 the two crowns contributed 58.5 and 3.1 m² of shade on the 96 × 34 m receiver through the paving, previously 22.8 and 17.0 m². The full row's contribution rose from 99.4 to 142.4 m² at that hour. At sunrise it fell from 87.7 to 74.1 m² on the same patch as the taller tree cast its shadow farther inland. This local measure excludes parts already shaded by the surrounding geometry. Individual contributions overlap.
 
+### The ferry approach in motion
+
+Aligning the two trees at their stems lets us compare what the walker sees at the scale of the promenade. On the balcony approach, the intersection of the two morning silhouettes occupied 14.6% of their union, down from 36.0%. For the shadows by the landing in daylight, that fraction fell from 28.3% to 4.4%. The contrast comes largely from the difference in maturity. Enlarging the younger tree to the same span and allowing a mirror image brings silhouette overlap back to about half.
+
+In the same view, switching the docked Gannet off and on changed 794 pixels by more than four levels of 8-bit luma with the avenue hidden. With the avenue visible the count went from 594 before the planting changes to 724 afterwards. Both trees now clear the top of the shelter. Part of the lower hull remains hidden by foliage beneath it.
+
+Two browser walks approached the ferry from opposite directions. The keyboard walk went down the stairs and returned up the ramp. The touch walk followed the ramp and came back by the stairs. Both reached the boarding action and returned to the upper promenade. Straight lines between recorded stops cover at least 140 m and 153 m respectively. The tests also checked the original apartment walks. Camera position, orientation, timing and door movement matched the original samples. The largest exposure change was .0020 EV on desktop and .0052 EV in the smaller viewport.
+
+The moving camera then receded from 15.74 to 410 m over the water, taking 169 samples of each tree at each of two quality settings. Both trees remained visible at every sample. Across the transition to the coarsest level, the mature plane's mean displayed luma changed by +3.2% on desktop and +1.3% in the smaller viewport. The nearer transition on desktop reduced it by 11.1% over 15 positions. These measurements include the atmosphere and perspective changes along the flight. The fixed-size test above isolates the mesh response.
+
+A separate check cycled through all four quality levels five times in each viewport, alternating the wide view and a close view of the younger tree. No WebGL errors occurred in those 180 observations. The final detail weights matched the starting weights when the camera and quality returned to their original settings.
+
+### Rendering cost at Pier 2
+
+These measurements compare the earlier planting with the isolated promenade changes in the full district. Chrome used ANGLE on one NVIDIA GB10. Desktop ran at 1920 × 1080 and quality 2. Touch used a 390 × 844 emulated viewport, a 499 × 1080 drawing buffer and quality 0 on the same machine. The two builds shared the earlier indirect light maps.
+
+Each pass warmed the view, then measured 31 moving frames with WebGL 2 timer queries and a fresh street shadow map on every frame. The smaller group covers the trees, understory, their shadow draws and quay paving. Separate passes measured this group and the whole frame. Times below are GPU milliseconds, shown before and after. They exclude simulation, display refresh and input latency.
+
+| View | Frame median | Frame p95 | Planting and paving median |
+|---|---:|---:|---:|
+| Desktop · Loggia | 18.32 → 18.62 | 19.21 → 19.98 | 2.03 → 2.08 |
+| Desktop · Above the plaza | 17.14 → 17.49 | 18.52 → 18.51 | 2.10 → 2.36 |
+| Desktop · Cycle rack | 16.68 → 17.16 | 17.77 → 18.16 | 2.24 → 2.54 |
+| Desktop · Tree base | 14.72 → 15.77 | 16.27 → 16.83 | 2.54 → 2.73 |
+| Touch · Balcony approach | 8.28 → 11.36 | 11.10 → 12.88 | 0.71 → 0.75 |
+| Touch · Above the plaza | 8.55 → 8.84 | 11.04 → 10.52 | 0.66 → 0.90 |
+| Touch · Cycle rack | 7.35 → 8.92 | 9.76 → 10.52 | 0.88 → 0.94 |
+
+The change in median time for the selected draws ranged from +0.045 to +0.302 ms across these seven views. The largest frame difference was on the emulated touch approach, where the whole frame rose by 3.08 ms and the measured group by 0.045 ms. Those separate passes do not establish the cause of the larger change. With a forced shadow refresh, three of the four updated desktop medians exceeded the 16.67 ms budget for 60 frames per second. Physical phone performance requires separate testing.
+
 ## Scan credits
 
 The source materials are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The original geometry, arrangements and procedural flower drawings were created for this scene. The tree names describe their growth habits. Some leaves and bark use close visual analogues.

@@ -60,7 +60,7 @@ These comparisons isolate the change to the camera on the same geometry and ligh
 | Head | 4.49 → 3.94 | 12.17 → 10.33 | 1.035 | −0.41% |
 | Tail | 4.18 → 3.46 | 11.43 → 9.96 | 1.092 | +0.58% |
 
-The landing roof crop includes the sun track on water. The peak rose from 32.66 to 38.73 in linear light, close to the reference’s 38.87, but adjacent very bright ripples remain undersampled. The lower lip alone averaged 0.2214 compared with 0.2201 in the reference. A separate gangway crop held one of the most persistent errors. Its contour value improved from 24.32 to 23.11, while luma RMS rose from 11.11 to 11.29. This motivated local checks on the projected width of the wirework.
+The landing roof crop includes the sun track on water. The peak rose from 32.66 to 38.73 in linear light, close to the reference’s 38.87, but adjacent very bright ripples remain undersampled. The lower lip alone averaged 0.2214 compared with 0.2201 in the reference. A separate gangway crop held one of the most persistent errors. Its contour value improved from 24.32 to 23.11, while luma RMS rose from 11.11 to 11.29. See the [subsequent gangway measurements](rail-footprint.md) for the projected width of the glass seat and the folded steel beneath it.
 
 The impulse test used five chart positions, three channels, nine phases including a centred start and four framebuffer profiles. The fractional energy error in all 540 measurements stayed below 0.00091, including half-float conversion. The largest residual centroid distance dropped from 0.24831 to 0.00032 pixel. All measured weights were nonnegative. The displaced profiles broaden at some phases to satisfy that constraint.
 

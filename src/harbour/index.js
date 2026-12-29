@@ -1,3 +1,4 @@
+import {boxFootprint} from '../quay/footprint.js';
 import {group} from '../base/form.js';
 import {toXYZ} from '../base/space.js';
 import {works} from '../quay/works.js';
@@ -21,11 +22,13 @@ export function harbour(app){
   parapet(K,outer);
   seaMarks(app,K,words);
   pontoons(K,wet);
-  walkways(K,wet,app.ward.access);
+  const plates=boxFootprint(app.camera,'Gangway');
+  walkways(K,wet,app.ward.access,plates.note);
   const visitors=shelter(app,K,outer);
   const gate=safetyGate(app,K);
   const display=wayfinding(app,K,words);
   K.commit();
+  const coverage=plates.build(K);
   join(words);
   light.decorate(words);
   visitors.forEach(({frame,pose,seated},i)=>app.crowd.settle(610+i,frame,pose,seated));
@@ -34,7 +37,7 @@ export function harbour(app){
     const d=camera.position.distanceToSquared(origin);
     K.group.visible=d<1650**2;
     words.visible=d<212**2;
-    if(K.group.visible)K.update(camera);
+    if(K.group.visible){K.update(camera);coverage()}
     gate.update(camera);
     if(words.visible)display();
   }

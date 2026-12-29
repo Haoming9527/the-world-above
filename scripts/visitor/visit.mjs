@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 
-const url=new URL(process.argv[2]||'http://127.0.0.1:5173/');
+const url=new URL(process.argv[2]||process.env.WORLD_URL||'http://127.0.0.1:5178/');
 url.searchParams.set('freeze','1');
 url.searchParams.set('q','0');
 const browser=await chromium.launch({

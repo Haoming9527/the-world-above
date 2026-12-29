@@ -96,7 +96,7 @@ export function brow(){
   };
   return {f,length:l,rise:angle,cross,mid:j.y};
 }
-export function walkways(K,m,access){
+export function walkways(K,m,access,note){
   stairs(K,m);
   approach(K,m);
   const {a,b,c,d}=ramp;
@@ -142,6 +142,11 @@ export function walkways(K,m,access){
     // The outer truss takes the load. A folded inner upstand protects
     // the safety glass and stops luggage rolling off at the floating end.
     // Its rolled lower edge shares the bolt line with the toe channel.
+    // Keep the two facing flanges distinct. Their receiving surfaces
+    // change as the observer crosses the gangway.
+    note?.(K.frame,1.116,z,s>0?5:6);
+    note?.(K.frame,.268,z-s*.089,8);
+    note?.(K.frame,.462,z-s*.089,7);
     K.box(m.powder,0,1.116,z,L,.154,.172);
     K.box(m.powder,0,.268,z-s*.089,L-.02,.388,.055);
     K.box(m.steelBlue,0,.462,z-s*.089,L-.013,.051,.087);

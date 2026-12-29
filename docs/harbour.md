@@ -2,6 +2,8 @@
 
 Stand on the balcony just as the early ferry noses out of its berth. At oblique incidence a standing seam on the shelter flashes silver. The narrower line underneath is a gutter in shadow. On the walk down, the reflected colour of the roof changes to that of the timber soffit. A separate light calculation supplies the reflected light under this canopy. See [the peninsula bake](peninsula.md).
 
+[The rail coverage calculation](rail-footprint.md) follows the same morning light across the garden timber and the gangway steel.
+
 ## Observations
 
 The [Brisbane terminal photographs](https://www.coxarchitecture.com.au/project/brisbane-flood-resistant-terminals/) show the weight of the pontoon above the water, the line of the diagonal members and the change in level between the float and its access. The long shadows in [Drehbrückenplatz](https://landezine.com/the-drehbruckenplatz-by-tgp/) help judge the difference between hard paving at a crossing and the open centre of a waterfront. [Gripsure's Heritage boards](https://www.gripsure.co.uk/products/boardwalk-heritage-non-slip-decking/) show a textured aggregate inset, slightly proud of the surrounding wood. The grip here uses a different width for the loaded ramp and for the boarding deck. No photographic pixels from these references are in the world.

@@ -60,7 +60,7 @@ Run these checks against a local development server. The visit exercises an appr
 The optics check uses the project's shared Chrome launcher, which accepts `CHROME` for an alternate executable. It follows keyboard or touch input through eight sample offsets at each stop and checks every HDR channel around the bird before the river pass. The compact reproduction preserves the two-sample offset that exposed a negative blue value on a flight feather at frame 128, pixel (226, 713) from the top left of a 499 × 1080 target.
 
 ```sh
-export WORLD_URL=http://127.0.0.1:5173/
+export WORLD_URL=http://127.0.0.1:5178/
 node scripts/visitor/visit.mjs "$WORLD_URL"
 node scripts/visitor/optics.mjs
 node scripts/visitor/optics.mjs --compact

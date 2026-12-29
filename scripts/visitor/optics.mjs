@@ -6,7 +6,7 @@ import {launch} from '../../tests/browser.mjs';
 const argv=process.argv.slice(2);
 const compact=argv.includes('--compact'),wide=argv.includes('--4k');
 const exact=compact&&argv.includes('--original-phase');
-const url=new URL(argv.find(a=>!a.startsWith('--'))||process.env.WORLD_URL||'http://127.0.0.1:5173/');
+const url=new URL(argv.find(a=>!a.startsWith('--'))||process.env.WORLD_URL||'http://127.0.0.1:5178/');
 url.searchParams.set('freeze','1');
 url.searchParams.set('q',compact?'0':wide?'3':'2');
 const width=compact?390:wide?3840:1920,height=compact?844:wide?2160:1080;
