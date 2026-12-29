@@ -53,7 +53,7 @@ If performance drops, enable adaptive resolution or step down a graphics tier. T
 
 ## Check a build
 
-Run the deterministic tests first. The independent mechanics check uses Python 3.10 or later.
+Run `npm run verify` for the source tests, spatial audio tests, physical checks, asset notices and production build. The independent mechanics check uses Python 3.10 or later. To run just the checks separately, use
 
 ```sh
 npm test
@@ -61,7 +61,9 @@ python3 tests/engineering.py
 python3 scripts/credits/build.py --check
 ```
 
-For browser checks leave the development server running. The Playwright Core harness expects Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable. The following exercise the real scene. Touch checks use emulated browser input.
+After building, `npm run test:browser` opens the production build in fresh browser sessions for each desktop and touch journey. It writes to `../scratch/visits` by default. To capture the four 3840 × 2160 photographs from the same build, use `npm run photos -- ../Photographs`. These commands use Playwright Core with Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable.
+
+To test individual interactions during development, leave the development server running and run the commands below in a second terminal. Touch checks use emulated browser input.
 
 ```sh
 node tests/interface.mjs
