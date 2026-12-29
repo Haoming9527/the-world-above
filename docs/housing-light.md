@@ -88,12 +88,12 @@ Fixed retail cases may expose one `userData.displaySpill` per opening with `widt
 
 The final neighbourhood included 99,353 housing boxes, 9,852 round pieces, 3,092 residential panes, 12 display apertures and 60 porch lamp fittings. The display check measured a maximum absolute radiance error of 0.00000446 against the rectangular reference. Transmission through the installed reveals measured at least 99.96% at distances from 12 cm to 1.5 m. No sampled light crossed the rear backing.
 
-The following component measurements used the 22,890,010 nondegenerate triangles in the shared district snapshot, a GB10 and OptiX with 384 paths per receiver and five bounces. The full and compact solves ran sequentially. Other processes shared the GPU.
+The following component measurements used the 22,936,217 nondegenerate triangles in the shared district snapshot, a GB10 and OptiX with 384 paths per receiver and five bounces. The full and compact solves ran sequentially with the GPU reserved for each.
 
 | Tier | Receivers | Trace including transfers | Encoded bytes excluding metadata | GPU texture |
 |---|---:|---:|---:|---:|
-| Full | 3,830,778 | 72.80 s | 2,557,849 | 16 MiB |
-| Compact | 2,039,032 | 39.93 s | 1,511,316 | 9 MiB |
+| Full | 3,830,778 | 73.22 s | 2,557,801 | 16 MiB |
+| Compact | 2,039,032 | 39.88 s | 1,511,326 | 9 MiB |
 
 CPU and JavaScript decoding agreed on all 23,479,240 coefficient bytes at the receiver sites. The 30,240 paired seams decoded identically at both ends. Maximum registration error was 9.2 micrometres. Across independently integrated faces the largest error in total energy by channel was below 0.24%. At bright electric receivers alone the area-weighted difference was +2.49% or smaller. The four-channel version reduced the root mean square solar transfer error at the four anchor times by 41%, 57%, 90% and 68% relative to the two-channel predictor.
 
