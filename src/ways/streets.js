@@ -421,7 +421,7 @@ void main(){
   vec3 ambient=uSkylight*.84*canopy.x;
   float incidence=max(.0,dot(norm,sun));
   vec3 col=pigment*(ambient+uFlux*(light*incidence/hPi));
-  float f=.024+.28*pow(1.-max(0.,dot(norm,eye)),5.);
+  float f=.024+.28*pow(1.-clamp(dot(norm,eye),0.,1.),5.);
   float spec=pow(max(.0,dot(normalize(eye+sun),norm)),8.+17.*road+55.*wet);
   col+=f*(.31+.59*wet+.58*metal)*road*(ambient+uFlux*light*spec*.19);
   // Ceramic waymarkers on the long paved reaches remain legible at night.

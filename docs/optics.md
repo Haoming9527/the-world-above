@@ -122,11 +122,11 @@ python scripts/optics/pan.py ../turning
 
 The gangway is a harder case than the broad river glitter. A single dark member can share a pixel with bright reflected sunlight several metres behind it. In [samples.js](../src/view/samples.js) the renderer queries support for the exact framebuffer formats. High and Ultra use four samples when possible, then two. On Lite and Balanced the renderer uses two only if the browser reports at least 8 GB of memory and six logical processors, and both attachments support two samples explicitly. Otherwise these tiers use the temporal filter alone when floating point is available.
 
-With two coverage samples the eight successive pupil offsets shrink to 82% of the original span and the reconstruction spread falls to 0.317 pixels. The single coverage fallback uses 0.399 pixels. At 30 Hz these two tiers preserve more history for a surface that projects into the same place. Frame time over 1/30 second counts fully against the persistence budget.
+The current [walking camera](field.md) matches the offset amplitude and central width to the active raster footprint. Four coverage samples use 90% of a pixel's sampling span and a central width of 0.391 pixel. Two use 57% and 0.414 pixel. The single-sample fallback uses the full span and 0.49 pixel. At 30 Hz these two tiers preserve more history for a surface that projects into the same place. Frame time over 1/30 second counts fully against the persistence budget.
 
-An emulated touch moved the camera toward the balcony for 116 steps at 30 Hz. The test locked the light meter there and turned 0.000816 radian per frame. For each of ten views a separate render accumulated 64 stratified rays in linear light. This table gives the RMS error from that reference in 8-bit RGB levels. Change measures the RMS difference between the errors of consecutive frames.
+The earlier measurements below used an 82% span with a 0.317 pixel central width for two coverage samples and a 0.399 pixel width for the fallback. An emulated touch moved the camera toward the balcony for 116 steps at 30 Hz. The test locked the light meter there and turned 0.000816 radian per frame. For each of ten views a separate render accumulated 64 stratified rays in linear light. This table gives the RMS error from that reference in 8-bit RGB levels. Change measures the RMS difference between the errors of consecutive frames.
 
-| Region | Single ray | Prior filter | Current fallback | Two samples and filter |
+| Region | Single ray | Prior filter | Earlier fallback | Earlier two-sample filter |
 |---|---:|---:|---:|---:|
 | Entire frame | 8.84 | 4.15 | 3.82 | 3.60 |
 | Gangway | 40.07 | 21.94 | 20.96 | 14.32 |

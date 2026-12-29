@@ -30,7 +30,9 @@ function course(ctx,item,a,b){
     K.box(m.seal,0,h+.054,0,w,.035,.311,{level:2});
     for(let i=-1;i<=1;i++){
       const l=w/3,x=i*l;
-      K.box(m.limestone,x+rand(-.0008,.001),h+.115,.002,l-rand(.004,.008),.113,.382,
+      const centre=x+rand(-.0008,.001);
+      ctx.course.stone(f,centre,h+.115);
+      K.box(m.limestone,centre,h+.115,.002,l-rand(.004,.008),.113,.382,
         {level:1,tone:t*rand(.591,.927),u:x+w*j});
       if(rand()<.33){
         K.box(m.cinder,x,h+.02,.144,l*.94,.011,.027,{level:3,tone:.573});
@@ -49,12 +51,14 @@ function course(ctx,item,a,b){
     }
     K.set(f);
     const end=j===n-1;
+    ctx.course.bar(f,taller);
     K.box(m.powder,0,taller,0,w+.012,.044,.052,{level:1});
     K.box(m.fumed,0,taller+.033,0,w-.006,.035,.065,{level:2,swap:true,tone:rand(.77,.981)});
     const low=peak+.136;
     const levels=hose?2:quay?3:4;
     for(let i=0;i<levels;i++){
       const y=mix(low,taller-.134,i/Math.max(1,levels-1));
+      ctx.course.stay(f,y);
       K.box(m.rail,0,y,-.051,w+.004,.009,.008,{level:2,tone:.688});
       K.box(m.rail,-w*.5+.058,y,-.04,.05,.021,.096,{level:3});
     }

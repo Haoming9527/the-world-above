@@ -135,7 +135,7 @@ void main(){
   vec3 up=groundUp(vSurface),eye=normalize(cameraPosition-vSurface);
   vec2 swash=ripples(p);
   vec3 n=normalize(up+tangentX*swash.x+axis*swash.y);
-  float c=max(0.,dot(eye,n));
+  float c=clamp(dot(eye,n),0.,1.);
   vec2 edge=tank-abs(p);
   float trim=smoothstep(.017,.193,min(edge.x,edge.y));
   vec2 d=vec2(dot(tangentX,eye),eye.z);

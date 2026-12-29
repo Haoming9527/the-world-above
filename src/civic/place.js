@@ -66,6 +66,12 @@ export function civicPlan(sites){
       bounds:new Sphere(centre,radius),parts:pieces(site,names,f),tap:kind==='fountain'?site:null,last:-1
     };
     if(item.tap)fountains.push(item);
+    // Only the few coherent groups along a major sightline retain their
+    // coarsest model. All ordinary street objects keep the local budget.
+    if(site.sightline>0){
+      item.sightline=site.sightline*site.sightline;
+      cell.sightline=Math.max(cell.sightline||0,site.sightline);
+    }
     cell.items.push(item);cell.box.expandByPoint(centre);
     ++count;
   }

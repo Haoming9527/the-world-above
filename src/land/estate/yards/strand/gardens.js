@@ -25,6 +25,8 @@ export function plantBeds(survey,plan){
   bed(slope(133.089,-344.355,-.017),3.671,1.259,.442);
   for(const {s,z,angle,w,d,h,tower,section} of plan.plots)
     bed(slope(s,z,angle),w,d,h,tower,section);
+  if(plan.orchard)for(const side of [-1,1])
+    bed(plan.orchard.offset(2.928*side,0,.642),2.019,.738,.282,0,'gate');
   return {market,banks};
 }
 

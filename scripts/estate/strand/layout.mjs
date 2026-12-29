@@ -17,7 +17,7 @@ const atlas=layStones({parts:[]},p);
 const start=[.063,.093,.154,.301,.171];
 const parcel={u:{uLots:{value:{image:{data:start},dispose(){}}}},clearance:()=>Infinity};
 const grid=readSites(crop,survey,parcel,register,[],atlas);
-assert.equal(courts.places.length,25);
+assert.equal(courts.places.length,38);
 assert.equal(p.figures.length,9);
 assert.equal(p.figures.filter(q=>q.door).length,2);
 assert.equal(p.plots.length,8);

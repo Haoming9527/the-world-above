@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {createGrove} from '../grove/index.js'
+import {decodeGrove} from '../grove/decode.js'
 import {toSHZ,toXYZ,groundQuat,Y} from '../base/space.js'
 import {plot,hash32,NX,NZ,DX,DZ,ARC,LENGTH,species} from './plan.js'
 
@@ -52,15 +53,24 @@ export function border(p,survey,layer,quality,bank=false){
 // Sight lines across water stay open for hundreds of metres. Move the
 // same shrubs to a resident batch with a longer last fade. Only grasses
 // stream from these root cells. Number and positions are quality invariant.
-function embankment({plots},survey,layer){
+function embankment({plots},survey,layer,willows){
   const w=Math.ceil(768/DX),d=Math.ceil(768/DZ)
   for(let z=NZ/2-d;z<NZ/2+d;z++)for(let i=z*NX+NX/2-w;i<z*NX+NX/2+w;i++){
     const code=plots[i]
     if(((code>>4)&7)!==5)continue
     const p=plot(i,code,out)
     if(persistent(p))border(p,survey,layer,2,true)
+    if(p.fork){
+      const g=(z&~3)*NX+((i%NX)&~3)
+      const stagger=((hash32(g+6623)>>>8)&65535)/32768-1
+      groundQuat(p.s,fromRim).multiply(yaw.setFromAxisAngle(Y,p.angle))
+      toXYZ(p.s,survey.height(p.s,p.z)-.018,p.z,point)
+      willows.add('willow',point,fromRim,scale.set(p.width,p.h,p.width),p.fork,p.shade,1,0,stagger)
+    }
   }
   layer.commit()
+  willows.commit()
+  darkenRoots(willows.group)
 }
 
 function darkenRoots(group){
@@ -81,6 +91,14 @@ function darkenRoots(group){
         albedo*=mix(vec3(1.),vec3(.53,.61,.41),wet);
         occlusion*=.49+.51*smoothstep(.1,7.75,altitude);
       }
+    `)
+    // On the remote mesh a single leaf spray covers differently folded
+    // blades. Its unresolved slopes broaden the reflected sun, particularly
+    // at grazing angles. The first two meshes still carry separate blades.
+    const roughness='float rough=clamp(finish.b,.32,.99);'
+    if(!m.fragmentShader.includes(roughness))throw Error('Incompatible leaf surface')
+    m.fragmentShader=m.fragmentShader.replace(roughness,roughness+/*glsl*/`
+      if(vParams.x>4.5)rough=sqrt(sqrt(min(.965,rough*rough*rough*rough+.283)));
     `)
     m.defines.SURVEY_TREE=1
     m.userData.rootShadow=true
@@ -142,11 +160,11 @@ function grid(layers,sizeX,sizeZ,range,brush,field){
       const p=plot(k,code,out)
       if(brush){
         border(p,survey,layer,quality)
-      }else{
+      }else if(!p.fork){
         const h=survey.height(p.s,p.z)
         groundQuat(p.s,fromRim).multiply(yaw.setFromAxisAngle(Y,p.angle))
         toXYZ(p.s,h-.018,p.z,point)
-        layer.add(species[p.kind],point,fromRim,scale.set(p.w,p.h,p.w),p.variant,p.shade)
+        layer.add(species[p.kind],point,fromRim,scale.set(p.width,p.h,p.width),p.variant,p.shade)
       }
     }
     layer.commit()
@@ -212,6 +230,8 @@ function grid(layers,sizeX,sizeZ,range,brush,field){
 
 const fields=['total','cells','activeCells','visible','submitted','triangles','draws','street']
 export async function makeNear({source,assets,rig,clouds,shadows,quality,range}){
+  const loader=new T.FileLoader(assets.loader?.manager).setResponseType('arraybuffer')
+  const forks=loader.loadAsync('/forest/forks.bin').then(decodeGrove)
   const group=new T.Group()
   group.name='Woodland • under the canopy'
   const field={group,epoch:0}
@@ -228,6 +248,10 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
   const edge=await Promise.all(Array.from({length:28},()=>layer(under,1.48)))
   const bankRange=[444,534]
   const bank=await layer(bankRange,1.48)
+  const plantings={meshes:await forks,rows:{willow2:0,willow3:0},castRange:731}
+  const forkRange=[784,1176]
+  const willows=await createGrove(assets,rig,{source,clouds,shadows:shadowView,quality,range:forkRange,detail:.748,plantings})
+  willows.group.name='Woodland • the north bank'
   // Survey trees and their two crowns use different light and coverage
   // from the urban plantings. Submit their real materials before tiles
   // are in range. No survey rows, textures or buffers are uploaded.
@@ -251,6 +275,9 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
   const primary=grid(trees,32,16,range,false,field)
   const border=grid(edge,8,8,under,true,field)
   function setQuality(n){
+    forkRange.splice(0,2,...[[420,660],[601,877],[784,1176],[987,1460]][n])
+    plantings.castRange=[606,674,731,924][n]
+    willows.setQuality(n)
     bankRange.splice(0,2,...[[234,320],[346,423],[444,534],[509,618]][n])
     bank.setQuality(n)
     primary.setQuality(n)
@@ -258,8 +285,8 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
     prev.x=Infinity
   }
   function setup(plan,survey){
-    embankment(plan,survey,bank)
-    group.add(bank.group)
+    embankment(plan,survey,bank,willows)
+    group.add(bank.group,willows.group)
     primary.setup(plan,survey)
     border.setup(plan,survey)
   }
@@ -276,15 +303,19 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
     stats.lod.fill(0)
     primary.update(camera,stats)
     border.update(camera,stats)
-    const wet=bank.update(camera)
-    for(const k of fields)stats[k]+=wet[k]
-    for(let i=0;i<4;i++)stats.lod[i]+=wet.lod[i]
+    for(const resident of [bank,willows]){
+      const wet=resident.update(camera)
+      for(const k of fields)stats[k]+=wet[k]
+      for(let i=0;i<4;i++)stats.lod[i]+=wet.lod[i]
+    }
     return stats
   }
   function dispose(){
     primary.dispose()
     border.dispose()
     bank.dispose()
+    willows.dispose()
+    for(const mesh of plantings.meshes.values())mesh.dispose()
     group.clear()
     shadows?.dirty()
   }

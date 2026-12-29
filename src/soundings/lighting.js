@@ -191,7 +191,7 @@ const light=/*glsl*/`
     float nv=max(.001,dot(n,v));
     vec3 halfV=normalize(v+light);
     float h=max(.001,dot(n,halfV));
-    float hv=max(.001,dot(halfV,v));
+    float hv=clamp(dot(halfV,v),.001,1.);
     float a=max(.025,rough*rough),a2=a*a;
     float f=h*h*(a2-1.)+1.;
     float D=a2/(skinPI*f*f);
@@ -335,7 +335,7 @@ const fragment=/*glsl*/`
     vec3 sky=uSkylight*(.455+.338*dot(n,up));
     vec3 refl=reflect(-v,n);
     vec3 highlight=uSkylight*(.16+.493*max(.0,dot(refl,up)));
-    vec3 reflected=highlight*mix(f0,vec3(.56),pow(1.-max(0.,dot(n,v)),5.));
+    vec3 reflected=highlight*mix(f0,vec3(.56),pow(1.-clamp(dot(n,v),0.,1.),5.));
     vec3 ambient=(sky*diffuse+reflected)*occ*bounce;
     float sh=sSun*shadow.x;
     vec3 diffuseDay=diffuse*(max(0.,nl)*sh/skinPI);

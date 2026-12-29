@@ -62,14 +62,18 @@ export const integrationGLSL=/*glsl*/`
     vec3 x=vec3(uPhase.x)-lateral.x*dispersal;
     vec3 y=vec3(uPhase.y)-lateral.y*dispersal;
     float sigma=uSpread+.052*height2;
-    float k=-.5/(sigma*sigma);
+    // A narrow sampled Gaussian walks across the film when its nearest
+    // sample changes. Solve the three lens weights for each axis directly.
+    // Their sum is one and their centroid cancels the aperture offset.
+    // The second moment is sigma² plus offset², subject to the smallest
+    // width attainable using only positive weights on this lattice.
+    float variance=sigma*sigma;
     vec3 wx[3],wy[3];
-    for(int i=0;i<3;i++){
-      vec3 a=x+float(i-1),b=y+float(i-1);
-      wx[i]=exp(k*a*a);
-      wy[i]=exp(k*b*b);
-    }
-    vec3 sum=vec3(0.),mass=vec3(0.),lo=vec3(1e8),hi=vec3(0.);
+    vec3 sx=max(abs(x),x*x+variance);
+    vec3 sy=max(abs(y),y*y+variance);
+    wx[0]=.5*(sx+x);wx[1]=1.-sx;wx[2]=.5*(sx-x);
+    wy[0]=.5*(sy+y);wy[1]=1.-sy;wy[2]=.5*(sy-y);
+    vec3 sum=vec3(0.),lo=vec3(1e8),hi=vec3(0.);
     vec3 mu=vec3(0.),sq=vec3(0.);
     float z=0.,minZ=1e7,maxZ=0.;
     for(int j=0;j<3;j++)for(int i=0;i<3;i++){
@@ -78,14 +82,13 @@ export const integrationGLSL=/*glsl*/`
       if(i==1&&j==1)z=s.a;
       minZ=min(minZ,s.a);maxZ=max(maxZ,s.a);
       sum+=c*w;
-      mass+=w;
       vec3 root=sqrt(c);
       mu+=root;
       sq+=c;
       lo=min(lo,root);
       hi=max(hi,root);
     }
-    vec3 current=sum/mass;
+    vec3 current=sum;
     gl_FragColor=vec4(current,z);
     if(uMemory<=0.)return;
 
@@ -105,11 +108,19 @@ export const integrationGLSL=/*glsl*/`
     vec2 across=uPreviousClip[3].xy-(2.*back-1.)*uPreviousClip[3].w;
     float wz=(previous.w-uPreviousClip[3].w)/max(z,.001);
     vec2 limits=max(vec2(.001),vec2(minZ,maxZ)*wz+uPreviousClip[3].w);
-    float split=.5*length(across*uSize)*(maxZ-minZ)*previous.w/(max(.001,z)*limits.x*limits.y);
+    float baseline=.5*length(across*uSize);
+    float split=baseline*(maxZ-minZ)*previous.w/(max(.001,z)*limits.x*limits.y);
     float boundary=smoothstep(.012,.076,(maxZ-minZ)/max(z,.025));
     float mismatch=smoothstep(.006,.038,difference);
     float uncovered=smoothstep(.04,1.21,split+.084*travel);
-    float reject=mismatch*(1.-boundary*(1.-uncovered));
+    // Project the saved depth on this pixel's ray. A large relative
+    // depth error at a distant wire can mean less than 1/100 of a pixel
+    // on the film. Retain overlapping rays there, with a separate depth
+    // guard for disocclusions and for objects moving independently.
+    float slip=baseline*abs(kept.w-previous.w)/
+               max(.00001,abs(previous.w-uPreviousClip[3].w)*kept.w);
+    float evidence=max(smoothstep(.01,.27,slip),smoothstep(.012,.12,difference));
+    float reject=mismatch*(1.-boundary*(1.-uncovered))*evidence;
     vec3 mean=mu/9.;
     vec3 sd=sqrt(max(vec3(0.),sq/9.-mean*mean));
     vec3 center=sqrt(current);
@@ -126,6 +137,17 @@ export const integrationGLSL=/*glsl*/`
     vec3 prior=mid+(old-mid)/max(1.,extent);
     float outlier=1.-smoothstep(1.14,3.8,extent);
     float weight=uMemory*(1.-reject)*(.22+.78*outlier)/(1.+.026*travel);
+    // Fractional resampling loses the most texture contrast at a half
+    // cell. Do less of it over repeated moving exposures. Parallax
+    // across a silhouette also shortens the useful exposure of a ray.
+    vec2 f=fract(speed),loss=f*(1.-f);
+    // During a pure rotation every depth still follows the same
+    // angular motion. Preserve exposure until the local motion departs
+    // appreciably from the ray at infinity.
+    float displacement=baseline/max(.015,previous.w);
+    float moving=smoothstep(.2,5.8,travel)*smoothstep(.003,.024,displacement);
+    float shear=smoothstep(.03,2.,split)*smoothstep(1.,4.7,travel);
+    weight/=1.+6.4*moving*dot(loss,loss)+shear;
     gl_FragColor=vec4(mix(current,prior*prior,weight),z);
   }
 `;
@@ -160,17 +182,14 @@ export function integration({renderer,screenPass,hdrTarget,camera,uniforms}){
     const {width,height}=target;
     resize(width,height);
     if(cut||dt<=0||dt>.14)reset();
-    // Physical film size seen at normal screen viewing distances sets a
-    // lower limit on blur. Maintain an almost constant footprint in pixels.
-    // Match the coverage already integrated by the rasterizer. At 30 Hz
-    // use a comparable number of exposures until disocclusion, but decay
-    // rapidly after a long frame. Preserve motion at higher frame rates.
-    const pair=tier<2&&target.samples===2;
-    const tail=tier>1?api.spread:pair?api.paired:api.compact;
-    v.uSpread.value=tail+(1.-Math.min(1,age*.25))*(tier>1?.039:.056);
+    // Match the actual raster footprint, including tiers that fell
+    // back to a single sample. Each profile uses the same optical path.
+    const pair=target.samples===2;
+    const quad=target.samples>=4;
+    v.uSpread.value=quad?api.spread:pair?api.paired:api.compact;
     v.uFringe.value=api.fringe*Math.min(1.7,Math.max(width,height)/1920);
     projection.copy(camera.projectionMatrix);
-    if(age)phase.fromArray(phases[(age-1)%phases.length]).multiplyScalar(pair?api.stagger:1);
+    if(age)phase.fromArray(phases[(age-1)%phases.length]).multiplyScalar(quad?api.quad:pair?api.stagger:1);
     offsetFrustum(camera,phase.x,phase.y,width,height);
     const exposure=integrationInterval(dt,tier<2);
     memory=Math.min(age/(age+1),Math.exp(-exposure*api.decay));
@@ -203,6 +222,6 @@ export function integration({renderer,screenPass,hdrTarget,camera,uniforms}){
   }
   function dispose(){close();combine.mat.dispose();for(const t of storage)t.dispose()}
   const api={expose,develop,close,reset,dispose,phase,get age(){return age},storage,
-     enabled:true,stagger:.82,paired:.317,spread:.381,compact:.399,fringe:.052,decay:14.1};
+     enabled:true,stagger:.57,quad:.9,paired:.414,spread:.391,compact:.49,fringe:.052,decay:14.1};
   return api;
 }

@@ -1,0 +1,99 @@
+# Fine highlights in the walking camera
+
+The lens has to show a pale wire on a dark bank, a glint at a feather and the water between them in the same exposure. It resolves linear light before meter gain, glare, print response, grain and quantization. The walking view uses one persistent pair of RGBA16F targets. Optical close inspection uses the separate pupil model described in the lens notes.
+
+## Reference and scale
+
+The ropework, roof tiles and fine foliage in the [Nikon D800 technical guide, pp. 15–17](https://cdn-4.nikon-cdn.com/en_US/o/Y6wrkA9OU_z04IreazIXl_22UII/PDF/D800_TechnicalGuide_En.pdf#page=17) informed the target. Narrow edges at f/8 retain structure across changes of background. The smaller f/22 aperture also softens the nearby timber. The [four split optical paths in Nikon’s filter diagram](https://nps.nikonimaging.com/technical_info/technical_solutions/d800_d800e_tips/d800e/) inform the independent reference. Widths are camera design assumptions in delivery pixel units. No photographs ship in the scene.
+
+The reference used a one-pixel active gate, split ±0.221 pixel in both axes, with a residual near-axis Gaussian standard deviation of 0.252 pixel. Local frame studies integrated 8 × 8 evenly offset, single-sample native rasters in each of two moving views. The 3840 × 2160 loggia study used 6 × 6. The ordinary films, shadows, water, atmosphere and depth tests ran at the original projection. Subjects stopped only for the reference rays. Display comparisons held exposure, white point, grading and veiling light fixed. Tests reproduced all three original crop images byte for byte before the change. The independent grade reproduced the pre-quantization colour within 0.29 display code RMS of the 8-bit output.
+
+## From a shifted ray to a film cell
+
+Three samples per axis allow three equations. For a displacement x, the weights at -1, 0 and +1 are (s+x)/2, 1-s and (s-x)/2. The sum stays one, and their first moment is -x. The effective variance is s-x². Setting s to the larger of |x| and x²+σ² uses the optical width unless a wider distribution is needed for nonnegative weights. The equation applies separately to each wavelength’s offset. It prevents the movement of the image centre caused by normalizing an undersampled Gaussian. Width varies with field height. At the edge of the field the residual chromatic shift and width increase together.
+
+The rasterizer also integrates coverage. A horizontal, vertical and diagonal aperture sweep in this Chrome host placed the two samples on one diagonal at ±0.25 pixel per axis. Four-sample coverage filled ±0.125 and ±0.375 on each axis. The shader selects width and shift amplitude by the active sample count, with no fixed assumption about sample orientation. Free motion can expose silhouettes after any phase. A cold start and any long frame have to resolve without relying on previous frames.
+
+## Reusing a previous exposure
+
+At an occluding edge the saved depth can differ greatly in metres even when it projects to the same point. The new test projects that difference to the prior film in pixels using the actual camera transform. The independent depth guard and the local radiance bounds still reject unrelated surfaces. Exposure also shortens with parallax across an edge. Fractional interpolation of a previously reconstructed image loses contrast most at a half-cell step. The exposure weight falls with the square of each axis’s interpolation variance during motion. This retains the reflections in moving water and the folds in the visible wing without negative spatial lobes. Independent object motion does not have its own velocity target.
+
+
+## Reproduction
+
+Use two terminals at the project root. Start the development server with `npm run dev` in the first. The browser harness in the second defaults to its local port. Set `WORLD_URL` to change that address, with a trailing slash. The tests use Chrome and Playwright Core. The Python measurements use NumPy, Pillow and SciPy. The route runs through the game's keyboard and touch controls. The generated images and half-float records go to the specified output directories. Supply a new folder for each run.
+
+```sh
+node --test tests/integration.test.mjs tests/samples.test.mjs tests/ray-disagreement.test.mjs
+node tests/integration-field.mjs ../camera-impulses
+node scripts/optics/native.mjs ../camera-native
+node scripts/optics/native.mjs ../camera-native '{"devices":["print"],"reference":6}'
+python scripts/optics/negative.py ../camera-native
+node scripts/optics/phase.mjs ../camera-motion '{"single":true}'
+python scripts/optics/phase.py ../camera-motion
+node scripts/optics/resolve-time.mjs ../camera-times '{"devices":["touch","desktop","print"]}'
+```
+
+The reference calculation operates entirely on fresh captures. A dense grid renders the original view with subcell offsets in a single-sample framebuffer. A separate edge chart recovers supported coverage positions from 256 translated tests in each of four directions. The first Python command makes an independent sensor integration and checks the scene against it. For a paired study, record a second native walk with the same geometry and clock. A second run may use `"reference":0` to skip the dense grid. Pass both output directories to `negative.py`, with the dense reference first. It checks the camera matrices and time, then compares both resolves using the same light meter and glare.
+
+The pan holds time, subjects, exposure and eye position fixed. Each frame turns about the optical centre. Eight measured exposures follow twelve settling frames. Reprojection onto identical rays uses the camera matrix with fifth-order spline interpolation. The phase study measures temporal variation, fine structure and broad contrast independently.
+
+For an optional paired GPU comparison, place a compatible previous integration module beside the current one under a distinct name. Add `"compare":"/src/optics/previous.js"` to either the phase or timing options. The timing study shares each source plate between independent histories and reverses the order every frame. It records only the resolve draw through EXT_disjoint_timer_query_webgl2 and rejects disjoint measurements. The module itself never enters the application build. A developer’s comparison copy can also be passed as the final argument to `tests/integration-field.mjs` to measure the change in ray position and width.
+
+## Measurement conventions
+
+The contour test uses the second difference along the tangent of the reference image’s strongest fifth of gradients. It measures residual error at the neighbouring positions with bilinear interpolation. The detail column measures the ratio of fine luminance structure, subtracting a low pass of standard deviation 0.84 pixel from each input. Energy compares the mean of the pre-tone, scene-linear luminance to the independent sensor. The remaining columns use Rec. 709 luma weights on the displayed 0–255 codes. The impulse positions sample the centre and four off-axis sites across the three channels. A single injected sample has linear RGB (16, 2, 0.125).
+
+## Validation on the calibrated walk
+
+These comparisons isolate the change to the camera on the same geometry and lighting. Separate repairs to feather interpolation and to some wires came later. Each reference stratum reproduced the same radiance data before and after the camera change on the two native views and the 4K view. The freely running light meter differed by under 0.001 EV. The paired measurements below use one meter value.
+
+| Native region | Luma RMS before → after | Contour before → after | Fine detail after, relative to reference | Mean energy error after |
+| --- | ---: | ---: | ---: | ---: |
+| 499 × 1080, landing roof | 10.05 → 9.14 | 21.62 → 19.09 | 0.957 | −12.15% |
+| Low stone wall | 16.68 → 14.27 | 31.09 → 28.59 | 1.031 | −0.94% |
+| Planter boxes | 11.16 → 9.92 | 25.84 → 23.81 | 0.998 | +0.27% |
+| 1920 × 1080, whole bird | 3.91 → 3.51 | 11.77 → 10.12 | 1.033 | +0.84% |
+| Crown edge | 6.94 → 5.65 | 23.14 → 18.34 | 0.995 | −0.42% |
+| Tail | 4.50 → 3.92 | 13.70 → 11.18 | 1.100 | +1.40% |
+| 3840 × 2160, whole bird | 3.41 → 3.04 | 8.77 → 7.88 | 1.054 | +0.12% |
+| Head | 4.49 → 3.94 | 12.17 → 10.33 | 1.035 | −0.41% |
+| Tail | 4.18 → 3.46 | 11.43 → 9.96 | 1.092 | +0.58% |
+
+The landing roof crop includes the sun track on water. The peak rose from 32.66 to 38.73 in linear light, close to the reference’s 38.87, but adjacent very bright ripples remain undersampled. The lower lip alone averaged 0.2214 compared with 0.2201 in the reference. A separate gangway crop held one of the most persistent errors. Its contour value improved from 24.32 to 23.11, while luma RMS rose from 11.11 to 11.29. This motivated local checks on the projected width of the wirework.
+
+The impulse test used five chart positions, three channels, nine phases including a centred start and four framebuffer profiles. The fractional energy error in all 540 measurements stayed below 0.00091, including half-float conversion. The largest residual centroid distance dropped from 0.24831 to 0.00032 pixel. All measured weights were nonnegative. The displaced profiles broaden at some phases to satisfy that constraint.
+
+### Stability in a turn
+
+Each entry is RMS variation per ray, in display codes before → after. The heading gives the angular step in centre pixels per frame. These patches cover the lower landing and the loggia view with the moving craft held fixed for the test.
+
+| Coverage | Stationary | 0.53 | 2.08 | 5.65 |
+| --- | ---: | ---: | ---: | ---: |
+| Four, desktop | 1.67 → 1.46 | 1.92 → 1.74 | 2.15 → 1.93 | 2.61 → 2.33 |
+| Two, compact | 4.30 → 2.98 | 4.58 → 3.37 | 5.07 → 3.98 | 6.15 → 4.83 |
+| Single, compact | 5.57 → 4.77 | 5.75 → 5.05 | 6.16 → 5.47 | 7.48 → 6.64 |
+
+Broad contrast varied by under 0.45% across these pairs. Fine texture softened in the turn. At 0.53 centre pixel per frame, high-frequency RMS in the compact patch fell from 10.35 to 8.94. The stationary scene’s full landing crop measured 9.20 against a reference of 9.75. Thin details projected onto the same pixel still depend on phase and on each device’s coverage pattern.
+
+## Runtime cost
+
+Chrome on an NVIDIA GB10 ran 96 paired GPU draws at each resolution after 16 settling frames. Both histories received the same source and the order alternated. The median paired difference is computed on the individual pairs. These are costs of the full-screen resolve only. Compact uses mobile emulation on the same desktop GPU.
+
+| Render size | Coverage | Earlier median, ms | Current median, ms | Current P95, ms | Median paired change, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 499 × 1080 | 2 | 0.07819 | 0.07371 | 0.07536 | −0.00469 |
+| 1920 × 1080 | 4 | 0.28246 | 0.26699 | 0.30585 | −0.01586 |
+| 3840 × 2160 | 4 | 1.09654 | 1.03126 | 1.19650 | −0.06382 |
+
+Each exposure uses one draw, nine current texture reads and up to five previous image reads. The same two full-resolution half-float history buffers remain allocated. The field solution replaces the Gaussian exponentials with products, sums and bounded weights. The package adds no runtime assets. Reproduce the paired measurements with a compatible earlier module and the same browser, device and graphics drivers.
+
+```sh
+node scripts/optics/resolve-time.mjs ../paired-resolve '{"devices":["touch","desktop","print"],"pairs":96,"compare":"/src/optics/previous.js"}'
+```
+
+The separate 100-ray full-screen interior test at 1920 × 1080 measured RGB RMS errors of 1.411 at the bed, 1.355 at the rail, 0.592 near the furniture and 0.702 facing inward. The corresponding single-sample errors were 4.088, 4.402, 1.745 and 2.138. The production build passed both approaching walks. The compatibility checks reached the bed, rail, square and pier on compact and desktop profiles using logarithmic depth.
+
+```sh
+node tests/footprint.mjs ../camera-room '{"n":10,"variants":{"live":{}}}'
+```

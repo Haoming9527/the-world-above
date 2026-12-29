@@ -1,5 +1,5 @@
 // Rasterize only occupied 8 m charts. A sample stores two signed
-// distances, three material blend weights and the sky mask. Consecutive
+// distances, three material blends, traffic wear and a sky mask. Consecutive
 // charts include identical shared edge samples for bilinear reconstruction.
 // Packed values are unsigned 24-bit integers exact in highp float.
 export const columns=84,rows=35,width=25;
@@ -20,7 +20,7 @@ function block(data,at,x,z,active,planes){
   // Every channel except shade starts at the maximum representable
   // distance. Restrict work to the measured extent of each surface.
   planes.fill(5);
-  const cover=6*size;
+  const cover=6*size,tread=7*size;
   planes.fill(0,cover);
   for(const p of active){
     const spread=p.kind>7?4.72:p.kind>5?2.641:2.01;
@@ -37,6 +37,12 @@ function block(data,at,x,z,active,planes){
       const d=sdf(p,x+i/step,z+k/step);
       if(layer<cover){
         if(d<planes[index])planes[index]=d;
+        if(p.tread){
+          const radius=Math.min(p.r*.855,1.858);
+          const wear=p.tread*(1-ease(.215*radius,radius,d+p.r));
+          const slot=tread+k*width+i;
+          planes[slot]=Math.max(planes[slot],wear);
+        }
       }else if(d<4.711){
         const r=Math.max(0,d);
         const stray=(1-ease(2.24,4.71,r))*(p.kind>=100?.227*Math.exp(-.715*r):
@@ -51,18 +57,19 @@ function block(data,at,x,z,active,planes){
     const bed=planes[4*size+i];
     const seal=planes[5*size+i];
     const shade=Math.max(planes[cover+i],seal<1.51?.236*Math.exp(-4.1*Math.max(0,seal)):0);
-    const w=Math.round(63*(1-ease(-.756,1.127,lane)));
-    const h=Math.round(31*(1-ease(-.213,.316,square)));
-    const g=Math.round(31*(1-ease(-.076,.339,garden)));
+    const w=Math.round(31*(1-ease(-.756,1.127,lane)));
+    const h=Math.round(15*(1-ease(-.213,.316,square)));
+    const g=Math.round(15*(1-ease(-.076,.339,garden)));
     data[at+i*2]=fixed(edge)+(fixed(bed)<<12);
-    data[at+i*2+1]=Math.round(shade*255)+(w<<8)+(h<<14)+(g<<19);
+    const wear=Math.round(15*planes[tread+i]);
+    data[at+i*2+1]=Math.round(shade*127)+(w<<7)+(h<<12)+(g<<16)+(wear<<20);
   }
 }
 export function buildGrid(items){
   const n=columns*rows,chart=Array.from({length:n},()=>[]),rays=Array.from({length:n},()=>[]);
   let count=0,max=0,refs=0;
   for(const p of items){
-    const cast=p.kind>=10;
+    const cast=p.kind>=10||p.cast;
     const spread=cast?18.1:p.kind>7?4.72:2.641;
     const a=.5*(Math.abs(p.c)*p.w+Math.abs(p.si)*p.d)+spread;
     const b=.5*(Math.abs(p.si)*p.w+Math.abs(p.c)*p.d)+spread;
@@ -82,7 +89,7 @@ export function buildGrid(items){
   for(const list of rays)shadows+=list.length;
   const memory=2*n+count*words+8*shadows;
   function pack(data,base){
-    const planes=new Float32Array(size*7);
+    const planes=new Float32Array(size*8);
     let at=base+2*n;
     for(let i=0;i<n;i++)if(chart[i].length){
       data[base+i]=at;
@@ -94,7 +101,7 @@ export function buildGrid(items){
       if(list.length>=16||at-base>4194303)throw Error('North strand ray index overflow');
       data[base+n+i]=(at-base)*4+list.length;
       for(const p of list){
-        data.set([p.s,p.z,p.c,p.si,.5*p.w,.5*p.d,p.r,p.kind],at);
+        data.set([p.s,p.z,p.c,p.si,.5*p.w,.5*p.d,p.cast||p.r,p.kind],at);
         at+=8;
       }
     }

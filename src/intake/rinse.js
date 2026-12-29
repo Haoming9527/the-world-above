@@ -132,7 +132,7 @@ void main(){
   #include <logdepthbuf_fragment>
   vec3 e=normalize(cameraPosition-vWet);
   vec3 n=normalize(vN+groundUp(vWet)*vSt.y*3.84);
-  float fresnel=.0204+.9796*pow(1.-abs(dot(n,e)),5.);
+  float fresnel=.0204+.9796*pow(1.-min(1.,abs(dot(n,e))),5.);
   float white=.064+.76*abs(vSt.y)+.046*sin(vSt.x*379.+dot(vN,vec3(3.,19.,7.)));
   float weight=uMewsWeight*(1.-smoothstep(5.,29.,distance(vWet,uMewsCenter)));
   vec3 glow=uSkylight*vec3(.932,.962,.981)+vec3(.091,.061,.037)*uNight;

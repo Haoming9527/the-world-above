@@ -44,6 +44,16 @@ function art(g){
     label(g,'ASTER    /    VIII',102,152,12,paint.brass,'center',564,'Manrope');
     g.restore();
   });
+  // The spare panel between the building signs and the smaller enamel
+  // tags carries the public side of two working entries.
+  g.save();g.translate(512,512);
+  for(const [offset,name,color] of [[0,'C Y C L E    C H A R G I N G','#24443d'],[64,'M I L L    G A R D E N S','#593a2e']]){
+    g.fillStyle=color;g.fillRect(0,offset,512,64);
+    g.strokeStyle=paint.brass;g.lineWidth=1.51;
+    g.strokeRect(12,offset+7,488,50);
+    label(g,name,256,offset+43,35,paint.ivory,'center',614,'Manrope',434);
+  }
+  g.restore();
   varieties.forEach((name,i)=>{
     const y=830+i*47;
     g.fillStyle='#322e28';g.fillRect(816,y,208,47);
@@ -99,5 +109,8 @@ export function shopLetters(app,b){
   function varietal(frame,index){
     card(frame,.236,.057,820,831+47*index,200,45);
   }
-  return {letter,install,varietal};
+  function inscription(frame,w,h,id){
+    card(frame,w,h,516,515+64*id,504,58);
+  }
+  return {letter,install,varietal,inscription};
 }

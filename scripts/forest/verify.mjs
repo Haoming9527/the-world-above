@@ -15,7 +15,9 @@ const files=await readdir(root)
 const max=1500000
 let bytes=0
 for(const name of files)bytes+=(await stat(resolve(root,name))).size
-assert(bytes<=max,'Forest distribution budget')
+const forks=files.includes('forks.bin')?(await stat(resolve(root,'forks.bin'))).size:0
+assert(bytes-forks<=max,'Forest distribution budget')
+assert(forks<=500000,'North bank mesh budget')
 
 function dimensions(buf){
   assert.equal(buf.toString('ascii',0,4),'RIFF')
@@ -111,7 +113,7 @@ for(let j=0;j<full.tiles.length;j++){
       assert(Math.hypot(s-q.s,z-q.z)<.0008)
       assert(Math.abs(l-q.angle)<1e-6)
       assert(Math.abs(h-q.height)<2e-6)
-      assert(Math.abs(w-1.4*q.w*GROVE[species[q.kind]].height)<2e-6)
+      assert(Math.abs(w-1.4*q.width*GROVE[species[q.kind]].height)<2e-6)
     }
     rows[row]++
   }

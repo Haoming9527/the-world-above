@@ -50,6 +50,21 @@ riverfront({app,K,m,set,street})
 assert.equal(beds.length,21)
 const summary={beds:beds.length,companions:0,heights:[],trained:0,clearance:Infinity,
   nearestLight:Infinity,rootCover:Infinity,contact:Infinity,motion:0,movingClearance:Infinity}
+// Volumes enclose the complete sightlines, with allowance for eye
+// height, cylindrical rise and the width of each sign or ticket gate.
+// They cover the approaches from the Old Seed Garden, the central walk
+// and the ramp, then the route from the stairhead to Gannet's gate.
+// These are world-space boxes. Keep their extents conservative.
+const corridor=(name,s0,s1,y0,y1,z0,z1)=>({
+  name,box:new T.Box3(new T.Vector3(s0,y0,z0),new T.Vector3(s1,y1,z1))
+})
+const approaches=[
+  corridor('Pier 2 and ramp sign',-3.62,7.29,0,2.18,-132.5,-106),
+  corridor('Water gate',27.58,33.36,0,2.41,-127,-113),
+  corridor('Step-free route',42.44,48.71,0,2.65,-132.5,-114),
+  corridor('Departure board and folding gate',-3.53,15.42,-1.52,2.22,-140.75,-126)
+]
+const swath=new T.Box3()
 const v=new T.Vector3(),pole=new T.Vector3()
 function excursion(twig,i){
   // The three wave magnitudes sum to 1.69. The wind vector is horizontal,
@@ -97,6 +112,40 @@ function lampCheck(shape,toLamp,h){
     for(const prism of keep)assert(!moving.copy(prism).expandByScalar(pad).intersectsTriangle(triangle),'lamp contact on bed '+shape.id)
   }
 }
+function sightlines(bed,record){
+  // Bronze shrubs share the green shrub 1 geometry.
+  const key=record.id+(record.id==='shrub'&&record.variant===2?1:record.variant)
+  const world=bed.frame.mat.clone().multiply(record.local)
+  const n=models.has(key+'-2')?3:2
+  for(let i=0;i<n;i++){
+    const model=models.get(key+'-'+i)
+    assert(model,key+'-'+i)
+    const {position,twig}=model.attributes
+    const bounds=new T.Box3()
+    let motion=0
+    for(let j=0;j<position.count;j++){
+      bounds.expandByPoint(v.fromBufferAttribute(position,j).applyMatrix4(world))
+      motion=Math.max(motion,excursion(twig,j))
+    }
+    // Broad rejection before testing triangles. Include the full leaf
+    // card and the largest possible sway under the actual wind function.
+    bounds.expandByScalar(motion)
+    for(const {name,box} of approaches){
+      if(!box.intersectsBox(bounds))continue
+      const {index}=models.get(key+'-'+i)
+      const tri=new T.Triangle()
+      for(let j=0;j<index.count;j+=3){
+        const a=index.getX(j),b=index.getX(j+1),c=index.getX(j+2)
+        tri.a.fromBufferAttribute(position,a).applyMatrix4(world)
+        tri.b.fromBufferAttribute(position,b).applyMatrix4(world)
+        tri.c.fromBufferAttribute(position,c).applyMatrix4(world)
+        const pad=Math.max(excursion(twig,a),excursion(twig,b),excursion(twig,c))
+        assert(!swath.copy(box).expandByScalar(pad).intersectsTriangle(tri),
+          'obstructed sightline to '+name+' at bed '+bed.id+' ('+key+')')
+      }
+    }
+  }
+}
 for(const bed of beds){
   assert.equal(bed.soils.length,1)
   const soil=bed.soils[0]
@@ -109,6 +158,7 @@ for(const bed of beds){
     assert(at<.5,'root outside bed '+bed.id+' '+at)
     summary.rootCover=Math.min(summary.rootCover,.5-at)
     assert(retain>=175)
+    sightlines(bed,record)
   }
   const tree=bed.specimens[0]
   assert(tree.id==='plane'||tree.id==='pear')
@@ -155,6 +205,7 @@ for(const bed of beds){
   summary.nearestLight=Math.min(summary.nearestLight,nearest)
   summary.clearance=Math.min(summary.clearance,clearance)
 }
+summary.approaches=approaches.map(x=>x.name)
 console.log(JSON.stringify(summary,null,1))
 assert(summary.clearance>2.21&&summary.nearestLight>.105&&summary.contact>.058)
 assert(summary.movingClearance>2.2)

@@ -13,7 +13,7 @@ const file=name=>resolve(directory,name)
 const files=(await readdir(directory,{withFileTypes:true})).filter(f=>f.isFile())
 const sizes=await Promise.all(files.map(async f=>(await stat(file(f.name))).size))
 const total=sizes.reduce((a,b)=>a+b)
-assert(total<=5_428_340+700_000,'Transfer budget exceeded')
+assert(total<=5_428_340+700_000+300_000,'Transfer budget exceeded')
 const packed=await readFile(file('grove.bin'))
 const all=await decodeGrove(packed)
 const counts={models:0,wood:0,leaves:0,vertices:0}

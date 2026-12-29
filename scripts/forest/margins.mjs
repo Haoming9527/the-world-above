@@ -11,18 +11,19 @@ const {values,positionals}=parseArgs({
   options:{
     views:{type:'string'},frames:{type:'string'},
     'skip-images':{type:'boolean'},compact:{type:'boolean'},
-    coverage:{type:'boolean'},limit:{type:'boolean'}
+    coverage:{type:'boolean'},limit:{type:'boolean'},river:{type:'boolean'},ultra:{type:'boolean'}
   }
 })
-const directory=positionals[0],frames=Number(values.frames||0),q=values.compact?0:2
+const directory=positionals[0],frames=Number(values.frames||0),q=values.compact?0:values.ultra?3:2
 if(!directory||!Number.isInteger(frames)||frames<0||values.compact&&values.coverage)
   throw Error('node scripts/forest/margins.mjs OUT [--compact | --coverage] [--limit] [--views east,west] [--frames 21] [--skip-images]')
-const all=values.coverage?coverageViews():JSON.parse(await readFile(new URL('field-views.json',import.meta.url),'utf8'))
+const all=values.coverage?coverageViews():JSON.parse(await readFile(new URL(values.river?'river-views.json':'field-views.json',import.meta.url),'utf8'))
+if(values.river&&values.ultra)all.loggia.ev=.9442060745866971
 const names=values.views?values.views.split(','):Object.keys(all)
 if(names.some(k=>!Object.hasOwn(all,k)))throw Error('Unknown viewpoint')
 await mkdir(directory,{recursive:true})
-const [width,height]=values.coverage?[660,412]:q?[1920,1080]:[390,844]
-const {browser,page,errors}=await launch({url:null,width,height,dpr:1,touch:q===0,wait:false,unlimited:frames>0})
+const [width,height]=values.coverage?[660,412]:q===3?[3840,2160]:q?[1920,1080]:[390,844]
+const {browser,page,errors}=await launch({url:null,width,height,dpr:values.river&&!q?2:1,touch:q===0,wait:false,unlimited:frames>0})
 try{
   if(values.limit)await page.addInitScript(()=>{
     const raw=WebGL2RenderingContext.prototype.getParameter
@@ -85,10 +86,13 @@ async function pose([view,save]){
   if(view.meter){home.state.slide=1;time.meter=true;post.emulsion.enabled=false;user.align(0,false)}
   Object.assign(time,{hour:8.8,elapsed:17,snap:true,...view.time})
   draw(0);draw(0)
+  const woods=window.app.woods.forest
+  const forks=woods.group.getObjectByName('Woodland • the north bank')
+  const layout=forks?.children.filter(o=>o.visible).map(o=>[o.name,o.count,o.geometry.index.count/3])
   return [save?renderer.domElement.toDataURL('image/png'):null,{
     dimensions:[gl.drawingBufferWidth,gl.drawingBufferHeight],gain:post.u.uGain.value,
     cam:camera.position.toArray(),fov:camera.fov,draws:renderer.info.render.calls,
-    triangles:renderer.info.render.triangles,ground:land.ground.triangles,error:gl.getError()
+    triangles:renderer.info.render.triangles,ground:land.ground.triangles,error:gl.getError(),layout
   }]
 }
 

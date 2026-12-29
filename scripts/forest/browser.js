@@ -14,6 +14,7 @@ import {settlements} from '/src/land/town.js'
 import {firmament} from '/src/sky/index.js'
 import {createClouds} from '/src/clouds/index.js'
 import {createFieldSurfaces} from '/src/fieldmats/index.js'
+import {createSurfaces} from '/src/surfaces/index.js'
 import {createRiver} from '/src/river/index.js'
 
 const now=()=>performance.now()
@@ -47,7 +48,8 @@ export async function profile({compact,quick,logDepth}){
   optics.clouds=clouds
   const ground=countryside(scene,assets,rig,survey,clouds,shadows,quality)
   const city=settlements(scene,survey,ground,quality)
-  const ceiling=firmament(scene,rig,survey)
+  assets.surface=createSurfaces(assets.loader,{compact})
+  const ceiling=firmament(scene,rig,survey,{ground,shadows,depot:assets,canvas})
   shadows.register(ground.group)
   shadows.register(city.group)
   const [grove,river]=await Promise.all([
@@ -93,7 +95,7 @@ export async function profile({compact,quick,logDepth}){
     rig.set(hour,dt)
     lamp.update(camera.position)
     scene.background=rig.uniforms.uAir.value
-    ceiling.update()
+    ceiling.update(camera)
     ground.updateLOD(camera.position)
     city.update(camera)
     grove.update(camera)
@@ -156,7 +158,7 @@ export async function profile({compact,quick,logDepth}){
   const windPixels=difference(tree,collect())
   rig.set(22.14,1.27)
   lamp.update(camera.position)
-  ceiling.update()
+  ceiling.update(camera)
   optics.render(.0166,true,true)
   const daylightPixels=difference(tree,collect())
   for(const x of [8027,8040,-8034,-8001]){

@@ -1,3 +1,4 @@
+import {gardenWay} from './wicket.js';
 import {gardensAtTheBend} from '../bend.js';
 import {trees,species} from '../../trees.js';
 import {allotments} from './lots.js';
@@ -58,6 +59,9 @@ export function district(survey,extend=true){
       const len=Math.hypot(u-x,v-z);
       if(len<.002)continue;
       panel(kind,.5*(u+x),.5*(v+z),len+width,width,-Math.atan2(v-z,u-x),width*.5);
+      // The treated gravel and stone share a walk line. The square as a
+      // whole ages differently from the routes leading through it.
+      surface.at(-1).tread=kind===walk?1:kind===square?.79:kind===stone?.91:.64;
     }
     return p;
   }
@@ -189,6 +193,9 @@ export function district(survey,extend=true){
   }
   mews(survey,ribbon,panel);
   const plots=allotments(survey,ribbon,panel);
+  // Later improvements use surveyed clearings. During reconstruction
+  // of the original planting plan their outlines must stay absent.
+  const orchard=extend&&gardenWay(survey,ribbon,panel);
   const cut=surface.filter(a=>a.kind<=3);
   function pit(species,s,z,options){
     const shrub=species==='shrub';
@@ -208,5 +215,5 @@ export function district(survey,extend=true){
     if(s< -276||s>348||z> -217||z< -444)continue;
     pit(species[trees.getUint8(j+4)],s,z,{size:trees.getUint8(j+5)/159});
   }
-  return {surface,lines,gates,figures,panel,plots};
+  return {surface,lines,gates,figures,panel,plots,orchard};
 }

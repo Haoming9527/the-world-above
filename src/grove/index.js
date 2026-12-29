@@ -3,6 +3,7 @@ import {loadGrove} from './decode.js'
 import {woodlands,sampleLeaves,groveMask} from './material.js'
 import {crownMaterial,crownShell} from './canopy.js'
 import {streetDepth,crownDepth} from './shade.js'
+import {gardenTreatment} from './avenue.js'
 
 const species=(height,radius,trunk,row=-1)=>Object.freeze({height,radius,trunk,variants:2,row})
 export const GROVE=Object.freeze({
@@ -17,7 +18,7 @@ export const GROVE=Object.freeze({
 
 // The high-clearance avenue forms are assigned by the planter schedule.
 // They never enter the woodland lottery or use a skyline photograph.
-export const TRAINED=Object.freeze({plane2:0,plane3:1,pear2:0})
+export const TRAINED=Object.freeze({plane2:0,plane3:1,pear2:0,plane4:0})
 
 const hash=(p)=>{
   let h=Math.imul(Math.floor(p.x*1000),1597334677)^Math.imul(Math.floor(p.y*1000),3812015801)^Math.imul(Math.floor(p.z*1000),2798796415)
@@ -124,7 +125,7 @@ function select(item,d,near,keep,lens,focal,clear){
 }
 
 export async function createGrove(assets,rig,{
-  quality=assets?.compact?0:2,clouds,shadows,source,range=null,detail=1
+  quality=assets?.compact?0:2,clouds,shadows,source,range=null,detail=1,plantings=null
 }={}){
   const shared=source?libraries.get(source):{library:await loadGrove(assets),users:0}
   if(!shared)throw Error('Grove source is unavailable')
@@ -155,21 +156,25 @@ export async function createGrove(assets,rig,{
   const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
   const stats={total:0,primed:0,depthTriangles:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
   let dirty=false,invalidate=true,shadowsDirty=true
-  function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0){
+  function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0,stand=null){
     const spec=GROVE[id]
     if(!spec)throw Error('Unknown grove species '+id)
     const h=hash(position)
     if(variant<0)variant=h%spec.variants
     const bronze=id==='shrub'&&variant===2
     if(bronze)variant=1
+    const trimmed=!source&&variant>=2?gardenTreatment(id,position):null
+    if(trimmed?.[4]&&Object.hasOwn(TRAINED,id+trimmed[4]))variant=trimmed[4]
     const key=id+variant
-    const trained=Object.hasOwn(TRAINED,key)
+    const local=plantings?.rows[key]
+    const trained=local!=null||Object.hasOwn(TRAINED,key)
     if(!Number.isInteger(variant)||(!trained&&variant>=spec.variants))throw Error('Unknown variant for '+id)
     const tree=spec.row>=0
     let family=families.get(key)
     if(!family){
-      const shapes=[meshes.get(key+'-0'),meshes.get(key+'-1')]
-      if(!tree||trained)shapes.push(meshes.get(key+'-2'))
+      const stock=local!=null?plantings.meshes:meshes
+      const shapes=[stock.get(key+'-0'),stock.get(key+'-1')]
+      if(!tree||trained)shapes.push(stock.get(key+'-2'))
       const box=new T.Box3()
       for(const g of shapes){
         if(!g.boundingBox)g.computeBoundingBox()
@@ -178,7 +183,9 @@ export async function createGrove(assets,rig,{
       family={shapes,tree,trained,count:0,local:box.getBoundingSphere(new T.Sphere()),layers:[],shadow:null}
       families.set(key,family)
     }
-    const size=typeof scale==='number'?new T.Vector3().setScalar(scale):scale
+    const frame=typeof scale==='number'?new T.Vector3().setScalar(scale):scale
+    const size=trimmed?new T.Vector3(trimmed[1],trimmed[0],trimmed[1]).multiply(frame):frame
+    if(trimmed)shade*=trimmed[3]
     const span=Math.max(size.x,size.y,size.z)
     if(!(Math.min(size.x,size.y,size.z)>0))throw Error('Grove scale must be positive')
     const m=new T.Matrix4().compose(position,quaternion,size)
@@ -197,16 +204,16 @@ export async function createGrove(assets,rig,{
       cell={rows:[],sphere:new T.Sphere(),trained:false}
       cells.set(folder,cell)
     }
-    const tint=((h>>>7)/33554432)*2-1-(bronze?3:0)
+    const tint=trimmed?trimmed[2]:((h>>>7)/33554432)*2-1-(bronze?3:0)
     // Carry low bank vegetation farther across open water, retaining the
     // same close geometry thresholds, fade width, frustum and shadow culling.
     const outer=trained?Infinity:(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?517*Math.max(1,reach):517
     const hold=Number.isFinite(retain)?Math.max(0,retain):0
     const height=!source&&tree?spec.height*size.y:0
-    cell.rows.push({matrix,horizon,bounds,family,outer,retain:hold,shade,tint,height,row:spec.row+(TRAINED[key]??variant)+.5+.46*tint,
+    cell.rows.push({matrix,horizon,bounds,family,outer,retain:hold,shade,tint,height,stand,row:spec.row+(local??TRAINED[key]??variant)+.5+.46*tint,
       measure:Math.pow(spec.height/16,.82)*span})
     cell.sphere.union(bounds)
-    if(trained&&remote)cell.trained=true
+    if(trained&&(remote||plantings))cell.trained=true
     family.count++
     stats.total++
     dirty=true
@@ -284,7 +291,7 @@ export async function createGrove(assets,rig,{
       if(!trained&&sphere.distanceToPoint(eye)>range)continue
       for(const row of rows){
         const radius=row.bounds.distanceToPoint(eye)
-        const hold=trained&&row.family.trained?Infinity:row.retain?row.retain+24:0
+        const hold=trained&&row.family.trained?plantings?.castRange??Infinity:row.retain?row.retain+24:0
         if(radius>Math.max(row.horizon?reach:reach*.34,hold)){
           if(extension&&row.horizon&&radius<=range){
             const n=extension.mesh.count++
@@ -336,7 +343,15 @@ export async function createGrove(assets,rig,{
         const scaled=distance/(row.measure*lens)
         const caster=scaled<near*1.13&&distance<visibleReach+row.bounds.radius
         if(!caster&&!frustum.intersectsSphere(row.bounds))continue
-        const keep=range&&distance>range[0]?1-smooth((distance-range[0])/(range[1]-range[0])):1
+        let keep=1
+        if(range&&distance>range[0]){
+          // In streamable woodland a single far stand replaces several
+          // trunks at once. Hand over on the stand's fixed overlap interval.
+          let t=(distance-range[0])/(range[1]-range[0])
+          if(row.stand!=null)t=Math.max(0,(t-.31-.31*row.stand)/.38)
+          if(t>=1)continue
+          keep=1-smooth(t)
+        }
         if(select(row,scaled,near,keep,lens,focal,clearRange[quality])){
           stats.visible++
           if(!prime&&eligible&&row.bounds.radius*focalScale>distance*.36){

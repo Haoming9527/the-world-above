@@ -1,3 +1,7 @@
+import {currentMarker} from './sleeve.js';
+import {displayGate} from './wicket.js';
+import {canoes} from './wherry.js';
+import {roofs} from './courtyard.js';
 import {details} from './detail.js';
 import {lightCounters} from './lamps.js';
 import {gardens} from './gardens.js';
@@ -197,10 +201,16 @@ export function arcades(app,plan,courts){
     goods.outer(row);signs.letter(row,palette);
   }
   gardens(app,b,courts);
-  cloth(app,b,plan,courts.curtains,courts.parasols);
+  displayGate(app,b,plan.orchard,signs);
+  roofs(app,b,courts,signs);
+  canoes(app,b,courts);
+  goods.hatch(courts.stall);
+  cloth(app,b,plan,courts.curtains,courts.parasols,courts.stall,courts.awning);
   signs.install();goods.finish(courts);
+  const settle=currentMarker(app,b);
   b.commit();
   b.lightCount=lightCounters(b.group.children);
-  b.detailUpdate=details(b.parts);
+  const cull=details(b.parts);
+  b.detailUpdate=(camera,n)=>{cull(camera,n);settle()};
   return b;
 }

@@ -86,6 +86,36 @@ const sites=[
   ['pine',132.921,74.163,9.729],['willow',111.47,99.072,7.691]
 ];
 
+// Mown cut-throughs lead to the cycle rack and the west garden.
+// A longer strip of grasses occupies the damp edge behind the rain beds.
+// Leave a little uncut ground where the mower turns at the pear tree.
+export function quayVerge(set,turf){
+  const rand=rng(140432);
+  let live=0;
+  for(const [s,z,a,b,angle,n,high,woody,bronze] of [
+    [-31.512,-116.154,1.81,.733,.178,7,.629,1],
+    [-28.738,-116.361,1.216,.627,-.176,7,1.011,3,1],
+    [-26.663,-116.751,1.137,.315,.156,4,.451,0],
+    [-15.794,-116.534,1.432,.592,.255,9,.836,3],
+    [-13.536,-116.836,1.139,.348,-.241,6,.611,0],
+    [-12.098,-112.317,.959,.611,-.541,6,.733,2,0],
+    [-10.387,-110.297,.929,.548,.29,4,.492,0]
+  ]){
+    const f=shz(s,z,angle,0);
+    turf.push({s,z,width:2*a,depth:2*b,angle,pad:0});
+    for(let i=0;i<n;i++){
+      const t=rand(-.203,.174)+i*2.39996323,r=Math.sqrt((i+.348)/n);
+      const p=f.intrinsic(a*r*Math.cos(t),0,b*r*Math.sin(t));
+      const species=i<woody?'shrub':'grass';
+      const height=high*rand(.747,1.091)*(i<woody?1:.789);
+      const shade=rand(.727,.924),variant=i===bronze?2:Math.floor(rand()*2);
+      const sweep=height*GROVE[species].radius/GROVE[species].height+.167;
+      if(set.shrub(species,p.x,p.z,height,rand(0,TAU),shade,variant,sweep,183))live++;
+    }
+  }
+  return live;
+}
+
 export function habitat(ctx){
   const {set,app,K,m,planting,residents,ways}=ctx;
   const {measure,paved,trees,hard,floor}=set;
@@ -252,6 +282,7 @@ export function habitat(ctx){
       [121.096,-33.662,.136,19.92,4.043,.977],[112.401,49.517,.129,16.7,2.793,.73]
     ])margin(...bed);
     woodland();
+    accepted+=quayVerge(set,turf);
     return accepted;
   }
   return {plantList,spread,sapling,colony,margin,shadeBeds};

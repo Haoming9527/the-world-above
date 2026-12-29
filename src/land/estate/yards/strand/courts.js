@@ -1,3 +1,4 @@
+import {layOut} from './courtyard.js';
 import {plantBeds} from './gardens.js';
 import {sunShades} from './canvas.js';
 import {civicFootprints,civicFrame,civicSeats} from '../../../../civic/sites.js';
@@ -70,12 +71,14 @@ export function placeCourts(survey,plan){
     const [w,d]=civicFootprints[kind];
     panel(6,q.s,q.z,w*.851,d*.814,yaw,.081);
   }
-  return {places,parasols,curtains:sunShades(plan),...gardens};
+  const landings=plan.orchard&&layOut(survey,plan,places,parasols);
+  return {...landings,places,parasols,curtains:sunShades(plan),...gardens};
 }
 
 const roster=[
  [1,0,356,514],[1,1,358,496],
- [6,0,306,474],[6,1,304,469]
+ [6,0,306,474],[6,1,304,469],
+ [36,0,351,435],[36,1,357,447]
 ];
 export function regulars(app,courts){
   if(!app.crowd?.settle)return;

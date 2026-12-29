@@ -116,7 +116,7 @@ export function setOut(ctx){
     return f;
   }
   const node=shz(0,0);
-  function shrub(kind,x,z,h,theta=rand(0,TAU),shade=1,variant=-1,clear=.14){
+  function shrub(kind,x,z,h,theta=rand(0,TAU),shade=1,variant=-1,clear=.14,retain=0){
     const front=measure(x,z,2.9,fronts);
     if(front<.823){
       if(front<-.993)return false;
@@ -129,7 +129,7 @@ export function setOut(ctx){
     if(measure(x,z,r+1,hard)<r*.512)return false;
     const base=floor(x,z);
     if(base<-.13)return false;
-    plantAt(app,shz(x,z,0,base-.034),0,0,0,kind,scale,theta,variant,shade);
+    plantAt(app,shz(x,z,0,base-.034),0,0,0,kind,scale,theta,variant,shade,false,retain);
     return true;
   }
   return {floor,pit,entry,measure,reserve,fixture,lamp,bed,tree,shrub,hard,trees,

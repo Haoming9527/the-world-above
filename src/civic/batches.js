@@ -114,10 +114,11 @@ export function stream(group,plan,pools,tier){
     tiers:[0,0,0,0],instances:0,batches:0,triangles:0,uploads:0};
   const frustum=new T.Frustum(),view=new T.Matrix4(),last=new T.Matrix4();
   const cameraPos=new T.Vector3(),target=new T.Sphere();
-  let valid=false,range,limits;
+  let valid=false,range,limits,horizon;
   function setQuality(n){
     tier=Math.min(3,Math.max(0,Math.trunc(n)));
     const gain=[.53,.71,.91,1.08][tier];
+    horizon=[.72,.85,1,1.13][tier];
     limits=distances.map(stages=>stages.map(d=>(gain*d)**2));
     range=distances[0][2]*gain*1.13;
     valid=false;
@@ -134,12 +135,13 @@ export function stream(group,plan,pools,tier){
     stats.tiers.fill(0);
     for(const p of pools)p.begin();
     for(const cell of plan.bins){
-      const reach=cell.sphere.radius+range;
+      const reach=cell.sphere.radius+(cell.sightline?Math.max(range,cell.sightline*horizon*1.1):range);
       if(cell.sphere.center.distanceToSquared(cameraPos)>reach*reach)continue;
       ++stats.activeCells;
       for(const site of cell.items){
         const d2=site.centre.distanceToSquared(cameraPos),steps=limits[site.range];
-        if(d2>steps[steps.length-1]*1.24)continue;
+        const retention=site.sightline?site.sightline*horizon*horizon:0;
+        if(d2>steps[steps.length-1]*1.24&&d2>retention*1.21)continue;
         // A close reflection or caster behind the visitor still contributes.
         // Reserve the first tier of cycle hardware for direct views.
         target.copy(site.bounds);
@@ -149,7 +151,10 @@ export function stream(group,plan,pools,tier){
         const prev=site.last;
         let i=outside&&site.range===1?1:0;
         while(i<steps.length&&d2>steps[i]*(prev===i?1.21:1))i++;
-        if(i===steps.length){site.last=-1;continue;}
+        if(i===steps.length){
+          if(d2>retention*(prev===i-1?1.21:1)){site.last=-1;continue;}
+          i--;
+        }
         site.last=i;
         for(const part of site.parts){
           part.stages[i].put(part);

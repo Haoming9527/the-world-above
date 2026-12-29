@@ -65,12 +65,12 @@ float pavingMist(vec2 p){
 float groove(float d,float w,float pixel){
   return (1.-smoothstep(w-pixel,w+pixel,abs(d)))*min(1.,w*1.74/pixel);
 }
-vec4 limestoneTile(int start,int j,out vec2 garden){
+vec4 limestoneTile(int start,int j,out vec3 garden){
   vec4 pack=parcelAt((start>>2)+(j>>1));
   ivec2 pair=ivec2((j&1)==0?pack.xy:pack.zw);
   vec2 distance=vec2(pair.x&4095,pair.x>>12)/1024.-2.;
-  garden=vec2((pair.y>>14)&31,pair.y>>19)*(1./31.);
-  return vec4(distance,float(pair.y&255)*(1./255.),float((pair.y>>8)&63)*(1./63.));
+  garden=vec3((pair.y>>12)&15,(pair.y>>16)&15,pair.y>>20)*(1./15.);
+  return vec4(distance,float(pair.y&127)*(1./127.),float((pair.y>>7)&31)*(1./31.));
 }
 void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
                  inout vec3 soil,inout vec3 sky,inout float direct,inout vec3 normal){
@@ -109,6 +109,7 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
         float b=min(top,min(exitEdge.x,exitEdge.y));
         float blur=.033+.245*pixel+.0285*top;
         float returns=roof?smoothstep(-blur,min(blur,.241),b-a):smoothstep(-blur,blur,b-a);
+        if(box.w<10.)returns*=box.z;
         porch=max(porch,returns*(1.-smoothstep(14.,18.,range)));
       }
       direct*=1.-porch*fade*.987*smoothstep(32.,58.,distance);
@@ -118,11 +119,12 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
   vec2 uv=fract(chart)*24.;
   ivec2 ij=ivec2(uv);
   int j=ij.y*25+ij.x;
-  vec2 blend=fract(uv),aa,ab,ba,bb;
+  vec2 blend=fract(uv);
+  vec3 aa,ab,ba,bb;
   vec4 p00=limestoneTile(tileHead,j,aa),p10=limestoneTile(tileHead,j+1,ab);
   vec4 p01=limestoneTile(tileHead,j+25,ba),p11=limestoneTile(tileHead,j+26,bb);
   vec4 smp=mix(mix(p00,p10,blend.x),mix(p01,p11,blend.x),blend.y);
-  vec2 weights=mix(mix(aa,ab,blend.x),mix(ba,bb,blend.x),blend.y);
+  vec3 weights=mix(mix(aa,ab,blend.x),mix(ba,bb,blend.x),blend.y);
   float edge=smp.x,soilLine=smp.y,central=smp.w;
   float home=weights.x,turning=weights.y;
   sky*=1.-fade*smp.z;
@@ -186,7 +188,18 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
       path*=1.-.174*stain-.383*groove(edge+.075,.048,pixel)-.107*damp;
       quartz=mix(quartz,path*sunDry*earth,turning);
     }
-    float material=1.-smoothstep(-pixel-.012,pixel+.012,edge);
+    // A passing boot removes the moss and leaves the aggregate clean.
+    // The surveyed travel axis can cross the middle of an older court.
+    float cleared=clamp(weights.z*(.623+.694*ripple+grain*.383),0.,1.);
+    quartz*=mix(vec3(.826,.859,.829),vec3(1.192,1.185,1.14),cleared);
+    bump*=1.-.43*cleared;
+    // Use the signed-margin gradient to project the pixel footprint
+    // onto the actual stone edge. A view along a path foreshortens its
+    // length much more than its width.
+    vec2 slope=3.*vec2(mix(p10.x-p00.x,p11.x-p01.x,blend.y),mix(p01.x-p00.x,p11.x-p10.x,blend.x));
+    float crossPixel=.53*max(abs(dot(dx,slope)),abs(dot(dy,slope)));
+    float edgeWidth=min(pixel,crossPixel+pixel*clamp(1.-length(slope),0.,1.));
+    float material=1.-smoothstep(-edgeWidth-.012,edgeWidth+.012,edge);
     soil=mix(soil,quartz,material*fade);
     vec3 gradient=vec3(bump.x*up.y,-bump.x*up.x,bump.y);
     normal=normalize(mix(normal,normalize(vN)+gradient,material*fade));

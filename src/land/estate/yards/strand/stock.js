@@ -197,5 +197,43 @@ export function provisions(app,b,signs){
     mesh.computeBoundingBox();mesh.computeBoundingSphere();mesh.receiveShadow=true;
     b.group.add(mesh);b.parts.push({mesh,level:3,limit:71});
   }
-  return {windowBay,outer,finish};
+  function hatch({frame,width:w,depth:d}){
+    b.set(frame).detail(1);
+    // Two service hatches share a long awning. The plinth steps down to
+    // the grading on the southern side of the stall.
+    b.box(m.limestone,0,.06,0,w-.026,.46,d-.037,{tone:.661});
+    b.box(m.oak,0,.568,0,w,.614,d,{tone:.722});
+    b.box(m.steel,0,.871,0,w+.063,.071,d+.055,{color:0x303d36});
+    b.box(m.oak,0,.917,0,w+.077,.047,d+.067);
+    for(const sign of pair){
+      b.box(m.steel,0,.234,sign*d*.5,w+.036,.102,.054,{color:0x37544e});
+      b.box(m.oak,0,2.454,.883*sign,w+.313,.091,.073,{tone:.675});
+      for(let j=0;j<21;j++){
+        const dx=(j-10)*.191;
+        b.box(m.steel,dx,.54,.5*d*sign,.187,.518,.041,{level:2,color:0x396157,tone:.843+.136*Math.cos(j*2.914)});
+      }
+    }
+    for(const x of [-2.044,0,2.044]){
+      for(const sign of pair){
+        b.box(m.oak,x,1.734,sign*.561,.094,1.597,.093,{tone:.837});
+        b.box(m.rail,x,1.008,sign*.561,.123,.154,.117,{color:0x65786a,level:2});
+        b.peg(m.oak,[x,2.835,0],[x,2.442,sign*.884],.047,{seg:12});
+        b.peg(m.brass,[x,2.064,sign*.575],[x,2.412,sign*.838],.018,{seg:10,level:3});
+      }
+      b.box(m.oak,x,2.387,0,.079,.082,1.841,{tone:.633});
+      b.box(m.rail,x,2.598,0,.074,.486,.065,{color:0x6e674a,level:2});
+    }
+    b.box(m.oak,0,2.821,0,w+.23,.105,.077,{tone:.683});
+    for(const [i,c] of [0,1,2,1,0].entries()){
+      const x=(i-2)*.762;
+      rack(x,.941,.214,.736,7,c);
+      box(m.oak,x,1.077,-.213,.728,.272,.41);
+      rack(x,1.212,-.213,.718,6,c,true);
+      box(m.powder,x,.888,.676,.261,.086,.023);
+      signs.varietal(b.at(x,.888,.689),c);
+    }
+    b.block(0,.638,0,w+.076,1.778,d+.073);
+    for(const side of pair)b.block(side*2.044,1.748,0,.119,1.61,1.205);
+  }
+  return {windowBay,outer,finish,hatch};
 }

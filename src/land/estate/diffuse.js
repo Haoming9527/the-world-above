@@ -233,6 +233,7 @@ void groundReturn(inout vec3 sky,float daylight,float local){
 }
 `;
 export const vertexGLSL=/*glsl*/`
+#ifndef SOLAR_DEPTH_PASS
 uniform vec3 uAperture;
 uniform vec4 uStages[4];
 uniform highp sampler2D uLots;
@@ -287,10 +288,13 @@ void groundPlate(vec2 p,float height,float dist,vec2 tangent,vec3 world,inout ve
   readEstate(p,stage,weight*(1.-edge),L,sky,beam,bed.x);
   if(stage<3&&edge>.0)readEstate(p,stage+1,weight*edge,L,sky,beam,bed.x);
 }
+#endif
 `;
 export const sampleGLSL=/*glsl*/`
+#ifndef SOLAR_DEPTH_PASS
   vEstate=vec3(1.);vWall=vec3(.0);vBed=vec2(.0);
   groundPlate(sz,h,length(vRelative),vec2(c,s),vP,vEstate,vWall,vBed);
+#endif
 `;
 
 // The four fixed grids have 1, 4, 16 and 64 times the finest pitch.

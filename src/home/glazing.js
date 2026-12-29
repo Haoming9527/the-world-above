@@ -18,7 +18,9 @@ function glazing(room,assets,day){
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',/*glsl*/`
       vec3 W = normalize((vec4(normal,0.)*viewMatrix).xyz);
       vec3 V = normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
-      float incidence=abs(dot(V,W));
+      // At normal incidence the dot product can round above one.
+      // Keep the Schlick power in its domain on either side of the pane.
+      float incidence=min(1.,abs(dot(V,W)));
       float F=.063+.937*pow(1.-incidence,5.);
       vec3 R=reflect(-V,W);
       float disk=smoothstep(.99988,1.,dot(R,uSun));

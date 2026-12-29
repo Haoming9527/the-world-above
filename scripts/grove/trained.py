@@ -29,7 +29,16 @@ STOCK = {
         (328,.655,.568,.260,.078,.64,0),
         (185,.686,.633,.264,.107,.59,0),
         ( 65,.399,.692,.257,.129,.55,0),
-        (145,.218,.856,.209,.085,.61,0)])
+        (145,.218,.856,.209,.085,.61,0)]),
+    # The first plane planted over the old quay cistern. Two generations
+    # of pruning raised the river limb above the lamps. The lower scaffold
+    # still has a long reach over the lawn and an upright successor.
+    ('plane',4):(.452,8,3.19,[
+        ( 10,.695,.527,.352,.099,1.13,0),
+        ( 95,.589,.601,.438,.141,1.07,0),
+        (189,.575,.657,.371,.117, .98,0),
+        (278,.477,.742,.416,.156,1.03,0),
+        ( 53,.203,.802,.405,.118,1.17,0)])
 }
 
 

@@ -27,7 +27,7 @@ try{
       'deps/':'node_modules/','src/':'src/','scripts/':'scripts/forest/',
       'clouds/':'public/clouds/','grove/':'public/grove/','forest/':'public/forest/',
       'river/':'public/river/','geography/':'public/geography/','fieldmats/':'public/fieldmats/',
-      'understory/':'public/understory/'
+      'understory/':'public/understory/','surfaces/':'public/surfaces/'
     }
     await page.route('**/*',route=>{
       const {hostname,pathname}=new URL(route.request().url())

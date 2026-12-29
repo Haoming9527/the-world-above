@@ -65,9 +65,11 @@ function hook(material,u){
   const key=material.customProgramCacheKey(),before=material.onBeforeCompile;
   const window=!!material.userData.civicGlass;
   const fx=material.userData.transport;
-  const yard=!fx&&!!u.uYardA;
   const pad=!!material.userData.pavingYard;
   const occupied=!!material.userData.inhabited&&!!u.uDwLayout;
+  // Glazing supplies its own outgoing light. Unused volume samplers can
+  // otherwise alias the sun's comparison texture on the first unit.
+  const yard=!fx&&!window&&!occupied&&!!u.uYardA;
   const pier=!!u.sBerth&&yard&&!window&&!occupied;
   material.customProgramCacheKey=()=>key+'-quay07-'+Number(window)+'-'+Number(!!fx)+'-'+Number(occupied)+'-'+Number(yard)+Number(pad);
   material.onBeforeCompile=function(s,r){
@@ -95,7 +97,7 @@ function hook(material,u){
       reflectedLight.directSpecular*=available;
     `).replace('#include <opaque_fragment>',`
       ${window?`
-      float ci=abs(dot(wEye,wNor));
+      float ci=min(1.,abs(dot(wEye,wNor)));
       float F=.059+.941*pow(1.-ci,5.);
       float dyed=.017+.035*(1.-ci);
       diffuseColor.a=min(.999,F+dyed);
@@ -110,7 +112,7 @@ function hook(material,u){
       .replace('varying vec3 vViewPosition;', 'centroid varying vec3 vViewPosition;');
   };
   // A finish shared by another chart group must start from its original shader.
-  material.onBeforeCompile.beforeCivic={before,key};
+  material.onBeforeCompile.beforeCivic={before,key,occupied};
   material.needsUpdate=true;
 }
 

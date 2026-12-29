@@ -162,7 +162,10 @@ export function streetShadow(renderer,rig,quality){
     const key=cacheKey||vertex+JSON.stringify(defines)+side;
     let mat=cache.get(key);
     if(!mat){
-      mat=new T.ShaderMaterial({name:'Solar depth',defines,uniforms:uniforms||{},vertexShader:vertex,fragmentShader:encode,side});
+      // The solar pass shares the exact displaced terrain, but has no
+      // receiver for the colour pass's irradiance varying.
+      const flags=defines.GROUND_CASTER?{...defines,SOLAR_DEPTH_PASS:1}:defines;
+      mat=new T.ShaderMaterial({name:'Solar depth',defines:flags,uniforms:uniforms||{},vertexShader:vertex,fragmentShader:encode,side});
       cache.set(key,mat);
     }
     const p=o.isInstancedMesh?new T.InstancedMesh(o.geometry,mat,0):new T.Mesh(o.geometry,mat);p.matrixAutoUpdate=false;

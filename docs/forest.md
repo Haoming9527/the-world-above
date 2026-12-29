@@ -1,5 +1,7 @@
 # The wooded rim
 
+The [north bank survey](north-bank.md) details the additional white willow and pollard forms, optical checks, path clearances and rebuild instructions.
+
 The outer slopes carry 1,074,662 individually located stems. Plane trees occupy the low terraces and mix with pine along the ridges. Willows follow damp margins. Flowering pears break into small groups at the edge of the fields. Under the canopy, suppressed trees, clipped shrubs and grasses occupy openings between older trees.
 
 The planting follows the same terrain and easements as the roads and buildings. It leaves the neighbourhood between s −224 to 174 and z −132 to 152 for hand planting. The smaller orchard trees in that neighbourhood are handled separately.

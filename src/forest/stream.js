@@ -67,10 +67,11 @@ function populate(region,plots,survey,crowns){
       const code=plots[i]
       if(!code)continue
       const p=plot(i,code,out)
+      if(p.fork)continue
       repose(p,survey)
       box.expandByPoint(point)
       const details=GROVE[species[p.kind]]
-      scale.set(p.w*details.height,p.height,p.w*details.height)
+      scale.set(p.width*details.height,p.height,p.width*details.height)
       model.compose(point,fromRim,scale)
       mesh.setMatrixAt(n,model)
       const g=(j&~3)*NX+((i%NX)&~3)
@@ -79,6 +80,8 @@ function populate(region,plots,survey,crowns){
       n++
     }
   }
+  mesh.count=n
+  if(draw.shade)draw.shade.count=n
   box.getBoundingSphere(bounds)
   bounds.radius+=38
   region.draw=draw

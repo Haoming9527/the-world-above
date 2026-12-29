@@ -84,12 +84,12 @@ export function ribbons(app,access,title='Paving'){
     if(!b){b={pos:[],uv:[],c:[],e:[],m};bins.set(k,b)}
     return b;
   }
-  function rect(m,x0,x1,z0,z1,y,{tone=1,swapped=false,color:tint=0xffffff,offset=[0,0],step=2,title='',walk=true,finish='concrete',order=0,angle=0}={}){
+  function rect(m,x0,x1,z0,z1,y,{tone=1,swapped=false,color:tint=0xffffff,offset=[0,0],step=2,title='',walk=true,finish='concrete',order=0,angle=0,wear=null,depthStep=Math.max(4,step)}={}){
     if(!(x1>x0&&z1>z0))throw new Error('Negative paving area');
     const height=typeof y==='function'?y:()=>y;
     const C0=Math.cos(angle),S0=Math.sin(angle);
     const b=pick(m,0);
-    const nx=Math.ceil((x1-x0)/step),nz=Math.ceil((z1-z0)/Math.max(4,step));
+    const nx=Math.ceil((x1-x0)/step),nz=Math.ceil((z1-z0)/depthStep);
     color.set(tint).multiplyScalar(tone);
     for(let j=0;j<=nz;j++){
       const z=mix(z0,z1,j/nz);
@@ -101,7 +101,8 @@ export function ribbons(app,access,title='Paving'){
         b.pos.push(...point.toArray());
         const u=x*C0-z*S0+offset[0],v=x*S0+z*C0+offset[1];
         b.uv.push(swapped?v:u,swapped?u:v);
-        b.c.push(color.r,color.g,color.b);
+        const k=wear?wear(x,z):1;
+        b.c.push(color.r*k,color.g*k,color.b*k);
         if(i>0&&j>0){
           const a=index-nx-2,c=index-nx-1;
           b.e.push(a,index-1,c,c,index-1,index);

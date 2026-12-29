@@ -25,6 +25,11 @@ export function settlements(scene,survey,ground,quality,barriers,excluded){
       const loader=new T.FileLoader(depot.manager).setResponseType('arraybuffer');
       loader.load('/estate/plots.bin',data=>{
         const grid=readSites(river.gateways(data),survey,parcel,barriers,amenities,river.atlas);
+        // The local inventory ends with the 24 amenities on the North
+        // Strand. Preserve true site identity for seats and shadows.
+        for(const p of [...amenities.slice(3400),...river.places]){
+          if(p.z< -278&&p.kind!=='fountain'&&p.kind!=='cart')p.sightline=573;
+        }
         amenities.push(...river.places);
         attach(grid);gardens.init(grid,depot);
         stats.courts=grid.stats;

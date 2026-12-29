@@ -80,7 +80,7 @@ export async function loadPeninsula(depot){
 
   function civic(mat){
     const before=mat.onBeforeCompile,hook=before.beforeCivic;
-    if(!hook||mat.userData.houseTransfer||mat.userData.transport||mat.userData.noCivic||mat.userData.civicGlass)return;
+    if(!hook||hook.occupied||mat.userData.houseTransfer||mat.userData.transport||mat.userData.noCivic||mat.userData.civicGlass)return;
     // Materials carrying an independent interior chart keep it intact.
     // The square's earlier, denser solution blends over this new field.
     const key=mat.customProgramCacheKey();

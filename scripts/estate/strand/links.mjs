@@ -21,6 +21,7 @@ export function itinerary(survey=measure()){
   ['yard',run('yards')],
   ['school',run('school')],
   ['orchard',run('green')],
+  ['market cut',run('market cut')],
   ['unloading',run('unloading')],
   ['stores',run('stores')],
   ['between courts',run('mill to cafe')]

@@ -125,7 +125,7 @@ void main(){
   float ridge=(sin(273.*phase+4.6*vNormal.x)+.64*cos(437.*phase-3.5*vNormal.z))*gain;
   vec3 n=normalize(vNormal+up*(vHead.y*.97+.056*ridge)+vec3(.024*ridge,0.,-.027*ridge));
   vec3 e=normalize(cameraPosition-vDrop);
-  float c=abs(dot(e,n));
+  float c=min(1.,abs(dot(e,n)));
   vec3 r=reflect(-e,n);
   float weight=uMewsWeight*(1.-smoothstep(6.,28.,distance(vDrop,uMewsCenter)));
   float f=.0204+.9796*pow(1.-c,5.);

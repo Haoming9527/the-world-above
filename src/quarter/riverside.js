@@ -1,3 +1,4 @@
+import {rainBeds} from '../harbour/avenue.js';
 import {COURT} from '../quay/address.js';
 import {rng} from '../base/space.js';
 import {plantAt} from '../quay/street.js';
@@ -31,19 +32,7 @@ export function riverfront(ctx){
   const {K,m,street,set,app}=ctx;
   const {bed,fixture,lamp}=set;
   const random=rng(9181224);
-  const positions=[
-    [-183.727,5.03,'plane',.711],[-163.997,3.27,'pear',1.063,2,.92],
-    [-147.368,5.51,'plane',.615,3,4.45],[-133.172,3.476,'pear',.902,1,5.89],
-    [-101.392,4.811,'plane',.784],[-86.611,3.879,'pear',.991,1,.13],
-    [-63.111,5.241,'plane',.859],[-48.731,4.988,'plane',.733],
-    [-29.451,3.59,'pear',1.114,0,4.32],[-13.617,4.125,'plane',.75,2,0],
-    [13.947,5.864,'plane',.772,3,0],[23.287,2.679,'pear',.813,2,0],
-    [38.841,5.093,'pear',1.074,0,.92],[51.668,4.649,'plane',.712],
-    [67.273,6.902,'plane',.808,2,4.84],[93.061,4.93,'plane',.746],[103.54,3.31,'pear',.941,0,2.75]
-  ];
-  for(const [i,[s,w,type,size,stock=i%2,turn]] of positions.entries()){
-    const z=-120.972+(i%3===1?.317:0);
-    const d=i%3===0?2.724:2.431;
+  for(const {i,s,z,w,d,type,size,stock,turn,sign,spot,fixture:object} of rainBeds){
     const f=landing(s,z);
     bed(f,w,d,[type,size,stock,.049,turn,i],i%3===1?.38:.501,i%4===0?0xefe2c5:0xfefcf1);
     if(i===4||i===6||i===10||i===15){
@@ -52,12 +41,10 @@ export function riverfront(ctx){
     }else if(i%3!==1){
       fixture('bench',landing(s-.37,z-d*.5-.482,pi),'quay-sit-'+i);
     }
-    const sign=i===1||i===9||i===14?-1:1;
-    const spot=s+sign*(w*.5+.566);
     if(i!==11)lamp(landing(spot,z-.756,pi-.237*sign),4.71);
-    if([1,3,7,9,12,14,16].includes(i)){
+    if(object){
       const point=landing(spot-sign*.081,z+.461);
-      fixture(i%3===1?'recycle':'fountain',point.offset((i%3===1?1.044:0)*sign,0,0,-pi+sign*.061));
+      fixture(object,point.offset((object==='recycle'?1.044:0)*sign,0,0,-pi+sign*.061));
     }
   }
   // A wet boot channel drains the promenade to the tank room. Break the

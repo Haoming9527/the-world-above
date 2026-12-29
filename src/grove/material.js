@@ -189,7 +189,7 @@ void bole(vec2 quadrant,vec3 offset,vec3 dx,vec3 dy,vec2 span,vec3 up,
 vec3 lobe(vec3 n,vec3 eye,vec3 sun,float r,float f0){
   vec3 h=normalize(eye+sun);
   float nv=max(.04,dot(n,eye)),nl=max(0.,dot(n,sun));
-  float nh=max(.0,dot(n,h)),vh=max(0.,dot(eye,h));
+  float nh=max(.0,dot(n,h)),vh=clamp(dot(eye,h),0.,1.);
   float a=r*r,a2=a*a,k=(r+1.)*(r+1.)*.125;
   float div=nh*nh*(a2-1.)+1.;
   float D=a2/(hPi*div*div);

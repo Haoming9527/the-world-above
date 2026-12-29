@@ -26,7 +26,7 @@ function groundGlass(){
       vec3 lensN=normalize((vec4(normal,0.)*viewMatrix).xyz);
       vec3 lensV=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);
       vec3 lensP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
-      float singleFace=.039+.961*pow(1.-abs(dot(lensV,lensN)),5.);
+      float singleFace=.039+.961*pow(1.-min(1.,abs(dot(lensV,lensN))),5.);
       float fresnel=2.*singleFace/(1.+singleFace);
       vec3 gloss=sampleStudio(reflect(-lensV,lensN),lensP,.058);
       diffuseColor.a=min(.999,fresnel+.012);

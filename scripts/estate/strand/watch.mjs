@@ -1,10 +1,10 @@
 import {launch,capture} from '../../../tests/browser.mjs';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {strict as assert} from 'node:assert';
 const out=process.env.OUT||'../private/estate/strand';
 const touch=process.argv.includes('--touch');
 const url=(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q='+(process.env.Q??(touch?0:2));
-const {page,browser,errors}=await launch({width:touch?390:1920,height:touch?844:1080,touch,dpr:touch?2:1,url:null});
+const {page,browser,errors}=await launch({width:+(process.env.WIDTH||(touch?390:1920)),height:+(process.env.HEIGHT||(touch?844:1080)),touch,dpr:touch?2:1,url:null});
 await mkdir(out,{recursive:true});
 try{
  if(process.argv.includes('--inventory'))await page.route(/\/src\/land\/orchards\.js(?:\?.*)?$/,async route=>{
@@ -29,6 +29,37 @@ try{
   pose('east',132,-196,215,-338,32,-.18);
   pose('mid',174,-259,235,-332,11,-.146,8.25);
   pose('park',101,-340,161,-338,0,-.072,8.32);
+  pose('charge',149.132,-343.35,152.37,-336.649,0,-.096,8.722);
+  pose('chargeEnd',158.054,-341.81,151.132,-336.917,0,-.119,11.594);
+  pose('millrack',-211.483,-370.615,-211.226,-376.81,0,-.096,8.105);
+  pose('millwalk',-202.21,-373.316,-211.226,-376.816,0,-.074,14.17);
+  pose('slip',254.993,-303.056,251.389,-309.069,0,-.05,7.437);
+  pose('slipEnd',245.745,-307.593,251.38,-309,0,-.123,9.008);
+  pose('slipClose',250.327,-306.98,251.346,-309.116,0,-.199,9.984);
+  pose('trade',238.083,-320.965,232.786,-324.687,0,-.085,7.46);
+  pose('gardenGate',-149,-341,-150,-348,0,-.084,7.862);
+  pose('cup',191.701,-333.763,192.003,-336.287,0,-.086,6.38);
+  pose('after',191.701,-333.763,192.003,-336.287,0,-.086,10.35);
+  pose('pavilion',189.362,-332.536,193.772,-336.334,0,.061,8.038);
+  pose('awning',193.389,-340.244,193.512,-336.324,0,.074,10.566);
+  pose('canvas',193.144,-334.282,193.512,-336.324,0,.315,7.416);
+  pose('wicket',-153.072,-345.125,-150.151,-348.41,0,.041,12.7);
+  pose('wicketBack',-150.374,-353.982,-150.151,-348.41,0,.051,6.192);
+  pose('wicketCross',-148.796,-344.024,-151.377,-349.659,0,.044,16.356);
+  pose('wicketHigh',-143,-326,-150,-356,16,-.42,6.301);
+  pose('chargeBoard',152.244,-339.389,152.44,-336.42,0,.034,7.384);
+  pose('slipFull',248.214,-305.382,251.379,-309.04,0,-.103,9.137);
+  pose('mast',245.117,-303.852,250.646,-306.938,0,.437,8.151);
+  pose('tripod',250.041,-302.952,250.466,-306.672,0,-.161,8.61);
+  pose('breeze',250.496,-303.516,251.135,-307.084,2.806,.353,7.421);
+  shots.gust={...shots.breeze,time:{...shots.breeze.time,elapsed:8.45}};
+  shots.lull={...shots.breeze,time:{...shots.breeze.time,elapsed:9.709}};
+  pose('arm',244.967,-308.775,251.87,-309.771,3.303,.213,16.568);
+  pose('eastern',218,-201,278,-307,13,-.109);
+  pose('greenroom',269.19,-292.935,275.283,-316.336,0,-.001,7.64);
+  pose('westTables',-189.663,-344.4,-191.469,-349.289,0,-.112,8.104);
+  pose('bend',145.775,-297.186,175.362,-344.352,14,-.177,6.302);
+  pose('bay',190.451,-224.452,230.46,-334.82,19,-.127,6.302);
   pose('bridge',82.65,-331,93,-347,.11,-.023,7.95);
   shots.bridge.pose[0][1]=.119;
   pose('fork',82.1,-345,83,-355,.105,-.085,7.06);
@@ -70,10 +101,35 @@ try{
   pose('mapW',-198,-380,-198,-400,129,-1.56,9.35,50);
   pose('mapE',226,-325,226,-352,158,-1.56,9.35,50);
   if (land.city.riverFront)diagnostics.push(land.city.riverFront.stats,land.city.riverFront.plan.figures.map(({id,doorway})=>({id,doorway})));
+  const shell=scene.getObjectByName('North strand · porches and shops');
+  if(shell){
+    const bounds=[];
+    shell.traverse(o=>{
+      if(!o.isMesh)return;
+      const box=o.boundingBox??o.geometry.boundingBox;
+      if(box)bounds.push({name:o.name,z:box.max.z});
+    });
+    const z=Math.max(...bounds.map(r=>r.z));
+    diagnostics.push({north:-271,z,count:bounds.length,inner:bounds.filter(r=>r.z> -271)});
+  }
   const solids=barriers.items.filter(o=>o.x>-285&&o.x<353&&o.z<-188&&o.z>-465&&!o.active);
   const plants=window.auditStems??[];
   return {shots,solids,plants,diagnostics};
  });
+ if(process.argv.includes('--inventory')){
+   const bounds=diagnostics.find(r=>r&&'north' in r);
+   assert.ok(bounds&&bounds.count>0&&Number.isFinite(bounds.z),'Missing constructed extent');
+   assert.deepEqual(bounds.inner,[],'Strand geometry reached the district capture');
+ }
+ if(process.argv.includes('--clock')){
+  const {timetable}=await import('./timetable.mjs');
+  const schedule=await timetable(page);
+  await writeFile(out+'/clock.json',JSON.stringify(schedule,null,2));
+  console.log('residents',schedule.ids,'clashes',schedule.duplicates.length);
+  assert.deepEqual(schedule.bad,[],'Unregistered identity');
+  assert.deepEqual(schedule.duplicates,[],'Duplicate actor');
+  assert.deepEqual(schedule.monitored,[],'Visitor seat already occupied');
+ }
  if(process.argv.includes('--links')){
   const {inspect}=await import('./links.mjs');
   const walks=await inspect(page);
@@ -81,6 +137,13 @@ try{
   console.log('route checks',walks.count,'obstructed',walks.hits.length);
   assert.equal(walks.hits.length,0,'Inspect '+out+'/routes.json for the blocked samples');
   assert.ok(walks.count>89000);
+ }
+ if(process.argv.includes('--tables')){
+   const {tables}=await import('./tables.mjs');
+   const report=await tables(page);
+   await writeFile(out+'/tables.json',JSON.stringify(report,null,2));
+   console.log('table places',report.pads.length,'unreachable',report.unreachable.length);
+   assert.deepEqual(report.unreachable,[]);
  }
  const stats={};
  async function snap(name,shot){
@@ -95,6 +158,60 @@ try{
  await writeFile(out+'/input.json',JSON.stringify({shots,solids,plants,diagnostics}));
  const which=process.env.VIEWS&&process.env.VIEWS.split(',');
  for(const [name,shot] of Object.entries(shots))if(!which||which.includes(name))await snap(name,shot);
+ for(const test of ['street','sleeve']){
+   if(!process.argv.includes('--'+test))continue;
+   const measured={};
+   const list=test==='street'?['loggia','east','west','bend']:['loggia','east','bay','eastern','mast','arm','breeze'];
+   for(const item of list){
+     const shot=shots[item],key=(test==='street'?'':'wind-')+item;
+     await snap(key+'-settle',shot);
+     const meter=await page.evaluate(()=>{
+       const bytes=new Uint8Array(4);
+       app.renderer.readRenderTargetPixels(app.view.transport.meter,0,0,1,1,bytes);
+       const ev=(bytes[0]+bytes[1]/255)*8/255-3;
+       app.time.meter=false;
+       return {ev,furniture:{...app.civic.stats}};
+     });
+     measured[key]={...meter};
+     const lock={...shot,exposure:2**meter.ev};
+     const reference=await capture(page,out+'/'+key+'-with.png',lock);
+     const toggle=flag=>page.evaluate(([test,flag])=>{
+       const mesh=app.scene.getObjectByName('Reef & Line · lee sleeve');
+       if(test==='street')app.civic.group.visible=flag;
+       else mesh.material.visible=flag;
+       if(flag)app.time.meter=true;
+     },[test,flag]);
+     await toggle(false);
+     const blank=await capture(page,out+'/'+key+'-without.png',lock);
+     await toggle(true);
+     const frames=await Promise.all(['with','without'].map(k=>readFile(out+'/'+key+'-'+k+'.png','base64')));
+     const signal=await page.evaluate(async ([files,shot])=>{
+       const px=await Promise.all(files.map(async data=>{
+         const image=new Image();
+         image.src='data:image/png;base64,'+data;
+         await image.decode();
+         const w=image.naturalWidth,h=image.naturalHeight;
+         const full=shot==='loggia'&&w>=1800;
+         const y=full?Math.round(790*h/1080):0,n=full?Math.round(102*h/1080):h;
+         const ctx=new OffscreenCanvas(w,n).getContext('2d',{willReadFrequently:true});
+         ctx.drawImage(image,0,-y);
+         return ctx.getImageData(0,0,w,n).data;
+       }));
+       const levels=[1,5,10,20,40],above=levels.map(()=>0);
+       let peak=0;
+       for(let i=0;i<px[0].length;i+=4){
+         let m=0;
+         for(let j=i;j<i+3;j++)m=Math.max(m,Math.abs(px[0][j]-px[1][j]));
+         peak=Math.max(m,peak);
+         if(m>1)for(let j=0;j<levels.length;j++)if(m>levels[j])above[j]++;
+       }
+       return {levels,above,peak};
+     },[frames,item]);
+     Object.assign(measured[key],{reference,blank,signal});
+     assert.equal(reference.exposure,blank.exposure);
+   }
+   await writeFile(out+'/'+(test==='street'?'comparison':'sleeve')+'.json',JSON.stringify(measured,null,2));
+ }
  if(process.argv.includes('--areas')){
   const changes=await page.evaluate(()=>{
     let count=0;

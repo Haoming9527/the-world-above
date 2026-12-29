@@ -14,6 +14,8 @@ export async function bench(samples){
     if(o.material?.name==='Surveyed paths')return o.name==='Public ways • farm lanes'?'remote':'local';
     if(o.material?.name==='Distant woodland • measured canopy')return 'stands';
     if(o.material?.name==='Woodland • crowns')return 'crowns';
+    if(o.parent?.name==='Woodland • the north bank')return 'willows';
+    if(o.parent?.parent?.name==='Woodland • under the canopy')return 'branches';
 
     return '';
   }
@@ -62,7 +64,7 @@ export async function bench(samples){
     const warm=12;
     for(let i=-warm;i<samples*2;i++){
       const whole=i%2===0;
-      row={full:0,ground:0,stands:0,local:0,remote:0,crowns:0,groundCalls:0,
+      row={full:0,ground:0,stands:0,local:0,remote:0,crowns:0,willows:0,willowsCalls:0,branches:0,branchesCalls:0,groundCalls:0,
            localCalls:0,remoteCalls:0,standsCalls:0,crownsCalls:0};
       renderer.renderBufferDirect=whole?orig:probe;
       camera.position.x=anchor.x+(i%9)*.002;
@@ -102,8 +104,10 @@ export async function bench(samples){
   for(const row of frames){
     row.ways=row.local+row.remote;
     row.waysCalls=row.localCalls+row.remoteCalls;
+    row.forest=row.stands+row.crowns+row.willows+row.branches;
+    row.forestCalls=row.standsCalls+row.crownsCalls+row.willowsCalls+row.branchesCalls;
   }
-  for(const key of ['ground','ways','local','remote','stands','crowns','groundCalls','waysCalls','standsCalls','crownsCalls'])
+  for(const key of ['ground','ways','local','remote','stands','crowns','willows','branches','forest','groundCalls','waysCalls','standsCalls','crownsCalls','willowsCalls','branchesCalls','forestCalls'])
     traces[key]=summary(frames.map(f=>f[key]));
-  return {bytes,...traces,direct:summary(frames.map(f=>f.ground+f.ways+f.stands+f.crowns)),full:summary(total.map(f=>f.full)),cpu:summary(cpu),logic:summary(logic),peak:high,err:gl.getError()};
+  return {bytes,...traces,direct:summary(frames.map(f=>f.ground+f.ways+f.forest)),full:summary(total.map(f=>f.full)),cpu:summary(cpu),logic:summary(logic),peak:high,err:gl.getError()};
 }

@@ -1,4 +1,5 @@
 import {rng} from '../base/space.js';
+import {passageWear} from './wear.js';
 import {COURT} from '../quay/address.js';
 
 // Rectangles use arc length along the plating. Line up the paths across
@@ -27,10 +28,13 @@ export function promenade(p,m){
     const walk=walks.findIndex(([x,y])=>s>x&&s<y);
     const gates=walk===4||walk===6||walk===7;
     const landing=walk>=0;
+    // The same transverse subdivisions on the full width and the narrow
+    // seal at the end keep the joints closed over the cylinder.
+    const traffic=a<60&&b> -49?{step:.512,depthStep:.586,wear:passageWear}:{step:1.662};
     const aged=rand(.86,1.008);
     function piece(a,b,j,mat,tone,color=0xffffff,swapped=true){
       const c=rows[j],d=rows[j+1];
-      p.rect(mat,a,b,c,d,COURT,{swapped,walk:false,tone,color,step:1.662});
+      p.rect(mat,a,b,c,d,COURT,{swapped,walk:false,tone,color,...traffic});
       positions.push([a,b,c,d]);
     }
     // A shared shear key supports each construction joint. Keep the same

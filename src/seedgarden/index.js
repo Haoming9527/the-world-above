@@ -11,6 +11,7 @@ import {shift,leadIn} from './shift.js';
 import {moonRoom} from './pavilion.js';
 import {nursery} from './training.js';
 import {enclose} from './wall.js';
+import {projectedCourse} from './coverage.js';
 import {alleys,beds} from './ground.js';
 
 export async function oldSeedGarden(app){
@@ -22,7 +23,8 @@ export async function oldSeedGarden(app){
   const trees=orchard();
   const street=avenue(app,frame,366177,title);
   const K=street.kit,letters=street.letters;
-  const ctx={app,K,m,letters,street,rand:rng(348715)};
+  const course=projectedCourse(camera);
+  const ctx={app,K,m,letters,street,course,rand:rng(348715)};
   const alleysMade=alleys(app,K,m);
   const gate=enclose(ctx);
   plantPears(app,pears,trees);
@@ -57,6 +59,7 @@ export async function oldSeedGarden(app){
   borders(ctx,planting);
   const fall=drift(app,trees);
   const district=street.finish();
+  const coverage=course.build(K);
   const select=fittingReach(K);
   const earth={surface:'grass',zone:'street',title};
   world.places.push({describe:({x,y,z})=>x>=west&&x<=east&&z>=north&&z<=south&&y<.2?earth:null});
@@ -67,7 +70,7 @@ export async function oldSeedGarden(app){
     planting.ground.visible=d<480**2;
     gate.group.visible=d<228**2;
     if(K.group.visible){
-      district.update(camera);select(camera,quality);
+      district.update(camera);select(camera,quality);coverage();
     }else letters.visible=false;
     ramp.visible=d<478**2;
     if(app.time.freeze&&app.time.snap)mei.place(0,true);

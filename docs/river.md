@@ -18,7 +18,7 @@ The wake field uses the relation between hull speed, phase speed and group speed
 
 ## Rendering and integration
 
-Create the river with the renderer, daylight rig, survey, cloud pass, terrain colour map and shadow atlas. Call `river.render(camera, sceneTarget, cloudTexture, quality)` after opaque geometry and the cloud march. The returned texture supplies scene-linear colour to the film pass. The original depth texture stays available for the final cloud composite. If all channel bounds lie outside the frustum, the river returns the original colour texture. The camera needs to stay above the water, as the flight controller does.
+Create the river with the renderer, daylight rig, survey, bridge network, cloud pass, terrain colour map and shadow atlas. Call `river.render(camera, sceneTarget, cloudTexture, quality)` after opaque geometry and the cloud march. The returned texture supplies scene-linear colour to the film pass. The original depth texture stays available for the final cloud composite. If all channel bounds lie outside the frustum, the river returns the original colour texture. The camera needs to stay above the water, as the flight controller does.
 
 Supply an array to `river.setVessels(array)`. It can remain attached while the world updates the entries in place. Each entry has `s` and `z` at the hull centre, signed `ds` and `dz` in metres per second, and full `beam` and `length` in metres. Up to eight nearby hulls contribute, or three on low quality. The wake table spans 1.2–13 m/s through the water. The host registers moving casters in the shadow atlas.
 
@@ -120,3 +120,22 @@ The profile is an approximation. It interpolates between stations, treats the pl
 Median spatial errors along returned rays were 0.108 m on a deck and 0.391 m on a girder. Coverage of 1,821 beams differed from a 128-ray reference by 2.27 percentage points on average. At 480 water locations the mean absolute error in the fraction of diffuse light blocked was 0.74 percentage points against 1,536 cosine-weighted directions per location. Repeats with `RIVER_SEED=300918` and `RIVER_SEED=1214` also passed. These are geometric tests. They do not validate paint reflectance or the accuracy of an inferred screen obstruction.
 
 After `npm run build`, run `node scripts/river/motion.mjs` and repeat with `--touch` for the portrait camera. This holds the eye at a balcony position and draws each wave time twice, reversing the order of the pair on alternating frames. Its control sets the number of active crossings to zero in the same shader. The test compares the three regions from the final displayed canvas and reports GPU query timings when available.
+
+On Chrome 159 and an NVIDIA GB10, the displayed image check over 28 wave times found a mean of 3,394 darkened pixels in the 185 × 88 bridge sample on high (1920 × 1080). The 123 × 78 sample in compact portrait (499 × 1080 framebuffer) averaged 2,584 darkened pixels. A pixel counts when the weighted sum of the displayed RGB decreases by more than 12 in 8-bit units. The difference between enabled and disabled varied with each wave step. Neighbouring sun and handrail samples both stayed below 0.05 units RMS on desktop and were unchanged on portrait.
+
+Median GPU times for the river alone follow. Each view used 36 time pairs. The median of changes in the ten view medians was +0.308 ms at 1920 × 1080 and +0.043 ms at 499 × 1080. All 1,440 timed draws returned valid queries. These results describe the crossing code in isolation on the development build. Compact measurements used desktop hardware with touch emulation.
+
+| View | Desktop control → active (ms) | Portrait control → active (ms) |
+| --- | ---: | ---: |
+| First look | 1.902 → 1.988 | 0.357 → 0.378 |
+| Landing | 1.393 → 1.480 | 0.313 → 0.322 |
+| Shallows | 0.541 → 0.542 | 0.200 → 0.201 |
+| Arch | 2.704 → 3.129 | 0.665 → 0.757 |
+| Afternoon bank | 2.053 → 2.193 | 0.354 → 0.378 |
+| West | 4.285 → 4.829 | 0.575 → 0.634 |
+| Water level | 3.113 → 3.411 | 0.539 → 0.584 |
+| East | 3.836 → 4.153 | 0.558 → 0.601 |
+| Looking across | 4.335 → 4.972 | 0.659 → 0.754 |
+| Evening lamps | 4.576 → 5.214 | 0.611 → 0.684 |
+
+A separate comparison rebuilt both shader programs, alternating between the earlier source and the complete crossing calculation. Forty paired queries in each of 12 views at each resolution gave a median increase of 0.385 ms on desktop and 0.059 ms in portrait. The largest individual increase in medians was 0.733 ms on desktop and 0.109 ms in portrait. This comparison includes the cost of carrying the code and sampler in the program.

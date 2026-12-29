@@ -1,5 +1,6 @@
 // Shared by the streaming renderer and the preparation worker. Keep the
 // integer hash and cell origins identical to scripts/forest/field.py.
+import {riverGrowth} from './river.js'
 export const NX=1792,NZ=2048,ARC=2*Math.PI*2560,LENGTH=20480
 export const DX=ARC/NX,DZ=LENGTH/NZ
 export const species=['plane','pine','willow','pear']
@@ -72,6 +73,9 @@ export function plot(index,code,out={}){
   out.angle=kind===1?(.9+yaw*1.49):yaw*Math.PI*2
   const filtered=juvenile?.71:code>127?.865:zone===6?.87:.98
   out.shade=(.90+.19*((stock>>>21)&1023)/1023)*filtered
+  out.width=w
+  out.fork=0
+  if(zone===5)riverGrowth(index,out)
   return out
 }
 
@@ -102,7 +106,7 @@ export function expand(plots,compact=false){
     buffer[k++]=p.z
     buffer[k++]=p.height
     buffer[k++]=((seed>>>8)&65535)/32768-1
-    buffer[k++]=1.4*p.w*heights[p.kind]
+    buffer[k++]=1.4*p.width*heights[p.kind]
     buffer[k++]=p.angle
     buffer[k++]=12+2*p.kind+p.variant
     buffer[k++]=p.shade
@@ -127,10 +131,11 @@ export function expand(plots,compact=false){
         total+=p.height
         tone+=p.shade
         tallest=Math.max(tallest,p.height)
-        loS=Math.min(loS,p.s-p.radius)
-        loZ=Math.min(loZ,p.z-p.radius)
-        hiS=Math.max(hiS,p.s+p.radius)
-        hiZ=Math.max(hiZ,p.z+p.radius)
+        const spread=radii[p.kind]*p.width
+        loS=Math.min(loS,p.s-spread)
+        loZ=Math.min(loZ,p.z-spread)
+        hiS=Math.max(hiS,p.s+spread)
+        hiZ=Math.max(hiZ,p.z+spread)
         if(compact){
           const target=((i>>1)+(j>>1)*mw)*4
           density[target]+=Math.round(p.radius*255/48)

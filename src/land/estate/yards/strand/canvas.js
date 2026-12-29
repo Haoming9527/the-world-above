@@ -25,7 +25,7 @@ export function sunShades(plan){
 }
 
 const ink=new T.Color(),point=new T.Vector3(),turn=Math.PI;
-export function cloth(app,b,plan,curtains,parasols){
+export function cloth(app,b,plan,curtains,parasols,stall,awning){
   const m=app.quay.m,positions=[],uv=[],colors=[],indices=[];
   const base=0xf9eee0;
   let f=b.frame;
@@ -117,6 +117,67 @@ export function cloth(app,b,plan,curtains,parasols){
         b.peg(m.oil,a,end,.013,{level:3,seg:10});
         if(i===2)b.peg(m.oil,[0,peak-.663,0],end,.012,{level:3,seg:10});
         a=end;
+      }
+    }
+  }
+  if(awning){
+    f=awning.frame;
+    b.set(f).detail(1);
+    const w=awning.width*.5,d=awning.depth*.5;
+    // Sewn on the bias. Across the long side the edge cable pulls the
+    // hem toward the opposite span. The two low corners shed water.
+    const cloth=(u,v)=>{
+      const x=2.979*u*(1-.061*(1-v*v));
+      const z=1.086*v*(1-.238*(1-u*u));
+      const y=3.073+.656*u*v-.075*(1-u*u)*(1-v*v);
+      return [x,y,z];
+    };
+    panels(30,14,(a,h)=>{
+      const u=a*2-1,v=h*2-1;
+      return [...cloth(u,v),5.958*a,2.172*h,.973+.027*Math.cos(8*turn*a)];
+    },0xeee0ba,.96,true);
+    const ends=[-1,1],cap=0x6c6458;
+    for(const s of ends)for(const t of ends){
+      const point=cloth(s,t),height=point[1];
+      const bottom=[w*s,-.031,d*t],eye=[s*(w+.072),height+.036,t*(d+.043)];
+      b.peg(m.steel,bottom,eye,.07,{color:cap,seg:12});
+      b.post(m.steel,eye[0],eye[1]+.032,eye[2],.079,.071,{color:0xe8d7af,seg:12});
+      b.post(m.oil,eye[0],eye[1]-.062,eye[2],.083,.073,{level:2,seg:12});
+      b.peg(m.rail,point,eye,.019,{seg:10,color:0x664438});
+      b.peg(m.brass,point,[(point[0]+eye[0])*.5,height+.019,(point[2]+eye[2])*.5],.026,{seg:10,level:3});
+      b.post(m.steel,s*w,.193,t*d,.1,.38,{seg:12,color:cap});
+      b.box(m.rail,s*w,.058,t*d,.279,.192,.279,{tone:.578});
+      b.solidPost(s*w,height*.5,t*d,.155,height);
+      for(const a of ends)for(const v of ends){
+        b.post(m.brass,s*w+a*.11,.157,t*d+v*.11,.013,.021,{level:3,seg:8});
+      }
+    }
+    // A stitched binding is a continuous narrow strip. Both long and
+    // short edges reuse the same dye atlas as the rest of the strand.
+    for(const t of ends)for(const long of [true,false]){
+      panels(long?30:14,3,(a,h)=>{
+        const u=a*2-1,v=t*(1-.024*h);
+        const [x,y,z]=long?cloth(u,v):cloth(v,u);
+        return [x,y+.003,z,a*3,h*.029,.77+.21*h];
+      },0xc9995c,.891,long?t===1:t===-1);
+    }
+  }
+  if(stall){
+    f=stall.frame;
+    const w=4.714,d=.912;
+    for(let i=0;i<11;i++){
+      const c=i%2?0xe7d7b7:0xb14c28;
+      const edge=(u,v)=>[(u+i-5.5)*w/11,2.498-.157*v-.049*Math.sin(turn*u),d+.009*v,(u+i)*w/11,v*.157];
+      for(const sign of [-1,1]){
+        panels(5,4,(u,v)=>{
+          const sag=.076*Math.sin(turn*v);
+          return [(u+i-5.5)*w/11,2.905-.407*v-sag,v*d*sign,(u+i)*w/11,v*d,1-.143*Math.sin(turn*u)*Math.sin(turn*v)];
+        },c,.994,sign===1);
+        panels(5,3,(u,v)=>{
+          const result=edge(u,v);
+          result[2]*=sign;
+          return result;
+        },c,.924,sign===1);
       }
     }
   }

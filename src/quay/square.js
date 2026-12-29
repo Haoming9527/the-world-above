@@ -3,6 +3,7 @@ import {R,HOME,toXYZ,smooth,mix} from '../base/space.js';
 import {COURT} from './address.js';
 import {Frame,works} from './works.js';
 import {promenade} from '../harbour/concourse.js';
+import {passageWear} from '../harbour/wear.js';
 import {decks,ribbons} from './plinth.js';
 import {streetGarden} from './street.js';
 import {mills} from './mill.js';
@@ -55,7 +56,7 @@ function grounds(app,access){
     stone(m.tread,-3.442,3.442,z+gap-.416,z+gap,.752,{swapped:true});
   }
   stone(m.paving,-65.375,68.21,-58.275,-37.764,.917,{title:f});
-  stone(m.paving,-7.064,7.064,-118,-58.275,1.027);
+  stone(m.paving,-7.064,7.064,-118,-58.275,1.027,{step:.512,depthStep:1.719,wear:passageWear});
   promenade(p,m);
   p.commit();
   return p;

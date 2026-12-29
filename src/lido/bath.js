@@ -156,7 +156,7 @@ void main(){
   }
   slope*=trim;
   vec3 n=normalize(up-tx*slope.x-axis*slope.y);
-  float cosine=max(.0,dot(eye,n));
+  float cosine=clamp(dot(eye,n),.0,1.);
   vec3 spec=reflect(-eye,n);
   vec3 fallback=uSkylight*mix(vec3(.231,.177,.094),vec3(.871,.984,1.),smoothstep(-.12,.43,dot(spec,up)));
   if(uMewsWeight>.0)fallback=mix(fallback,min(textureLod(uMews,spec,.937).rgb,2.94*uSkylight+.38),
@@ -207,7 +207,7 @@ void main(){
   // of the solar relay. The finite specular peak is exposed by the film.
   vec3 halfway=normalize(eye+solar);
   float nh=max(.0,dot(n,halfway));
-  float vh=max(.0,dot(eye,halfway));
+  float vh=clamp(dot(eye,halfway),.0,1.);
   float a=.011+.048*smoothstep(.012,.087,foot);
   float g=1.-nh*nh*(1.-a*a);
   float specular=.07957747*a*a/(g*g)*(.0204+.9796*pow(1.-vh,5.))/max(.093,cosine);
