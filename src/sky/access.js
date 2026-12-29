@@ -30,7 +30,7 @@ const glyphs={
 
 // The access bay lies on the high side, facing a nearby lane where possible.
 // Everything is built in the horizontal tangent plane of this particular pad.
-export function access({box,rod,transverse},f){
+export function access({box,rod,transverse,entry},f){
   const {r,across,up,bearing,slab}=f;
   const heading=a=>across.clone().multiplyScalar(Math.sin(a)).addScaledVector(Z,Math.cos(a));
   const face=a=>[heading(a+TAU*.25),up,heading(a)];
@@ -153,6 +153,7 @@ export function access({box,rod,transverse},f){
   const axes=[u,v,outward];
   const middle=f.foot.clone().addScaledVector(run,1.16/rise).addScaledVector(n,tube*r+1.16*shrink);
   const at=(x,y,z)=>middle.clone().addScaledVector(u,x).addScaledVector(v,y).addScaledVector(outward,z);
+  entry?.(f.index%2,middle,u,v);
   const panelAt=(x,y,z,w,h,d,col,k)=>box(at(x,y,z),axes,w,h,d,col,k);
   panelAt(0,0,-.04,1.39,1.97,.27,slate);
   panelAt(0,0,.099,1.24,1.84,.035,dark);
@@ -184,7 +185,7 @@ function lip(f,origin,tangent){
   return (Math.sqrt(Math.max(0.,B*B-A*C))-B)/A;
 }
 
-export function inspectionWalk({box,rod,transverse},site){
+export function inspectionWalk({box,rod,transverse,entry,rail},site){
   if(!site.ties.length)return;
   const {a,b,width}=site.ties.at(-1);
   const {up,pair}=site;
@@ -205,6 +206,7 @@ export function inspectionWalk({box,rod,transverse},site){
     transverse(at(0,.076),at(1,.076),up,.061,.156,dark);
     for(const h of [.592,1.152])rod(at(0,h),at(1,h),.039,metal,3);
     const count=Math.ceil(span/2.07);
+    rail?.(side,A,B,count,trim);
     for(let i=0;i<count;i++){
       const t=(i+.5)/count;
       box(at(t,.052),face,.168,.105,.165,slate);
@@ -221,6 +223,7 @@ export function inspectionWalk({box,rod,transverse},site){
     const v=meet(2.43).sub(meet(.03)).normalize();
     const u=v.clone().cross(dir).normalize(),n=u.clone().cross(v).normalize();
     const mid=meet(1.25);
+    entry?.(2+j,mid,u,v);
     const part=(x,y,z,w,h,d,c)=>box(mid.clone().addScaledVector(u,x).addScaledVector(v,y).addScaledVector(n,z),[u,v,n],w,h,d,c);
     part(0,0,-.105,1.48,2.51,.41,dark);
     part(0,0,.117,1.306,2.325,.065,slate);

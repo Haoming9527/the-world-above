@@ -21,6 +21,7 @@ import {loadYard} from './light/yard.js';
 import {studioProbe} from './light/reflection.js';
 import {softenShadows} from './light/penumbra.js';
 import {loadCache,illuminate} from './light/interior.js';
+import {aheadOfStreet} from './base/ahead.js';
 import {createHome} from './home/index.js';
 import {controlsForHome} from './home/actions.js';
 import {createVisitor} from './visitor/index.js';
@@ -58,6 +59,13 @@ import {createUnderstory} from './understory/index.js';
 
 const curtain=document.querySelector('#curtain'),meter=curtain.querySelector('progress');
 const prelude=document.getElementById('prelude'),start=performance.now();
+// Asset totals grow with each new neighbourhood. Give each stage a
+// bounded share, advancing only on real work. No timer moves the bar.
+function dawn(fraction,message){
+  if(fraction<=meter.value)return;
+  meter.value=fraction;
+  if(message&&message!==prelude.textContent)prelude.textContent=message;
+}
 const log=step=>console.info(step,Math.round(performance.now()-start));
 const canvas=document.getElementById('world');
 const startup=recovery(canvas,curtain);
@@ -67,8 +75,7 @@ async function enter(){
   const quality=settings.tier,scene=new T.Scene();
   const renderer=getRenderer(canvas),camera=new T.PerspectiveCamera(defaultFov(innerWidth/innerHeight),innerWidth/innerHeight,.038,26000);
   const depot=assets((i,n)=>{
-    meter.value=Math.max(meter.value,(i/(n+1))*.76);
-    if(i>18&&meter.value<.79)prelude.textContent='Opening the garden';
+    dawn(.35*i/(n+1),i>18?'Opening the garden':null);
   },settings.compact,renderer);
   depot.uploadPlate=t=>renderer.initTexture(t);
   depot.lightComponents=lightComponents(renderer);
@@ -101,7 +108,7 @@ async function enter(){
   view.river=await river;
   await depot.ready();if(startup.lost)return;
   log('assets ready');
-  meter.value=.83;prelude.textContent='Warming the mirrors';
+  dawn(.37,'Opening Tamarind Quay');
   const woods=await forestry;
   const world=localWorld(land,home);world.obstacles=woods.collide;
   const actions=attention(user,camera,world,sound);
@@ -115,16 +122,27 @@ async function enter(){
   await document.fonts.ready;
   const quay=app.quay=createQuay(app,quality,topCache);
   markPromenade(app);
-  const ward=app.ward=await square(app);
+  dawn(.4);
+  const arcade=square(app);
+  aheadOfStreet(depot,'water');
+  const ward=app.ward=await arcade;
+  dawn(.48);
   const works=app.intake=await intake(app);
+  aheadOfStreet(depot,'routes');
+  dawn(.51);
   const baths=app.lido=await lido(app);
+  dawn(.54);
   const market=app.flowers=await flowers(app);
   const minute=app.plummet=await plummet(app);
+  dawn(.58,'First trains');
   const pipit=app.sounding=sounding(app);
   const [traffic,crowd]=await Promise.all([connectRoutes(app),neighborhood(app)]);
   Object.assign(app,{traffic,crowd});
   indirect=app.indirect=illuminate(home,rig,cache,studio);
+  dawn(.65);
+  aheadOfStreet(depot,'trees');
   const finishUploads=firstPass(app,peninsula);
+  dawn(.69);
   crowd.start();
   works.visitors.forEach(({frame,pose,seated,collide},i)=>crowd.settle(621+i,frame,pose,seated,{collide}));
   baths.visitors.forEach(({frame,pose,seated,collide},i)=>crowd.settle(661+i,frame,pose,seated,{collide}));
@@ -136,7 +154,9 @@ async function enter(){
   const bridge=app.bridge=northBridge(app);
   const pier=app.harbour=harbour(app);
   const orchard=app.orchard=await oldSeedGarden(app);
+  dawn(.73);
   const district=app.district=await quarter(app);
+  dawn(.76);
   benches(app);
   const civic=app.civic=await fittingOut(app,[...orchard.streetSites,...district.streetSites]);
   app.northBank=gardenWalks(app);
@@ -146,6 +166,7 @@ async function enter(){
   land.city.plant?.(woods);
   const serviceCuts=[...(land.city.servicePath?.(app)??[]),...(land.city.strand?.(app)??[])];
   woods.commit();
+  dawn(.79,'Warming the mirrors');
   const herbs=app.herbs=await createUnderstory(app,{
     quality,
     exclude:[[-34,-58.275,34,12.2],[-66,-58.275,69,-37.764],[-7.064,-118,7.064,-58.275],[-190.02,-132,110.03,-118],
@@ -211,13 +232,14 @@ async function enter(){
   scene.updateMatrixWorld(true);
   // The forward scene writes linear radiance. Compile for that target,
   // including its sample count, before a vehicle enters the near tier.
-  await preflight(app);
+  dawn(.83);
+  await preflight(app,n=>dawn(.87+n*.063));
   if(startup.lost)return;
   finishUploads();
-  log('compiled');meter.value=.927;prelude.textContent='First light';
+  log('compiled');dawn(.94,'First light');
   if(time.freeze)await land.detail(renderer,true);
   draw();
-  log('first frame submitted');meter.value=1;
+  log('first frame submitted');dawn(1);
   if(startup.lost)return;
   window.app=app;
   let prev;

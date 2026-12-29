@@ -251,3 +251,19 @@ A matched desktop run used the same scheduling with HTML images in the control a
 There is a residency cost. After a 430-frame stay in the room in that development build, the GL inventory rose from 2,367.5 to 2,528.1 MiB, including material needed for a sudden flight. The route peaked at 2,709.2 MiB. Three of the textures, totalling 28.67 MiB, were never sampled on the lift-only trip. A quick exit can still beat the queue, and the first street view can still miss frames. Compare delivered timing separately from texture readback.
 
 For a deliberate failure comparison choose a fresh control output and two fresh trace filenames. Build the control using `REJECT_BITMAP=1 node tests/native-images.mjs "$CONTROL"`. This leaves the affected district images to normal first use in both schedules. Enable `REJECT_BITMAP=1` on the candidate trace as well. The fixture rejects the register fetch and the archive and resident bitmap decodes, then checks ordinary image storage, every mip level and the GL checkpoints. Check the printed list of forced failures.
+
+## Cold connections and progress
+
+One very early batch of 65 preload hints competed with the forest survey and delayed the first street. It finished downloading about a second sooner, with almost no improvement in first frame time. Starting to compile the interior before its final neighbours also increased waiting on the rendering thread. The shipping schedule instead starts three short groups of independent requests alongside construction of the preceding district. The current fourteen hints cover four light tables and ten binary responses. Each uses the application's own URL resolver and the request mode of its eventual loader. Browsers can skip these hints.
+
+A matched local network test used isolated Chrome processes and a loopback HTTP/2 server, a simulated 96 Mbit/s downstream link and 80 ms of added latency. It included a one-use local certificate, normal loading, CPU and GPU setup. Between the updated progress indicator alone and adding the three batches, the first frame was submitted at 17.092 and 15.861 seconds on desktop, then 12.910 and 12.136 seconds on touch emulation. Desktop ran first without the hints. Touch ran first with them. There were no duplicate file requests, GL errors or loading failures. These are single observations of each combination. They do not predict Internet or handset latency.
+
+The register now reports actual progress at the garden, quay, transit, lighting and transfer stages. In this desktop run, it remained on the same reading for up to 2.02 s. The old progress report stayed at 83% for over ten seconds during a similar test. The last draw can still block the browser's main thread for a moment.
+
+To reproduce the cold launch, install OpenSSL and Chrome, then run the following commands after building. The fixture binds only to loopback and removes the temporary certificate and key. The output lists the server requests, browser timing entries, visual progress log, first frame submission, first animation callbacks and GL status. An ordinary playback test measures the subsequent walk.
+
+```sh
+MBPS=96 RTT=80 node tests/first-visit.mjs ../scratch/first-desktop.json
+TOUCH=1 MBPS=96 RTT=80 node tests/first-visit.mjs ../scratch/first-touch.json
+DIST=dist node tests/playback.mjs ../scratch/walk
+```

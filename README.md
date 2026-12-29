@@ -48,7 +48,7 @@ If performance drops, enable adaptive resolution or step down a graphics tier. T
 - [The bed](docs/bed.md), [breakfast](docs/breakfast.md), [the field cupboard](docs/arrival.md), [the chair](docs/chaircast.md), [the indoor tree](docs/botany.md), [sliding doors](docs/roller.md) and [the sparrow](docs/visitor.md) describe the first room.
 - [Survey](scripts/geography/README.md), [buildings](docs/estate.md), [curtain walls](docs/curtain-wall.md), [the market and gardens](docs/strand.md), [forest](docs/forest.md), [farms](docs/cultivation.md), [bridges and streets](docs/ways.md), [public ways](docs/network.md), [rail](docs/railtime.md) and [river](docs/river.md) describe the landscape.
 - [People](docs/residents.md), [street activity](docs/citylife.md), [the seed garden](docs/orchard.md), [the lido](docs/lido.md) and [sound](docs/audio.md) include optional discoveries.
-- [Diffuse light baker](scripts/transport/README.md), [indoor light](docs/room-light.md), [outdoor light](docs/peninsula.md), [the landing](docs/harbour.md), [the lens](docs/optics.md), [terrain visibility](docs/terrain.md), [loading and first visits](docs/preflight.md), [compact textures](scripts/portable/README.md), [air](docs/air.md) and [clouds](docs/clouds.md) cover rendering and its approximations.
+- [Diffuse light baker](scripts/transport/README.md), [indoor light](docs/room-light.md), [outdoor light](docs/peninsula.md), [the landing](docs/harbour.md), [the service decks](scripts/sky/condition.md), [the lens](docs/optics.md), [terrain visibility](docs/terrain.md), [loading and first visits](docs/preflight.md), [compact textures](scripts/portable/README.md), [air](docs/air.md) and [clouds](docs/clouds.md) cover rendering and its approximations.
 - [Assets and credits](docs/credits.md) provides rebuild order, cache instructions, source manifests and licenses. The generated assets needed to run are in `public/`. Python, native code and the larger upstream source caches are only needed to regenerate specific assets or run their specialist tests. Do that work in a separate copy.
 
 ## Check a build
@@ -72,6 +72,8 @@ node tests/garden.mjs --touch
 node tests/reply.mjs
 node tests/reply.mjs --touch
 ```
+
+`node tests/cross-axis.mjs` uses keyboard flight to cross the core and return home. `node tests/release-assets.mjs` checks the deployed bytes of every distribution file on a local production preview. Supply `WORLD_URL` to either command to check a served build.
 
 The location chapters describe more specific checks. Some scripts write measurements to a sibling directory or launch a separate production preview. Keep these outside the published folder.
 

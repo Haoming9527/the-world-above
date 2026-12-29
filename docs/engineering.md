@@ -68,3 +68,11 @@ The checker also accepts custom samples using the layout below. `omega`, `sun`, 
 ```
 
 A synthetic quarter-turn fixture passed. Injected errors of 10 cm in position, a 90° normal error, a changed spin and a light offset of 0.0107° were independently rejected. No runtime comparison is recorded by the default report.
+
+## Crossing the axis
+
+The radius vector vanishes on the axis. An observer moving across it encounters a reversal of the gravitational vertical even though their own forward velocity remains continuous. A test pilot who held the climb control through that point originally rolled at up to 577°/s, turned back and orbited the core. Combining forward and climb while looking nearly straight up also allowed speeds over 400 m/s at the fast setting.
+
+Free flight is a controlled inspection vehicle. The guidance now holds the course of an uninterrupted input inside a radius of 380 m and through the exit on the far side. Steering, changing the command or releasing it ends the hold. The horizon stays inertial within 40 m of the axis, then gradually follows the local floor. Its automatic turn rate is limited to 0.49 rad/s, or 0.30 rad/s with reduced motion. Independent movement along two axes shares a single speed limit. A fresh press of climb after a crossing heads toward the axis from the other side.
+
+The test suite exercises three starting bearings, five simulation rates and both motion settings. It verifies the straight track through the axis, the half-turn on the far side, the speed limit, landing, steering, and rejection of a landing in deep water. Run `node --test tests/flight.test.mjs`. To repeat the 270-frame keyboard crossing in the running production browser, first build the site and run `node tests/cross-axis.mjs`. It records an image every simulated second, the full trajectory and the return to the bed.

@@ -6,11 +6,11 @@ import {cloudShadowGLSL} from '../clouds/index.js';
 
 // k = 0 coated steel, 1 concrete, 2 enamel on a tapered shell, 3 zinc,
 // 4 lens, 5 painted steel, 6 treadplate, 7–8 service roofs. Dimensions and joint spacing are in metres.
-const vertex=/*glsl*/`
+const vertex=work=>/*glsl*/`
 #include <common>
 #include <logdepthbuf_pars_vertex>
 attribute vec4 finish;
-attribute vec3 facing;
+attribute vec3 facing;${work?.vertexHeader??''}
 varying vec3 vP,vN,vView,vTint;
 varying vec4 vSpec;
 varying vec2 vPanel;
@@ -43,12 +43,12 @@ void main(){
     vec2 w=vec2(abs(normal.x)>.5?span.z:span.x,abs(normal.y)>.5?span.z:span.y);
     vPanel=(uv-.5)*w;
   }
-  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+${work?.vertexBody??''}  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
   #include <logdepthbuf_vertex>
 }
 `;
 
-const fragment=/*glsl*/`
+const fragment=work=>/*glsl*/`
 #include <common>
 #include <logdepthbuf_pars_fragment>
 ${airGLSL}
@@ -152,7 +152,7 @@ vec3 mappedNormal(vec3 n,vec2 p,vec2 slopes){
   float scale=inversesqrt(max(max(dot(t,t),dot(r,r)),1.e-22));
   return normalize(n+(t*slopes.x+r*slopes.y)*scale);
 }
-void main(){
+${work?.fragmentHeader??''}void main(){
   #include <logdepthbuf_fragment>
   vec3 normal=normalize(vN);
   vec3 up=groundUp(vP);
@@ -168,7 +168,7 @@ void main(){
   vec2 dp=max(fwidth(p),vec2(.0001));
   float footprint=max(dp.x,dp.y);
   float inspect=1.-smoothstep(.031,.43,footprint);
-  if(kind>.5&&kind<1.5){
+${work?.whenDistant??''}  if(kind>.5&&kind<1.5){
     // The original 1.805 m architectural scan is common to the dwelling
     // and the bridge works. Break up successive concrete lifts with forms,
     // plugged tie holes and rain drawn down from the exposed edge.
@@ -264,12 +264,12 @@ void main(){
     base*=.962+.058*plate-joint;
     rough=.49+.09*plate;
   }
-  vec2 local=vec2(1.);
+${work?.endDistant??''}  vec2 local=vec2(1.);
   if(kind>5.5&&dot(normal,up)>.98){
     local=coverShade(kind,p,normal,l,clamp(footprint*.48,.006,.16));
     occlusion*=local.x;
   }
-  float incidence=max(0.,dot(n,l)),eye=clamp(dot(n,v),.001,1.);
+${work?.fragmentBody??''}  float incidence=max(0.,dot(n,l)),eye=clamp(dot(n,v),.001,1.);
   vec3 h=normalize(l+v);
   float halfway=clamp(dot(n,h),0.,1.),viewHalf=clamp(dot(v,h),0.,1.);
   float a2=pow(rough,4.);
@@ -295,11 +295,11 @@ void main(){
   lit=min(lit,local.y)*cloudVisibility(vP,uAperture,uTime);
   color+=(diffuse/hPi+f*(d*visibility))*uFlux*incidence*lit;
   color+=lens*vTint*(.17+uNight*2.2);
-  gl_FragColor=vec4(lightThroughAir(color,vP),1.);
+${work?.linkFinish??''}  gl_FragColor=vec4(lightThroughAir(color,vP),1.);
 }
 `;
 
-export function primaryFinish(ground,depot){
+export function primaryFinish(ground,depot,work){
   const concrete=depot.surface('concrete');
   const uniforms={...ground.uniforms,
     facingFoot:{value:[new T.Vector4(),new T.Vector4()]},
@@ -307,6 +307,6 @@ export function primaryFinish(ground,depot){
     apronColor:{value:concrete.map},apronNormal:{value:concrete.normalMap},
     apronRough:{value:concrete.roughnessMap}};
   return new T.ShaderMaterial({name:'Folded steel and shuttered concrete',
-    uniforms,vertexShader:vertex,fragmentShader:fragment});
+    uniforms,vertexShader:vertex(work),fragmentShader:fragment(work)});
 }
 

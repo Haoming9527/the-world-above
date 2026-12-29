@@ -53,7 +53,7 @@ class AdvanceLoader extends TextureLoader{
   constructor(manager,compact){super(manager);this.compact=compact}
   early=[];
   district=[];
-  async warm(renderer,start){
+  async warm(renderer,start,progress){
     if(!this.early)return;
     const items=this.early.filter(t=>{
       if(advances.has(t.source)&&t.image instanceof HTMLImageElement)return true;
@@ -61,6 +61,7 @@ class AdvanceLoader extends TextureLoader{
     }).sort((a,b)=>b.image.width*b.image.height-a.image.width*a.image.height);
     // The queue has one consumer during boot. Later streamed assets use
     // their normal loader and cannot be retained by a spent queue.
+    const count=items.length;
     this.early=null;
     while(items.length){
       const batch=[];
@@ -81,6 +82,7 @@ class AdvanceLoader extends TextureLoader{
         await start;
         if(t.image instanceof ImageBitmap)renderer.initTexture(t);
       }));
+      progress?.(1-items.length/count);
     }
   }
   load(url,ok,progress,fail){

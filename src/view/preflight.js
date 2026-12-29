@@ -71,7 +71,7 @@ export function firstPass(app,peninsula){
 }
 
 const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
-export async function preflight({renderer,scene,camera,view,quay,land,fleet,orchard,shadows,depot}){
+export async function preflight({renderer,scene,camera,view,quay,land,fleet,orchard,shadows,depot},progress){
   const before=renderer.getRenderTarget();
   const gl=renderer.getContext();
   renderer.setRenderTarget(view.target);
@@ -95,7 +95,7 @@ export async function preflight({renderer,scene,camera,view,quay,land,fleet,orch
   // Give that queue time to drain, including the first CPU chart read.
   let release;
   const start=new Promise(go=>{release=go});
-  const warm=depot?.loader?.warm?.(renderer,start);
+  const warm=depot?.loader?.warm?.(renderer,start,progress);
   const pending=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
   if(pending)try{
     gl.flush();
@@ -109,7 +109,7 @@ export async function preflight({renderer,scene,camera,view,quay,land,fleet,orch
 
   // Three r188's first getUniforms resolves both reflection tables. Access
   // only after completion. Future renderers can retain their own wait.
-  release();await warm;
+  progress?.(0);release();await warm;
   const programs=renderer.info.programs;
   if(!programs?.every(p=>p.isReady&&p.getUniforms)){
     renderer.setRenderTarget(view.target);

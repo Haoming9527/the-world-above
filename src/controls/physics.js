@@ -148,7 +148,7 @@ export class Player{
     this.lean=0;this.stand=1;this.firstWalk=null;
     this.velocity.set(0,0,0);this.sitting=false;
     if(on){
-      this.flight=true;return true;
+      this.flight=true;this.course=null;return true;
     }
     const ground=(x,z,y)=>world.surface?world.surface(x,z,y):world.height(x,z,Infinity);
     const down=toSHZ(this.world);
@@ -195,9 +195,21 @@ export class Player{
       const pose=toSHZ(this.world,this.p);
       const clearance=pose.y-world.height(pose.x,pose.z,pose.y);
       const fast=run?300:mix(6,62,smooth(0,220,clearance));
-      const speed=(input.slow?2.5:fast)*scale;
+      // Forward and vertical controls can point almost the same way
+      // when looking straight up. Bound their combined physical speed.
+      const speed=input.slow?2.5:fast;
       v.set(x,0,z).applyQuaternion(this.camera.quaternion);
       v.add(tmp.set(0,vertical,0).applyQuaternion(this.flightQuat));
+      v.multiplyScalar(Math.min(scale,1/Math.max(1,v.length())));
+      // Ordinary local up reverses at the axis. Carry the course of an
+      // uninterrupted gesture across the low-gravity core, independently
+      // of the horizon. A turn, new input or release returns control.
+      const course=this.course;
+      if(course&&(x!==course.x||vertical!==course.vertical||z!==course.z||
+        this.yaw!==course.yaw||this.pitch!==course.pitch))this.course=null;
+      if(!this.course&&R-pose.y<380&&v.lengthSq()>.0001)
+        this.course={x,vertical,z,yaw:this.yaw,pitch:this.pitch,direction:v.clone()};
+      if(this.course)v.copy(this.course.direction);
       this.velocity.lerp(v.multiplyScalar(speed),1-Math.exp(-dt*(run?5:8)));
       this.world.addScaledVector(this.velocity,dt);
       toSHZ(this.world,pose);
@@ -207,7 +219,11 @@ export class Player{
         toXYZ(pose.x,pose.y,pose.z,this.world);
       }
       groundQuat(pose.x,aim);
-      this.flightQuat.slerp(aim,1-Math.exp(-dt*mix(.1,6,smooth(3,90,R-pose.y))));
+      const distance=R-pose.y;
+      const target=this.flightQuat.angleTo(aim);
+      const rate=reduce?.3:.49;
+      const amount=Math.min(dt*rate,target*(1-Math.exp(-dt*6)))*smooth(40,310,distance);
+      if(amount>0)this.flightQuat.rotateTowards(aim,amount);
       this.sway=0;this.speed=this.velocity.length();this.align(dt);return;
     }
     if(Math.abs(x)+Math.abs(z)>.02)this.sitting=false;

@@ -204,7 +204,7 @@ function meshes(group,coat,key,size,close,shadows){
     }
     mesh.computeBoundingSphere();
   }
-  return {cast,show,caster};
+  return {cast,show,caster,mesh};
 }
 
 export function primaryStructure(parent,survey,{ground,shadows,barriers,depot}){
@@ -242,8 +242,23 @@ export function primaryStructure(parent,survey,{ground,shadows,barriers,depot}){
   const visible=new Uint8Array(plan.length).fill(1);
   const axis=new T.Vector3(),offset=new T.Vector3();
   let active=null,plinth=false;
+  // Load the transport atlas and link the inspection finish on approach.
+  // The opening, street walk and balcony camera all keep the original
+  // programs. No additional geometry or shadow proxies are registered.
+  let host=null,loading=false,local=null,details={};
+  far.tubes.mesh.onBeforeRender=function(renderer,scene,camera){
+    host={renderer,scene,camera,target:renderer.getRenderTarget()};
+    delete this.onBeforeRender;
+  };
+  function approach(){
+    loading=true;
+    import('./service.js').then(async module=>{
+      local=await module.condition({ground,depot,parent,host,group,coat,template:far.beams.mesh});
+    }).catch(error=>console.warn('Keeping the long-range ring finish.',error));
+  }
   function update(camera){
     if(!camera)return;
+    if(host&&!loading&&Math.abs(camera.position.z)>2130)approach();
     let nearest=null,changed=false;
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(vp,camera.coordinateSystem,camera.reversedDepth);
@@ -257,14 +272,18 @@ export function primaryStructure(parent,survey,{ground,shadows,barriers,depot}){
         if(offset.addScaledVector(axis,-t).lengthSq()<(n===active?425:362)**2)nearest=n;
       }
     }
-    let renewal=false;
+    let renewal=false,spliceSite=null;
     for(const part of junctions){
       const i=part.index,lod=spliceLevel(part,camera.position,levels[i]);
       if(lod!==levels[i]){renewal=true;levels[i]=lod}
+      if(lod&&(!spliceSite||part.center.distanceToSquared(camera.position)<spliceSite.center.distanceToSquared(camera.position)))spliceSite=part;
     }
     const lower=!!nearest&&nearest.pair.some(f=>f.foot.distanceToSquared(camera.position)<(plinth?296:258)**2);
     if(nearest!==active||renewal||lower!==plinth){
       const service=batch();
+      details={entries:[],rails:[]};
+      service.entry=(i,center,u,v)=>{details.entries[i]={center,u,v}};
+      service.rail=(side,a,b,count,trim)=>{details.rails[side<0?0:1]={a,b,count,trim}};
       if(nearest){
         for(const [i,f] of nearest.pair.entries()){
           if(lower)access(service,f);
@@ -289,6 +308,7 @@ export function primaryStructure(parent,survey,{ground,shadows,barriers,depot}){
       changed=true;
       shadows.dirty();
     }
+    local?.(active,spliceSite,details);
     if(changed){
       for(const [key,list] of Object.entries(entries)){
         const remove=key==='plates'||key==='tubes'?nearest?.slot:-1;
