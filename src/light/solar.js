@@ -8,6 +8,16 @@ export function solar(scene,renderer,rig,quality=2){
   const ambient=new T.HemisphereLight(0xffffff,0xffffff,1);
   key.castShadow=true;
   const shadow=key.shadow;
+  // Three fits the light after creating its target and before the first
+  // framebuffer bind. PCF samples only depth. Three's WebGL backend
+  // still expects a colour attachment, so one R8 channel suffices.
+  const fit=shadow.updateMatrices;
+  shadow.updateMatrices=function(...args){
+    const target=this.map;
+    if(target?.depthTexture?.compareFunction!=null&&target.texture.format===T.RGBAFormat)
+      target.texture.format=T.RedFormat;
+    return fit.apply(this,args);
+  };
   const size=[1024,1536,2048,3072][quality];shadow.mapSize.set(size,size);
   shadow.normalBias=.0026;shadow.bias=-.000012;shadow.radius=3.4;
   const camera=shadow.camera;camera.layers.enable(depthLayer);

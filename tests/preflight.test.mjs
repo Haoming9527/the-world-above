@@ -100,3 +100,23 @@ test('Position-only solar casters share one compiler sample per material',async(
   assert.deepEqual(h.renderer.proxies,[bare]);
   assert.equal(bare.parent,h.shadows.scene);
 });
+
+test('Directional shadows warm a distinct sample for position-only rigid proxies',async()=>{
+  const h=host(),full=new T.BoxGeometry(),positions=new T.BufferGeometry();
+  positions.setAttribute('position',full.attributes.position);
+  const ordinary=new T.Mesh(full);
+  const proxies=[new T.Mesh(positions),new T.Mesh(positions),
+    new T.Mesh(positions,new T.MeshBasicMaterial({side:T.DoubleSide})),
+    new T.InstancedMesh(positions,new T.MeshBasicMaterial(),1)];
+  for(const proxy of proxies){
+    proxy.userData.depthOnly=true;
+    proxy.layers.set(30);
+  }
+  for(const o of [ordinary,...proxies]){o.castShadow=true;h.scene.add(o)}
+  await preflight(h);
+  const casters=h.renderer.casters;
+  assert.equal(casters.length,2);
+  assert.equal(casters[0].geometry,full);
+  assert.equal(casters[1].geometry,positions);
+  assert.ok(casters.every(o=>o.material.isMeshDepthMaterial&&o.material.side===T.BackSide));
+});

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {add,quad,box,turn,material,luminary} from '../base/form.js'
 import {rects} from './press.js'
+import {ashGlaze,copperSheet} from '../surfaces/tableware.js'
 
 export const PI=Math.PI, TAU=2*PI, V=(...p)=>new T.Vector3(...p)
 export const flat=[-PI/2,0,0]
@@ -24,11 +25,7 @@ export function palette({loader,surface,compact,field},m){
     if(power)mat.userData.bakePower=power
     return mat
   }
-  const conductivity=map('copper-rm',false,.541)
-  const copper=name(material(0xffffff,1,1,{
-    map:map('copper',true,.541),normalMap:map('copper-n',false,.541),
-    roughnessMap:conductivity,metalnessMap:conductivity
-  }),'Planished copper',[.505,.165,.073])
+  const copper=name(material(0xffffff,1,1,copperSheet(loader,compact)),'Planished copper',[.505,.165,.073])
   const kiln=name(material(0xffffff,.272,0,{
     map:map('kiln',true,.728),normalMap:map('kiln-n',false,.728)
   }),'Green slip',[.054,.139,.115])
@@ -47,7 +44,7 @@ export function palette({loader,surface,compact,field},m){
   const pots=name(material(0xffffff,.241,0,{vertexColors:true}),'Slipware')
   // Reuse the room potter's iron-speckled ash slip on outdoor tableware.
   const glaze=name(material(0xffffff,.262,0,{
-    map:map('/library/ash',true,.2816),normalMap:map('/library/relief',false,.2816),
+    ...ashGlaze(loader,compact),
     vertexColors:true
   }),'Ash glaze',[.927,.901,.888])
   const glow=name(luminary(0xffca89,3.4,0xeee0c2),'Tea house pendant',null,16)

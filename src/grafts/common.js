@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {add,boxGeo,quad,material,luminary,turn as spin} from '../base/form.js';
 import {rects} from './register.js';
+import {ashGlaze,copperSheet} from '../surfaces/tableware.js';
 
 export const H=Math.PI/2,flat=[-H,0,0],both=[-1,1];
 export const v=(...p)=>new T.Vector3(...p);
@@ -29,7 +30,7 @@ export function palette({loader,surface,field,compact},m){
   const mapped=(id,gloss,label,c,span,attr={})=>name(material(0xffffff,gloss,0,{
     map:texture(folder+id,true,span),normalMap:texture(folder+id+'-n',false,span),...attr
   }),label,c);
-  const metal=texture('/cafe/copper-rm',false,[.541,.541]);
+  const copper=copperSheet(loader,compact);
   // Both finishes read different areas of one sheet. Share its GPU allocation.
   const register=texture(folder+'register');
   return {
@@ -43,15 +44,10 @@ export function palette({loader,surface,field,compact},m){
     oakwork:surface('oak',{vertexColors:true}),
     quarry:surface('terrazzo',{vertexColors:true,normalScale:.67}),
     green:surface('plaster',{color:0x537365,normalScale:.62}),
-    bronze:name(material(0xffffff,.944,1,{
-      map:texture('/cafe/copper',true,[.541,.541]),
-      normalMap:texture('/cafe/copper-n',false,[.541,.541]),roughnessMap:metal,metalnessMap:metal
-    }),'Planished copper',[.505,.165,.073]),
+    bronze:name(material(0xffffff,.944,1,copper),'Planished copper',[.505,.165,.073]),
     paint:pigment('Archive casework',[1,1,1],.674),
     hardware:pigment('Fittings',[1,1,1],.366,.695),
-    enamelware:pigment('Fired slip',[.927,.901,.888],.329,.022,{
-      map:texture('/library/ash',true,[.2816,.2816]),normalMap:texture('/library/relief',false,[.2816,.2816])
-    }),
+    enamelware:pigment('Fired slip',[.927,.901,.888],.329,.022,ashGlaze(loader,compact)),
     growth:mapped('bloom',.78,'Spring foliage',[.283,.289,.134],null,{side:T.DoubleSide,vertexColors:true}),
     paper:name(material(0xffffff,.753,0,{map:register}),'Roll of trees',[.502,.456,.325]),
     inscribed:name(material(0xffffff,.402,.628,{map:register}),'Brass check',[.597,.341,.131]),

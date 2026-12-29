@@ -347,3 +347,45 @@ npm run build
 DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.mjs ../private/checks/room-pages
 DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/room-pages/architecture
 ```
+
+## Directional light and shared finishes
+
+The local sun uses percentage-closer filtering. Three 0.188 samples the comparison depth texture for this path. Its WebGL renderer still creates a colour attachment and accesses its format even though the shadow result comes entirely from depth. The light now requests one red byte per pixel for that attachment during the light fit, before the renderer first binds the new target. The depth texture, comparison direction, resolution, filters, camera and invalidation policy stay under the renderer's control. Non-comparison targets are untouched.
+
+| Quality | Map width | Previous colour MiB | R8 colour MiB | Saving MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Q0 | 1024 | 4 | 1 | 3 |
+| Q1 | 1536 | 9 | 2.25 | 6.75 |
+| Q2 | 2048 | 16 | 4 | 12 |
+| Q3 | 3072 | 36 | 9 | 27 |
+
+The library and both shops use the same ash glaze and relief. The café and graft room also use the same planished copper, normal and metal response. Each loader now shares the five immutable samplers across these materials. The physical repeats remain 281.6 mm and 541 mm. The full and compact samplers keep their existing anisotropy. Surface colour, roughness and other individual material properties remain separate.
+
+The five sheets occupy 6,007,388 bytes over 47 mip levels. Previously the three copies of each ceramic map and two copies of each copper map occupied 14,810,976 bytes. Once both shops have been visited, removing the repeated uploads saves 8,803,588 bytes (8.40 MiB). With the local shadow attachment the combined saving is 11.40 MiB at Q0, 15.15 MiB at Q1, 20.40 MiB at Q2 and 35.40 MiB at Q3. At first draw the shops have yet to upload these maps, so only the shadow attachment contributes to the saving.
+
+The comparison also uncovered a missed shader during the first walk to the balcony. A rescue station's rigid light proxy uses positions only. Three includes the presence of vertex normals in its program key, even on depth materials. The opening compilation now includes a representative for the non-instanced, single-sided rigid proxy alongside the ordinary meshes with normals. This moves the existing program into startup without drawing or uploading the proxy.
+
+Chrome on the GB10 ran production bundles `index-CqF-VywP.js` and `index-DMuZzdO4.js`. The paired 23-stage routes used touch emulation at Q0 and full desktop at Q2. Both profiles passed the warm-program and terrain checks after the fix. The touch build linked 326 programs before the walk and the desktop build linked 332. These matched the previous counts after the balcony, and only explicit tier switches required additional programs.
+
+| Live WebGL allocation (MiB) | Previous touch | Shared touch | Previous desktop | Shared desktop |
+| --- | ---: | ---: | ---: | ---: |
+| First draw | 874.11 | 871.11 | 2191.09 | 2179.09 |
+| Archive | 1023.11 | 1011.72 | 2539.18 | 2518.05 |
+| Route peak | 1487.70 | 1453.26 | 3115.59 | 3081.05 |
+| Return home | 1074.85 | 1066.62 | 2664.41 | 2643.29 |
+
+Small differences between the whole-scene deltas and the isolated savings occurred in rail and station buffers, whose streamed contents varied between launches. The totals are requested WebGL allocations. Driver overhead and peak memory on a phone require physical-device profiling.
+
+All 47 mip levels were read back from every loaded copy. Their bytes, UV transforms, sampler settings and material uses matched. The six lighting exports were byte-identical. Source fingerprints for each linked vertex and fragment pair matched the previous set at the balcony, gallery and street. The formerly late depth program was the only additional pair at entry on both profiles.
+
+An independent WebGL2 readback compared the directional depth target for 97 frames. These included standard touch and desktop views, eight times of day at all four quality tiers, and a fallback run with clip control, ASTC and `Float16Array` unavailable. All 463,470,592 depth samples, triangle counts and draw counts matched. Including the 44 portable architecture views, 57 of 183,018,096 displayed RGB components differed by one code value, with no larger differences.
+
+The following checks exercise the actual tableware materials, comparison depth format, caster variants, shader warm-up, terrain selection and touch controls. Use a distinct output folder for each build when repeating the portable architecture comparison above.
+
+```sh
+node --test tests/surface-memory.test.mjs tests/shadow-fit.test.mjs tests/preflight.test.mjs
+npm run build
+DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.mjs ../private/checks/surface-memory
+DIST=dist node tests/portable.mjs native ../private/checks/surface-memory/controls
+DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/surface-memory/architecture
+```

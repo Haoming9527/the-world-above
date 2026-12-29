@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {material} from '../base/form.js'
+import {ashGlaze} from '../surfaces/tableware.js'
 
 export const V=(x,y,z)=>new T.Vector3(x,y,z)
 export const tau=Math.PI*2
@@ -58,14 +59,7 @@ export function finishes({surface,loader,compact},m){
   const linen=surface('linen',{vertexColors:true,map:ticking})
   linen.userData.albedo=[.388,.164,.089]
   linen.name='Cushion ticking'
-  const glaze=map('ash',true)
-  const relief=map('relief',false)
-  for(const tex of [glaze,relief]){
-    tex.wrapS=tex.wrapT=T.RepeatWrapping
-    tex.repeat.setScalar(1/.2816)
-    tex.updateMatrix()
-  }
-  const pottery=material(0xffffff,.239,0,{vertexColors:true,map:glaze,normalMap:relief})
+  const pottery=material(0xffffff,.239,0,{vertexColors:true,...ashGlaze(loader,compact)})
   pottery.userData.albedo=[.927,.901,.888]
   const tea=material(0x6c381d,.089,.04)
   tea.name='Infusion'

@@ -28,9 +28,13 @@ function casters(scene){
       }
       seen.add(depth);
     }else{
-      if(!o.castShadow||!o.geometry.hasAttribute('normal')||face.transparent||face.displacementMap||face.alphaMap)return;
+      if(!o.castShadow||face.transparent||face.displacementMap||face.alphaMap)return;
       const side=face.shadowSide??sides[face.side];
-      const key=[side,!!o.isInstancedMesh,!!o.instanceColor,!!face.map,!!alphaTest].join();
+      // The balcony exposes single-sided rigid casters with positions only.
+      // Three keys these separately from meshes that also carry normals.
+      const normals=o.geometry.hasAttribute('normal');
+      if(!normals&&(!o.userData.depthOnly||side!==BackSide||o.isInstancedMesh))return;
+      const key=[side,normals,!!o.isInstancedMesh,!!o.instanceColor,!!face.map,!!alphaTest].join();
       if(seen.has(key))return;
       seen.add(key);
       depth=new MeshDepthMaterial({map:face.map||null,side,alphaTest:alphaTest||0});
