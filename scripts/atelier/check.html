@@ -1,0 +1,71 @@
+<!doctype html><meta charset="utf-8"><title>Bench material proof</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>html,body{margin:0}canvas{display:block}</style>
+<script type="module">
+import * as T from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {assets} from '../../src/base/assets.js';
+import {box} from '../../src/base/form.js';
+import {finishes} from '../../src/home/shell.js';
+import {createAtelier} from '../../src/atelier/index.js';
+import {batchRoom} from '../../src/light/batch.js';
+const flags=new URLSearchParams(location.search);
+const compact=flags.has('compact');
+const w=innerWidth,h=innerHeight;
+const scene=new T.Scene();
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+document.body.append(renderer.domElement);
+renderer.setSize(w,h);renderer.toneMapping=T.AgXToneMapping;
+renderer.toneMappingExposure=1.28;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');
+const env=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(env,.015).texture;scene.environmentIntensity=.18;
+env.dispose();pmrem.dispose();
+const sun=new T.DirectionalLight(0xffeddb,2.1);
+sun.position.set(4.1,4.2,2);
+sun.target.position.set(0,1.2,.05);
+Object.assign(sun.shadow.camera,{near:.1,far:13,left:-1.69,right:1.69,top:1.69,bottom:-1.69});
+sun.shadow.camera.updateProjectionMatrix();
+sun.castShadow=true;sun.shadow.radius=2.75;sun.shadow.bias=-.000035;sun.shadow.normalBias=.00045;
+sun.shadow.mapSize.setScalar(compact?1024:2048);
+scene.add(sun,sun.target);
+const depot=assets(()=>{},compact),m=finishes(depot.surface);
+m.lightbar.emissiveIntensity=0;
+const room=await createAtelier(depot,m);
+scene.add(room);
+box(scene,m.plaster,[0,1.3,-.07],[10,8,.14]);
+box(scene,m.ground,[0,-.075,2],[10,.15,5]);
+await depot.ready();
+const loaded=room.getObjectByName('Amberfall · Aster VIII').material.map;
+const {group}=batchRoom(room);
+const eye=new T.PerspectiveCamera(57,w/h,.035,32);
+const shots={
+  station:[[.112,1.55,compact?3.55:2.86],[0,1.17,0],compact?72:55],
+  approach:[[-.268,1.62,.84],[-.249,.91,.349],compact?69:40],
+  right:[[.754,1.62,1.381],[.323,1.36,.166],compact?68:48],
+};
+function pose(k){
+  const [p,t,f]=shots[k];eye.position.set(...p);eye.lookAt(...t);eye.fov=f;
+  eye.updateProjectionMatrix();eye.updateMatrixWorld();
+}
+pose('station');
+await renderer.compileAsync(scene,eye);
+const center=new T.Vector3(),ray=new T.Raycaster(),ndc=new T.Vector2();
+function project(p){
+  center.set(...p).project(eye);ndc.set(center.x,center.y);ray.setFromCamera(ndc,eye);
+  const hit=ray.intersectObjects(group.children,false)[0];
+  return {visible:Math.max(Math.abs(ndc.x),Math.abs(ndc.y))<.99&&center.z<1&&center.z>-1,
+    object:hit?.object.material.name,uv:hit?.uv.toArray()};
+}
+window.proof={
+  renderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'unknown',
+  width:loaded.image.naturalWidth,height:loaded.image.naturalHeight,
+  capture(k){
+    pose(k);renderer.render(scene,eye);
+    const plate=project(room.userData.plate),diary=project(room.userData.diary);
+    return {plate,diary,data:renderer.domElement.toDataURL('image/png').split(',')[1]};
+  }
+};
+</script>

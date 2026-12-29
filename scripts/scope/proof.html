@@ -1,0 +1,109 @@
+<!doctype html><meta charset="utf-8"><title>Egret optical test bench</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>html,body{margin:0}canvas{display:block}</style>
+<script type="module">
+import * as T from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {assets} from '../../src/base/assets.js';
+import {box,material} from '../../src/base/form.js';
+import {finishes} from '../../src/home/shell.js';
+import {createScope} from '../../src/scope/index.js';
+import {crown} from '../../src/scope/optics.js';
+import {batchRoom} from '../../src/light/batch.js';
+
+const compact=new URLSearchParams(location.search).has('compact');
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');
+const w=innerWidth,h=innerHeight;
+renderer.setSize(w,h);
+document.body.append(renderer.domElement);
+
+function angularTest(){
+  // Linear, floating-point black field. A white cubemap of unit radiance
+  // means the central pixel equals the film's unpolarized reflectance.
+  const size=33,cube=new T.WebGLCubeRenderTarget(16);
+  renderer.setClearColor(0xffffff);
+  for(let k=0;k<6;k++){renderer.setRenderTarget(cube,k);renderer.clear()}
+  const stage=new T.Scene();
+  const camera=new T.OrthographicCamera(-.5,.5,.5,-.5,.01,25);
+  const u={uFlux:{value:new T.Color(0)},uSun:{value:new T.Vector3(0,0,1)}};
+  const glass=crown(u);
+  glass.userData.reflection={
+    uStudio:{value:cube.texture},uStudioWeight:{value:1},
+    uStudioCenter:{value:new T.Vector3(0,55,0)}
+  };
+  const sample=new T.Mesh(new T.PlaneGeometry(2,2),glass);
+  sample.position.set(0,55,-5);
+  camera.position.set(0,55,5);camera.lookAt(sample.position);
+  stage.add(sample);
+  const target=new T.WebGLRenderTarget(size,size,{type:T.FloatType});
+  renderer.setRenderTarget(target);renderer.setClearColor(0);
+  const px=new Float32Array(4);
+  const measure=angle=>{
+    sample.rotation.y=angle*Math.PI/180;
+    renderer.render(stage,camera);
+    renderer.readRenderTargetPixels(target,16,16,1,1,px);
+    return Array.from(px).slice(0,3);
+  };
+  const values=[0,20,45,60,75,85].map(t=>[t,measure(t)]);
+  u.uFlux.value.setScalar(1);
+  const glint=measure(0);
+  u.uFlux.value.setScalar(0);
+  glass.userData.reflection.uStudioWeight.value=0;
+  const dark=measure(0);
+  renderer.setRenderTarget(null);
+  cube.dispose();target.dispose();sample.geometry.dispose();glass.dispose();
+  return {values,dark,glint};
+}
+const test=angularTest();
+
+const depot=assets(()=>{},compact),m=finishes(depot.surface);
+const {room,ocular,objective}=await createScope(depot,m);
+await depot.ready();
+const atlas=room.getObjectByName('maker').material.map.image;
+const scene=new T.Scene();
+scene.background=new T.Color(0x999c97);
+scene.add(room);
+box(scene,material(0x999c97),[0,-.075,0],[12,.15,12]);
+renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=1.09;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+const env=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(env,.015).texture;scene.environmentIntensity=.55;
+env.dispose();pmrem.dispose();
+const sun=new T.DirectionalLight(0xffeddb,2.34);
+sun.position.set(-2.91,3.61,2.21);
+sun.target.position.set(0,.97,.02);
+Object.assign(sun.shadow.camera,{near:.1,far:12,left:-1.37,right:1.37,top:1.37,bottom:-1.37});
+sun.shadow.camera.updateProjectionMatrix();
+sun.castShadow=true;sun.shadow.radius=1.3;sun.shadow.bias=-.000025;sun.shadow.normalBias=.00028;
+sun.shadow.mapSize.setScalar(compact?1024:2048);
+scene.add(sun,sun.target);
+
+const {group}=batchRoom(room);
+const eye=new T.PerspectiveCamera(48,w/h,.021,40);
+const shots={
+  stand:[[-1.464,1.59,1.678],[0,.856,0],49],
+  body:[[-.465,1.642,.432],[0,1.46,0],compact?104:43],
+  guard:[[-.02,1.483,.481],[0,1.403,.253],compact?55:34],
+  crest:[[-.075,1.754,-.006],[-.022,1.546,-.081],compact?74:35],
+  front:[[.067,1.695,-.581],[0,1.551,-.278],compact?63:35]
+};
+function pose(k){
+  const [p,t,f]=shots[k];eye.position.set(...p);eye.lookAt(...t);eye.fov=f;
+  eye.updateProjectionMatrix();eye.updateMatrixWorld();
+}
+pose('stand');
+await renderer.compileAsync(scene,eye);
+window.proof={
+  renderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'unknown',
+  test,atlas:[atlas.naturalWidth,atlas.naturalHeight],
+  capture(k){
+    pose(k);renderer.render(scene,eye);
+    const ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2(),eye);
+    const hit=ray.intersectObjects(group.children,false)[0];
+    return {material:hit?.object.material.name,data:renderer.domElement.toDataURL('image/png').split(',')[1]};
+  }
+};
+</script>

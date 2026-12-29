@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing audio decoding</title>
+<h1>Audio decoding</h1>
+<p>This offline Web Audio check reads the ten local banks and renders eight local effects. It does not play sound through the speakers.</p>
+<pre id="report" style="white-space:pre-wrap"></pre>
+<script type="module">
+import {banks,sampleRate} from '../../src/audio/cues.js'
+import {indexBank} from '../../src/audio/buffers.js'
+import {createMixer} from '../../src/audio/mix.js'
+import {createField} from '../../src/audio/field.js'
+import {minuteSamples} from '../../src/audio/minute.js'
+import {cycleSamples} from '../../src/audio/cyclists.js'
+import {domesticClips,domesticSamples} from '../../src/audio/domestic.js'
+import {replyRate,replySamples} from '../../src/audio/mei.js'
+
+const log=text=>document.querySelector('#report').textContent+=text+'\n'
+const db=power=>(10*Math.log10(power)).toFixed(2)
+
+async function generated(){
+  const clips={...minuteSamples(),...cycleSamples(),...domesticSamples(),mei:replySamples()}
+  const hz=48000
+  const ctx=new OfflineAudioContext(1,Math.round(hz*Object.keys(clips).length*.5),hz)
+  let i=0,bytes=0
+  for(const [name,pcm] of Object.entries(clips)) {
+    const rate=name==='mei'?replyRate:domesticClips[name]?.[1]||(['cast','saddle'].includes(name)?24000:16000)
+    const source=ctx.createBufferSource()
+    source.buffer=ctx.createBuffer(1,pcm.length,rate)
+    source.buffer.getChannelData(0).set(pcm)
+    source.connect(ctx.destination)
+    source.start(.5*i++,0,Math.min(.43,source.buffer.duration))
+    bytes+=pcm.byteLength
+  }
+  if(i!==8||bytes!==1080272)throw Error('Unexpected synthesized set')
+  const signal=(await ctx.startRendering()).getChannelData(0)
+  i=0
+  for(const name of Object.keys(clips)){
+    const slice=signal.subarray(i*hz/2,(i+1)*hz/2)
+    const peak=slice.reduce((p,x)=>Math.max(p,Math.abs(x)),0)
+    if(!(peak>.1&&peak<1))throw Error('Silent or clipped '+name)
+    log(name+' · '+db(peak*peak)+' dBFS peak')
+    i++
+  }
+  log(bytes+' bytes of generated PCM')
+}
+
+async function check(portable) {
+  const hz=48000
+  const rate=portable?24000:sampleRate
+  const decoder=new OfflineAudioContext(2,1,rate)
+  const ctx=new OfflineAudioContext(2,6*hz,hz)
+  const mixer=createMixer(ctx,ctx.destination,portable)
+  log('\n'+rate+' Hz')
+  for (const [name,bank] of Object.entries(banks)) {
+    const bytes=await fetch('/audio/'+name+'.mp3')
+    if (!bytes.ok) throw Error(name+' HTTP '+bytes.status)
+    const buffer=await decoder.decodeAudioData(await bytes.arrayBuffer())
+    const clips=indexBank(name,buffer)
+    for (const [cue,c] of Object.entries(clips)) {
+      if (c.offset<0 || c.offset+c.duration>buffer.duration) throw Error('Truncated '+cue)
+    }
+    const first=Object.keys(clips)[0]
+    const delay=Math.round(rate*(clips[first].offset-bank.cues[first][0]/sampleRate))
+    log(name+' · '+Object.keys(clips).length+' cues · '+delay+' samples of decoder delay removed')
+    mixer.install(clips)
+  }
+  const field=createField(ctx,mixer,()=>.43)
+  mixer.setVolume(1)
+  field.update({zone:'street',place:'Moon Room',position:{x:53.13,y:2.12,z:-109.42},hour:9.27,seconds:0})
+  field.play('brass-bell',{x:53.27,y:2.06,z:-110.26})
+  const audio=await ctx.startRendering()
+  if (mixer.stats().played!==1) throw Error('Expected one bell strike')
+  for (const channel of [0,1]) {
+    let energy=0,peak=0
+    for (const x of audio.getChannelData(channel)) {
+      energy+=x*x
+      peak=Math.max(peak,Math.abs(x))
+    }
+    if (!(peak<1 && energy/audio.length>1e-7)) throw Error('Silent or clipped output')
+    log((channel?'Right':'Left')+' · '+db(energy/audio.length)+' dBFS RMS · '+db(peak*peak)+' dBFS peak')
+  }
+}
+
+try {
+  await generated()
+  const path=new URLSearchParams(location.search).get('path')
+  if (path!=='portable') await check(false)
+  if (path!=='desktop') await check(true)
+  document.title='Audio passed'
+} catch (err) {
+  log(String(err))
+  document.title='Audio failed'
+}
+log('\n'+document.title)
+</script>
+</html>

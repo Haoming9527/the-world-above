@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Washroom lighting check</title>
+<link rel="icon" href="data:,"><style>body{margin:0;overflow:hidden}</style></head>
+<body><canvas id="room"></canvas>
+<script type="module">
+import * as T from 'three';
+import {createBath} from '../../src/bath/index.js';
+import {silver} from '../../src/light/silver.js';
+import {verify} from './verify.js';
+import {getRenderer,film} from '../../src/view/film.js';
+import {lightRig} from '../../src/base/day.js';
+import {assets} from '../../src/base/assets.js';
+import {Barriers} from '../../src/controls/physics.js';
+import {finishes} from '../../src/home/shell.js';
+import {loadCache,illuminate} from '../../src/light/interior.js';
+import {studioProbe} from '../../src/light/reflection.js';
+
+const compact=location.search.includes('compact');
+const world=assets(()=>{},compact);
+const scene=new T.Scene();
+const renderer=getRenderer(document.getElementById('room'));
+const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.036,100);
+const rig=lightRig();
+const quality=compact?0:2;
+const view=film(renderer,scene,camera,rig,quality);
+view.resize(innerWidth,innerHeight);
+view.u.uGain.value=2.15;
+const cloud=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1);
+cloud.needsUpdate=true;
+view.clouds={render(){return cloud}};
+const barriers=new Barriers(),m=finishes(world.surface);
+const bath=createBath(world,m,barriers);
+const {room,mirror}=bath;
+room.position.y=54;scene.add(room);
+const home={room,bath,state:{lamps:false,drawn:false,gather:0,bathOpen:true,bath:1}};
+const cache=await loadCache(world);
+await world.ready();
+const reflector=silver(renderer,scene,home,quality);
+const studio=studioProbe(renderer,scene,rig,home);
+const gi=illuminate(home,rig,cache,studio);
+if(gi.stale)throw Error('Stale geometry');
+studio.update(0);
+function pose({from,to,fov=compact?77:58,exposure=2.15,hour=6.3}){
+  camera.position.set(from[0],from[1]+54,from[2]);
+  camera.fov=fov;
+  camera.updateProjectionMatrix();
+  camera.lookAt(to[0],to[1]+54,to[2]);camera.updateMatrixWorld();
+  rig.set(hour,1.25);gi.update();
+  view.u.uGain.value=exposure;
+}
+window.verify=views=>verify({room,mirror,home,barriers,m,camera,renderer,reflector,studio,pose,view,gi},views);
+window.draw=shot=>{
+  pose(shot);reflector.render(camera);
+  view.render();
+  return {
+    image:renderer.domElement.toDataURL('image/png'),
+    width:renderer.domElement.width,height:renderer.domElement.height,
+    reflections:reflector.draws,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,hash:gi.hash
+  };
+};
+</script></body></html>

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111d20">
+<meta name="description" content="The prints in Lian’s apartment, the survey beneath the quay and the people behind the sounds, materials and software of The World Above.">
+<title>Sources and licenses · The World Above</title>
+<link rel="icon" href="./orbit.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Manrope;src:url("./credits/manrope-latin-wght-normal.woff2") format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Newsreader;src:url("./credits/newsreader-latin-standard-normal.woff2") format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Newsreader;src:url("./credits/newsreader-latin-standard-italic.woff2") format("woff2");font-weight:200 800;font-style:italic;font-display:swap}
+:root{
+  --paper:#f8f4ec;--text:#d1d9d4;--amber:#f6c69b;--muted:#b2c3be;--line:#e5f1ee32;
+  --serif:Newsreader,Georgia,serif;
+  color-scheme:dark;background:#111d20;color:var(--text);
+  font:500 100%/1.72 Manrope,system-ui,sans-serif;font-synthesis:none;
+  scroll-padding-top:1.5rem;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:env(safe-area-inset-top,0px) max(6vw,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(6vw,env(safe-area-inset-left,0px));
+  background:radial-gradient(ellipse 72rem 36rem at 72% 4rem,#25404090,transparent);
+  overflow-wrap:anywhere;
+}
+header,main,footer{width:min(100%,68rem);margin-inline:auto}
+h1,h2,h3,p,dl,figure,dd{margin:0}
+h1,h2,h3,.brand{font:360 1em/1.04 var(--serif);letter-spacing:-.035em;color:var(--paper)}
+em{font-weight:340}
+a{color:var(--paper);text-decoration-color:#d9e6df80;text-decoration-thickness:1px;text-underline-offset:.22em}
+a:hover,summary:hover,a:focus-visible,summary:focus-visible{color:var(--amber);text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--amber);outline-offset:4px;border-radius:2px}
+::selection{background:var(--amber);color:#111d20}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:.65rem 1.25rem;flex-wrap:wrap}
+header{padding-block:1.75rem;border-bottom:1px solid var(--line)}
+.brand{font-size:1.62rem;display:inline-flex;gap:.62rem;align-items:center;text-decoration:none}
+.brand svg{width:2.65rem;flex:none}
+.brand span{padding-top:.25em}
+.place,.number{font-size:.77rem;letter-spacing:.175em;text-transform:uppercase;font-weight:650;color:var(--muted)}
+.hero{display:grid;grid-template-columns:1fr .95fr;gap:7%;align-items:center;padding-block:clamp(3rem,6.8vw,6.25rem)}
+h1{font-size:clamp(3.75rem,7.75vw,6.95rem);line-height:.97;letter-spacing:-.049em}
+h1 em{display:block;color:var(--amber);word-spacing:.045em}
+.hero p{margin-top:1.35rem;max-width:27rem;font-size:1.06rem}
+.triptych{display:grid;gap:4%;grid-template-columns:repeat(3,1fr);align-items:center}
+.triptych a{display:block}
+.triptych img{display:block;width:100%;height:auto;box-shadow:0 8px 19px #09151645}
+.triptych a:hover img{outline:1px solid var(--paper);outline-offset:4px}
+nav{display:flex;gap:0 1rem;justify-content:space-between;flex-wrap:wrap;border-block:1px solid var(--line);padding-block:.7rem}
+nav a,footer a{min-height:2.8rem;display:inline-flex;align-items:center;font-weight:600;text-decoration:none}
+section{display:grid;grid-template-columns:27% 1fr;gap:7%;padding-block:clamp(2.6rem,5vw,4.7rem);border-bottom:1px solid var(--line)}
+.number{display:block;margin-bottom:1.05rem;color:var(--amber);font-family:Manrope,system-ui,sans-serif}
+h2{font-size:clamp(2.05rem,3.3vw,2.85rem);line-height:1.06;text-wrap:balance}
+h3{font-size:1.6rem;line-height:1.2;letter-spacing:-.02em}
+h3 a{text-decoration-thickness:1px;text-underline-offset:.17em}
+p+p,p+h3,details{margin-top:1.25rem}
+h3+p{margin-top:.45rem}
+article+article{margin-top:2.1rem}
+article:target h3 a{color:var(--amber)}
+strong{font-weight:700;color:var(--paper)}
+details{border-block:1px solid var(--line)}
+summary{list-style:none;display:flex;align-items:baseline;gap:.4em;cursor:pointer;font-size:1rem;font-weight:650;color:var(--paper);padding:.95rem 0}
+summary::-webkit-details-marker{display:none}
+summary span{font-size:.9rem;color:var(--muted);font-weight:500;white-space:nowrap;flex-shrink:0}
+summary::after{content:"+";font-size:1.45rem;line-height:1;font-weight:400;margin-left:auto;color:var(--amber)}
+details[open] summary::after{content:"−"}
+.works{padding:.5rem 0 1.7rem}
+dt{font-weight:650;color:var(--amber)}
+dd{margin-top:.23rem;line-height:1.94}
+dd+dt{margin-top:1.3rem}
+footer{padding-block:2rem 3.5rem;color:var(--muted);font-size:.94rem}
+footer a{gap:.7em}
+@media(max-width:52rem){
+  header{padding-block:1.1rem}
+  .hero{grid-template-columns:1fr;gap:2rem}
+  h1{font-size:clamp(2.5rem,12.3vw,5rem)}
+  h1 em{display:inline-block}
+  .hero p{margin-top:1.1rem;max-width:36rem;font-size:1rem}
+  .triptych{width:min(100%,26rem)}
+  nav{justify-content:flex-start;gap:0 1.45rem}
+  section{grid-template-columns:1fr;gap:1.6rem}
+  .number{margin-bottom:.45rem}
+}
+@media(max-width:36rem){
+  .place{display:none}
+  .hero{padding-block:2.25rem}
+  nav{gap:0 1.05rem}
+  nav a{font-size:.94rem}
+}
+@media print{
+  :root{color-scheme:light;--text:#222;--paper:#111;--amber:#604129;--line:#bbb;--muted:#333;font-size:11pt}
+  body,:root{background:white}
+  body{padding:0}
+  nav,footer,summary::after{display:none}
+  .hero,section{display:block;padding-block:1.5rem}
+  .triptych{max-width:16rem;margin-top:1.25rem}
+  h1{font-size:3rem}
+  h1 em{display:inline}
+  h2{font-size:1.8rem;margin-bottom:1.2rem}
+  h2,h3,dt{break-after:avoid}
+  details::details-content{display:block;content-visibility:visible}
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <a class="brand" href="./" aria-label="Enter The World Above">
+    <svg aria-hidden="true" viewBox="0 0 160 160" fill="none" stroke="currentColor">
+      <circle cx="80" cy="80" r="62" stroke-width="2.6"/>
+      <circle cx="80" cy="80" r="70" stroke-width="3" stroke-dasharray="1 7"/>
+      <path d="M23 55Q80 145 137 55M23 105Q80 15 137 105" stroke-width="2.8"/>
+      <circle cx="80" cy="18" r="8" fill="#fdc392" stroke="none"/>
+    </svg>
+    <span>The World <em>Above</em></span>
+  </a>
+  <span class="place">Aster VIII &nbsp; · &nbsp; Tamarind Quay</span>
+</header>
+<main>
+  <div class="hero">
+    <div>
+      <h1>Sources <em>&amp; licenses</em></h1>
+      <p>Two views of Edo hang on Lian’s oak partition. A watercolor of an Illinois pear lies open on the breakfast table. All three traveled from Earth.</p>
+    </div>
+    <div class="triptych">
+      <a href="#kamata"><img width="800" height="1195" src="./home/kamata.webp" alt="Plum Garden at Kamata by Utagawa Hiroshige"></a>
+      <a href="#kameido"><img width="800" height="1172" src="./home/kameido.webp" alt="Plum Garden, Kameido by Utagawa Hiroshige"></a>
+      <a href="#snyder"><img width="480" height="725" src="./breakfast/compact/snyder.webp" alt="Snyder pear by Deborah Griscom Passmore"></a>
+    </div>
+  </div>
+  <nav aria-label="Sources by subject">
+    <a href="#art">Art</a><a href="#terrain">Terrain</a><a href="#materials">Materials</a><a href="#people">Residents</a><a href="#audio">Sound</a><a href="#type">Type</a><a href="#tools">Software</a><a href="#studies">Research</a>
+  </nav>
+
+  <section id="art" aria-labelledby="art-title">
+    <h2 id="art-title"><span class="number" aria-hidden="true">01</span>Lian’s collection</h2>
+    <div>
+      <article id="kamata">
+        <h3><a href="https://www.metmuseum.org/art/collection/search/53681">Plum Garden at Kamata</a></h3>
+        <p>Utagawa Hiroshige, 1857. Woodblock print. The Metropolitan Museum of Art, The Howard Mansfield Collection, Purchase, Rogers Fund, 1936. JP2510. Image released under <a href="https://www.metmuseum.org/about-the-met/policies-and-documents/open-access">The Met’s Open Access policy</a> (CC0).</p>
+      </article>
+      <article id="kameido">
+        <h3><a href="https://commons.wikimedia.org/wiki/File:Ando_Hiroshige_-_Plum_Garden,_Kameido_-_Google_Art_Project.jpg">Plum Garden, Kameido</a></h3>
+        <p>Utagawa Hiroshige, 1857. Woodblock print. Iris &amp; B. Gerald Cantor Center for Visual Arts at Stanford University. Reproduction of a public domain work from Google Art Project via Wikimedia Commons.</p>
+      </article>
+      <article id="snyder">
+        <h3><a href="https://commons.wikimedia.org/wiki/File:Pomological_Watercolor_POM00007065.jpg">Snyder pear</a></h3>
+        <p>Deborah Griscom Passmore, 1900. Watercolor of a specimen from Mount Pulaski, Illinois. U.S. Department of Agriculture Pomological Watercolor Collection. Rare and Special Collections, National Agricultural Library, Beltsville, MD 20705. POM00007065. Public domain in the United States. Scan via Wikimedia Commons.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="terrain" aria-labelledby="terrain-title">
+    <h2 id="terrain-title"><span class="number" aria-hidden="true">02</span>The Aare valley</h2>
+    <div>
+      <p><strong>Terrain adapted from SWISSIMAGE, swissALTI3D and swissTLM3D ©swisstopo.</strong></p>
+      <p>Fields and wooded slopes from the Swiss Aare valley follow the inner wall of a cylinder 5.12 km across. The project reshaped the river and its banks, adjusted the relief and built new settlements around the survey.</p>
+      <p>The Swiss Federal Office of Topography supplied <a href="https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10">2024 aerial imagery</a>, the <a href="https://www.swisstopo.admin.ch/en/height-model-swissalti3d">2025 elevation model</a> and <a href="https://www.swisstopo.admin.ch/en/landscape-model-swisstlm3d">2026 landscape features</a>. Keep the ©swisstopo credit with published views and redistributed data under the <a href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices">open geodata terms</a>.</p>
+    </div>
+  </section>
+
+  <section id="materials" aria-labelledby="materials-title">
+    <h2 id="materials-title"><span class="number" aria-hidden="true">03</span>Materials &amp; plants</h2>
+    <div>
+      <p>The grain of the oak cabinets, the wool on the chairs, the pears in the kitchen and the stones along the water use scans and models from <a href="https://polyhaven.com/license">Poly Haven</a>. The source assets in this section are available under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a>.</p>
+      <p><a href="https://docs.ambientcg.com/license/">ambientCG</a> supplied <a href="https://ambientcg.com/a/Metal009">Metal 009</a> and <a href="https://ambientcg.com/a/Marble012">Marble 012</a> for brushed trim and honed stone.</p>
+      <p>Leaves in the grove use Dorian Zgraggen’s cgbookcase textures <a href="https://www.cgbookcase.com/textures/maple-leaf-01">Maple Leaf 01</a>, <a href="https://www.cgbookcase.com/textures/green-leaf-07">Green Leaf 07</a> and <a href="https://www.cgbookcase.com/textures/redcurrant-leaf-02">Redcurrant Leaf 02</a>.</p>
+      <details>
+<!-- scans -->
+<summary>Poly Haven works by artist <span>(53)</span></summary>
+<dl class="works">
+<dt>Amal Kumar</dt>
+<dd><a href="https://polyhaven.com/a/farm_soil">Farm Soil</a>, <a href="https://polyhaven.com/a/marble_cliff_04">Marble Cliff 04</a>, <a href="https://polyhaven.com/a/food_pears_asian_01">Pears Asian 01</a>, <a href="https://polyhaven.com/a/periwinkle_plant">Periwinkle Plant</a>, <a href="https://polyhaven.com/a/rocky_trail_02">Rocky Trail 02</a>, <a href="https://polyhaven.com/a/terrazzo_tiles">Terrazzo Tiles</a></dd>
+<dt>Charlotte Baglioni</dt>
+<dd><a href="https://polyhaven.com/a/bark_willow_02">Bark Willow 02</a>, <a href="https://polyhaven.com/a/cobblestone_pavement">Cobblestone Pavement</a>, <a href="https://polyhaven.com/a/concrete_wall_009">Concrete Wall 009</a>, <a href="https://polyhaven.com/a/japanese_sycamore">Japanese Sycamore</a>, <a href="https://polyhaven.com/a/japanese_zelkova_bark">Japanese Zelkova Bark</a>, <a href="https://polyhaven.com/a/jolcham_oak_bark_01">Jolcham Oak Bark 01</a>, <a href="https://polyhaven.com/a/leafy_grass">Leafy Grass</a>, <a href="https://polyhaven.com/a/withered_grass">Withered Grass</a></dd>
+<dt>Dimitrios Savva</dt>
+<dd><a href="https://polyhaven.com/a/pine_bark">Pine Bark</a>, <a href="https://polyhaven.com/a/terracotta_floor_tiles">Terracotta Floor Tiles</a>, <a href="https://polyhaven.com/a/white_stucco_02">White Stucco 02</a>, <a href="https://polyhaven.com/a/wood_floor">Wood Floor</a></dd>
+<dt>Dimitrios Savva and Rico Cilliers</dt>
+<dd><a href="https://polyhaven.com/a/rust_coarse_01">Rust Coarse 01</a></dd>
+<dt>Dimitrios Savva and Rob Tuytel</dt>
+<dd><a href="https://polyhaven.com/a/forest_leaves_03">Forest Leaves 03</a></dd>
+<dt>James Ray Cock</dt>
+<dd><a href="https://polyhaven.com/a/potted_plant_04">Potted Plant 04</a></dd>
+<dt>James Ray Cock and Jenelle van Heerden</dt>
+<dd><a href="https://polyhaven.com/a/flower_gazania">Flower Gazania</a></dd>
+<dt>Jenelle van Heerden</dt>
+<dd><a href="https://polyhaven.com/a/ash_veneer">Ash Veneer</a>, <a href="https://polyhaven.com/a/oak_veneer_01">Oak Veneer 01</a></dd>
+<dt>Jenelle van Heerden and Rico Cilliers</dt>
+<dd><a href="https://polyhaven.com/a/flower_empodium">Flower Empodium</a>, <a href="https://polyhaven.com/a/flower_stinkkruid">Flower Stinkkruid</a></dd>
+<dt>Kless Gyzen</dt>
+<dd><a href="https://polyhaven.com/a/rock_moss_set_01">Rock Moss Set 01</a>, <a href="https://polyhaven.com/a/rock_moss_set_02">Rock Moss Set 02</a></dd>
+<dt>Rico Cilliers</dt>
+<dd><a href="https://polyhaven.com/a/grass_bermuda_01">Grass Bermuda 01</a>, <a href="https://polyhaven.com/a/grass_medium_02">Grass Medium 02</a>, <a href="https://polyhaven.com/a/potted_plant_02">Potted Plant 02</a>, <a href="https://polyhaven.com/a/shrub_02">Shrub 02</a>, <a href="https://polyhaven.com/a/shrub_04">Shrub 04</a>, <a href="https://polyhaven.com/a/shrub_sorrel_01">Shrub Sorrel 01</a></dd>
+<dt>Rob Tuytel</dt>
+<dd><a href="https://polyhaven.com/a/asphalt_02">Asphalt 02</a>, <a href="https://polyhaven.com/a/blue_metal_plate">Blue Metal Plate</a>, <a href="https://polyhaven.com/a/brick_wall_11">Brick Wall 11</a>, <a href="https://polyhaven.com/a/brown_leather">Brown Leather</a>, <a href="https://polyhaven.com/a/brown_mud_rocks_01">Brown Mud Rocks 01</a>, <a href="https://polyhaven.com/a/concrete_moss">Concrete Moss</a>, <a href="https://polyhaven.com/a/floor_tiles_02">Floor Tiles 02</a>, <a href="https://polyhaven.com/a/forrest_ground_03">Forest Ground 03</a>, <a href="https://polyhaven.com/a/plastered_wall_04">Plastered Wall 04</a></dd>
+<dt>Rob Tuytel and Rico Cilliers</dt>
+<dd><a href="https://polyhaven.com/a/calathea_orbifolia_01">Calathea Orbifolia 01</a>, <a href="https://polyhaven.com/a/dandelion_01">Dandelion 01</a>, <a href="https://polyhaven.com/a/fern_02">Fern 02</a>, <a href="https://polyhaven.com/a/grass_medium_01">Grass Medium 01</a>, <a href="https://polyhaven.com/a/nettle_plant">Nettle Plant</a>, <a href="https://polyhaven.com/a/pachira_aquatica_01">Pachira Aquatica 01</a>, <a href="https://polyhaven.com/a/pine_tree_01">Pine Tree 01</a>, <a href="https://polyhaven.com/a/weed_plant_02">Weed Plant 02</a></dd>
+<dt>colormass and Rico Cilliers</dt>
+<dd><a href="https://polyhaven.com/a/poly_wool_herringbone">Poly Wool Herringbone</a>, <a href="https://polyhaven.com/a/rough_linen">Rough Linen</a></dd>
+</dl>
+<!-- /scans -->
+      </details>
+    </div>
+  </section>
+
+  <section id="people" aria-labelledby="people-title">
+    <h2 id="people-title"><span class="number" aria-hidden="true">04</span>Residents</h2>
+    <div>
+      <p>The people on the quay use body shapes and skeletons from <a href="https://github.com/makehumancommunity/mpfb2/blob/v2.0.18/LICENSE.ASSETS.md">MPFB 2.0.18</a> and skin, hair, eyes, clothes and shoes from <a href="https://static.makehumancommunity.org/assets/assetpacks/index.html">MakeHuman asset packs</a>. These models use <a href="https://static.makehumancommunity.org/about/license.html">CC0 data</a> from the MakeHuman community, Data Collection AB, Joel Palmius, Jonas Hauquier and the artists below.</p>
+      <p><strong>MargaretToigo</strong> made the fisherman’s sweater, wool trousers, ankle boots, double-breasted suit, tucked shirt, loose trousers and pearl earrings.</p>
+      <p><strong>EWS</strong> made the hoop earrings, <strong>namuhekam</strong> the polo shirt, <strong>Cortu</strong> the cargo trousers, <strong>kwnet_at</strong> the glasses and <strong>jujube</strong> the newsboy cap.</p>
+      <p>The characters’ fitted faces, gestures, walking and cycling movements were made for the quay.</p>
+    </div>
+  </section>
+
+  <section id="audio" aria-labelledby="audio-title">
+    <h2 id="audio-title"><span class="number" aria-hidden="true">05</span>Sound</h2>
+    <div>
+      <p>Joseph Sardin recorded the footsteps, doors, blackbirds, passing tram and much of the riverbank ambience. His <a href="https://bigsoundbank.com/">BigSoundBank</a> recordings are available under <a href="https://bigsoundbank.com/licenses.html">CC0</a>.</p>
+      <p><a href="https://freesound.org/people/TheKingOfGeeks360/sounds/861888/">TheKingOfGeeks360’s house sparrows</a> come from Freesound, also under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</p>
+      <p>The soundscape layers edited, filtered and mixed excerpts with original synthesized sounds, including the landing bell, swift calls, wingbeats and pavilion music.</p>
+      <details>
+<!-- recordings -->
+<summary>BigSoundBank recordings <span>(30)</span></summary>
+<dl class="works">
+<dt>Footsteps</dt>
+<dd><a href="https://bigsoundbank.com/man-footsteps-on-the-wooden-floor-s0165.html">Man Footsteps on the Wooden Floor</a>, <a href="https://bigsoundbank.com/steps-slipper-on-tiling-s0179.html">Steps (slipper on tiling)</a>, <a href="https://bigsoundbank.com/steps-on-gravels-s0510.html">Footsteps on gravels #1</a>, <a href="https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html">Footsteps, Shoe on Concrete</a>, <a href="https://bigsoundbank.com/steps-in-the-short-grass-s0854.html">Steps in the short grass</a>, <a href="https://bigsoundbank.com/steps-on-a-wooden-floor-2-s1516.html">Steps on a wooden floor #2</a></dd>
+<dt>Inside the building</dt>
+<dd><a href="https://bigsoundbank.com/opening-closing-an-sliding-door-s0336.html">Opening/Closing an sliding door</a>, <a href="https://bigsoundbank.com/faucet-3-s0652.html">Faucet #3</a>, <a href="https://bigsoundbank.com/air-water-heat-pump-front-s1232.html">Air/water heat pump, front</a>, <a href="https://bigsoundbank.com/elevator-6-floors-s1712.html">Elevator, 6 floors</a>, <a href="https://bigsoundbank.com/glass-placed-on-table-s1204.html">Glass, Placed on Table</a>, <a href="https://bigsoundbank.com/news-paper-pages-s1250.html">News paper, pages</a></dd>
+<dt>City and river</dt>
+<dd><a href="https://bigsoundbank.com/passing-tram-s0278.html">Passing tram #1</a>, <a href="https://bigsoundbank.com/forest-wind-in-the-trees-s0904.html">Wind in the Trees</a>, <a href="https://bigsoundbank.com/small-waves-rocks-and-beach-s1445.html">Small waves, rocks and beach</a>, <a href="https://bigsoundbank.com/city-garden-atmosphere-s2457.html">City garden atmosphere</a>, <a href="https://bigsoundbank.com/mountain-stream-1-s2754.html">Mountain stream #1</a>, <a href="https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html">Crowd of 50-60 People #1</a></dd>
+<dt>Birds and insects</dt>
+<dd><a href="https://bigsoundbank.com/wake-birds-2-s0935.html">Birds waking #2</a>, <a href="https://bigsoundbank.com/field-cricket-s1020.html">Field cricket</a>, <a href="https://bigsoundbank.com/flight-bird-1-s2891.html">Flight Bird #1</a>, <a href="https://bigsoundbank.com/cicadas-s3002.html">Cicadas</a></dd>
+<dt>Rain</dt>
+<dd><a href="https://bigsoundbank.com/forest-at-night-after-rain-s0555.html">Forest at Night After Rain</a>, <a href="https://bigsoundbank.com/summer-rain-on-terrace-s1019.html">Summer Rain on Terrace</a></dd>
+<dt>Blackbird calls</dt>
+<dd><a href="https://bigsoundbank.com/common-blackbird-2-s3475.html">Common Blackbird #2</a>, <a href="https://bigsoundbank.com/common-blackbird-9-s3482.html">Common Blackbird #9</a>, <a href="https://bigsoundbank.com/common-blackbird-14-s3487.html">Common Blackbird #14</a>, <a href="https://bigsoundbank.com/common-blackbird-18-s3491.html">Common Blackbird #18</a>, <a href="https://bigsoundbank.com/common-blackbird-23-s3496.html">Common Blackbird #23</a>, <a href="https://bigsoundbank.com/common-blackbird-28-s3501.html">Common Blackbird #28</a></dd>
+</dl>
+<!-- /recordings -->
+      </details>
+    </div>
+  </section>
+
+  <section id="type" aria-labelledby="type-title">
+    <h2 id="type-title"><span class="number" aria-hidden="true">06</span>Type &amp; lettering</h2>
+    <div>
+      <p>The interface uses two variable typefaces, served locally from Fontsource packages under the SIL Open Font License 1.1.</p>
+      <p><a href="https://github.com/productiontype/Newsreader">Newsreader</a> © 2020 The Newsreader Project Authors. <a href="./credits/newsreader-OFL.txt">Newsreader license</a>.</p>
+      <p><a href="https://github.com/googlefonts/manrope">Manrope</a> © 2018 The Manrope Project Authors. <a href="./credits/manrope-OFL.txt">Manrope license</a>.</p>
+      <p>The printed labels, signs and books also use lettering rendered from <a href="https://github.com/ArtifexSoftware/urw-base35-fonts">URW Base 35</a>, <a href="https://dejavu-fonts.github.io/License.html">DejaVu</a>, <a href="https://github.com/liberationfonts/liberation-fonts">Liberation</a> and Dot Colon’s <a href="https://dotcolon.net/fonts/aileron/">Aileron</a>. Only the printed images of those letters are included.</p>
+    </div>
+  </section>
+
+  <section id="tools" aria-labelledby="tools-title">
+    <h2 id="tools-title"><span class="number" aria-hidden="true">07</span>Software</h2>
+    <div>
+      <p><a href="https://threejs.org/">Three.js</a> renders the world. Its libraries include Mapbox’s <a href="https://github.com/mapbox/earcut/tree/v3.0.2">Earcut</a> for triangulation, Arjun Barrett’s <a href="https://github.com/101arrowz/fflate">fflate</a> for decompression and the <a href="https://github.com/zeux/meshoptimizer">meshoptimizer</a> decoder by Arseny Kapoulkine.</p>
+      <p>Production tools included Garrett Johnson’s <a href="https://github.com/gkjohnson/three-mesh-bvh">three-mesh-bvh</a>, <a href="https://vite.dev/">Vite</a>, <a href="https://playwright.dev/">Playwright</a> and the <a href="https://github.com/Haoming9527/realistic">Realistic</a> workflow.</p>
+      <p><a href="./credits/software.txt">Full MIT and ISC notices</a> &nbsp;·&nbsp; <a href="./clouds/NOTICE.txt">Cloud renderer notice</a></p>
+    </div>
+  </section>
+
+  <section id="studies" aria-labelledby="studies-title">
+    <h2 id="studies-title"><span class="number" aria-hidden="true">08</span>Selected studies</h2>
+    <div>
+      <p>These publications and photographs guided the design. No images from these studies are included in the world.</p>
+      <p>Gerard K. O’Neill’s <a href="https://nss.org/the-colonization-of-space-gerard-k-o-neill-physics-today-1974/">The Colonization of Space</a> (1974) and the <a href="https://settlement.nss.org/75SummerStudy/Chapt5.html">NASA Ames and Stanford summer study</a> informed the rotating landscape and its system of mirrors.</p>
+      <p>Jonas Bjerre-Poulsen’s photographs of <a href="https://normcph.com/project/kinuta-terrace/">Kinuta Terrace</a> by Keiji Ashizawa Design and Norm Architects show the morning light through layers of curtains. WOHA’s <a href="https://woha.net/project/skyville-dawson/">SkyVille at Dawson</a> informed the shared gardens above the street.</p>
+      <p>Jörg Dauerer’s <a href="https://www.dauerer.de/eug_/ger_pano/dresden_elbe_sr_pano1.html">Dresden at sunrise</a> guided the color of reflected light on the water. <a href="https://science.nasa.gov/earth/earth-observatory/autumn-mornings-bring-valley-fog/">NASA Earth Observatory’s view of valley fog</a> showed where mist gathers along tributaries.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <span>Terrain data <a href="#terrain">©swisstopo</a></span>
+  <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+</footer>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "c": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_leather/brown_leather_albedo_1k.png",
+    "sha256": "24f8bf54ee3b436f3077eacefb710ab77f62772fb75c5298e862854b597cd664"
+  },
+  "n": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_leather/brown_leather_nor_gl_1k.png",
+    "sha256": "6354daff40330a2fcd6c1061912876ddc79889c960975adba336b013db5edcd5"
+  },
+  "r": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_leather/brown_leather_rough_1k.png",
+    "sha256": "80f3b3b886e2ca6deb1b54559457fc50945745df021c7773e39e1bebc9d8daa1"
+  }
+}

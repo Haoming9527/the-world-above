@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121c1e">
+<title>The World Above</title>
+<meta name="description" content="Wake to sunrise in a city that curves into the sky. A walkable habitat in orbit, from a gardener’s apartment to the far side of the world.">
+<link rel="icon" href="/orbit.svg" type="image/svg+xml">
+</head>
+<body>
+<canvas id="world" aria-label="The World Above, a three-dimensional orbital habitat. Use WASD to walk and drag to look around. Press M for controls." tabindex="0"></canvas>
+<div id="curtain" aria-live="polite">
+  <div class="sunwall" aria-hidden="true"></div>
+  <div class="folio">
+    <svg aria-hidden="true" class="orrery" viewBox="0 0 160 160" fill="none" stroke="currentColor">
+      <circle cx="80" cy="80" r="62" stroke-width=".62"/>
+      <circle cx="80" cy="80" r="68" stroke-width="3" stroke-dasharray=".52 5.413"/>
+      <path d="M23 55Q80 145 137 55M23 105Q80 15 137 105" stroke-width=".9"/>
+      <circle cx="80" cy="80" r="40" stroke-width=".42" opacity=".62"/>
+      <g class="relay"><path d="M80 149v-7M80 18v-6" stroke-width="1.375"/><circle cx="80" cy="18" r="5.5" fill="#fdc392" stroke="none"/></g>
+    </svg>
+    <h1>The World <em>Above</em></h1>
+    <p class="folio-caption">Tamarind Quay &nbsp; · &nbsp; 22 April 6341</p>
+  </div>
+  <div class="register"><progress value="0" max="1" aria-label="Loading the world"></progress><p id="prelude">Before first light</p></div>
+  <noscript>JavaScript and WebGL 2 are needed to explore.</noscript>
+</div>
+<div id="hud" hidden></div>
+<div id="iris" aria-hidden="true"></div>
+<div id="iristext" class="scope-label" hidden>Egret &nbsp; 84</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

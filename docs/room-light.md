@@ -1,0 +1,42 @@
+# Daylight, lamplight and glass
+
+The [room model](../src/light/interior.js) relights fixed geometry from a sky field, four sun directions and the practical lamps. Direct occlusion still comes from the current scene. At full detail the four baked maps and the per-vertex coefficients share a common chart signature. The [compact version](compact-light.md) retains the placement of the charts. A geometry change must match a new set of lighting samples before a production build can load the room.
+
+A 17 × 6 × 21 grid holds six directional values per location. Moving leaves and cloth use these data and a normal-dependent weighting. A passing cloud attenuates the direct and bounced sunlight. Moving the curtains changes both the sky and sunlight gains. The grid updates within a small radiance tolerance to avoid a complete texture upload on every animation frame.
+
+For reflections, two six-sided [radiance probes](../src/light/reflection.js) see the rooms from separate centres. Three.js filters a 256-pixel cubemap per room at six GGX roughness levels. Sharp rays intersect the nominal walls before they enter the probe. At high roughness, the lookup tends towards the original reflected direction. This approximation does not provide exact parallax on every object. The [washstand mirror](bath.md) uses a planar pass and its own virtual eye for that reason.
+
+A scrub of the clock continues to illuminate the world as the pointer moves. After a 172 ms pause the expensive probe capture can run. A curtain command waits for the actual cloth to reach its new position. When the visitor is away from the apartment, the probes wait until the visitor returns. The washroom still has its own continuous light when the main lights are off.
+
+## Verification
+
+Run the following on a development server. The tests take their samples upstream of exposure and tone mapping.
+
+```sh
+node --test tests/scrub.test.mjs
+node tests/reflect.mjs
+node tests/reflect.mjs --touch
+node tests/leaf-room.mjs
+node tests/stave-profile.mjs
+```
+
+The probe test reads 8,192 equal-solid-angle directions at each of six levels in actual WebGL. It checks that rougher levels reduce the variation, verifies the moving mirror, and measures the room twice with each contribution turned off and then restored. Desktop and narrow touch layouts passed in Chrome on GB10. Both use the same physical GPU.
+
+| Mean quantity at a fixed view | Before | After |
+| --- | ---: | ---: |
+| Bedroom, mirror-sharp luminance at 22:06, lights switched on | 0.00111 | 0.01413 |
+| Washroom, same switch | 0.14037 | 0.14070 |
+| Green channel of the moving light grid, gathering the sheers | 0.05631 | 0.06941 |
+| Green channel of the grid, simulated solar visibility falling to 3% | 0.06941 | 0.04338 |
+
+Restoring the light returned the measured grid mean exactly. Removing and restoring the bedroom reflection and solar bounce left mean absolute radiance changes below 0.00000004 on the 880 × 495 desktop check. The washroom probe recovered exactly. Repeated clock edits requested one final room update. A further change down on the quay produced no remote room capture, and the apartment caught up on return.
+
+The test manipulates cloud visibility directly to isolate the effect. The living scene samples the [animated cloud field](clouds.md). Room bounce gains on a moving curtain are interpolated. The static part of the transport solution is not retraced for every cloth fold.
+
+## Contact at the balustrade
+
+A recurring flash in the walk from the bed came from the top surface of a 44 mm bronze base channel at a shallow angle. The sun was grazing the channel under ten stainless clamps. A 3 mm rise from the lip to the rubber seal put most of the difference between lit and shaded metal below the shadow map bias. Removing the local environment reflection did little. Removing direct light or the channel surface isolated the source.
+
+The [channel shader](../src/home/shoe.js) projects the three upper bevel stations into a plane normal to the light. Its visible tangent determines the fraction of the collector seen over the seal. The retainer uses an inscribed box, and the exposed metal has a higher roughness than the sheltered stiles. The camera and baked geometry retain all the bevels. At the early-morning test viewpoint a group of eight bright samples across the clamp dropped from 8.68–10.26 to about 0.02 in linear green. Glints remain on exposed parts of the channel.
+
+`node tests/channel.mjs` compares the shader with ray intersections against the physical rounded boxes over ten lighting positions. Of 24,576 points along the base, 15 blocked rays fell below half coverage. Of 24,576 points near clips, 88 were missed. No open ray reported majority obstruction in either set. These residuals include the modeled penumbra and the conservative box inside each rounded clip. The same comparison using a square section for the seal missed 418 and 189 blocked rays respectively.

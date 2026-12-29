@@ -1,0 +1,76 @@
+# The World Above
+
+**Tamarind Quay, Aster VIII · 22 April 6341**
+
+Lian has left you the keys to apartment 17D. The day starts at 06:18. Give the room a moment to wake up. Look for a pear among the breakfast things, then step past the curtains. The small visitor on the balcony has somewhere to be.
+
+To reach the street, turn back through the apartment and take the lift. A trail of dates, names and small brass numbers runs from the apartment to the old orchard. If you catch the first trains, look back at the district from across the river.
+
+## Run the world
+
+Use Node 24, npm and a browser with hardware-accelerated WebGL 2. In this directory run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the local site](http://127.0.0.1:5178/). Reload after editing. Hot replacement is disabled so changes to a shader or simulation cannot leave part of a previous scene in memory. A first visit needs time to load terrain, decompress models, upload textures and compile shaders. Use headphones for the spatial sound. Audio starts after a gesture.
+
+```sh
+npm run build
+npm run preview
+```
+
+Serve the resulting `dist/` at the root of an HTTP or HTTPS origin. The production build is static. It includes the world assets and local fonts. It needs neither a service account nor an external asset host. Opening `index.html` directly as a local file bypasses the required module and asset serving.
+
+## Controls
+
+| Action | Keyboard and mouse | Touch |
+|---|---|---|
+| Walk, run | W A S D, hold Shift to run | Drag with the left thumb, pull farther to run |
+| Look | Drag, or click to capture the pointer and use Esc to release | Drag elsewhere |
+| Use or finish | Face the object and press E | Tap the object or its action |
+| Inspect | Scroll to zoom during a close look | Pinch |
+| Travel | X changes travel speed, E requests a stop | Use the journey strip |
+| Free flight | F to take off or land, Space to rise, Q to descend, Shift for speed, Z for precision | Open options and select Free flight, then use the vertical buttons |
+| Sun and clock | T cycles the light, M opens the clock | Tap the time |
+| Options | M opens quality, sound, motion and time settings | Tap the settings control |
+| Return to 17D | R | Options → Return to 17D |
+| Display | V toggles fullscreen where supported, G toggles controls | Tap the fullscreen icon where supported |
+
+If performance drops, enable adaptive resolution or step down a graphics tier. The full landscape curves around a 2,560 m radius. Ground access is most detailed near Tamarind Quay. Most homes have private interiors. Free flight offers a survey of the full 20.48 km length, including distant regions whose geometry and activity are simulated at a coarser resolution.
+
+## A guide to the source
+
+- [Engineering](docs/engineering.md) and [photographic references](docs/photography.md) explain the rotating frame, light, weather and visual direction.
+- [main.js](src/main.js) assembles the world. [space.js](src/base/space.js) converts rim arc, height and axial distance to Cartesian coordinates. Position and altitude are in metres, time intervals in seconds, angles in radians. The local clock uses decimal hours.
+- [The bed](docs/bed.md), [breakfast](docs/breakfast.md), [the field cupboard](docs/arrival.md), [the chair](docs/chaircast.md), [the indoor tree](docs/botany.md), [sliding doors](docs/roller.md) and [the sparrow](docs/visitor.md) describe the first room.
+- [Survey](scripts/geography/README.md), [buildings](docs/estate.md), [curtain walls](docs/curtain-wall.md), [the market and gardens](docs/strand.md), [forest](docs/forest.md), [farms](docs/cultivation.md), [bridges and streets](docs/ways.md), [public ways](docs/network.md), [rail](docs/railtime.md) and [river](docs/river.md) describe the landscape.
+- [People](docs/residents.md), [street activity](docs/citylife.md), [the seed garden](docs/orchard.md), [the lido](docs/lido.md) and [sound](docs/audio.md) include optional discoveries.
+- [Diffuse light baker](scripts/transport/README.md), [indoor light](docs/room-light.md), [outdoor light](docs/peninsula.md), [the landing](docs/harbour.md), [the lens](docs/optics.md), [compact textures](scripts/portable/README.md), [air](docs/air.md) and [clouds](docs/clouds.md) cover rendering and its approximations.
+- [Assets and credits](docs/credits.md) provides rebuild order, cache instructions, source manifests and licenses. The generated assets needed to run are in `public/`. Python, native code and the larger upstream source caches are only needed to regenerate specific assets or run their specialist tests. Do that work in a separate copy.
+
+## Check a build
+
+Run the deterministic tests first. The independent mechanics check uses Python 3.10 or later.
+
+```sh
+npm test
+python3 tests/engineering.py
+python3 scripts/credits/build.py --check
+```
+
+For browser checks leave the development server running. The Playwright Core harness expects Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable. The following exercise the real scene. Touch checks use emulated browser input.
+
+```sh
+node tests/interface.mjs
+node tests/garden.mjs
+node tests/garden.mjs --touch
+node tests/reply.mjs
+node tests/reply.mjs --touch
+```
+
+The location chapters describe more specific checks. Some scripts write measurements to a sibling directory or launch a separate production preview. Keep these outside the published folder.
+
+Terrain adapted from SWISSIMAGE, swissALTI3D and swissTLM3D ©swisstopo. Keep this attribution with exported views. See [Sources and licenses](public/credits.html) for incorporated works and notices.

@@ -1,0 +1,100 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Quay resident motion study</title>
+<style>html,body{margin:0;overflow:hidden;background:#222}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script type="module">
+import * as T from 'three';
+import {assets} from '../../src/base/assets.js';
+import {lightRig} from '../../src/base/day.js';
+import {solar} from '../../src/light/solar.js';
+import {streetShadow} from '../../src/light/blocks.js';
+import {loadYard} from '../../src/light/yard.js';
+import {civicLight} from '../../src/light/civic.js';
+import {getRenderer,film} from '../../src/view/film.js';
+import {createCycles} from '../../src/cycles/index.js';
+import {createResidents} from '../../src/residents/index.js';
+import {bend} from '../../src/base/space.js';
+
+const params=new URLSearchParams(location.search);
+let quality=Number(params.get('quality')??2);
+const depot=assets(()=>{},quality<1),rig=lightRig(),scene=new T.Scene();
+const renderer=getRenderer(document.querySelector('canvas'));
+const camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.045,900);
+const view=film(renderer,scene,camera,rig,quality),sun=solar(scene,renderer,rig,quality);
+const shadows=streetShadow(renderer,rig,quality),civic=civicLight(scene,rig,shadows,renderer,sun,quality);
+const yard=params.has('open')?null:await loadYard(depot);
+if(yard)Object.assign(civic.u,yard.u);
+const empty=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1);empty.needsUpdate=true;
+view.clouds={render(){return empty}};
+const cycles=params.has('cycles')?await createCycles(depot):null;
+const people=await createResidents({depot,rig,shadows,civic,cycles,quality});
+scene.add(people.group);
+const ground=new T.MeshStandardMaterial({color:0xbebaba,roughness:.76});
+for(const [channel,name] of [['map','c'],['normalMap','n']]){
+  const t=await depot.loader.loadAsync('/surfaces/concrete-'+name+'.webp');
+  if(name==='c')t.colorSpace=T.SRGBColorSpace;
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
+  t.repeat.set(115,115);ground[channel]=t;
+}
+ground.userData.pavingYard=true;
+const plane=new T.PlaneGeometry(420,420,840,1).rotateX(-Math.PI/2);
+bend(plane);
+const paving=new T.Mesh(plane,ground);paving.receiveShadow=true;
+scene.add(paving);civic.decorate(paving);
+const back=new T.Mesh(new T.CylinderGeometry(110,110,130,96,1,true),
+  new T.MeshStandardMaterial({color:0x82786c,side:T.BackSide}));
+scene.add(back);civic.decorate(back);
+const bench=new T.Mesh(new T.BoxGeometry(.88,.13,.44),new T.MeshStandardMaterial({color:0x785d42}));
+bench.position.set(0,.385,.045);bench.receiveShadow=true;bench.castShadow=true;scene.add(bench);civic.decorate(bench);
+await depot.ready();
+scene.background=new T.Color(0xbfc7c9);
+function resize(){
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();view.resize(innerWidth,innerHeight);
+}
+resize();window.addEventListener('resize',resize);
+function draw(o={}){
+  const {id=0,time=3.12,yaw=0,walk=0,seat=0,travel=0,quality:tier=quality,actors=null,
+    cycle=null,pitch=0,seatTest=false,origin=[0,0,0],service=false,converse=false,greet=0,eye=[.8,1.45,3.1],target=[0,.94,0],hour=16,gain=1.42,fov=42,show=true}=o;
+  if(tier!==quality){
+    quality=tier;view.setQuality(quality);sun.setQuality(quality);
+    people.setQuality(quality);
+  }
+  const [s,h,z]=origin;
+  const center=new T.Vector3(s,h+s*s/5120,z);
+  camera.position.fromArray(eye).add(center);
+  camera.lookAt(new T.Vector3().fromArray(target).add(center));
+  camera.fov=fov;
+  paving.position.set(0,h,z);back.position.z=z;
+  bench.position.copy(center).add(new T.Vector3(0,.385,.045));
+  camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  rig.set(hour,time);yard?.update(rig);sun.update(camera.position);shadows.update(camera);
+  civic.update({motor:{h:54}});
+  view.u.uGain.value=gain;
+  bench.visible=seatTest;
+  people.group.visible=show;
+  const begin=performance.now();
+  if(show)people.update(camera,time,actors||[{id,s,h,z,yaw,walk,seat,travel,bench:seatTest,service,converse,greet,cycle,pitch}]);
+  const update=performance.now()-begin;
+  view.render(0,false,true);
+  const info=renderer.info.render;
+  const shown=people.group.children.reduce((n,m)=>
+    n+(m.visible&&m.layers.isEnabled(0)&&m.isInstancedMesh&&m.geometry.attributes.finish?m.count:0),0);
+  return {triangles:info.triangles,calls:info.calls,update,shown:show?shown:0};
+}
+function shot(o){
+  const info=draw(o);
+  return {info,img:renderer.domElement.toDataURL()};
+}
+const gl=renderer.getContext();
+const name=gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
+draw();
+window.study={T,draw,shot,shadows,sun,yard,gl,name,people,renderer,view,scene,camera,rig,civic};
+if(!params.has('manual')){
+  const id=Number(params.get('id')||0);
+  renderer.setAnimationLoop(ms=>draw({id,time:ms*.001,travel:people.describe(id).speed*ms*.001,walk:1}));
+}
+</script>

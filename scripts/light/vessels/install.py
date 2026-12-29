@@ -1,0 +1,69 @@
+"""Validate and optionally install only the ten apartment plates and records."""
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from hashlib import sha256
+import argparse
+import gzip
+import json
+import os
+from PIL import Image
+
+
+def files(root):
+    index=json.loads((root/'index.json').read_text())
+    assert index['width']%2==0 and index['height']%2==0 and index['hash']
+    spec=index['anchors']
+    start=(index['vertexCount']+17*6*21*6)*12
+    assert spec['start']==start and spec['samples']>0
+    payload=gzip.decompress((root/'details.bin').read_bytes())
+    assert len(payload)==start+12*spec['count']
+    row=0
+    for entry in sorted(spec['table'].values(),key=lambda e:e['offset']):
+        assert entry['offset']==row and entry['count']>0
+        row+=entry['count']
+    assert row==spec['count'] and any(payload[start:])
+    paths=[]
+    for scale in [1,2]:
+        folder='compact/' if scale==2 else ''
+        for key in ['sky','sun','lamp','aux']:
+            name=folder+key+'.webp'
+            with Image.open(root/name) as im:
+                assert im.size==(index['width']//scale,index['height']//scale)
+                im.load()
+            paths.append(name)
+    paths+=['details.bin','index.json']
+    return {p:(root/p).read_bytes() for p in paths}
+
+
+def install(root,destination):
+    blobs=files(root)
+    report={k:{'bytes':len(v),'sha256':sha256(v).hexdigest()} for k,v in blobs.items()}
+    for tier in ['full','compact']:
+        total=sum(len(v) for k,v in blobs.items() if not k.endswith('webp') or
+                  k.startswith('compact/')==(tier=='compact'))
+        print(tier,total,'bytes')
+    if destination:
+        for name,data in blobs.items():
+            path=destination/name
+            path.parent.mkdir(exist_ok=True,parents=True)
+            with NamedTemporaryFile(dir=path.parent,delete=False) as tmp:
+                tmp.write(data)
+            try:
+                os.chmod(tmp.name,0o644)
+                os.replace(tmp.name,path)
+            finally:
+                Path(tmp.name).unlink(missing_ok=True)
+        assert files(destination)==blobs
+        print('Verified',len(blobs),'installed apartment files')
+    return report
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('input',type=Path)
+    parser.add_argument('destination',type=Path,nargs='?')
+    parser.add_argument('--report',type=Path)
+    args=parser.parse_args()
+    report=install(args.input,args.destination)
+    if args.report:
+        args.report.write_text(json.dumps(report,indent=2))

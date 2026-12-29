@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><title>Material survey</title><link rel="icon" href="/orbit.svg">
+<script type="module">
+import * as T from 'three';
+import {createHome} from '/src/home/index.js';
+import {Barriers} from '/src/controls/physics.js';
+import {lightRig} from '/src/base/day.js';
+import {assets} from '/src/base/assets.js';
+import {acquire} from '/src/light/export.js';
+window.collect=async density=>{
+ const depot=assets();
+ const section=new URL(location.href).searchParams.get('section');
+ if(['grafts','workshop','archive'].includes(section)){
+   const {acquireLot}=await import('/src/quay/market-light.js');
+   const {createFieldSurfaces}=await import('/src/fieldmats/index.js');
+   const {architecture}=await import('/src/quay/finish.js');
+   depot.field=createFieldSurfaces(depot.loader);
+   const block=await acquireLot(section,depot,architecture(depot));
+   await depot.ready();
+   const result=acquire(null,density,block.layout(block.roots,density),block.masks());
+   result.meta.suns=block.suns;
+   result.meta.section=section;window.baked=result;return result.meta;
+ }
+ if(section==='cafe'){
+   const {shop,cafeMasks,cafeLayout,actualSun}=await import('/src/quay/shop.js');
+   const {createFieldSurfaces}=await import('/src/fieldmats/index.js');
+   const {architecture}=await import('/src/quay/finish.js');
+   depot.field=createFieldSurfaces(depot.loader);
+   const {roots}=await shop(depot,architecture(depot));
+   await depot.ready();
+   const result=acquire(null,density,cafeLayout(roots,density),cafeMasks());
+   actualSun(result.meta);
+   result.meta.section=section;window.baked=result;return result.meta;
+ }
+ if(section==='gallery'){
+   const {topDeck,topLayout,topMasks}=await import('/src/quay/top.js');
+   const {createFieldSurfaces}=await import('/src/fieldmats/index.js');
+   const {architecture}=await import('/src/quay/finish.js');
+   const {liftDrive}=await import('/src/controls/drive.js');
+   const {createBotany}=await import('/src/botany/index.js');
+   depot.field=createFieldSurfaces(depot.loader);
+   const {roots}=topDeck(new T.Scene(),architecture(depot),await createBotany(depot),liftDrive([.119,54]));
+   await depot.ready();
+   const result=acquire(null,density,topLayout(roots,density),topMasks());
+   result.meta.section=section;window.baked=result;return result.meta;
+ }
+ const h=await createHome(new T.Scene(),depot,lightRig(),new Barriers());
+ await depot.ready();
+ const result=acquire(h.room,density);
+ window.baked=result;
+ return result.meta;
+}
+</script>

@@ -1,0 +1,17 @@
+dist/
+node_modules/
+.sites-runtime/
+.vite/
+*.log
+*.pyc
+__pycache__/
+.DS_Store
+.env*
+
+# Per-workstation deployment and build state
+.openai/
+.cache/
+.ruff_cache/
+.venv/
+captures/
+coverage/

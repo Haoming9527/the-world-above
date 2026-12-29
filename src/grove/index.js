@@ -1,0 +1,345 @@
+import * as T from 'three'
+import {loadGrove} from './decode.js'
+import {woodlands,sampleLeaves} from './material.js'
+import {crownMaterial,crownShell} from './canopy.js'
+import {streetDepth,crownDepth} from './shade.js'
+
+const species=(height,radius,trunk,row=-1)=>Object.freeze({height,radius,trunk,variants:2,row})
+export const GROVE=Object.freeze({
+  plane:species(16,7.5,.34,0),
+  pine:species(17,8.16,.339,2),
+  willow:species(13,7,.364,4),
+  pear:species(7,3.38,.166,6),
+  shrub:species(1.8,1.2,.062),
+  grass:species(.92,.635,0),
+  ivy:species(2.2,.86,0)
+})
+
+// The high-clearance avenue forms are assigned by the planter schedule.
+// They never enter the woodland lottery or use a skyline photograph.
+export const TRAINED=Object.freeze({plane2:0,plane3:1,pear2:0})
+
+const hash=(p)=>{
+  let h=Math.imul(Math.floor(p.x*1000),1597334677)^Math.imul(Math.floor(p.y*1000),3812015801)^Math.imul(Math.floor(p.z*1000),2798796415)
+  h=Math.imul(h^(h>>>15),0x85ebca6b)
+  h=Math.imul(h^(h>>>13),0xc2b2ae35)
+  return (h^(h>>>16))>>>0
+}
+
+const libraries=new WeakMap()
+const groupSize=92
+const identity=new T.Quaternion()
+const steps=[.54,.76,1,1.23]
+const clearRange=[154,176,218,265]
+const smooth=t=>t*t*(3-2*t)
+const visibleReach=22
+
+function batch(parent,geometry,material,count,level,shadowDepth){
+  const mesh=new T.InstancedMesh(geometry,material,count)
+  const shadow=level<0
+  mesh.name=shadow?'Grove depth '+geometry.name:'Grove '+geometry.name
+  mesh.count=0
+  mesh.visible=false
+  mesh.frustumCulled=false
+  mesh.matrixAutoUpdate=false
+  mesh.castShadow=level===0
+  mesh.receiveShadow=level===0||level===1
+  if(mesh.castShadow)mesh.customDepthMaterial=shadowDepth
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  if(!shadow){
+    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  }
+  parent.add(mesh)
+  return {mesh,level,area:geometry.index.count/3,matrices:mesh.instanceMatrix.array,colours:mesh.instanceColor?.array}
+}
+
+function publish(mesh){
+  const count=mesh.count
+  mesh.visible=count>0
+  if(!count)return
+  mesh.instanceMatrix.clearUpdateRanges()
+  mesh.instanceMatrix.addUpdateRange(0,16*count)
+  mesh.instanceMatrix.needsUpdate=true
+  if(mesh.instanceColor){
+    mesh.instanceColor.clearUpdateRanges()
+    mesh.instanceColor.addUpdateRange(0,3*count)
+    mesh.instanceColor.needsUpdate=true
+  }
+}
+
+function place(item,lod,fade){
+  const draw=item.family.layers[lod]
+  if(!draw)return
+  const matrix=lod>=2&&item.horizon&&!item.family.trained?item.horizon:item.matrix
+  const n=draw.mesh.count++
+  draw.matrices.set(matrix,16*n)
+  draw.colours[3*n]=fade
+  // The surface can then distinguish a weeping willow from the
+  // silver willow without another draw or vertex attribute. Understorey keeps its
+  // unmodified tint, offset into the negative range.
+  draw.colours[3*n+1]=item.horizon?item.row:item.tint-2
+  draw.colours[3*n+2]=item.shade
+}
+
+// Two draws overlap only in the transition bands. Both remain in the
+// ordinary depth test, so opaque objects can still sit between the leaves.
+function select(item,d,near,keep,lens,focal,clear){
+  const hold=Math.max(item.retain,Math.min(clear,item.height*focal))
+  for(let layer=0;layer<3;layer++){
+    let limit=layer===0?near:layer===1?129:item.outer
+    if(hold){
+      const reach=hold/(item.measure*lens)
+      if(layer===1&&item.horizon)limit=Math.max(limit,reach)
+      if(layer<2&&!item.horizon)limit=Math.max(limit,(layer===0?3.85:17.3)/(item.measure*lens))
+      if(layer===2)limit=Math.max(limit,reach*(item.horizon?1.45:1))
+    }
+    if(d>limit*1.13)continue
+    if(d<limit*.87){
+      place(item,layer,keep)
+      return true
+    }
+    const mix=smooth((d/limit-.87)/.26)
+    if(mix<.9999)place(item,layer,(1-mix)*keep)
+    if(mix>.0001)place(item,layer+1,-mix*keep)
+    return layer<2||mix<.9999||!!item.horizon
+  }
+  if(!item.horizon)return false
+  place(item,3,keep)
+  return true
+}
+
+export async function createGrove(assets,rig,{
+  quality=assets?.compact?0:2,clouds,shadows,source,range=null,detail=1
+}={}){
+  const shared=source?libraries.get(source):{library:await loadGrove(assets),users:0}
+  if(!shared)throw Error('Grove source is unavailable')
+  const library=shared.library
+  shared.users++
+  const {meshes,maps}=library
+  const {surface,depth}=woodlands(maps,rig.uniforms,clouds,shadows)
+  surface.defines.SURVEY_TREE=1
+  surface.defines.PLANTED=1
+  sampleLeaves(surface)
+  const crowns=[0,1].map(i=>({
+    geometry:crownShell(!!i),
+    material:crownMaterial(maps,rig.uniforms,clouds,shadows,!!i)
+  }))
+  if(!source)for(const {material} of crowns)material.defines.STREET_TREE=1
+  const street=shadows?.scene?streetDepth(maps,rig.uniforms):null
+  // Keep a silhouette of the street trees in the larger daylight map.
+  // Survey woodland already uses the same caster in its streaming pool.
+  const remote=street&&!source?crownDepth(maps):null
+  if(remote)remote.uniforms.uShadowBand.value.set(0,1e6)
+  let extension=null
+  const group=new T.Group()
+  group.name='Tamarind • planted canopy'
+  const families=new Map(),cells=new Map()
+  const batches=[],casters=[]
+  const eye=new T.Vector3(),shadowCentre=new T.Vector3()
+  const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
+  const stats={total:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
+  let dirty=false,invalidate=true,shadowsDirty=true
+  function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0){
+    const spec=GROVE[id]
+    if(!spec)throw Error('Unknown grove species '+id)
+    const h=hash(position)
+    if(variant<0)variant=h%spec.variants
+    const bronze=id==='shrub'&&variant===2
+    if(bronze)variant=1
+    const key=id+variant
+    const trained=Object.hasOwn(TRAINED,key)
+    if(!Number.isInteger(variant)||(!trained&&variant>=spec.variants))throw Error('Unknown variant for '+id)
+    const tree=spec.row>=0
+    let family=families.get(key)
+    if(!family){
+      const shapes=[meshes.get(key+'-0'),meshes.get(key+'-1')]
+      if(!tree||trained)shapes.push(meshes.get(key+'-2'))
+      const box=new T.Box3()
+      for(const g of shapes){
+        if(!g.boundingBox)g.computeBoundingBox()
+        box.union(g.boundingBox)
+      }
+      family={shapes,tree,trained,count:0,local:box.getBoundingSphere(new T.Sphere()),layers:[],shadow:null}
+      families.set(key,family)
+    }
+    const size=typeof scale==='number'?new T.Vector3().setScalar(scale):scale
+    const span=Math.max(size.x,size.y,size.z)
+    if(!(Math.min(size.x,size.y,size.z)>0))throw Error('Grove scale must be positive')
+    const m=new T.Matrix4().compose(position,quaternion,size)
+    const bounds=family.local.clone().applyMatrix4(m)
+    bounds.radius+=.22
+    const matrix=new Float32Array(m.elements)
+    let horizon=null
+    if(tree){
+      m.scale(new T.Vector3().setScalar(spec.height))
+      horizon=new Float32Array(m.elements)
+    }
+    const center=bounds.center
+    const folder=Math.floor(center.x/groupSize)+','+Math.floor(center.y/groupSize)+','+Math.floor(center.z/groupSize)
+    let cell=cells.get(folder)
+    if(!cell){
+      cell={rows:[],sphere:new T.Sphere(),trained:false}
+      cells.set(folder,cell)
+    }
+    const tint=((h>>>7)/33554432)*2-1-(bronze?3:0)
+    // Carry low bank vegetation farther across open water, retaining the
+    // same close geometry thresholds, fade width, frustum and shadow culling.
+    const outer=trained?Infinity:(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?517*Math.max(1,reach):517
+    const hold=Number.isFinite(retain)?Math.max(0,retain):0
+    const height=!source&&tree?spec.height*size.y:0
+    cell.rows.push({matrix,horizon,bounds,family,outer,retain:hold,shade,tint,height,row:spec.row+(TRAINED[key]??variant)+.5+.46*tint,
+      measure:Math.pow(spec.height/16,.82)*span})
+    cell.sphere.union(bounds)
+    if(trained&&remote)cell.trained=true
+    family.count++
+    stats.total++
+    dirty=true
+  }
+
+  function clear(){
+    extension=null
+    for(const draws of [batches,casters]){
+      for(const {mesh} of draws){
+        mesh.removeFromParent()
+        mesh.dispose()
+      }
+      draws.length=0
+    }
+    stats.visible=stats.submitted=stats.draws=stats.triangles=stats.street=stats.activeCells=0
+    stats.lod.fill(0)
+    invalidate=shadowsDirty=true
+  }
+  function commit(){
+    if(!dirty)return
+    clear()
+    let count=0
+    for(const family of families.values())if(family.tree&&!family.trained)count+=family.count
+    const common=count?crowns.map(({geometry,material},i)=>batch(group,geometry,material,count,2+i)):[]
+    if(remote&&count){
+      extension=batch(shadows.scene,crowns[1].geometry,remote,count,-1)
+      const m=extension.mesh
+      m.name='Grove • street crowns'
+      m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
+      m.instanceColor.setUsage(T.DynamicDrawUsage)
+      extension.colours=m.instanceColor.array
+      casters.push(extension)
+    }
+    for(const family of families.values()){
+      family.layers=family.shapes.map((g,i)=>batch(group,g,surface,family.count,i,depth))
+      batches.push(...family.layers)
+      if(family.tree&&!family.trained)family.layers.push(...common)
+      if(street){
+        family.shadow=batch(shadows.scene,family.shapes[family.tree?1:2],street,family.count,-1)
+        // Allow the full wind excursion of a displaced twig in metres.
+        family.shadow.mesh.userData.castMargin=.25
+        casters.push(family.shadow)
+      }
+    }
+    batches.push(...common)
+    stats.cells=cells.size
+    dirty=false
+  }
+  function reset(){
+    clear()
+    cells.clear()
+    families.clear()
+    stats.total=stats.cells=0
+    dirty=false
+    if(street)shadows.dirty()
+  }
+
+  function updateShadows(){
+    if(!street||(!shadowsDirty&&shadowCentre.distanceToSquared(eye)<32*32))return
+    shadowsDirty=false
+    shadowCentre.copy(eye)
+    const reach=[84,108,146,166][quality]
+    const range=extension?[312,353,436,519][quality]:reach
+    for(const {mesh} of casters)mesh.count=0
+    // On the wide solar tile the exposed waterfront stays in view from
+    // both banks. The open, hand-trained trees still have real twigs at
+    // their last step, so keep their matching silhouette on that tile.
+    for(const {sphere,rows,trained} of cells.values()){
+      if(!trained&&sphere.distanceToPoint(eye)>range)continue
+      for(const row of rows){
+        const radius=row.bounds.distanceToPoint(eye)
+        const hold=trained&&row.family.trained?Infinity:row.retain?row.retain+24:0
+        if(radius>Math.max(row.horizon?reach:reach*.34,hold)){
+          if(extension&&row.horizon&&radius<=range){
+            const n=extension.mesh.count++
+            extension.matrices.set(row.horizon,n*16)
+            extension.colours[n*3+1]=row.row
+          }
+          continue
+        }
+        const {mesh,matrices}=row.family.shadow
+        matrices.set(row.matrix,16*mesh.count++)
+      }
+    }
+    stats.street=0
+    for(const {mesh} of casters){
+      publish(mesh)
+      stats.street+=mesh.count
+    }
+    shadows.dirty()
+  }
+
+  function update(camera){
+    if(dirty)commit()
+    camera.updateWorldMatrix(true,false)
+    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    if(!invalidate&&view.equals(previous))return stats
+    invalidate=false
+    previous.copy(view)
+    eye.setFromMatrixPosition(camera.matrixWorld)
+    frustum.setFromProjectionMatrix(view,camera.coordinateSystem,camera.reversedDepth)
+    updateShadows()
+    const lens=T.MathUtils.clamp(camera.projectionMatrix.elements[5]*.554,.71,1.82)*steps[quality]*detail
+    const focal=20.5*camera.projectionMatrix.elements[5]
+    for(const draw of batches)draw.mesh.count=0
+    stats.visible=stats.submitted=stats.draws=stats.triangles=stats.activeCells=0
+    stats.lod.fill(0)
+    for(const {sphere,rows} of cells.values()){
+      if(!frustum.intersectsSphere(sphere)&&sphere.distanceToPoint(eye)>visibleReach)continue
+      stats.activeCells++
+      for(const row of rows){
+        const distance=eye.distanceTo(row.bounds.center)
+        if(range&&distance>=range[1])continue
+        const near=row.horizon&&quality<2?(quality===0?46:38):34
+        const scaled=distance/(row.measure*lens)
+        const caster=scaled<near*1.13&&distance<visibleReach+row.bounds.radius
+        if(!caster&&!frustum.intersectsSphere(row.bounds))continue
+        const keep=range&&distance>range[0]?1-smooth((distance-range[0])/(range[1]-range[0])):1
+        if(select(row,scaled,near,keep,lens,focal,clearRange[quality]))stats.visible++
+      }
+    }
+    for(const {mesh,level,area} of batches){
+      publish(mesh)
+      if(!mesh.visible)continue
+      stats.draws++
+      stats.lod[level]+=mesh.count
+      stats.submitted+=mesh.count
+      stats.triangles+=mesh.count*area
+    }
+    return stats
+  }
+  function setQuality(n){
+    quality=T.MathUtils.clamp(Math.round(n),0,3)
+    invalidate=shadowsDirty=true
+  }
+  function dispose(){
+    if(!libraries.delete(layer))return
+    reset()
+    for(const {geometry,material} of crowns){geometry.dispose();material.dispose()}
+    surface.dispose()
+    depth.dispose()
+    street?.dispose()
+    remote?.dispose()
+    if(--shared.users===0)library.dispose()
+  }
+  setQuality(quality)
+  const layer={group,add,commit,update,reset,setQuality,dispose,stats,surface,crowns,
+    canopy:maps.canopy,canopyFinish:maps.canopyFinish,canopyDrive:maps.canopyDrive}
+  libraries.set(layer,shared)
+  return layer
+}

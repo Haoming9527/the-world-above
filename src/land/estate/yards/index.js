@@ -1,0 +1,42 @@
+import * as T from 'three';
+import {servicePath as cutting} from './service.js';
+import {makeStrand} from './strand/index.js';
+import {settlements as town} from '../index.js';
+import {register} from './show.js';
+import {envelope} from './course.js';
+import {readSites} from './grid.js';
+import {courtyards} from './ground.js';
+export {estate} from '../plans.js';
+
+export function settlements(scene,survey,ground,quality,barriers,excluded){
+  const base=town(scene,survey,ground,quality,barriers,excluded);
+  const {parcel,group,stats}=base;
+  const attach=courtyards(ground);
+  const river=makeStrand(survey,ground);
+  const amenities=[];
+  const gardens=register(group,survey,ground,stats);
+  let bound=false;
+  return {...base,amenities,strand:river.strand,
+    servicePath:cutting,
+    bind(depot,windows){
+      base.bind(depot,windows);
+      if(bound||!depot?.manager)return;
+      bound=true;
+      const loader=new T.FileLoader(depot.manager).setResponseType('arraybuffer');
+      loader.load('/estate/plots.bin',data=>{
+        const grid=readSites(river.gateways(data),survey,parcel,barriers,amenities,river.atlas);
+        amenities.push(...river.places);
+        attach(grid);gardens.init(grid,depot);
+        stats.courts=grid.stats;
+        parcel.court=id=>id<0||id>=grid.stats.padCount?null:
+          envelope(grid,grid.stats.edgeCount+id,survey);
+      });
+    },
+    setQuality(n){quality=n;base.setQuality(n)},
+    update(camera){
+      base.update(camera);river.update(camera,quality);
+      gardens.update(camera.position,quality,base.roofline.residents);
+    }
+  };
+}
+

@@ -1,0 +1,267 @@
+{
+  "meadow": {
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "artists": [
+      "Charlotte Baglioni"
+    ],
+    "width": 2.0,
+    "height": 2.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_diff_2k.png",
+        "sha256": "9ae7994a36a7aedf5fe65dac49d5e096e9a8ff1d8a8e8ccb28df0c9c3a7a2d34"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_nor_gl_2k.png",
+        "sha256": "476a34f2f60186f51644c3b9560d7659531a033f993b01f274f939e447f3de25"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_rough_2k.png",
+        "sha256": "71d2c187fd8cb7182c8877710431af23257904fb167c38218ed0abf21c2e73b6"
+      }
+    }
+  },
+  "trail": {
+    "source": "https://polyhaven.com/a/rocky_trail_02",
+    "artists": [
+      "Amal Kumar"
+    ],
+    "width": 2.0,
+    "height": 2.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rocky_trail_02/rocky_trail_02_diff_2k.png",
+        "sha256": "191d392b18439db343a711fa96e0bab63b1716005ac5727fa1555bdc4a51a0e5"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rocky_trail_02/rocky_trail_02_nor_gl_2k.png",
+        "sha256": "c52f968f4f20d18a7e916e0d1feeadfa8113f52a402b9a125cd16be297512628"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rocky_trail_02/rocky_trail_02_rough_2k.png",
+        "sha256": "281801cd8a9b36a27d707b5d2f89a8bce378dbc91cd30cef48da1407a0d72d09"
+      }
+    }
+  },
+  "cliff": {
+    "source": "https://polyhaven.com/a/marble_cliff_04",
+    "artists": [
+      "Amal Kumar"
+    ],
+    "width": 12.6565,
+    "height": 12.6564,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/marble_cliff_04/marble_cliff_04_diff_2k.png",
+        "sha256": "76f720c846b63ec76e7570bd45f07497b8f582787798cbd4680d69be86701104"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/marble_cliff_04/marble_cliff_04_nor_gl_2k.png",
+        "sha256": "9896727d02e525179afa847b1208fa2fb0849c50d45209cc7a958b9e1fcfdf8b"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/marble_cliff_04/marble_cliff_04_rough_2k.png",
+        "sha256": "2d5ef03fadd315220a7868e6f2faf73d30cbc75174cdc50b8db059e200927ec4"
+      }
+    }
+  },
+  "bank": {
+    "source": "https://polyhaven.com/a/brown_mud_rocks_01",
+    "artists": [
+      "Rob Tuytel"
+    ],
+    "width": 1.3,
+    "height": 1.3,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_mud_rocks_01/brown_mud_rocks_01_diff_2k.png",
+        "sha256": "d819c5554a302d84c6167d86ae73e159d5bf553fa81b0c7c5480223705f311bb"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_mud_rocks_01/brown_mud_rocks_01_nor_gl_2k.png",
+        "sha256": "a0ab0d6bde9f05204ef8cbf00864479229865b0c04d416b88ed379e7ccda07ac"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_mud_rocks_01/brown_mud_rocks_01_rough_2k.png",
+        "sha256": "329a3ae1fd89c4d7538ca8ff30d7f9332a8b242bbe9350d12f0aa613324de246"
+      }
+    }
+  },
+  "asphalt": {
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "artists": [
+      "Rob Tuytel"
+    ],
+    "width": 3.0,
+    "height": 3.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/asphalt_02/asphalt_02_diff_2k.png",
+        "sha256": "0f33cc1f8142bc1c19858b95f694dbf3a7be99a3c385462b1729cf65804af1d3"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/asphalt_02/asphalt_02_nor_gl_2k.png",
+        "sha256": "f96c0a1664e556d233b3f76e8f70ab08af5b1c342786efb99b72b8854563440e"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/asphalt_02/asphalt_02_rough_2k.png",
+        "sha256": "778fc203e68ddeee5fd42214f199a3d43498f46cda75a60dc9286074d81c9fff"
+      }
+    }
+  },
+  "paving": {
+    "source": "https://polyhaven.com/a/cobblestone_pavement",
+    "artists": [
+      "Charlotte Baglioni"
+    ],
+    "width": 2.5,
+    "height": 2.5,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/cobblestone_pavement/cobblestone_pavement_diff_2k.png",
+        "sha256": "b411fc9aa9f2764412641b5dac92985a01d83c15eec0e349469dbf6e287d3f07"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/cobblestone_pavement/cobblestone_pavement_nor_gl_2k.png",
+        "sha256": "28166816f5d6be0fc960ac7c9f8f449472da7e51395f19ee7d1d6f1481c74ef3"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/cobblestone_pavement/cobblestone_pavement_rough_2k.png",
+        "sha256": "5242ea8bdf8d1ab44743b6227d97aa13a062e16ff4d2dd20acfa543f71db1048"
+      }
+    }
+  },
+  "limestone": {
+    "source": "https://polyhaven.com/a/floor_tiles_02",
+    "artists": [
+      "Rob Tuytel"
+    ],
+    "width": 4.0,
+    "height": 4.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/floor_tiles_02/floor_tiles_02_diff_2k.png",
+        "sha256": "f9cac1d535ee3f16382def457b4301ba9ad8b1ee93b20a1705d728bdffff21a4"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/floor_tiles_02/floor_tiles_02_nor_gl_2k.png",
+        "sha256": "2c86654f26322b8467a2738a8fbe87f572e55df6ac7e5dc58956ae0a3dd6c6c6"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/floor_tiles_02/floor_tiles_02_rough_2k.png",
+        "sha256": "1d7dd6c8e4ced9202ceef174cf2bf848a7c02e017ad135819d4ec1e0326eecb8"
+      }
+    }
+  },
+  "moss": {
+    "source": "https://polyhaven.com/a/concrete_moss",
+    "artists": [
+      "Rob Tuytel"
+    ],
+    "width": 3.0,
+    "height": 3.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/concrete_moss/concrete_moss_diff_2k.png",
+        "sha256": "33b8b573e1aa10f574c404d38eb789922a6bd00ff2ec106277b3d3100422c223"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/concrete_moss/concrete_moss_nor_gl_2k.png",
+        "sha256": "2b307c8c53ba6cdc9140c1a9861fbf567919a13b39d1c8321babd07bbce6c377"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/concrete_moss/concrete_moss_rough_2k.png",
+        "sha256": "77e25d0c9b3510b70a16b738dd107fa9ea2236598710b3d38df421bb331124ed"
+      }
+    }
+  },
+  "corten": {
+    "source": "https://polyhaven.com/a/rust_coarse_01",
+    "artists": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "width": 2.2,
+    "height": 2.2,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rust_coarse_01/rust_coarse_01_diff_2k.png",
+        "sha256": "850d973617b37316139dd4dbbfacedff7e4c79a55523d1e8665079f4385595c5"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rust_coarse_01/rust_coarse_01_nor_gl_2k.png",
+        "sha256": "2841698a81f87044e198cad374b26d0f95cc92663569441822df6058260f74b4"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rust_coarse_01/rust_coarse_01_rough_2k.png",
+        "sha256": "89735ca5b50f5503cf5a29834c7551a68385eb7959079c394c2b9d66c968bca0"
+      }
+    }
+  },
+  "alloy": {
+    "source": "https://polyhaven.com/a/blue_metal_plate",
+    "artists": [
+      "Rob Tuytel"
+    ],
+    "width": 2.5,
+    "height": 2.5,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/blue_metal_plate/blue_metal_plate_diff_2k.png",
+        "sha256": "c37be7a33c50cd92308577132833bb1d1cc33688b6d3b1ffe68c976f5357ff02"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/blue_metal_plate/blue_metal_plate_nor_gl_2k.png",
+        "sha256": "8c5701c09d71bbc7dffe97b45fde3c57b132c5fca8d39851695f7566f54b02e9"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/blue_metal_plate/blue_metal_plate_rough_2k.png",
+        "sha256": "5f6a97dafe6d6d81f7511e9eaa029a73edbc5206e5f1943a14fa9e86a1a35f18"
+      }
+    }
+  },
+  "stucco": {
+    "source": "https://polyhaven.com/a/white_stucco_02",
+    "artists": [
+      "Dimitrios Savva"
+    ],
+    "width": 1.8,
+    "height": 1.8,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_stucco_02/white_stucco_02_diff_2k.png",
+        "sha256": "c1d34a64fa62b613e62d24a81c20e9d1f612e555525a1476742fea6b98e563ac"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_stucco_02/white_stucco_02_nor_gl_2k.png",
+        "sha256": "a57f60005c969cc694d02486e394a93d9695680813a133a4222c57674f32a91a"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/white_stucco_02/white_stucco_02_rough_2k.png",
+        "sha256": "b3a3c8bade062b810713bee49399e563d4ce83721e80b4434706e6b28319bc2b"
+      }
+    }
+  },
+  "brick": {
+    "source": "https://polyhaven.com/a/brick_wall_11",
+    "artists": [
+      "Rob Tuytel"
+    ],
+    "width": 4.0,
+    "height": 4.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brick_wall_11/brick_wall_11_diff_2k.png",
+        "sha256": "63ded67fad253888147e98008133d9f7ea59f881e03af9456b0817b8e6574382"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brick_wall_11/brick_wall_11_nor_gl_2k.png",
+        "sha256": "267d21b75e5fb62eee193e4cb228a346ebfcfb0c8bc34e55d4a091cc34563d3d"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brick_wall_11/brick_wall_11_rough_2k.png",
+        "sha256": "66867248d384fb2f3a66cb6c9ffc573c49d44f1bab6c1a415116d104d36c722a"
+      }
+    }
+  }
+}

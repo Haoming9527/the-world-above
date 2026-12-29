@@ -1,0 +1,183 @@
+# The planted district
+
+The trees look different from the footpath, the high terraces and a window above the canal. At ground level the eye catches pruning scars, the seams between new and older bark, exposed buttresses and the thin ends of branches. Looking down reveals the light on the top of the same crown. The buildings and terrain supply the planting positions.
+
+## Reference photographs
+
+[WOHA’s PARKROYAL Collection Pickering](https://woha.net/project/parkroyal-on-pickering/) and photographs by [JL Travel Lounge](https://www.jltravellounge.com/Travel-Blog/1508-PARKROYAL-on-Pickering) show the difference between the nearly continuous green surface seen from above and the irregular fringe seen at the edge of a terrace. That distinction informed the planting at parapets.
+
+The broad, raised crown and occasional bare lower limb of the pine follow the [Emilia-Romagna tree catalogue](https://serviziambiente.regione.emilia-romagna.it/abacoalberi/dettaglio/pinus_pinea) and [NC State Extension photographs](https://plants.ces.ncsu.edu/plants/pinus-pinea/). The [Danish tree register](https://www.dendron.dk/dtr/detaljer.asp?Individual_ID=1527) and [Lille’s Parc de la Citadelle](https://parcdelacitadelle.lille.fr/en/map-around-me/plane-tree) show the daylight gaps between major leaders in mature planes. The willow rises from a dark framework before hanging in irregular strands like those in [The Tree Center’s photographs](https://www.thetreecenter.com/weeping-willow/).
+
+The second willow’s broad fork and intermittent hanging sprays follow [Asurnipal’s spring photograph at Bregenz](https://commons.wikimedia.org/wiki/File:Bregenz-Wocherhafen-spring-Salix_alba-12ASD.jpg). Daylight reaches between the leaders and exposes the bent shoulder of the trunk.
+
+The flowering trees borrow the low branching of a [working orchard](https://acountryfarmhouse.blogspot.com/2011/05/blossoming-orchards.html) and the pale petals and coloured anthers of a [European pear](https://commons.wikimedia.org/wiki/File%3AEuropean_Pear_flower.jpg). Below them, [Pittosporum](https://rslandscapedesign.blogspot.com/2010/01/pittosporum.html), [Japanese forest grass](https://www.heijnen-planten.nl/hakonegras-hakonechloa-macra-pot) and [wall ivy](https://www.eggert-baumschulen.de/de/hedera-helix.html) supplied the references for clipped, arching and trailing growth. These photographs were used for observation only.
+
+The ferry walk takes its cues from the uneven forks and broken shadows over the steel planters on [Old Street](https://tonkinliu.co.uk/promenade-of-light-2), the broad timber seating at [Lake Constance](https://www.euroform-w.com/en/news/2020-08-25/new-custom-made-seating-island-at-lake-constance) and the changes in planting density along the [Chicago Riverwalk](https://landezine.com/streetlife-recommendation-chicago-riverwalk-east/). The young yellow-green tips against dark copper foliage follow the [RHS photographs of Pittosporum 'Tom Thumb'](https://www.rhs.org.uk/plants/77301/pittosporum-tenuifolium-tom-thumb/details). All four references informed the design only.
+
+## Placing the plants
+
+```js
+import {createGrove, GROVE} from './grove/index.js'
+import {toXYZ, groundQuat, Y} from './base/space.js'
+import {Quaternion} from 'three'
+
+const grove = await createGrove(depot, rig, {quality, clouds, shadows})
+scene.add(grove.group)
+const rotation = groundQuat(65).multiply(new Quaternion().setFromAxisAngle(Y, .8))
+grove.add('plane', toXYZ(65, 0, -34), rotation, .94)
+grove.commit()
+
+// Every frame after the camera and the sun have moved
+grove.update(camera)
+shadows.update(camera)
+```
+
+Use world metres for the position and a quaternion that maps local +Y to the local up direction. Keep `grove.group` at identity. The optional scale can be a positive number or a positive `Vector3`. A fifth argument selects variant 0 or 1. Omit it or pass −1 to choose deterministically from position. The optional sixth argument scales the incident light, useful in sheltered bays. Input transforms are copied.
+
+For a `shrub` or `ivy` seen across open water, an optional seventh argument increases the distance to the final fade by that factor. The default is 1. This changes only the last layer with 72 triangles per shrub or 96 per ivy. The high detail, shadow and frustum limits are unchanged.
+
+An eighth argument, `retain`, sets a minimum distance in world metres to the centre of the final fade for low plants or the end of the middle branch level for trees. The default is zero. On the promenade, 190 m keeps the companion plants and middle branches visible through 165 m on all quality settings, then fades them through 215 m. The ordinary frustum test remains active.
+
+Each species has two independently grown forms for general planting. The nominal measurements are available in `GROVE`. The trunk value is a radius for layout near the base. Flared roots spread farther.
+
+| ID | Height or drop in m | Crown radius in m | Trunk radius in m | Close triangles | Middle triangles |
+|---|---:|---:|---:|---:|---:|
+| `plane` | 16 | 7.50 | .340 | 33,128–33,440 | 3,966 |
+| `pine` | 17 | 8.16 | .339 | 30,372–31,092 | 3,998 |
+| `willow` | 13 | 7.00 | .364 | 29,368 | 3,998 |
+| `pear` | 7 | 3.38 | .166 | 31,960 | 3,422 |
+| `shrub` | 1.8 | 1.20 | .062 | 8,784 | 828 |
+| `grass` | .92 | .635 | 0 | 7,888 | 852 |
+| `ivy` | 2.2 | .86 half width | 0 | 4,224–4,616 | 680–760 |
+
+For exposed urban sites, select an additional trained form explicitly. The fifth argument accepts 2 for a low-forked plane, 3 for a higher plane with a lost leader and 2 for a winter-pruned pear. These have the normal species envelope. Shrub 2 grows on the second shrub skeleton with copper leaves. The same argument is named `variant` in the district planting helper. A stock register in [avenue.js](../src/grove/avenue.js) identifies cuts by species and survey point. Other surveyed trees keep their original selection from 0 and 1.
+
+Place the origin at the soil surface. For ivy, use the parapet edge at the top of a wall. Its local +X runs along the parapet and +Z points out from the wall. The first stems begin just behind the cap. Fresh growth reaches about .53 m above it and individual strands hang up to 2.2 m below it. Leave clearance for the nearest leaves and the breeze.
+
+Call `setQuality(0…3)` to change detail distances, `reset()` to remove the plantings while retaining the library and `dispose()` to release the complete collection. `stats` tracks active cells, submitted instances, triangles and draws. The street shadow maps receive dedicated alpha-tested casters automatically. Omit the grove from any separate opaque registration pass.
+
+A second layer can pass `source: grove` in the options to share the decoded library. An optional `range` pair gives the world distances where that layer starts and finishes fading. The optional `detail` multiplier scales the distances between detail levels. Dispose of each layer independently.
+
+## Geometry and light
+
+Eight [growth histories](../scripts/grove/habits.py) describe the major limbs. An older plane has an open lower crown after pruning. A younger tree sends up a replacement leader. One pine retains an almost bare spur below a wind-flattened umbrella, the other carries two tiers. Each limb directs clusters of twigs toward its outer buds. Both near meshes use the same scaffold. A smooth distance field joins the trunk, roots, cut limbs and structural forks into one closed surface. Smaller closed sweeps intersect their parent collars. Bark projection follows the grain of each limb and blends three projections across the structural joints. Twig groups are built from the leaf cutouts credited below. Selected leaf tips continue out of the twig plane from a point on its stem. Individual grass blades bend and twist in three dimensions.
+
+A ray pass through the final triangle mesh and the leaf opacity map estimates sky access at each vertex. The close meshes use 44 directions. The middle and ground cover meshes use 28. Wind bends the exposed tips faster than the boughs. The same deformation and cutouts run in the shadow shaders. The renderer combines the baked sky access with directional light, roughness, a GGX reflection lobe, approximate leaf transmission, local shadow maps, cloud attenuation and atmospheric extinction.
+
+For planted trees in the street shadow maps, the middle branch mesh covers a radius of 84, 108, 146 or 166 m depending on quality. Beyond that radius a single depth-only draw projects the same tree silhouettes into the sun through 312, 353, 436 or 519 m. This projection rotates with the sun and interpolates between two side views and one overhead view. The result retains gaps between leaders even on a distant receiver. The surveyed forest draws the same shadow projection from its own spatial pool.
+
+A 92 m spatial grid and per-plant spheres restrict submissions to the camera and nearby shadow casters. Complementary pixel masks crossfade adjacent levels. The first two levels use instanced branches and shoots. The next tree level is a single 6 × 8 surface with 96 triangles displaced by the leaf depth. Each tree becomes a two-triangle projection at long range. A full-size plane tree at quality 2 and a vertical field of view of 58° crosses levels around 34, 129 and 517 m. Plant size, lens and quality adjust these distances. At the third level a shrub uses 72 triangles and grass or ivy uses 96. Small plants fade from view as they shrink.
+
+The depth and horizon levels share three side projections at 60° intervals and a fourth from above. A software rasterizer generates the projections from each actual tree with 144 × 144 pixels per view and six samples per axis. The projected density preserves a proportion of very narrow visible branches. A multisampled colour target uses alpha to coverage for fine edges. On a single-sample target, a short dithered threshold replaces the hardware mask. A solar depth test through the leaves records four oblique irradiances and one from above. The shader combines them using the current sun direction and the plant’s orientation, then applies weather and air. These levels approximate internal parallax. The detailed geometry returns as the camera approaches.
+
+For other distant plantings, `grove.canopy` is the sRGB pigment and ambient visibility sheet with straight coverage alpha and `flipY=false`. Its 576 × 1152 pixels form a 4 × 8 grid. Rows run from the top in paired variants of plane, pine, willow and pear. `GROVE[id].row + variant` gives the row. For standard upright UV, sample `(vec2(column,row)+vec2(uv.x,1.-uv.y))/vec2(4.,8.)`. The elevation tiles span 1.4 tree heights horizontally and one height divided by .88 vertically, with the root at upright UV (.5,.06). The last column spans a square of side 1.4 heights over the root in XZ. The second map, `grove.canopyFinish`, stores normal slopes, relative depth and the zenith coefficient.
+
+### Crossing the ferry walk
+
+The 17 riverfront beds and four approach beds keep their existing openings in the deck. Five round-ended steel basins sit on timber over the service hatch. Five have a timber ledge and a separate end hatch. The remaining eleven retain the older stone coping. The planting density responds to the available soil around the root flare. Grass favours the overflow, while shrubs crowd the sheltered end. Rejected root positions leave bare patches. Each position and orientation stays fixed as detail changes.
+
+The additional [growth histories](../scripts/grove/trained.py) have four or five main leaders and carry upright spring shoots along the old limbs. On the river the separated forks remain legible from both banks, so even the smallest of the three levels uses a closed mesh for the wood and groups of cutout leaves. The larger solar projection retains an individual branching caster. Each distant spray inherits sky access from the nearby detailed shoots. Five additional rays at each source leaf measure access from four low angles and the zenith. The shader interpolates those samples in local tree space as the light moves and uses the more obstructed of this estimate and the live shadow map.
+
+Other street trees retain their usual distance levels with one additional optical constraint. A tree subtending roughly 1/41 of the image height or more keeps its branching mesh longer, up to a transition centred at 154, 176, 218 or 265 m by quality. Distant woodland uses the original distribution and distances. The nominal switch distances above apply to that woodland before its own density and range controls.
+
+## Rebuilding and checking
+
+The project includes the complete runtime files under `public/grove`. Rebuilding uses Node, Python 3.11, curl and network access for the source maps. Run from the project root after installing its locked JavaScript dependencies.
+
+```sh
+node scripts/grove/verify.mjs
+node scripts/grove/clearance.mjs
+CHROME_PATH=/usr/bin/google-chrome node scripts/grove/profile.mjs /tmp/grove-captures
+
+python3.11 -m venv /tmp/grove-tools
+/tmp/grove-tools/bin/python -m pip install -r scripts/grove/requirements.txt
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 /tmp/grove-tools/bin/python -B scripts/grove/build.py --cache /tmp/grove-cache --out /tmp/grove-output
+node scripts/grove/verify.mjs /tmp/grove-output
+diff -qr -x compact public/grove /tmp/grove-output
+```
+
+The `compact` subdirectory contains reduced versions of the four bark and leaf textures. Both graphics paths share the complete canopy sheets.
+
+Omitting `--out` writes the production directory. Omitting `--cache` uses temporary storage. `--preview` reduces the number of visibility samples for quick iteration. Each downloaded source is checked against the SHA-256 digest in [the source manifest](../scripts/grove/sources.json).
+
+`verify.mjs` decodes the distributed binary and checks dimensions, normalized normals, atlas bounds, root anchoring, zero-area triangles, closed timber edges and the byte and triangle budgets. `profile.mjs` renders an isolated test district with 10,000 plants. It measures coverage and linear light response at a fixed projected size across four sun angles and three camera directions. It also records wind and daylight changes, tests the shadow lost when one tree is removed and checks for WebGL errors.
+
+## Isolated rendering measurements
+
+The eight full-size runtime files total 6,124,455 bytes. A clean regeneration from verified source scans matched all eight files byte for byte. The reduced texture alternatives total 1,131,160 bytes in place of 1,617,115 bytes, giving a compact transfer of 5,638,500 bytes. All 43 source meshes passed the geometry checks. On a headless Chrome session using ANGLE on an NVIDIA GB10, the following results used 40 moving frames per view after eight settling frames. Frame time includes a one-pixel readback to wait for completion. Both tests ran on the same GPU. The smaller viewport emulates touch and reduced textures. The diagnostic scene contains only plants, a receiver, a parapet and the light and shadow systems.
+
+| View | Quality | Plants submitted including overlaps | Grove draws | Grove triangles | Median and p95 frame time in ms |
+|---|---:|---:|---:|---:|---:|
+| Bank, 1920 × 1080 | 2 | 2,546 | 30 | 1,114,496 | 7.8 / 9.6 |
+| Rooftop, 1920 × 1080 | 2 | 2,080 | 14 | 694,064 | 5.3 / 7.4 |
+| Above, 1920 × 1080 | 2 | 1,488 | 2 | 68,494 | 3.8 / 5.0 |
+| Bank, 480 × 854 | 0 | 1,103 | 19 | 274,758 | 2.2 / 3.7 |
+| Rooftop, 480 × 854 | 0 | 1,063 | 10 | 195,688 | 1.3 / 2.1 |
+| Above, 480 × 854 | 0 | 859 | 1 | 1,718 | 1.5 / 2.3 |
+
+The fixed-projection tests included both variants of all four trees, three sight lines and four solar angles. Relative to the closest mesh, projected area averaged 97.3%, 92.4% and 91.6% on desktop. Corresponding mean linear luminance ratios were .889, 1.211 and 1.183. The compact path had 97.4%, 91.6% and 90.9% area and .907, 1.229 and 1.200 relative luminance. At a single unfavourable angle the least area was 76.7% of the reference. The two distant levels approximate interior depth. A telephoto view may still resolve soft edges or see a small change in the apparent spacing of twigs.
+
+Removing a single tree from a 176 × 176 light-only receiver released 4,036 shadowed pixels on desktop and 4,393 on compact. Selecting shadow casters from 193 m above the same spot retained 4,096 and 4,351 shadowed pixels respectively. Both paths passed the wind, light and WebGL checks.
+
+## Planted district checks
+
+### Earlier tree and canopy calibration
+
+The controls used the same planted locations, camera, sunrise, weather, image size and simulated time. Replaying the apartment walk and the touch route from [the opening test](../tests/opening.mjs) produced identical positions, poses, field of view, clock and door travel. The automatic light meter changed by .0026 EV at the balcony and .0096 EV on the narrow screen. Additional positions covered a daylight promenade, the shaded bank, a hillside, flight over the treetops and dusk. All four quality settings retained casters for the 17 promenade trees. On the compact touch approach 125 small plants in the visible raised beds survived the distance test. Omitting avenue tree casters reduced occlusion at 14,836 of 93,696 depth samples in a 122 m by 48 m patch of promenade, including 6,946 that changed from an obstruction over one metre deep to less than ten centimetres.
+
+For the following comparison, GPU timers accumulated the duration of grove, woodland and shrub draws in the operating district. Both configurations forced a street depth refresh every frame. Each run used 31 moving frames after warmup. The compact render area was 499 × 1080 on the same GB10. These measurements exclude unrelated scene passes and browser presentation.
+
+| View | Earlier median ms | Revised median ms | Revised p95 ms | Revised CPU update median ms |
+|---|---:|---:|---:|---:|
+| Balcony, desktop | 1.126 | 1.358 | 1.502 | .39 |
+| Above the promenade, desktop | 1.991 | 1.899 | 2.271 | .24 |
+| Across the river, desktop | 1.156 | 1.431 | 1.490 | .21 |
+| Touch approach, compact | .189 | .258 | .584 | .25 |
+| Above the promenade, compact | .484 | .459 | .760 | .15 |
+| Across the river, compact | .274 | .350 | .373 | .09 |
+
+For motion checks the camera moved across the shore, orbited a tree group, advanced from 201 m to 37.2 m, rose over the crowns and receded from 720 m to 1,200 m. These sequences covered 267 frames per version. In the central 578 × 244 crop, the largest adjacent-frame mean absolute change of the green channel on approach was 21.29 steps in 8-bit colour. The greatest local excess over the two neighbouring changes was .19 on approach and .39 over the full set. The measure can detect a broad abrupt change. It cannot rule out shimmer on a single blade.
+
+The revised balcony path submitted 79 measured draws, including shadow refreshes, up from 77. Across the tested views the estimated increase in mesh, instance and mipmapped canopy arrays was 2.97 MB. Shared arrays were counted once. This estimate excludes driver bookkeeping and unrelated scene buffers. Physical phone performance remains unmeasured.
+
+### Ferry walk and river bend
+
+The three additional trained trees add 696,115 bytes to the compressed geometry. The low-forked plane has 22,814, 2,938 and 626 triangles as viewed from near to far. The higher plane has 20,698, 2,478 and 574. The pear has 20,974, 2,370 and 574. The three meshes at each level share the original leaf and bark scans. The close and middle levels use a single tissue tag for leaves. The last level has an extra tag and five bytes of directional visibility per vertex.
+
+The [clearance test](../scripts/grove/clearance.mjs) reconstructs the avenue at the same size and orientation as the site. All 21 trees and 325 companion plants sit inside the soil margins. The lowest tree vertex over the walking strip beside a bed is 2.41 m above grade at rest. The largest possible wind displacement has an upper bound of 123 mm. Testing every tree triangle with its own displacement allowance leaves the first 2.20 m above the paving clear of branches and leaves. The same test against the lamp fixtures, with a minimum allowance of 55 mm, found no contacts.
+
+At a reference height of about 120 pixels the three trained forms retained 92.5% to 108.9% of the close canopy area across quality 0 and 2. Mean linear luminance ranged from 80.6% to 93.5% of the close form. At a reference height of only 23 pixels, coverage ranged from 81.2% to 110.8% and luminance from 82.5% to 109.5%. Each ratio compares a single alternate level with the close mesh, averaged across twelve lighting and viewing combinations.
+
+On the 499 × 1080 touch approach all six partly or fully visible ferry trees resolve into 3D branches. The previous settings used depth shells and distant projections. To isolate direct shade we toggled each tree and low crop in the two solar maps. At the same sunrise the fractional shadow on a 96 × 34 m test plane through the paving increased from 82.2 to 87.7 m². This is an equivalent area on the plane, including hidden parts. Groundcover contributed 30.7 m² when measured separately. The contributions overlap. In the actual image, excluding pixels occupied by the plants themselves, 1,320 pixels brightened by more than four levels of 8-bit luma upon removal of the casters, compared with 849 previously. At the 10° sun elevation most of the high crown shadow falls farther inland than the visible strip. At the extreme left of the frame the tree shadow extends out of view. On the right it also crosses the pavilion roof.
+
+For a combined test the new strand and its walkway trees were present. In the 1920 × 1080 loggia view, all 20 visible trained specimens on the far bank had corresponding branch casters. Removing just those casters released 202 m² of equivalent direct shade along dry land above the waterline in the 640 × 228 m test region. The probe used the terrain height and local up vector every .25 m. The narrower view at street level uses the same plants and a tighter solar projection. The recording includes only the effects of the light masks, independent of the sky probe and the material shading.
+
+At five further locations the test switched off the local sun and street projection casters separately and then together. Each of the three bed designs showed contact shadows on the soil, the rim and the adjacent paving. Restoring both maps reproduced the four near views exactly and the far bank to within one 8-bit step. Switching quality from 2 to 1, 0, 3 and back to 2 kept all 17 ferry trees in the solar map, with no WebGL errors.
+
+Four moving camera runs followed a trained plane, a pear on the west point, a second plane on the east bank and the ferry terrace from across the water. The camera covered 33 to 457 m in the first three tests and circled at 137 m in the fourth. In 330 frames every selected trunk had a single valid detail level or a complementary pair of draws. The largest mean change in the green channel between adjacent central crops, after compensating for image scale, was 10.37 levels in 8-bit colour. The previous forms reached 8.50. The largest local excess over the mean of the neighbouring changes increased from 1.17 to 2.20. The new finer silhouette carries more high-frequency detail and some isolated leaf tips can still shimmer.
+
+### Cost of the ferry planting changes
+
+Both sets of timings used the same district, time, camera and quality settings on a GB10 in Chrome. The only changes were the new plants, planters and their rendering. The three moving views used 31 frames each, forcing a solar map update on every frame. The GPU columns add the timed grove and woodland draws, including the casters. The CPU column covers movement and visibility updates in the woodland system. The median increase in GPU time ranged from −.134 to +.219 ms. The arrays holding geometry, instances and shared canopy sheets grew by 2.25 MB. Driver overhead was not measured.
+
+| View | Earlier GPU median ms | Revised GPU median ms | Revised GPU p95 ms | Revised CPU median ms |
+|---|---:|---:|---:|---:|
+| Balcony, desktop | 1.518 | 1.593 | 1.791 | .59 |
+| Above the promenade, desktop | 2.092 | 1.959 | 2.754 | .35 |
+| Approaching the far bank, desktop | 1.657 | 1.876 | 1.938 | .30 |
+| Touch approach, compact | .320 | .456 | .644 | .29 |
+| Above the promenade, compact | .517 | .564 | 1.191 | .17 |
+| Approaching the far bank, compact | .430 | .485 | .999 | .11 |
+
+The [riverbank benchmark](../scripts/riparian/terraces.mjs) measured complete GPU frames separately at 1920 × 1080, with regular lighting updates and 24 frames per view. The balcony median rose from 12.62 to 12.86 ms. Looking through overlapping shrubs from the shelf, the median rose from 14.13 to 14.22 ms, with 5.66 ms spent on low vegetation. The sunset footpath rose from 17.11 to 17.36 ms, exceeding a 60 Hz frame budget at this resolution. Adaptive resolution was disabled for these comparisons. These are GPU times only and do not establish rates on physical phones.
+
+Replaying both complete [opening routes](../tests/opening.mjs) under control conditions retained the exact camera pose, lens, simulation time and sliding door travel. The meter changed by −.0055 EV at the touch approach and −.0012 EV at the desktop loggia. The bedroom exposure remained unchanged.
+
+## Scan credits
+
+The source materials are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The original geometry, arrangements and procedural flower drawings were created for this scene. The tree names describe their growth habits. Some leaves and bark use close visual analogues.
+
+* [Poly Haven’s licence](https://polyhaven.com/license) covers [Japanese Sycamore](https://polyhaven.com/a/japanese_sycamore), [Bark Willow 02](https://polyhaven.com/a/bark_willow_02) and [Japanese Zelkova Bark](https://polyhaven.com/a/japanese_zelkova_bark) by Charlotte Baglioni, and [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva.
+* Rico Cilliers created [Grass Medium 02](https://polyhaven.com/a/grass_medium_02), [Shrub 02](https://polyhaven.com/a/shrub_02) and [Shrub 04](https://polyhaven.com/a/shrub_04) for Poly Haven. Rob Tuytel and Rico Cilliers created [Pine Tree 01](https://polyhaven.com/a/pine_tree_01). The generator extracts foliage from the maps of these models.
+* [CGBookcase](https://www.cgbookcase.com/textures/) provided [Maple Leaf 01](https://www.cgbookcase.com/textures/maple-leaf-01) for the plane, [Green Leaf 07](https://www.cgbookcase.com/textures/green-leaf-07) for the pear and [Redcurrant Leaf 02](https://www.cgbookcase.com/textures/redcurrant-leaf-02) for the reshaped ivy foliage.
+

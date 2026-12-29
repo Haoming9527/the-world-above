@@ -1,0 +1,216 @@
+{
+  "floor": {
+    "source": "https://polyhaven.com/a/wood_floor",
+    "artists": [
+      "Dimitrios Savva"
+    ],
+    "width": 1.7,
+    "height": 1.7,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_floor/wood_floor_diff_2k.png",
+        "sha256": "33040146e3ea6fa47d7bbf4ccdecdf3443cdb831e72e1f33dede6ad6542b2b7c"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_floor/wood_floor_nor_gl_2k.png",
+        "sha256": "2364421a19aba9392bcd0ba14617e7e91ac2869ca3fab16d83563b5250d71bc8"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_floor/wood_floor_rough_2k.png",
+        "sha256": "9210aa2e542a1792de6694240f5caa6cf0fb19ee7b7ddc259c518f0e569d63cb"
+      }
+    }
+  },
+  "oak": {
+    "source": "https://polyhaven.com/a/oak_veneer_01",
+    "artists": [
+      "Jenelle van Heerden"
+    ],
+    "width": 1.83,
+    "height": 1.83,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/oak_veneer_01/oak_veneer_01_diff_2k.png",
+        "sha256": "dc760fa4e771d21810391aba7adeef62c0ce7359323a9c0c3ba26e59c41ca940"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/oak_veneer_01/oak_veneer_01_nor_gl_2k.png",
+        "sha256": "c26f922a75022c11243f351d348d1b5615e713f3787c76657fdb06047879b960"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/oak_veneer_01/oak_veneer_01_rough_2k.png",
+        "sha256": "c721fe5abff3c3ec04281803e8477f3fc348d8b5882f5830c50709e838977e6f"
+      }
+    }
+  },
+  "ash": {
+    "source": "https://polyhaven.com/a/ash_veneer",
+    "artists": [
+      "Jenelle van Heerden"
+    ],
+    "width": 1.0,
+    "height": 1.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/ash_veneer/ash_veneer_diff_2k.png",
+        "sha256": "e9ee020318e31181c8b69761ee1949f653d9f1dd4c7d17333e83398f757db2aa"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/ash_veneer/ash_veneer_nor_gl_2k.png",
+        "sha256": "7e99059aec68659494a4a7080963476b17ae534c702e2e73b9a4eea3cc638532"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/ash_veneer/ash_veneer_rough_2k.png",
+        "sha256": "0413894a26e8fba1a589d9248be45d681136add6e28095854082ac161fa718f5"
+      }
+    }
+  },
+  "plaster": {
+    "source": "https://polyhaven.com/a/plastered_wall_04",
+    "artists": [
+      "Rob Tuytel"
+    ],
+    "width": 3.2,
+    "height": 3.2,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_04/plastered_wall_04_diff_2k.png",
+        "sha256": "66b4945ddcbb276a4f49af5a69227e0aed4afce48564ca5b12590bfe8ec48a98"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_04/plastered_wall_04_nor_gl_2k.png",
+        "sha256": "c0ec103c836fa4ee0a70857f7ca3243fbab5401e7bd3ef4816c5f594eb0c1261"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_04/plastered_wall_04_rough_2k.png",
+        "sha256": "4b3fb74e355b7dc03cea7d18b00ccaf75203e8f1667b5e01a8e774f8b929d42e"
+      }
+    }
+  },
+  "linen": {
+    "source": "https://polyhaven.com/a/rough_linen",
+    "artists": [
+      "colormass",
+      "Rico Cilliers"
+    ],
+    "width": 0.2707,
+    "height": 0.2713,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_diff_2k.png",
+        "sha256": "92a274c46f24af3d7761c6722e54fec8188e3b7ef6b92dc2c874bfc0ed3d4069"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_nor_gl_2k.png",
+        "sha256": "1de2d1e782a54340b9a047a78382c1a0218cc1933bdffb331d6ed5fa2164e932"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_rough_2k.png",
+        "sha256": "2f6e4b19ab8c26bca1ad88748185ea5e72e1fde292f3b5eccd956bb9aecabc1f"
+      }
+    }
+  },
+  "weave": {
+    "source": "https://polyhaven.com/a/poly_wool_herringbone",
+    "artists": [
+      "colormass",
+      "Rico Cilliers"
+    ],
+    "width": 0.2701,
+    "height": 0.2757,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/poly_wool_herringbone/poly_wool_herringbone_diff_2k.png",
+        "sha256": "082803b429af58ec043b9c28062d00ed37438719a9171607616aa0a89c21af45"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/poly_wool_herringbone/poly_wool_herringbone_nor_gl_2k.png",
+        "sha256": "59d7681f16c7547ce0b97319420c517e4116c6fec8b8dd2546d24931dcc74e94"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/poly_wool_herringbone/poly_wool_herringbone_rough_2k.png",
+        "sha256": "d6d223720a6ee8ae9c31078074342e9890337ceae898b73ef65d1dabf6cb17b7"
+      }
+    }
+  },
+  "concrete": {
+    "source": "https://polyhaven.com/a/concrete_wall_009",
+    "artists": [
+      "Charlotte Baglioni"
+    ],
+    "width": 1.805,
+    "height": 1.805,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/concrete_wall_009/concrete_wall_009_diff_2k.png",
+        "sha256": "052b265b9f7ab1f340e6ade1835725dbe76a8a666492ff3aac86a69854b87923"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/concrete_wall_009/concrete_wall_009_nor_gl_2k.png",
+        "sha256": "27c739b344a9fbf3ba9669a57a04e4902b5f8e4eb7f6ee1a05450383c19557f7"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/concrete_wall_009/concrete_wall_009_rough_2k.png",
+        "sha256": "f540b0f23b968763d2a1d150b1938f7a89c587db26c3a35be20a092bca8a97cc"
+      }
+    }
+  },
+  "clay": {
+    "source": "https://polyhaven.com/a/terracotta_floor_tiles",
+    "artists": [
+      "Dimitrios Savva"
+    ],
+    "width": 2.08,
+    "height": 2.08,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terracotta_floor_tiles/terracotta_floor_tiles_diff_2k.png",
+        "sha256": "a7db5d867479a6c392252b292ba555498e7e5589f07716cc7d5c3bb01c3d8b11"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terracotta_floor_tiles/terracotta_floor_tiles_nor_gl_2k.png",
+        "sha256": "689d65d10e857e63fa2e621e469294b595754c04510f757759e8e91f6dd861ff"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terracotta_floor_tiles/terracotta_floor_tiles_rough_2k.png",
+        "sha256": "b16791b5ebca024ab0530ff12912cb2e93e58d01afa80e4bebb28516f4c016b7"
+      }
+    }
+  },
+  "terrazzo": {
+    "source": "https://polyhaven.com/a/terrazzo_tiles",
+    "artists": [
+      "Amal Kumar"
+    ],
+    "width": 2.0,
+    "height": 2.0,
+    "maps": {
+      "c": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terrazzo_tiles/terrazzo_tiles_diff_2k.png",
+        "sha256": "80cb813199412195523caf0e9e41bf96cf7e8cdf9a9ae91307bb8633c823b9e3"
+      },
+      "n": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terrazzo_tiles/terrazzo_tiles_nor_gl_2k.png",
+        "sha256": "04a415bbf52c0cd293608fc40eed6bacb2cf6e3003f8ed28a94518a900fb834e"
+      },
+      "r": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terrazzo_tiles/terrazzo_tiles_rough_2k.png",
+        "sha256": "3928d7e6d0c0ce98ac53d80192830dedc04a80f4d9a30eb804d75d23e38ffda4"
+      }
+    }
+  },
+  "steel": {
+    "source": "https://ambientcg.com/a/Metal009",
+    "artists": [
+      "ambientCG"
+    ],
+    "width": 0.5,
+    "height": 0.5,
+    "maps": {
+      "archive": {
+        "url": "https://ambientcg.com/get?file=Metal009_2K-PNG.zip",
+        "sha256": "ec6bdaeb50c06a5729d1674bc6f488662742464f0a6a73ce54db4dbdf5103575"
+      }
+    }
+  }
+}

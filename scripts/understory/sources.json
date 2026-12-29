@@ -1,0 +1,194 @@
+{
+  "grass_bermuda_01": {
+    "title": "Grass Bermuda 01",
+    "artist": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/grass_bermuda_01",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_diff_2k.jpg",
+        "sha256": "30183c203739dee9812b70f21916fcdcd88719dcfe4fa3270d8ce208369ec933"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_alpha_2k.jpg",
+        "sha256": "364017393b14cf0a8a8af726afd59d7c51fce0e846025c58258892b676a3fdbb"
+      }
+    }
+  },
+  "grass_medium_01": {
+    "title": "Grass Medium 01",
+    "artist": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_diff_2k.jpg",
+        "sha256": "f768aa68daf14f37a92dd96621628a5252b169f4d94b4d1cc830d62cd3ac9e68"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_alpha_2k.jpg",
+        "sha256": "67f60bf77ca26c9b63318bd43cec9774678623f14743692f936a4d37a4231527"
+      }
+    }
+  },
+  "grass_medium_02": {
+    "title": "Grass Medium 02",
+    "artist": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/grass_medium_02",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_diff_2k.jpg",
+        "sha256": "70c0e294fd94b980d01ed91bde30ab19fe7eeed1f2717088cc88ab20bb115c87"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_alpha_2k.jpg",
+        "sha256": "a6b5ba181d62341c420526fbc87f6a709b9c78faca644723614396cb328c302a"
+      }
+    }
+  },
+  "dandelion_01": {
+    "title": "Dandelion 01",
+    "artist": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/dandelion_01",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dandelion_01/dandelion_01_diff_2k.jpg",
+        "sha256": "565a926562a7a2e7b4af99b85da2a7aabff70d7e2238511245a601901fab182f"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dandelion_01/dandelion_01_alpha_2k.jpg",
+        "sha256": "a2c1a90ab0343a0992059bc00623cf2fb038df670922629739e3df1ac4c92337"
+      }
+    }
+  },
+  "nettle_plant": {
+    "title": "Nettle Plant",
+    "artist": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/nettle_plant",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_diff_2k.jpg",
+        "sha256": "7baf0c5bf0695ddbba590baba686e284803244703959092526eb2bc226724351"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_alpha_2k.jpg",
+        "sha256": "b606b6140f7291f7aaf62289d99b7ffc9f9aa4f50effa07d001e4594055555cc"
+      }
+    }
+  },
+  "weed_plant_02": {
+    "title": "Weed Plant 02",
+    "artist": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/weed_plant_02",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_diff_2k.jpg",
+        "sha256": "25e4190cddce367d0e161b24de44873425c2179862faf7878aea49cbdc72c0e7"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_alpha_2k.jpg",
+        "sha256": "59d552e6e985809a564ff73630b76d39c662621b09dd56f356979431d1dd8fd6"
+      }
+    }
+  },
+  "periwinkle_plant": {
+    "title": "Periwinkle Plant",
+    "artist": "Amal Kumar",
+    "source": "https://polyhaven.com/a/periwinkle_plant",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_diff_2k.jpg",
+        "sha256": "015ae7b001fa72a2be9a4297590e30d9e29ec4d686ca1f19d8a313671ac3d137"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_opacity_2k.jpg",
+        "sha256": "f95fc74df6495818d89e3183d79eaca612174482a4365a0f3a75d8fe0535f37d"
+      }
+    }
+  },
+  "flower_gazania": {
+    "title": "Flower Gazania",
+    "artist": "James Ray Cock, Jenelle van Heerden",
+    "source": "https://polyhaven.com/a/flower_gazania",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_diff_2k.jpg",
+        "sha256": "46f0a1a7dde2c3f7e9fb09f674bea7841484a3b21c1b184daccd441256741080"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_alpha_2k.jpg",
+        "sha256": "423a120e44be6a7070cb251b46664cc3b613296fd20b1cb2255ccd55d8909e58"
+      }
+    }
+  },
+  "flower_empodium": {
+    "title": "Flower Empodium",
+    "artist": "Jenelle van Heerden, Rico Cilliers",
+    "source": "https://polyhaven.com/a/flower_empodium",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_empodium/flower_empodium_diff_2k.jpg",
+        "sha256": "0467caf5e4e5bffc04e439fed2c1426aa2aaab62c6c47bedb4266a8bebde8ca7"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_empodium/flower_empodium_alpha_2k.jpg",
+        "sha256": "4bf00ba9607ba01db91b17092534654ce7b397150b73a7a90fec5d774168a0b8"
+      }
+    }
+  },
+  "flower_stinkkruid": {
+    "title": "Flower Stinkkruid",
+    "artist": "Jenelle van Heerden, Rico Cilliers",
+    "source": "https://polyhaven.com/a/flower_stinkkruid",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_stinkkruid/flower_stinkkruid_diff_2k.jpg",
+        "sha256": "dcc64b05984e886ddb47e867364afa3397a837e2733d7b0d033cf86426a99804"
+      },
+      "Alpha": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_stinkkruid/flower_stinkkruid_alpha_2k.jpg",
+        "sha256": "bb9a0d61d39d171d5337731d2a16f8c69757a0aa085221b50fbd7b9c979fee7e"
+      }
+    }
+  },
+  "withered_grass": {
+    "title": "Withered Grass",
+    "artist": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/withered_grass",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/withered_grass/withered_grass_diff_2k.jpg",
+        "sha256": "0cf0fca68cbf4277199a2b9b7b3a8013357e4087247b1367f86d4a53b4fafa7e"
+      },
+      "nor_gl": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/withered_grass/withered_grass_nor_gl_2k.jpg",
+        "sha256": "5fd42baf06224086cb9afcb2f7a3b9f26feddd719bf1f9aed65ec49c586e7ff9"
+      }
+    }
+  },
+  "leafy_grass": {
+    "title": "Leafy Grass",
+    "artist": "Charlotte Baglioni",
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "license": "CC0-1.0",
+    "files": {
+      "Diffuse": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_diff_2k.jpg",
+        "sha256": "8e1c6d21365d4b89bc5a35ab664da98a78dbc3ab9ba6100474881c8619a5b113"
+      },
+      "nor_gl": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_nor_gl_2k.jpg",
+        "sha256": "df0cf0ce96e653f033e5b934d5b12995464bda027aa53bd12e329be889aa9f45"
+      }
+    }
+  }
+}

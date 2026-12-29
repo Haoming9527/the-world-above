@@ -1,0 +1,207 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {LoadingManager,Texture,TextureLoader} from 'three';
+import {plates,ahead} from '../src/base/loader.js';
+import {streetTransfers} from '../src/view/preflight.js';
+
+// Isolate browser failure paths. The GL integration test separately traces
+// all levels of every prepared GPU texture in the actual renderer.
+function browser(t,options={}){
+  const manager=new LoadingManager(),properties=new Map(),trace=[];
+  const renderer={properties,initTexture(texture){
+    trace.push(['upload',texture.image.constructor.name]);
+    properties.set(texture,{__webglTexture:{}});
+    texture.onUpdate?.(texture);
+  }};
+  if(options.blocks)renderer.extensions={has:()=>true,get:()=>({getSupportedProfiles:()=>['ldr']})};
+  const binding=(name,value)=>{
+    const descriptor=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(()=>descriptor?Object.defineProperty(globalThis,name,descriptor):delete globalThis[name]);
+  };
+  class Source{
+    width=2048;height=2048;
+    set src(path){queueMicrotask(()=>this.onload())}
+  }
+  class Bitmap extends Source{
+    close(){trace.push(['close'])}
+  }
+  binding('Image',Source);binding('HTMLImageElement',Source);binding('ImageBitmap',Bitmap);
+  binding('createImageBitmap',(source,o)=>{
+    trace.push(['decode',options.ignoreFlip?null:o.imageOrientation,o.premultiplyAlpha,o.colorSpaceConversion]);
+    if(options.throw)throw Error('Unsupported');
+    if(options.reject)return Promise.reject(Error('Unsupported'));
+    return Promise.resolve(new Bitmap());
+  });
+  t.mock.method(globalThis,'fetch',async url=>{
+    trace.push(['read',url]);
+    if(options.fetchError)throw Error('Offline');
+    return new Response(new Uint8Array([0,1,2]));
+  });
+  t.mock.method(TextureLoader.prototype,'load',function(url,ok){
+    trace.push(['native',url]);
+    const result=new Texture(new Source());
+    queueMicrotask(()=>ok(result));return result;
+  });
+  const loader=plates(manager,Boolean(options.compact||options.blocks),renderer);
+  return {renderer,loader,trace,Source,Bitmap};
+}
+test('Prepare once, honour orientation and restore the original CPU texture and callback',async t=>{
+  const {renderer,loader,trace,Bitmap}=browser(t);
+  const texture=await loader.loadAsync('/grafts/register.webp');
+  const source=texture.image;
+  let event;
+  const report=value=>{event=value};
+  texture.onUpdate=report;
+  await ahead(renderer,texture);
+  assert.ok(texture.image instanceof Bitmap);
+  renderer.initTexture(texture);
+  assert.equal(texture.image,source);
+  assert.equal(texture.onUpdate,report);
+  assert.equal(event,texture);
+  await ahead(renderer,texture);
+  assert.deepEqual(trace,[['read','/grafts/register.webp'],['decode','flipY','none','none'],['upload','Bitmap'],['close']]);
+});
+test('Startup uploads wait for the link fence, retaining non-flipped data maps',async t=>{
+  const {renderer,loader,trace,Source}=browser(t,{compact:true});
+  const texture=await loader.loadAsync('/geography/land.webp');texture.flipY=false;
+  let unlock;
+  const gate=new Promise(resolve=>{unlock=resolve});
+  const warm=loader.warm(renderer,gate);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(trace,[['read','/geography/land.webp'],['decode','none','none','none']]);
+  unlock();await warm;
+  assert.equal(texture.image.constructor,Source);
+  assert.deepEqual(trace.slice(-2),[['upload','Bitmap'],['close']]);
+});
+test('Fallback and concurrent access leave the original source intact',async t=>{
+  for(const key of ['ignoreFlip','throw','reject','fetchError','alreadyUploaded','resized','redirected']){
+    await t.test(key,async tt=>{
+      const {renderer,loader,trace,Source}=browser(tt,{[key]:true});
+      const texture=await loader.loadAsync('/archive/bindings.webp');
+      const promise=ahead(renderer,texture);
+      if(key==='alreadyUploaded')renderer.initTexture(texture);
+      if(key==='resized')texture.image=new Source();
+      if(key==='redirected')texture.flipY=false;
+      const original=texture.image;
+      await promise;
+      assert.equal(texture.image,original);
+      assert.equal(texture.image.constructor,Source);
+      assert.equal(texture.onUpdate,null);
+      if(['ignoreFlip','alreadyUploaded','resized','redirected'].includes(key))assert.deepEqual(trace.at(-1),['close']);
+      if(key==='fetchError')assert.deepEqual(trace.at(-1),['native','/archive/bindings.webp']);
+    });
+  }
+});
+test('A failed optional block packet takes the original image path exactly once',async t=>{
+  const {renderer,loader,trace,Source}=browser(t,{blocks:true,fetchError:true});
+  const texture=await loader.loadAsync('/residents/compact/weave.jpg');
+  await loader.warm(renderer,Promise.resolve());
+  assert.equal(texture.image.constructor,Source);
+  assert.equal(texture.isCompressedTexture,false);
+  assert.deepEqual(trace,[['read','/blocks/residents/compact/weave.bin'],['native','/residents/compact/weave.jpg']]);
+});
+test('Keep oversized images on the normal hardware-dependent resize path',async t=>{
+  const {renderer,loader,trace,Source}=browser(t);
+  renderer.capabilities={maxTextureSize:2048};
+  const texture=await loader.loadAsync('/geography/cover.webp');
+  texture.image.width=2049;
+  await loader.warm(renderer,Promise.resolve());
+  assert.equal(texture.image.constructor,Source);
+  assert.deepEqual(trace,[['read','/geography/cover.webp']]);
+});
+test('Unlisted resources leave the manager, native image and loading policy alone',async t=>{
+  const {loader,renderer,trace,Source}=browser(t,{compact:true});
+  const texture=await loader.loadAsync('/paper/panel.webp');
+  const before=texture.image;
+  assert.equal(loader.manager.resolveURL('/district/rail.bin'),'/district/rail.bin');
+  await loader.warm(renderer,Promise.resolve());await ahead(renderer,texture);
+  assert.equal(texture.image,before);
+  assert.equal(before.constructor,Source);
+  assert.deepEqual(trace,[['native','/paper/panel.webp']]);
+});
+
+test('Cross-room images retain the browser’s shared image cache',async t=>{
+  const {loader,renderer,trace}=browser(t);
+  const urls=['/breakfast/snyder.jpg','/cafe/copper-n.webp'];
+  for(const path of urls)await loader.loadAsync(path);
+  await loader.warm(renderer,Promise.resolve());
+  assert.deepEqual(trace,urls.map(path=>['native',path]));
+});
+test('A failed acceleration fetch can be retried without a cached rejection',async t=>{
+  const options={fetchError:true};
+  const {renderer,loader,trace}=browser(t,options);
+  const url='/grafts/register.webp';
+  await loader.loadAsync(url);options.fetchError=false;
+  const texture=await loader.loadAsync(url);
+  await ahead(renderer,texture);
+  renderer.initTexture(texture);
+  assert.deepEqual(trace.map(x=>x[0]),['read','native','read','decode','upload','close']);
+});
+test('Once startup completes later loads do not enter a spent decode queue',async t=>{
+  const {renderer,loader,trace}=browser(t);
+  await loader.warm(renderer,Promise.resolve());
+  await loader.loadAsync('/atelier/print.webp');
+  await loader.warm(renderer,Promise.resolve());
+  assert.deepEqual(trace,[['native','/atelier/print.webp']]);
+});
+
+function passage(t,renderer,textures,compact){
+  const motor={phase:'idle',target:0};
+  const room={traverse(visit){for(const map of textures)visit({material:{map}})}};
+  const assets={room},market={grafts:assets,archive:assets,workshop:assets};
+  const tasks=[];
+  const prop=Object.getOwnPropertyDescriptor(globalThis,'requestIdleCallback');
+  Object.defineProperty(globalThis,'requestIdleCallback',{value:fn=>tasks.push(fn),configurable:true});
+  t.after(()=>prop?Object.defineProperty(globalThis,'requestIdleCallback',prop):delete globalThis.requestIdleCallback);
+  const step=streetTransfers({quay:{well:{motor,aboard:()=>true}},ward:{market,cafe:assets},
+    civic:{group:room},renderer,settings:{compact,tier:compact?0:2}});
+  return {motor,step,tasks};
+}
+test('Only a descending passenger can start the one-upload-per-frame street queue',async t=>{
+  const {renderer,loader,trace,Source}=browser(t);
+  const textures=await Promise.all(['/grafts/register.webp','/archive/bindings.webp','/cafe/sand.webp'].map(x=>loader.loadAsync(x)));
+  textures[1].image.width=1704;textures[2].image.width=960;
+  const {motor,step,tasks}=passage(t,renderer,textures,false);
+  step();motor.phase='moving';motor.target=1;step();
+  assert.equal(tasks.length,0);
+  assert.equal(trace.filter(e=>e[0]==='decode').length,0);
+  motor.target=0;
+  for(const [i,texture] of textures.entries()){
+    step();step();
+    assert.equal(tasks.length,1);
+    if(!i)assert.equal(trace.filter(e=>e[0]==='decode').length,2);
+    await tasks.shift()();
+    assert.equal(renderer.properties.size,i+1);
+    assert.ok(renderer.properties.has(texture));
+    assert.equal(texture.image.constructor,Source);
+  }
+  step();assert.equal(tasks.length,0);
+  assert.equal(trace.filter(e=>e[0]==='close').length,3);
+});
+test('Compact rides keep all GL allocations demand-driven',async t=>{
+  const {renderer,loader,trace,Bitmap}=browser(t,{compact:true});
+  const texture=await loader.loadAsync('/grafts/compact/register.webp');
+  const {motor,step,tasks}=passage(t,renderer,[texture],true);
+  motor.phase='moving';step();step();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(tasks.length,0);
+  assert.equal(renderer.properties.size,0);
+  assert.ok(texture.image instanceof Bitmap);
+  renderer.initTexture(texture);
+  assert.equal(trace.at(-1)[0],'close');
+});
+test('Unvisited materials release prepared bitmaps after their short window',async t=>{
+  const {renderer,loader,trace}=browser(t);
+  const texture=await loader.loadAsync('/archive/bindings.webp'),original=texture.image;
+  let expiry;
+  t.mock.method(globalThis,'setTimeout',(callback,delay)=>{
+    assert.equal(delay,18000);expiry=callback;
+  });
+  await ahead(renderer,texture);
+  assert.notEqual(texture.image,original);
+  expiry();
+  assert.equal(texture.image,original);
+  assert.equal(texture.onUpdate,null);
+  assert.equal(trace.at(-1)[0],'close');
+});

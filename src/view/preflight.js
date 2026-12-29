@@ -1,0 +1,180 @@
+import {ahead} from '../base/loader.js';
+import {packArchitecture} from './pack.js';
+import {Group,InstancedMesh,Mesh,SkinnedMesh,MeshDepthMaterial,DoubleSide,BackSide,FrontSide} from 'three';
+
+// compile() visits color finishes, whereas the shadow renderer chooses
+// depth programs at draw time. Submit one representative of each common
+// caster without rendering a shadow map or uploading any geometry.
+function casters(scene){
+  const batch=new Group(),seen=new Set();
+  const sides=[BackSide,FrontSide,DoubleSide];
+  scene.traverse(o=>{
+    const face=o.material;
+    if(!o.isMesh||!face||Array.isArray(face))return;
+    if(o.isSkinnedMesh&&!o.customDepthMaterial?.isMeshDepthMaterial)return;
+    let depth=o.customDepthMaterial;
+    const alphaTest=face.alphaToCoverage ? .5 : face.alphaTest;
+    if(depth){
+      if((!depth.isMeshDepthMaterial&&!depth.isShaderMaterial)||seen.has(depth))return;
+      // WebGLShadowMap applies this cut even when a grove replaces the
+      // fragment discard in onBeforeCompile. It still changes the key.
+      depth.alphaTest=alphaTest;
+      // Three's shadow pass honours the caster's explicit shadow side
+      // even when the object supplies its own depth material.
+      if(depth.isMeshDepthMaterial&&face.shadowSide!=null)depth.side=face.shadowSide;
+      if(o.isSkinnedMesh){
+        depth.map=face.map;
+        depth.side=face.shadowSide??sides[face.side];
+      }
+      seen.add(depth);
+    }else{
+      if(!o.castShadow||!o.geometry.hasAttribute('normal')||face.transparent||face.displacementMap||face.alphaMap)return;
+      const side=face.shadowSide??sides[face.side];
+      const key=[side,!!o.isInstancedMesh,!!o.instanceColor,!!face.map,!!alphaTest].join();
+      if(seen.has(key))return;
+      seen.add(key);
+      depth=new MeshDepthMaterial({map:face.map||null,side,alphaTest:alphaTest||0});
+    }
+    const sample=o.isSkinnedMesh?new SkinnedMesh(o.geometry,depth):
+      o.isInstancedMesh?new InstancedMesh(o.geometry,depth,0):new Mesh(o.geometry,depth);
+    if(o.instanceColor)sample.instanceColor=o.instanceColor;
+    batch.add(sample);
+  });
+  return batch;
+}
+
+// The railway cuts and street shaders now share their final terrain.
+// Link this group while the station, promenade and gardens are built.
+export function firstPass(app,peninsula){
+  const {renderer,scene,camera,view,depot}=app;
+  scene.traverse(o=>{
+    if(o.isMesh&&!o.userData.depthOnly&&!o.userData.peninsulaIgnore)peninsula.attach(o.material);
+  });
+  const before=renderer.getRenderTarget();
+  renderer.setRenderTarget(view.target);
+  try{renderer.compile(scene,camera)}
+  finally{renderer.setRenderTarget(before)}
+
+  // Pack completed static finishes while the link queue runs. No draw or
+  // geometry submission has occurred yet, so there is only one GPU copy.
+  packArchitecture(app);
+
+  // The late housing atlas would otherwise wait for the link queue inside
+  // texSubImage2D. Transfer it once that queue retires, before any draw.
+  const upload=depot.uploadPlate,pending=[];
+  depot.uploadPlate=t=>pending.push(t);
+  return ()=>{
+    depot.uploadPlate=upload;
+    for(const t of pending)upload(t);
+    pending.length=0;
+  };
+}
+
+const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
+export async function preflight({renderer,scene,camera,view,quay,land,fleet,orchard,shadows,depot}){
+  const before=renderer.getRenderTarget();
+  const gl=renderer.getContext();
+  renderer.setRenderTarget(view.target);
+  try{
+    renderer.compile(scene,camera);
+    renderer.compile(casters(scene),camera,scene);
+    quay.light.prepare();
+    fleet.prepare();
+    orchard.snyder.prepare();
+    // Simplified solar proxies can have positions alone. Their program
+    // omits HAS_NORMAL, even if another caster uses the same material.
+    const bare=new Set();
+    for(const proxy of shadows.scene.children){
+      if(!proxy.isMesh||proxy.isInstancedMesh||proxy.geometry.hasAttribute('normal')||bare.has(proxy.material))continue;
+      renderer.compile(proxy,camera);
+      bare.add(proxy.material);
+    }
+  }finally{renderer.setRenderTarget(before)}
+
+  // The first KHR completion poll can wait behind queued work on ANGLE.
+  // Give that queue time to drain, including the first CPU chart read.
+  let release;
+  const start=new Promise(go=>{release=go});
+  const warm=depot?.loader?.warm?.(renderer,start);
+  const pending=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(pending)try{
+    gl.flush();
+    land.survey.fieldTracks?.(0,0);
+    const stop=performance.now()+12000;
+    do{
+      await tick();
+      if(gl.clientWaitSync(pending,0,0)!==gl.TIMEOUT_EXPIRED)break;
+    }while(performance.now()<stop);
+  }finally{gl.deleteSync(pending)}
+
+  // Three r188's first getUniforms resolves both reflection tables. Access
+  // only after completion. Future renderers can retain their own wait.
+  release();await warm;
+  const programs=renderer.info.programs;
+  if(!programs?.every(p=>p.isReady&&p.getUniforms)){
+    renderer.setRenderTarget(view.target);
+    try{await renderer.compileAsync(scene,camera)}
+    finally{renderer.setRenderTarget(before)}
+    return;
+  }
+  const stop=performance.now()+12000;
+  while(!gl.isContextLost()&&programs.some(p=>!p.isReady())){
+    if(performance.now()>=stop)return;
+    await tick();
+  }
+  if(!gl.isContextLost())for(const p of programs)p.getUniforms();
+}
+
+// The descending passenger brings the shops into the reflection probe.
+// Spread their first texture transfers over the ride without creating
+// substitute materials or another source image.
+export function streetTransfers({quay,ward,civic,herbs,renderer,settings}){
+  const {well}=quay,{motor}=well;
+  let pending,queued=false;
+  const prepared=new Map();
+  const ready=t=>renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture;
+  function collect(){
+    const batch=new Set(),{grafts,archive,workshop}=ward.market;
+    const add=t=>{
+      if(t?.image instanceof HTMLImageElement&&t.image.width*t.image.height>=196608&&!ready(t))batch.add(t);
+    };
+    for(const root of [grafts.room,archive.room,ward.cafe.room,workshop.room,civic.group])root.traverse(o=>{
+      const m=o.material;
+      if(m){add(m.map);add(m.normalMap);add(m.roughnessMap)}
+    });
+    const foliage=herbs?.group?.children[0]?.material?.uniforms?.herbarium?.value;
+    if(foliage&&!ready(foliage))ahead(renderer,foliage);
+    if(settings.compact){
+      for(const t of batch)ahead(renderer,t);
+      pending=[];
+      return;
+    }
+    pending=[...batch].sort((x,y)=>x.image.width*x.image.height-y.image.width*y.image.height);
+    prepare();
+  }
+  // Two outstanding decodes overlap the next idle callback. Keep the GL
+  // transfers to one per drawn frame. Each completed upload frees its bitmap.
+  function prepare(){
+    for(const t of pending.slice(-2))if(!prepared.has(t)&&!ready(t))prepared.set(t,ahead(renderer,t));
+  }
+  async function next(){
+    while(pending.length){
+      const t=pending.pop();
+      if(ready(t))continue;
+      await (prepared.get(t)??ahead(renderer,t));
+      if(!ready(t))renderer.initTexture(t);
+      break;
+    }
+    prepare();
+    queued=false;
+  }
+  return ()=>{
+    if(pending?.length===0||queued||(!settings.compact&&settings.tier<2)||
+       motor.phase!=='moving'||motor.target!==0||!well.aboard())return;
+    if(!pending)collect();
+    if(!pending.length)return;
+    queued=true;
+    if(globalThis.requestIdleCallback)requestIdleCallback(next,{timeout:24});
+    else setTimeout(next,0);
+  };
+}
