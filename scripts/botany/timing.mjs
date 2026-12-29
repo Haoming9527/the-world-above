@@ -9,10 +9,13 @@ const samples=Number(process.env.SAMPLES||60);
 assert(Number.isInteger(samples)&&samples>=8);
 const aperture=process.argv.includes('--aperture');
 const moving=process.argv.includes('--sway');
+const repeat=process.argv.includes('--repeat-fixed');
+const macro=process.argv.includes('--macro');
+assert(!repeat||moving,'--repeat-fixed requires --sway');
 const q=Number(process.env.Q||2);
 const {page,browser,errors}=await launch({url:root+'?freeze&q='+q,width:1920,height:1080,dpr:1});
 try{
-  const report=await page.evaluate(async ({count,aperture,moving})=>{
+  const report=await page.evaluate(async ({count,aperture,moving,repeat,macro})=>{
     const {camera,home,renderer,settings,user,view,time}=app;
     const gl=renderer.getContext();
     const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -82,14 +85,14 @@ try{
         return {hour,fold,n,green:source/n};
       });
     }
-    async function test(name){
+    async function test(name,sway){
       const times={front:[],depth:[]};
       for(let i=0;i<8;i++)app.draw();
       gl.finish();
       gl.getParameter(timer.GPU_DISJOINT_EXT);
       gather=true;
       for(let i=0;i<count;i++){
-        if(moving)time.elapsed+=1/60;
+        if(sway)time.elapsed+=1/60;
         app.draw();
       }
       gather=false;
@@ -107,23 +110,41 @@ try{
       }
       if(gl.getParameter(timer.GPU_DISJOINT_EXT))throw Error('Invalid GPU clock interval');
       if(times.front.length!==count)throw Error('Unexpected forward draw count '+times.front.length);
-      if(moving&&times.depth.length===0)throw Error('No refreshed shadow map during wind');
+      if(sway&&times.depth.length===0)throw Error('No refreshed shadow map during wind');
       return {name,front:stats(times.front),depth:stats(times.depth)};
     }
-    try{
-      const wake=await test('wake');
-      user.pose([-2.57,54,-1.388],Math.atan2(.23,1.368),Math.atan2(.136,Math.hypot(.23,1.368)),1.39);
-      camera.fov=47;camera.updateProjectionMatrix();
+    const milliseconds=[];
+    async function sample(name){
+      const result=await test(name,moving);
+      if(repeat)result.fixed=await test(name,false);
+      milliseconds.push(result);
+    }
+    function aim(x,y,z,dx,dy,dz,fov){
+      user.pose([x,54,z],Math.atan2(-dx,-dz),Math.atan2(dy,Math.hypot(dx,dz)),y);
+      camera.fov=fov;
+      camera.updateProjectionMatrix();
       app.draw();app.studio.refresh();
-      const near=await test('near');
+    }
+    const canopy=()=>aim(-2.57,1.39,-1.388,-.23,.136,-1.368,47);
+    try{
+      await sample('wake');
+      canopy();
+      await sample('near');
+      if(macro){
+        // Centre of blade 13.1, viewed along the upper surface normal.
+        const nearTime=time.elapsed;
+        aim(-2.47,1.899,-2.43,-.041,-.075,-.238,39);
+        await sample('macro');
+        if(aperture){time.elapsed=nearTime;canopy()}
+      }
       return {gpu:gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER),
         target:[view.target.width,view.target.height],samples:view.target.samples,
         hash:app.indirect.hash,triangles:money.geometry.index.count/3,
-        milliseconds:[wake,near],scattered:aperture?readAperture():undefined,error:gl.getError()};
+        milliseconds,scattered:aperture?readAperture():undefined,error:gl.getError()};
     }finally{
       renderer.renderBufferDirect=original;
     }
-  },{count:samples,aperture,moving});
+  },{count:samples,aperture,moving,repeat,macro});
   console.log(JSON.stringify(report));
   if(aperture){
     const [a,b,c,d,e,f]=report.scattered;

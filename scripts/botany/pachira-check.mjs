@@ -19,6 +19,8 @@ export function checkCrown(geometry,cache,samples=32){
   let shortest=Infinity,longest=0,leaves=0,stems=0;
   let occupied=0,both=0,peak=0;
   const side=new T.Vector4();
+  const crownAngles=[],crownDrop=[];
+  let maxBend=0;
   const group=(shoot,blade,base,vertices,faces)=>{
     const index=topology.slice(first,first+3*faces);
     first+=3*faces;
@@ -35,6 +37,7 @@ export function checkCrown(geometry,cache,samples=32){
     if(shoot>=0){
       const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
       let dist=0,last=null;
+      const midrib=[];
       for(let i=0;i<vertices;i++){
         const k=base+i;
         const thickness=garden.getZ(k);
@@ -47,6 +50,7 @@ export function checkCrown(geometry,cache,samples=32){
         peak=Math.max(peak,up,down);
         if(Math.abs(pinna.getX(k)-.5)<.01){
           const p=new T.Vector3().fromArray(x,3*i);
+          midrib.push({p,k});
           if(last)dist+=last.distanceTo(p);
           last=p;
         }
@@ -56,6 +60,26 @@ export function checkCrown(geometry,cache,samples=32){
         shortest=Math.min(shortest,dist);longest=Math.max(longest,dist);
         assert(Math.abs(.5*pinna.getW(base)-dist)<.0017,label+' rib scale');
         assert(dist>.089&&dist<.313,label+' length');
+        // Read back the folded surface after packing. A smooth tip can
+        // turn through a large total angle without a kink in the bundle.
+        const tangents=midrib.slice(1).map(({p},i)=>p.clone().sub(midrib[i].p).normalize());
+        for(let j=1;j<tangents.length;j++){
+          const bend=T.MathUtils.radToDeg(tangents[j].angleTo(tangents[j-1]));
+          assert(bend<45,label+' kink in midrib');
+          maxBend=Math.max(maxBend,bend);
+        }
+        if(shoot===13){
+          const {p,k}=midrib.reduce((u,v)=>Math.abs(pinna.getY(u.k)-.52)<Math.abs(pinna.getY(v.k)-.52)?u:v);
+          let lo=k,hi=k;
+          while(lo>base&&pinna.getY(lo-1)===pinna.getY(k))lo--;
+          while(hi<base+vertices-1&&pinna.getY(hi+1)===pinna.getY(k))hi++;
+          assert(lo<k&&hi>k,label+' missing leaflet wing');
+          a.fromBufferAttribute(position,lo).sub(p);
+          b.fromBufferAttribute(position,hi).sub(p);
+          crownAngles.push(180-T.MathUtils.radToDeg(a.angleTo(b)));
+          const tip=Math.asin(tangents.at(-1).y),middle=Math.asin(tangents[tangents.length>>1].y);
+          crownDrop.push(T.MathUtils.radToDeg(middle-tip));
+        }
       }else stems++;
       for(let k=0;k<index.length;k+=3){
         a.fromArray(x,index[k]*3);
@@ -128,6 +152,10 @@ export function checkCrown(geometry,cache,samples=32){
   }
   assert.equal(roots,18*(1+samples));
   assert.equal(attachments,90*(1+samples));
+  assert.equal(crownAngles.length,5);
+  console.log('Upper fan, degrees across the rib',crownAngles.map(Math.round).join(', '),
+    'and signed change from middle to tip',crownDrop.map(Math.round).join(', '),
+    'maximum bend between stations across all blades',maxBend.toFixed(2));
   console.log('Pachira',stems,'petioles,',leaves,'blades,',
     Math.round(1000*shortest)+'–'+Math.round(1000*longest),'mm with stalk,',
     roots+attachments,'attachments checked at rest and in',samples,'sway samples,',

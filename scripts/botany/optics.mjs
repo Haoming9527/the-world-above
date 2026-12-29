@@ -136,6 +136,89 @@ try {
     for(let i=0;i<n;i++) pinna.setXYZW(i,.5,.34,128/255,.56)
     pinna.needsUpdate=true
     tests.rib=light({tissue:.94})
+    // A uniform lamina lets us compare the live 16-bit pass with a
+    // separate scalar solution of Snell's law and exponential attenuation.
+    // Sample just above the petiolule before the first secondary vein.
+    const scan=patch.material.map
+    const gauge=new T.DataTexture(new Uint8Array([12,34,5,255]),1,1)
+    gauge.needsUpdate=true
+    patch.material.map=gauge
+    patch.material.normalScale.set(0,0)
+    const series=[]
+    for (const tilt of [0,.93,-.91]) for(const tissue of [.62,.795,.97]){
+      patch.rotation.x=tilt
+      for(const edge of [false,true]){
+        for(let i=0;i<n;i++)pinna.setXYZW(i,edge?1:.65,.055,.547,.56)
+        pinna.needsUpdate=true
+        const measured=light({tissue})
+        series.push({tilt,tissue,edge,measured})
+      }
+    }
+    // Verify the small network in material space. The camera spans
+    // 0.5 m. Change the sheet scale per pixel without replacing the
+    // shader or its derivatives. Probe the covered central 32 by 32.
+    const networks=[]
+    patch.rotation.x=0
+    const build=patch.material.onBeforeCompile
+    const tag=patch.material.customProgramCacheKey()
+    patch.material.customProgramCacheKey=()=>tag+'-veinlets'
+    patch.material.onBeforeCompile=function(s,r){
+      build.call(this,s,r)
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight=vec3(abs(film),lobes,conduit);
+        #include <opaque_fragment>`)
+    }
+    patch.material.needsUpdate=true
+    for(const mm of [.12,.27,.52,1.1,1.7,3.8]){
+      for(let i=0;i<n;i++){
+        const scale=mm*size/.5
+        const x=sample.getAttribute('position').getX(i)*scale+17
+        const y=sample.getAttribute('position').getY(i)*scale+112
+        pinna.setXYZW(i,.77,y/226,x/200+128/255,.452)
+      }
+      pinna.needsUpdate=true
+      const [path,net,cores]=light({tissue:.91})
+      networks.push({mm,path,net,cores})
+    }
+    // Slide the midrib exactly one pixel under two scans of the same
+    // untextured tissue. The projected image should shift with it. A
+    // finite difference across a discontinuous phase at the rib would
+    // lose the nearest secondary on alternate pixel pairs.
+    let driftPeak=0,energyPeak=0
+    patch.material.customProgramCacheKey=()=>tag+'-balance'
+    patch.material.onBeforeCompile=function(s,r){
+      build.call(this,s,r)
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 transmitted=leafAbsorption*material.diffuseContribution*leafData.x*.68;
+        vec3 total=transmitted+material.diffuseContribution;
+        outgoingLight=vec3(transmitted.g,max(max(total.r,total.g),total.b),0.);
+        #include <opaque_fragment>`)
+    }
+    patch.material.needsUpdate=true
+    for(const tissue of [.65,.925])for(const mm of [.12,.26,.61,1.1,1.55,1.79,2.19]){
+      const translated=shift=>{
+        for(let i=0;i<n;i++){
+          const scale=mm*size/.5
+          const x=sample.getAttribute('position').getX(i)*scale+17+mm*shift
+          const y=sample.getAttribute('position').getY(i)*scale+112
+          pinna.setXYZW(i,.5+x/76,y/226,x/200+128/255,.452)
+        }
+        pinna.needsUpdate=true
+        light({tissue})
+        return Float32Array.from(buffer,T.DataUtils.fromHalfFloat)
+      }
+      const a=translated(0),b=translated(1)
+      for(let y=0;y<32;y++)for(let x=0;x<31;x++){
+        if(Math.abs(17+(x-15)*mm)>32)continue
+        const k=(y*32+x)*4
+        driftPeak=Math.max(driftPeak,Math.abs(a[k+4]-b[k]))
+        energyPeak=Math.max(energyPeak,a[k+5],b[k+1])
+      }
+    }
+    gauge.dispose()
+    patch.rotation.x=0
+    patch.material.map=scan
+    patch.material.normalScale.set(.86,-.86)
     scene.remove(patch,stop)
     scene.add(reference)
     const pixels=new Uint16Array(size*size*4)
@@ -166,7 +249,7 @@ try {
     botany.dispose()
     target.dispose()
     renderer.dispose()
-    return {gpu,tests,changed,drift,glError,dimensions}
+    return {gpu,tests,series,networks,driftPeak,energyPeak,changed,drift,glError,dimensions}
   },compact)
   console.log(result.gpu,result.dimensions)
   const k=compact?.5:1
@@ -185,6 +268,40 @@ try {
   assert(young[1]>Math.max(young[0],young[2])&&facing[1]>.01,'Pachira green maximum')
   assert(Math.max(...night,...shaded)<.0005,'Pachira occlusion')
   assert(rib[1]<young[1],'Pachira vascular thickness')
+  let worst=0
+  const mu0=1/Math.hypot(.09,.16,1)
+  for(const {tilt,tissue,edge,measured} of result.series){
+    const age=(tissue-.62)/.35
+    const sin=Math.sin(tilt)
+    const slant=1/Math.sqrt(1-.47*sin*sin)
+    const lamina=.173-.031*age-.008*.055**2-(edge?.026:0)
+    const chlorophyll=(1.079-.66*34/255)*(1.02-(1.02-.774)*age)
+    const length=lamina*chlorophyll*(1+.79*(slant-1))
+    const incidence=mu0*(Math.cos(tilt)+.16*sin)
+    const phase=(.538+.426*mu0**4)/.68
+    for(const [channel,k] of [24.5,13.4,31.6].entries()){
+      const fraction=.956*Math.exp(-k*length)
+      const expected=4*incidence*phase*fraction/Math.PI
+      const error=Math.abs(measured[channel]-expected)
+      worst=Math.max(worst,error)
+      assert(error<.0018,'Lamina transmission '+JSON.stringify({edge,tissue,tilt,channel,expected,measured,error}))
+    }
+  }
+  console.log('Pachira optical swatches',result.series.length,'maximum radiance error',worst)
+  for(let i=0;i<result.series.length;i+=2){
+    const [field,edge]=result.series.slice(i,i+2)
+    assert(edge.measured[1]>field.measured[1],'Pachira thinner margin')
+  }
+  console.log('Minor vessels, mean absolute path correction in micrometres',
+    result.networks.map(({path})=>(path*1e3).toFixed(3)).join(', '))
+  for(const {mm,path,net,cores} of result.networks){
+    if(mm<.55)assert(path>.0003&&net>.002,'Missing fine tissue')
+    if(mm>1.55)assert.equal(path+net+cores,0,'Distant surface received unresolved veins')
+    assert(path<.023,'Excessive optical path correction')
+  }
+  console.log('Shift residual and maximum diffuse energy',result.driftPeak,result.energyPeak)
+  assert(result.driftPeak<.008,'Transmission shifted across the midrib')
+  assert(result.energyPeak>.32&&result.energyPeak<.905,'Diffuse energy')
   assert(polish[1]>matte[1]*1.05,'roughness response')
   assert(result.changed>200 && result.drift===0,'wind and deterministic time')
 } finally {

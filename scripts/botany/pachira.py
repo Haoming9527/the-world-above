@@ -139,7 +139,22 @@ def stations(shoots):
     n = 11 + np.floor(demand * 270 / demand.sum()).astype(int)
     priority = np.argsort(-(11 + demand * 270 / demand.sum() - n))
     n[priority[: 1260 - n.sum()]] += 1
-    return n.reshape(18, 5)
+    # The fully unfolded five leaflets on the highest shoot see sky
+    # through almost their entire perimeter. Keep the shared motion
+    # buffer size by using fewer stations on short blades in the core.
+    top = np.arange(65, 70)
+    more = np.array([10, 10, 7, 5, 10])
+    n[top] += more
+    priority = np.argsort(scale)
+    release = [k for k in priority if k // 5 not in (1, 9, 13, 16, 17)]
+    n[release[: more.sum()]] -= 1
+    detail = np.full_like(n, 6)
+    detail[66] += 1
+    detail[69] += 1
+    detail[80] += 1
+    detail[top] += more
+    detail[release[: more.sum()]] -= 1
+    return n.reshape(18, 5), detail.reshape(18, 5)
 
 
 def layout(length, span):
@@ -210,7 +225,7 @@ def move(book, id):
 # Adjust the trained tips to leave neighboring branches clear. Each
 # vector carries the distance in mm and a bend mode along the rib.
 TUCK = {
-    "1.1": (2, -1, -4, 1),
+    "1.1": (6, -2, -10, 1),
     "10.0": (2, 0, 8, 1),
     "10.1": (-25, -8, -6, 1),
     "10.s": (-2, -16, 4, 0),
@@ -232,9 +247,76 @@ TUCK = {
 }
 
 
+# Measured in the room, the outer leaflets have space to unfurl.
+# At tight junctions adjust the travel of the blade, never its insertion.
+# The final term is an azimuthal twist, in radians, towards the point.
+UNFURL = {
+    (13, 0): (0.37, 0.05),
+    (13, 1): (0.73, -0.38),
+    (13, 2): (0.61, -0.41),
+    (13, 3): (0.39, 0.32),
+    (13, 4): (0.58, 0.45),
+    (16, 0): (0.62, -0.17),
+    (17, 0): (0.64, 0.34),
+    (1, 0): (0.46, 0.22),
+    (1, 4): (0.43, -0.32),
+    (0, 4): (0.53, 0.25),
+}
+LIMIT = {
+    (13, 2): 0.47,
+    (13, 3): 0.67,
+    (13, 1): 0.88,
+    (9, 2): 0.0,
+    (1, 1): 0.53,
+    (1, 0): 0.61,
+    (12, 1): 0.13,
+    (7, 3): 0.61,
+    (17, 4): 0.46,
+    (17, 0): 0.5,
+    (11, 0): 0.18,
+    (8, 3): 0.53,
+    (11, 2): 0.15,
+    (15, 0): 0.31,
+    (8, 4): 0.23,
+    (12, 4): 0.61,
+    (14, 1): 0.3,
+    (11, 1): 0.58,
+}
+
+
+def form(j, i, ts, spine, side):
+    """Rotate each segment about the transverse axis without stretching it."""
+    f = np.random.default_rng(3807 + j * 13 + i).uniform
+    sag, roll = UNFURL.get((j, i), (f(0.19, 0.62), f(-0.34, 0.34)))
+    release = LIMIT.get((j, i), 1.0)
+    # The narrow drip points bend under their own weight. Near the
+    # petiole the increasing bundle radius resists further curvature.
+    h = 0.5 * (ts[:-1] + ts[1:])
+    segment = np.diff(spine, axis=0)
+    s = np.linalg.norm(segment, axis=1)
+    axis = segment / s[:, None]
+    gravity = np.array([0.0, -1.0, 0.0])
+    cross = np.cross(axis, gravity)
+    azimuth = np.linalg.norm(cross, axis=1)
+    axis_down = np.cross(unit(cross), axis)
+    force = h**4.6 + 0.33 * h**10.0
+    bend = (sag * force * azimuth - f(0.052, 0.115) * np.sin(2 * np.pi * h) * np.sqrt(h)) * release
+    bend *= np.clip((h - 0.04) * 5, 0.0, 1.0)
+    # Small differential tension between the two halves turns the drip
+    # point sideways. A mild earlier countercurve keeps the apex attached.
+    turn = f(-0.145, 0.145) * (h**2 - 0.43 * np.sin(np.pi * h)) * release
+    new = unit(axis * np.cos(bend[:, None]) + axis_down * np.sin(bend[:, None]) + side * turn[:, None])
+    if (j, i) == (13, 0):
+        # An exposed tip, with its long axis curving across the fall line.
+        asymmetry = np.clip((h - 0.61) / 0.39, 0.0, 1.0)
+        new = unit(new + asymmetry[:, None] * [-0.71, 0.29, 0.43])
+    out = np.vstack((spine[0], spine[0] + np.cumsum(s[:, None] * new, axis=0)))
+    return out, roll * release, f(0.64, 1.1) * release
+
+
 def grow(shape, shoots):
     pieces = []
-    density = stations(shoots)
+    density, channels = stations(shoots)
     y = np.array([0.0, 1.0, 0.0])
     for j, (fan, path, blades) in enumerate(shoots):
         r = np.random.default_rng(1457 + j).uniform
@@ -333,6 +415,7 @@ def grow(shape, shoots):
             cap = 0.30 + 0.007 * np.sin(3.1 + 1.69 * i + 0.96 * j)
             if run > cap:
                 spine *= cap / run
+            spine, winding, lip = form(j, i, ts, spine, side)
             spine += centre
             tangent = unit(np.gradient(spine, ts, axis=0))
             natural = unit(gaussian_filter1d(rgt - l, 16, axis=0))
@@ -349,6 +432,7 @@ def grow(shape, shoots):
                 twist += 0.21 * ts
             if (j, i) == (13, 2):
                 twist -= 0.145 * ts
+            twist += winding * np.sin(np.pi * ts * 0.76) * ts + 0.48 * winding * ts**5
             normal = up * np.cos(twist[:, None]) - wide * np.sin(twist[:, None])
             wide = wide * np.cos(twist[:, None]) + up * np.sin(twist[:, None])
             width = np.quantile(np.linalg.norm(rgt - l, axis=1), 0.91)
@@ -360,6 +444,12 @@ def grow(shape, shoots):
                 width *= 0.811
             outline = np.sin(np.pi * ts) ** r(0.65, 0.87) * (0.82 + r(0.23, 0.55) * ts)
             outline *= 1 - r(0.08, 0.16) * ts**4
+            # A narrow acumen past the last lateral bundle, with the
+            # centre of mass biased towards the outer half of each blade.
+            acumen = np.clip((ts - 0.758) / 0.22, 0.0, 1.0)
+            outline *= 1 - LIMIT.get((j, i), 1.0) * (0.38 + 0.10 * np.sin(j + 2 * i)) * acumen**2 * (
+                3 - 2 * acumen
+            )
             outline[:2] = [0.0048 / width, 0.0045 / width]
             if len(ts) > 15:
                 outline[2] *= 0.58
@@ -369,11 +459,9 @@ def grow(shape, shoots):
             fold = r(0.185, 0.411)
             curl = r(-0.205, 0.189)
             rails = [3] * (len(ts) - 1) + [1]
-            detail = sorted(np.argsort(abs(ts - 0.51))[:6])
+            detail = np.argsort(abs(ts - 0.51))[: channels[j, i]]
             for k in detail:
                 rails[k] = 5
-            if (j, i) in {(13, 1), (13, 4), (16, 0)}:
-                rails[detail[-1] + 1] = 5
             tissue = 0.635 + 0.345 * depth
             tint = (0.95 + depth * 0.14) * np.array(
                 [0.85 + depth * 0.16, 1.19 + 0.49 * depth, 1.06 + 0.14 * depth]
@@ -396,7 +484,24 @@ def grow(shape, shoots):
                     -(tilt * np.abs(u) + curl * u**4)
                     + (0.037 * np.sin(22 * h + u + phase) + 0.019 * np.cos(31 * h + phase - u)) * u * u
                 )
-                p.extend(row + g * ((u * shift1)[:, None] * wide[k] + edge[:, None] * normal[k]))
+                # The young folded fan opens about its rib. Its paper-thin
+                # flanks relax at different rates. The concave lip rolls
+                # back on one side before the terminal acumen.
+                open_leaf = np.sin(np.pi * h) ** 0.59 * lip
+                pleat = (0.15 + 0.115 * depth) * open_leaf * (0.93 + 0.18 * np.cos(9 * h + phase))
+                reverse = open_leaf * (0.325 * np.sin(6 * h + phase + u * 1.46) + 0.022)
+                edge -= pleat * np.abs(u) + reverse * u**4
+                # The hydrated cells between secondary veins hold a slight
+                # fullness. At the long unfurled tip it reaches the margin.
+                if j == 13:
+                    step = 9.2 + 0.0235 * 1000.0 * goal
+                    wave = (h - (0.29 + 0.37 * h) * g / goal * np.abs(u)) * step
+                    wave += 0.145 * np.sin(18.1 * h + 2.9 * step) + 0.095 * np.sin(41.7 * h + depth * 4.0)
+                    wave += 0.21 * np.sign(u)
+                    edge += 0.010 * np.cos(wave * 2 * np.pi) * u * u
+                # Conserve the transverse length as the margin rotates.
+                breadth = u * shift1 * (1 - 0.61 * pleat - 0.062 * reverse)
+                p.extend(row + g * (breadth[:, None] * wide[k] + edge[:, None] * normal[k]))
                 s = np.clip(0.108 + h * 0.788, 0.11, 0.897)
                 if fan == 3 and i == 2:
                     s = 0.169 + h * 0.522

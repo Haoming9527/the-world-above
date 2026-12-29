@@ -46,45 +46,221 @@ function pachiraSkin(shader){
       vGauze=.05*gauze;
       vPinna=pinna;
     `);
-  shader.fragmentShader=shared+shader.fragmentShader
+  shader.fragmentShader=shared+/*glsl*/`
+    // Territories around developing vein endings. Adjacent cells share
+    // the same edge from both sides, including across grid boundaries.
+    vec3 centres(vec3 x) {
+      x=fract(.1031*x);
+      x*=x+19.19;
+      return fract(x*(x+17.53));
+    }
+    vec3 areoles(vec2 p) {
+      vec2 g=floor(p+.5);
+      vec2 q=p-g;
+      float best=4.,nextBest=4.,cell=0.;
+      for(int k=-1;k<2;k++){
+        // Alternate cell rows are staggered. Pick candidates relative
+        // to this row to avoid a seam as the neighbourhood changes.
+        float y=g.y+float(k);
+        float across=p.x-.72*fract(.5*y);
+        float row=floor(across+.5);
+        vec3 key=row+y*167.+vec3(-1.,0.,1.);
+        vec3 hx=centres(key+41.),hy=centres(key+215.32);
+        vec3 dx=(across-row)-vec3(-1.,0.,1.)-.868*(hx-.5);
+        vec3 dy=(q.y-float(k))-.868*(hy-.5);
+        vec3 d=dx*dx+dy*dy;
+        float a=min(min(d.x,d.y),d.z);
+        float b=min(max(d.x,d.y),max(min(d.x,d.y),d.z));
+        if(a<best)cell=dot(step(d,vec3(a)),hx);
+        nextBest=min(min(nextBest,b),max(best,a));
+        best=min(best,a);
+      }
+      // Across the middle of a shared boundary the sum of the
+      // radial distances approximates the spacing between centres.
+      float edge=.5*(sqrt(nextBest)-sqrt(best));
+      return vec3(edge,best,cell);
+    }
+    // Area of a narrow fibre within the local footprint.
+    float fibreWidth(float d,float radius,float pixel) {
+      return clamp((min(d+.5*pixel,radius)-max(d-.5*pixel,-radius))/pixel,0.,1.);
+    }
+  `+shader.fragmentShader
     .replace('const vec3 leafAbsorption=', 'vec3 leafAbsorption=')
+    // The cosine-weighted mean of the forward lobe at normal incidence is
+    // 0.68, matching the normalization of both diffuse room fields.
+    .replace('.61 + .57*pow4(forwardScatter)', '.538 + .426*pow4(forwardScatter)')
     .replace('#include <emissivemap_fragment>',/*glsl*/`
       #include <emissivemap_fragment>
-      // The scan retains its measured pigment and lateral rib relief. The
-      // primary vascular bundle thickens toward the petiole. Integrate that
-      // small width over one pixel so that it tapers at a distance.
+      // Dimensions are metres on the actual blade, independent of its UVs.
+      // Integrating the taper across a pixel keeps a distant rib in scale.
       float blade=smoothstep(.25,.48,leafData.x);
-      float lengthwise=vPinna.y;
+      float lengthwise=clamp(vPinna.y,0.,1.);
       float across=2.*vPinna.x-1.;
-      float span=.5*vPinna.w;
+      float span=max(.08,.5*vPinna.w);
       float axialDistance=.2*(vPinna.z-128./255.);
-      float ribRadius=(.00089-.00073*lengthwise)*clamp(3.7*span,.63,1.17);
-      float pixel=max(.00012,fwidth(axialDistance));
-      float mainRib=clamp((min(axialDistance+.5*pixel,ribRadius)-
-                           max(axialDistance-.5*pixel,-ribRadius))/pixel,0.,1.);
+      float ribRadius=(.00123-.00103*lengthwise)*clamp(3.7*span,.66,1.16);
+      float pixel=max(.000085,fwidth(axialDistance));
+      vec2 sheet=vec2(1000.*axialDistance,1000.*span*lengthwise);
+      float pitch=max(.025,.5*(length(dFdx(sheet))+length(dFdy(sheet))));
+      float magnification=1.-smoothstep(.58,1.55,pitch);
       float youth=clamp((leafData.x-.62)/.35,0.,1.);
       float lower=gl_FrontFacing?0.:1.;
-      float relief=smoothstep(.045,.295,length(perturbation));
-      float margin=smoothstep(.64,.99,abs(across));
-      // Resolve lateral venation from the curvature of the scanned
-      // normals. The slopes are stored in the image tangent frame.
-      vec2 texel=1.06/vec2(textureSize(normalMap,0));
-      float slopeU=texture2D(normalMap,vNormalMapUv+vec2(texel.x,0.)).r-
-                   texture2D(normalMap,vNormalMapUv-vec2(texel.x,0.)).r;
-      float slopeV=texture2D(normalMap,vNormalMapUv+vec2(0.,texel.y)).g-
-                   texture2D(normalMap,vNormalMapUv-vec2(0.,texel.y)).g;
-      float ridge=2.*dot(normalScale,vec2(slopeU,slopeV));
-      float secondary=(1.-smoothstep(.69,.96,abs(across)))*smoothstep(.001,.003,abs(axialDistance));
-      float vein=secondary*smoothstep(.045,.35,-ridge);
-      float shank=secondary*smoothstep(.073,.38,ridge);
-      float depth=1.24-.441*youth+.242*mainRib+.121*relief-.064*margin+.31*vein-.09*shank;
-      vec3 tau=exp(-depth*vec3(3.36,2.16,4.84));
-      vec3 pigment=clamp(diffuseColor.rgb,vec3(.009),vec3(.44));
-      vec3 throughput=tau*inversesqrt(pigment*vec3(.044,.117,.016))/max(.58,leafData.x);
-      leafAbsorption=mix(leafAbsorption,clamp(throughput,vec3(.08),vec3(1.92)),blade);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(1.11,1.05,1.21),lower*blade);
-      diffuseColor.rgb+=blade*(mainRib*vec3(.031,.045,.012)+vein*vec3(.008,.012,.005));
-      roughnessFactor=clamp(roughnessFactor+blade*(-.067-.032*youth+.14*lower+.055*mainRib),.265,1.);
+      float leafSide=1.-2.*lower;
+      float margin=smoothstep(.66,.99,abs(across));
+      float edge=smoothstep(.85,.992,abs(across));
+
+      // Scanned minor veins disappear in the coarser mips. Resolve the
+      // relief of the larger, paired ribs in leaf space. The lateral veins
+      // diverge from the midrib and turn forward to meet near the margin.
+      float lengthMM=1000.*span;
+      float count=9.2+.0235*lengthMM;
+      float shoulder=abs(axialDistance)/span;
+      float sideMask=smoothstep(.00035,.0017,abs(axialDistance));
+      float veinMask=sideMask*smoothstep(.055,.206,lengthwise)
+                    *(1.-smoothstep(.847,.989,lengthwise))*(1.-edge);
+      float sweep=(.29+.37*lengthwise)*shoulder+.043*shoulder*margin;
+      float offset=.145*sin(18.1*lengthwise+2.9*count)+.095*sin(41.7*lengthwise+youth*4.);
+      // Shorter vascular arcs on the narrow side. Small variations in
+      // packing follow the scanned corrugations in the lamina.
+      float roll=sin(45.31*lengthwise+3.27*across+2.13*count);
+      // Correlate the broad supporting bundles with the scanned relief.
+      // Resolve the cell texture without moving the primary rib.
+      float trough=clamp(dot(perturbation,vec2(.92,-.58)),-.24,.24);
+      float grain=clamp(dot(perturbation,vec2(.58,.92)),-.28,.28);
+      float fibre=sin(27.27*lengthwise-3.91*across-3.41*count);
+      float stagger=.131*roll+.115*fibre+.214*trough;
+      float fullness=clamp(.81+1.6*grain+.19*fibre,.36,1.12);
+      // Opposite veins start at different positions. Compute slopes within
+      // each half so a pixel crossing the midrib keeps the correct footprint.
+      float comb=(lengthwise-sweep)*count+offset;
+      float flank=sign(across);
+      float cycle=comb+(.16+stagger)*flank;
+      float wave=fract(cycle+.5)-.5;
+      float signRoll=.131*cos(45.31*lengthwise+3.27*across+2.13*count);
+      float signFibre=.115*cos(27.27*lengthwise-3.91*across-3.41*count);
+      float dh=(1.-.37*shoulder)*count+.145*18.1*cos(18.1*lengthwise+2.9*count)
+              +.095*41.7*cos(41.7*lengthwise+youth*4.);
+      dh+=flank*(45.31*signRoll+27.27*signFibre);
+      float z=clamp((abs(across)-.66)/.33,0.,1.);
+      float da=flank*(3.27*signRoll-3.91*signFibre-.043*shoulder*count*(6./.33)*z*(1.-z));
+      float dslope=-flank*count/span*(.29+.37*lengthwise+.043*margin);
+      float patternX=dh*dFdx(lengthwise)+da*dFdx(across)+dslope*dFdx(axialDistance)+flank*.214*dFdx(trough);
+      float patternY=dh*dFdy(lengthwise)+da*dFdy(across)+dslope*dFdy(axialDistance)+flank*.214*dFdy(trough);
+      float footprint=max(.001,abs(patternX)+abs(patternY));
+      float relief=veinMask*(1.-smoothstep(.27,.76,footprint))*fullness;
+      float width=(.018+.012*(1.-lengthwise))*(1.-.76*across*across);
+      float lateral=clamp((min(wave+.5*footprint,width)-max(wave-.5*footprint,-width))/
+                          footprint,0.,1.)*relief;
+      float pleat=sin(6.2831853*wave)*relief*(.67+.13*roll);
+      float ridge=exp(-abs(wave)*9.)*relief;
+      float corrugation=grain-.4*trough;
+      // An oval bundle widening at the branching points. Its flanks
+      // are steeper and more pigmented than the crest. Filter out the
+      // narrow longitudinal bundles as the projected width falls.
+      float shoulderRib=exp(-abs(wave)*14.)*sideMask;
+      float resolve=magnification*blade*(1.-smoothstep(.37,1.24,pixel/ribRadius));
+      ribRadius*=1.+resolve*(.136*shoulderRib+.14*grain+.032*roll);
+      float mainRib=fibreWidth(axialDistance,ribRadius,pixel);
+      float crossSection=clamp(axialDistance/ribRadius,-1.,1.);
+      float oval=sqrt(max(.023,1.-crossSection*crossSection));
+      float cord=2.14*crossSection+.069*sin(2.81*sheet.y)+.09*fibre+.38*trough;
+      float stria=cos(6.2831853*cord)*(1.-smoothstep(.13,.58,fwidth(cord)));
+      float convex=resolve*mainRib;
+      float apex=convex*(.46*(oval-.77)+.067*stria+.48*grain-.118*shoulderRib);
+      float sheathEdge=(1.-smoothstep(ribRadius+.28*pixel,2.*ribRadius+pixel,
+                                    abs(axialDistance)))*(1.-mainRib)
+                                    *min(1.,2.*ribRadius/pixel);
+
+      // Resolve the smaller loops and terminal vessels in the tissue
+      // of a close leaf. Millimetres follow the actual bent surface.
+      float lobes=0.;
+      float conduit=0.;
+      float film=0.;
+      if(magnification*blade*veinMask>.001){
+        float radius=abs(sheet.x)/max(.12,abs(across));
+        float scallop=cos(6.283185*wave);
+        float rim=(abs(across)-.814+.037*scallop-.023*roll+.024*fibre-.086*trough)*radius;
+        float rimLine=fibreWidth(rim,.072,pitch);
+        float rimSide=fibreWidth(rim,.215,pitch);
+        float reach=1.-smoothstep(-pitch-.13,pitch*.54+.115,rim);
+        float core=fibreWidth(wave,width*.447,footprint)*relief;
+        float shown=veinMask*magnification;
+        float below=.69+.31*reach;
+        // The broader secondary branches turn toward each other at the
+        // margin. A pale core runs between denser shoulders.
+        conduit=shown*(reach*core+.82*rimLine);
+        film=magnification*(reach-1.)*(.032*lateral+.014*ridge);
+        film+=shown*(.012*rimSide-.026*rimLine-.047*reach*core);
+
+        // Shift parcels with the changing local directions of the veins
+        // and the scanned ridges. Their boundaries give the thin interlinks.
+        vec2 bend=vec2(fibre+.42*stagger,roll+1.4*trough);
+        vec2 xy=vec2(sheet.x+.27*sheet.y,sheet.y-.57*sweep*lengthMM);
+        xy+=.31*bend+vec2(.26,-.34)*sin(sheet.x*.46+sheet.y*.49);
+        xy+=.184*vec2(cos(.916*sheet.x-.613*sheet.y),sin(.99*sheet.y+.474*sheet.x));
+        xy+=vec2(.616*lengthMM,117.*youth);
+        vec3 large=areoles(xy*vec2(.285,.178));
+        float d=large.x*4.41;
+        float net=fibreWidth(d,.078,pitch);
+        float border=fibreWidth(d,.216,pitch);
+        vec2 local=xy+vec2(.31,.61)*bend+.132*vec2(grain,trough);
+        vec3 fine=areoles(mat2(1.27,.77,-.81,1.34)*local);
+        float close=1.-smoothstep(.37,.87,pitch);
+        float hair=fibreWidth(.67*fine.x,.034,pitch)*close;
+        float gland=smoothstep(.39,.45,abs(large.z-.5));
+        float spot=fibreWidth(3.8*sqrt(large.y),.214,pitch)*gland;
+        float cells=(fine.z-.5)*smoothstep(.0,.21,fine.x)*close;
+        float between=shown*below*(1.-.83*min(1.,ridge+.45*lateral));
+        lobes=between*(.57*net+.235*hair+.70*spot);
+        // Sparse pale areas in the tissue and small variations of
+        // pigment within each parcel are visible through the leaf.
+        // The unresolved bundles contribute to the average path.
+        film+=between*(.009*border-.039*net-.022*hair-.052*spot+.021*cells);
+        film+=shown*(.0027+.00312*close);
+        film+=shown*(.003*fibre+.003*trough)*large.z;
+      }
+      // Project metric slopes into the tangent plane of this individual
+      // leaflet. The lower surface carries a slightly more prominent rib.
+      vec3 ds=dFdx(-vViewPosition),dt=dFdy(-vViewPosition);
+      vec3 du=cross(dt,nonPerturbedNormal),dv=cross(nonPerturbedNormal,ds);
+      vec3 axis=du*dFdx(axialDistance)+dv*dFdy(axialDistance);
+      vec3 crossRib=du*patternX+dv*patternY;
+      axis*=inversesqrt(max(1.e-26,dot(axis,axis)));
+      crossRib*=inversesqrt(max(1.e-26,dot(crossRib,crossRib)));
+      float lip=clamp(axialDistance/max(.00025,ribRadius+.34*pixel),-1.,1.);
+      float centre=1.-smoothstep(.09,.81,abs(across));
+      float ribSlope=lip*(.39*mainRib-.282*centre+.128*margin);
+      ribSlope+=convex*(crossSection*(.215+.179*lower)/max(.42,oval)-.105*lip);
+      normal=normalize(normal+blade*(leafSide*(axis*ribSlope+crossRib*(.123*pleat))
+                       +.42*(normal-nonPerturbedNormal)));
+
+      // Approximate a hydrated blade as a pigmented lamina plus a clear
+      // vascular bundle. Millimetres. A mature shaded Pachira has about
+      // 0.143 mm of mesophyll and 0.030 mm of epidermis. The growing
+      // margin is thinner and the recently opened tissue less pigmented.
+      vec3 eye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+      float mu=clamp(dot(normal,eye),0.,1.);
+      float slant=inversesqrt(1.-.47*(1.-mu*mu));
+      float path=1.+.79*(slant-1.);
+      float lamina=.173-.031*youth-.008*lengthwise*lengthwise-.026*margin;
+      float pigment=clamp(1.079-.66*diffuseColor.g,.87,1.07)*mix(1.02,.774,youth);
+      float sheath=(.032*mainRib+.060*sheathEdge)*(1.-.37*lengthwise)
+                   +.032*lateral+.015*ridge+.075*corrugation*veinMask-.032*apex;
+      float thickness=path*max(.042,lamina*pigment+sheath+.010*pleat+film);
+      vec3 transmittance=.956*exp(-thickness*vec3(24.5,13.4,31.6));
+      vec3 pith=vec3(.396,.488,.154);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.06,1.24),lower*blade);
+      diffuseColor.rgb=mix(diffuseColor.rgb,pith,blade*(.82*mainRib+.20*lateral));
+      diffuseColor.rgb+=blade*(vec3(.056,.045,.015)*conduit+vec3(.041,.027,.014)*lobes);
+      diffuseColor.rgb*=1.+blade*(.148*pleat+.152*margin-.169*sheathEdge+.77*apex);
+      // The room probe and the direct lobe multiply by the pigment again.
+      // Express transmission relative to that reflectance, conserving
+      // energy even at the bright, nearly unpigmented primary bundle.
+      vec3 paint=clamp(diffuseColor.rgb,vec3(.009),vec3(.89));
+      vec3 budget=max(vec3(0.),.90-paint);
+      vec3 throughput=min(transmittance,budget)/(paint*max(.32,.68*leafData.x));
+      leafAbsorption=mix(leafAbsorption,throughput,blade);
+      roughnessFactor=clamp(roughnessFactor+blade*(-.075-.027*youth+.138*lower+.10*mainRib),.265,1.);
     `)
     .replace('#include <opaque_fragment>',/*glsl*/`
       #if defined(ANCHOR_LIGHTS) && NUM_DIR_LIGHTS > 0
@@ -159,7 +335,7 @@ export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
       `);
     if(pachira)pachiraSkin(shader);
   };
-  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-1':'leaf-skin-2';
+  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-2':'leaf-skin-2';
   const depth = new T.MeshDepthMaterial({...settings,depthPacking:T.RGBADepthPacking});
   depth.onBeforeCompile=shader => sway(shader,uniforms,true);
   depth.customProgramCacheKey=()=> 'leaf-depth-1';
