@@ -125,10 +125,63 @@ export async function preflight({renderer,scene,camera,view,quay,land,fleet,orch
   if(!gl.isContextLost())for(const p of programs)p.getUniforms();
 }
 
+// A flight to the water can put the shops into a reflection probe
+// before the first lift ride. Start warming that district between
+// frames once the opening settles. A drawing material always has
+// an ordinary image available if it beats the queue.
+function districtTransfers({renderer,settings,user,home,quay},tiles){
+  const ready=t=>renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture;
+  const {well}=quay;
+  let elapsed=0,delay=0,queue,preparing=false;
+  const idle=(action,maximum)=>{
+    if(globalThis.requestIdleCallback)return requestIdleCallback(action,{timeout:maximum});
+    return setTimeout(action,4);
+  };
+  function initialise(){
+    const area=t=>(t.image?.width||0)*(t.image?.height||0);
+    queue=tiles.filter(t=>area(t)>0&&!ready(t)).sort((a,b)=>area(a)-area(b));
+    tiles.length=0;
+  }
+  async function next(){
+    while(queue.length){
+      const t=queue.pop();
+      if(ready(t))continue;
+      await ahead(renderer,t);
+      if(ready(t)||typeof ImageBitmap!=='function'||!(t.image instanceof ImageBitmap))continue;
+      // Decoding finishes on its own clock. Wait for a fresh idle period
+      // instead of competing with the main render on promise resolution.
+      idle(()=>{
+        try{
+          if(t.image instanceof ImageBitmap&&!ready(t)&&settings.tier>=2&&!renderer.getContext().isContextLost())
+            renderer.initTexture(t);
+        }finally{preparing=false}
+      },160);
+      return;
+    }
+    preparing=false;
+  }
+  return (dt=0)=>{
+    if(!dt||settings.tier<2||queue?.length===0)return;
+    elapsed+=Math.min(.125,dt);
+    const close=user.flight||home.state.door||well.motor.phase==='moving'&&well.motor.target===0;
+    if(!close&&elapsed<3.4)return;
+    if(preparing)return;
+    if(delay>0){delay--;return}
+    if(!queue)initialise();
+    if(!queue.length)return;
+    preparing=true;
+    delay=close?0:1;
+    idle(next,close?42:160);
+  };
+}
+
 // The descending passenger brings the shops into the reflection probe.
 // Spread their first texture transfers over the ride without creating
 // substitute materials or another source image.
-export function streetTransfers({quay,ward,civic,herbs,renderer,settings}){
+export function streetTransfers(app){
+  const {quay,ward,civic,herbs,renderer,settings}=app;
+  const tiles=app.depot?.loader?.district;
+  if(tiles?.length&&!settings.compact)return districtTransfers(app,tiles);
   const {well}=quay,{motor}=well;
   let pending,queued=false;
   const prepared=new Map();

@@ -48,7 +48,7 @@ def compare(paths, max_step, max_removed, max_changes=None):
         require(run['opts']['checks'] and run['checksums'], 'Use camera checks with repeatable poses')
         if run['opts']['walk']:
             require('plateChecks' in run, 'Use UPLOADS=1 on both WALK runs')
-    for option in ['walk', 'width', 'height', 'touch', 'dpr', 'tier', 'views', 'frames', 'warmup', 'repeat', 'pixels', 'frozen', 'solar']:
+    for option in ['walk', 'width', 'height', 'touch', 'dpr', 'tier', 'views', 'frames', 'warmup', 'repeat', 'dwell', 'pixels', 'frozen', 'solar']:
         require(a['opts'].get(option, False) == b['opts'].get(option, False), 'Different ' + option)
     old, new = programs(a), programs(b)
     removed = sum((old - new).values())

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {HOME} from '../base/space.js';
+import {terrainView} from '../land/visible.js';
 import {roomMask} from './room-mask.js';
 
 // The opaque shell of 17D has exactly two openings. Cull the exterior
@@ -8,6 +9,7 @@ import {roomMask} from './room-mask.js';
 export function threshold(app){
   const {camera,home,land,sun,time,renderer}=app;
   const maskRoom=roomMask(app);
+  const hills=terrainView(land,camera,app.view.target);
   const updateOrder=(g,n=20)=>g.traverse(o=>{
     if(o.isGroup)o.renderOrder=n;
     if(o.isMesh&&!o.material.transparent)o.renderOrder=Math.max(n,o.renderOrder);
@@ -30,6 +32,7 @@ export function threshold(app){
   }
   function predraw(){
     maskRoom.restrict(stats);
+    if(!stats.enclosed)hills.apply();
     const mask=renderer.shadowMap;
     mask.autoUpdate=false;
     const s=home.state;
@@ -45,7 +48,7 @@ export function threshold(app){
     }
   }
   function restore(){
-    maskRoom.restore();renderer.shadowMap.autoUpdate=true;
+    hills.restore();maskRoom.restore();renderer.shadowMap.autoUpdate=true;
   }
-  return {residency,predraw,restore,stats};
+  return {residency,predraw,restore,stats,hills};
 }

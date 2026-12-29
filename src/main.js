@@ -197,7 +197,7 @@ async function enter(){
     portals.predraw();
     view.render(dt,!time.freeze||!!time.meter,time.snap||false,portals.stats.enclosed,actions.focus);
     portals.restore();
-    prepareStreet();
+    prepareStreet(dt);
   }
   const step=app.step=(dt,control=input.poll(dt))=>{
     trip.advance(dt,control);
@@ -232,4 +232,3 @@ async function enter(){
   if(!time.freeze)land.detail(renderer).catch(e=>console.warn('Running with base terrain',e));
 }
 enter().catch(startup.problem);
-

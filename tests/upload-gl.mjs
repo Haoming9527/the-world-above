@@ -10,8 +10,8 @@ export function installReadback({fail}) {
     /^\/(?:visitor\/(?:plumage|relief)|archive\/(?:compact\/)?folio|cafe\/signs|workshop\/stock)\.(?:webp|jpg)$/,
     /^\/(?:atelier\/print|estate\/privet|library\/press|plummet\/dial|flowers\/press|scope\/marks-c)\.(?:webp|jpg)$/,
     /^\/breakfast\/(?:relief|colour|index|snyder)\.(?:webp|jpg)$/,
-    /^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium))\.webp$/,
-    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bloom|pot)|workshop\/powder|civic\/(?:n|rm|c))\.webp$/,
+    /^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears))\.webp$/,
+    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/,
     /^\/cafe\/(?:sand|harvest|sand-n|harvest-n|kiln-n|copper-n)\.webp$/
   ];
   const watch=path=>inventory.some(re=>re.test(path));

@@ -230,14 +230,24 @@ node tests/preflight-report.mjs ../private/checks/ride-native.json ../private/ch
 DIST="$CANDIDATE" WALK=0 LEDGER=0 SIGNATURE=0 FREEZE=0 VIEWS=seat WARMUP=1 FRAMES=1 TIMER=0 CHECKS=0 node tests/preflight.mjs ../private/checks/entry.json
 ```
 
-Use a separate pass for the synchronizing texture and PNG reads. The Python comparison requires Pillow. Repeat the candidate with `REJECT_BITMAP=1` to exercise failed fetch and decode paths.
+Use a separate pass for the synchronizing texture and PNG reads. The Python comparison requires Pillow. Keep the same dwell in both traces so the background transfer queue has time to finish. For failed fetch and decode tests, follow the instructions in the next section.
 
 ```sh
-export UPLOADS=1 PIXELS=wake,descent,court,market,promenade,Loop,back-market,ascent,back-wake
+export DWELL=430 UPLOADS=1 PIXELS=wake,descent,court,market,promenade,Loop,back-market,ascent,back-wake
 DIST="$CONTROL" node tests/preflight.mjs ../private/checks/images-native.json
 DIST="$CANDIDATE" node tests/preflight.mjs ../private/checks/images.json
 python3 tests/preflight-compare.py ../private/checks/images-native.json ../private/checks/images.json --max-step 1 --max-changes 8
-unset UPLOADS PIXELS WALK SIGNATURE LEDGER
+unset DWELL UPLOADS PIXELS WALK SIGNATURE LEDGER
 ```
 
 The test reads each monitored RGBA8 or sRGB store through a temporary framebuffer, at every mip level. Each level uses one order-sensitive checksum and a second sum. The comparison includes dimensions, internal format, source path and duplicate stores. It also checks resource timing entries, released bitmaps, endpoint poses, program signatures, live GL storage by object kind and cumulative uploads.
+
+## Preparing for an early exit or flight
+
+A visitor can fly straight to the market without waiting for the lift. The full-size tier 2 and 3 renderer now starts preparing 24 already downloaded street materials during idle periods. It waits for 3.4 seconds of simulation in the room, or begins earlier on opening the door, descending or taking off. It decodes one source, checks again after the asynchronous work, and transfers it on another idle callback. A normal draw always has the original image if it arrives first. Failed decodes, a quality reduction or lost context do not force a new upload. Compact and low-tier renderers avoid the new queue.
+
+A matched desktop run used the same scheduling with HTML images in the control and prepared bitmaps in the candidate. The visible result held across 321 shader signatures, 73 image stores, 811 mip levels, 71 monitored requests, 20 GL checkpoints and 18 route endpoints. Eight of nine 1080p PNG pairs matched exactly. Three RGB components differed by one level during the ascent. The two traces each transferred 27,972,902 bytes of monitored images. The additional prepared bitmap surfaces peaked at 60 MiB during launch and 16 MiB during the walk. All closed.
+
+There is a residency cost. After a 430-frame stay in the room in that development build, the GL inventory rose from 2,367.5 to 2,528.1 MiB, including material needed for a sudden flight. The route peaked at 2,709.2 MiB. Three of the textures, totalling 28.67 MiB, were never sampled on the lift-only trip. A quick exit can still beat the queue, and the first street view can still miss frames. Compare delivered timing separately from texture readback.
+
+For a deliberate failure comparison choose a fresh control output and two fresh trace filenames. Build the control using `REJECT_BITMAP=1 node tests/native-images.mjs "$CONTROL"`. This leaves the affected district images to normal first use in both schedules. Enable `REJECT_BITMAP=1` on the candidate trace as well. The fixture rejects the register fetch and the archive and resident bitmap decodes, then checks ordinary image storage, every mip level and the GL checkpoints. Check the printed list of forced failures.

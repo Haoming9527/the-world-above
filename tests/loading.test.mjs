@@ -205,3 +205,96 @@ test('Unvisited materials release prepared bitmaps after their short window',asy
   assert.equal(texture.onUpdate,null);
   assert.equal(trace.at(-1)[0],'close');
 });
+
+function outside(t,loader,renderer){
+  const tasks=[],prev=Object.getOwnPropertyDescriptor(globalThis,'requestIdleCallback');
+  Object.defineProperty(globalThis,'requestIdleCallback',{value:fn=>tasks.push(fn),configurable:true});
+  t.after(()=>prev?Object.defineProperty(globalThis,'requestIdleCallback',prev):delete globalThis.requestIdleCallback);
+  const well={motor:{phase:'idle',target:1}};
+  let lost=false;
+  renderer.getContext=()=>({isContextLost:()=>lost});
+  const app={depot:{loader},renderer,user:{flight:false},quay:{well},home:{state:{door:false}},
+    settings:{compact:false,tier:2}};
+  return {app,step:streetTransfers(app),tasks,lose(){lost=true}};
+}
+test('Airborne visitors prepare one street surface at a time, between frames',async t=>{
+  const {renderer,loader,trace,Source,Bitmap}=browser(t);
+  const textures=await Promise.all(['/riparian/stone.webp','/cafe/sand.webp','/grafts/register.webp'].map(s=>loader.loadAsync(s)));
+  const {app,step,tasks}=outside(t,loader,renderer);
+  step(0);step(1/60);
+  assert.equal(tasks.length,0);
+  app.user.flight=true;
+  step(1/60);step(1/60);
+  assert.equal(tasks.length,1);
+  await tasks.shift()();
+  assert.equal(renderer.properties.size,0);
+  assert.equal(textures.filter(v=>v.image instanceof Bitmap).length,1);
+  const first=textures.find(v=>v.image instanceof Bitmap);
+  renderer.initTexture(first);
+  step(1/60);
+  await tasks.shift()();
+  assert.equal(tasks.length,0);
+  assert.equal(renderer.properties.size,1);
+  for(let i=0;i<2;i++){
+    step(1/60);await tasks.shift()();
+    step(1/60);await tasks.shift()();
+    assert.equal(tasks.length,0);
+  }
+  assert.equal(renderer.properties.size,3);
+  assert.equal(trace.filter(v=>v[0]==='close').length,3);
+  assert.equal(trace.filter(v=>v[0]==='upload').length,3);
+  assert.ok(textures.every(t=>t.image.constructor===Source));
+  assert.equal(loader.district.length,0);
+});
+test('Background district work pauses on the lower tiers and avoids lost contexts',async t=>{
+  const {renderer,loader,trace,Source}=browser(t);
+  const tile=await loader.loadAsync('/understory/ears.webp');
+  const {app,tasks,step,lose}=outside(t,loader,renderer);
+  app.settings.tier=1;
+  for(let i=0;i<300;i++)step(1/30);
+  assert.equal(tasks.length,0);
+  app.settings.tier=2;
+  for(let i=0;i<120;i++)step(1/30);
+  assert.equal(tasks.length,1);
+  await tasks.shift()();lose();await tasks.shift()();
+  assert.equal(renderer.properties.size,0);
+  assert.ok(!trace.some(r=>r[0]==='upload'));
+  // A direct call here models the normal expiry/cleanup callback.
+  tile.onUpdate(tile);
+  assert.equal(tile.image.constructor,Source);
+});
+for(const cause of ['reject','throw','ignoreFlip','fetchError']){
+  test('Failed background preparation leaves the district drawable, '+cause,async t=>{
+    const {renderer,loader,trace,Source}=browser(t,{[cause]:true});
+    const t1=await loader.loadAsync('/riparian/stone.webp');
+    const t2=await loader.loadAsync('/civic/paving.webp');
+    const {app,tasks,step}=outside(t,loader,renderer);
+    app.home.state.door=true;
+    step(1/60);
+    assert.equal(tasks.length,1);
+    await tasks.shift()();
+    assert.equal(tasks.length,0);
+    assert.equal(renderer.properties.size,0);
+    assert.ok(t1.image.constructor===Source&&t2.image.constructor===Source);
+    for(let i=0;i<3;i++)step(1/30);
+    assert.equal(tasks.length,0);
+    renderer.initTexture(t1);
+    renderer.initTexture(t2);
+    assert.deepEqual(trace.filter(v=>v[0]==='upload'),[['upload','Source'],['upload','Source']]);
+    assert.equal(trace.filter(v=>v[0]==='close').length,cause==='ignoreFlip'?2:0);
+  });
+}
+test('Changing quality between decoding and transfer cancels early GL work',async t=>{
+  const {renderer,loader,trace,Source}=browser(t);
+  const plate=await loader.loadAsync('/understory/ears.webp');
+  const {app,tasks,step}=outside(t,loader,renderer);
+  app.user.flight=true;
+  step(1/60);await tasks.shift()();
+  app.settings.tier=1;
+  await tasks.shift()();
+  assert.equal(renderer.properties.size,0);
+  assert.equal(tasks.length,0);
+  renderer.initTexture(plate);
+  assert.equal(plate.image.constructor,Source);
+  assert.equal(trace.filter(v=>v[0]==='close').length,1);
+});

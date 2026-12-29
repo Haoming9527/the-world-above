@@ -1,24 +1,22 @@
 # Station rendering
 
-Each eye, reflection probe and shadow camera tests the station's original
-spheres and then its tighter world-space boxes. The boxes allow 1 m for
-the gates' 866 mm stroke. The separate bounds used for detail selection
-stay unchanged.
+Each camera, probe and shadow pass tests the station's original spheres
+and then tighter world-space boxes. The boxes allow 1 m for the gates'
+866 mm stroke. Detail selection uses its original bounds.
 
-Inside each lift, opaque parts with the same finish and fixed axes share
-an indexed draw. Each part keeps its own world and eye translations. A
-camera draws the interval from the first visible part to the last, which
-can include a few intervening offscreen pieces. Glass, lamps, moving
-cables and shadow casters keep independent draws. The lighting exporter
-reads the original mesh order and indices through shared vertex buffers.
+Lift parts with the same opaque finish and fixed axes share a draw.
+Each retains its own world and eye translations. Drawing from the first
+visible part to the last can include intervening offscreen pieces.
+Glass, lamps, moving cables and shadow casters keep independent draws.
+The lighting exporter uses shared vertex buffers in original mesh order.
 
 ## Measured effect
 
-These measurements isolate the station changes on a development build
-in Chrome WebGL 2 on an NVIDIA GB10 at 1920 × 1080, quality 2. Each view
-used 16 alternating pairs of 24 live frames after warm-up, with adaptive
-scaling, the frame cap and GPU timer queries disabled. Draw counts cover
-the station's main camera pass. Times are mean wall time per whole frame.
+The station changes were tested in Chrome WebGL 2 on an NVIDIA GB10 at
+1920 × 1080, quality 2. Each view used 16 alternating pairs of 24 live
+frames after warm-up, with adaptive scaling, frame caps and GPU timer
+queries disabled. Draw counts cover the station's main camera pass.
+Times are mean wall time per whole frame.
 
 | View | Station draws | Before | After |
 | --- | --- | --- | --- |
@@ -36,5 +34,5 @@ for gate travel, camera cropping, transforms, buffer sharing and shader
 preparation. Browser comparisons across 13 desktop poses, 13 portrait
 poses and four remote stops kept sampled sun depths identical. At most
 four display pixels per view changed, by at most 2/255 per channel.
-The district tracer input and solar proxy matrices matched byte for byte
-before and after loading and moving both Tamarind lifts.
+Station inputs to the district tracer and solar proxy matrices matched
+the original bytes in four configurations, including both raised lifts.

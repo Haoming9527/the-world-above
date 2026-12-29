@@ -1,10 +1,14 @@
-import {revisions,shoreline,motion} from './soil-fixtures.mjs';
+import {revisions,shoreline,motion,terrainTiming} from './soil-fixtures.mjs';
 import {launch} from './browser.mjs';
+import {preview} from 'vite';
+import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 const config=JSON.parse(process.argv[2]||'{}'),output=process.argv[3];
-const {width=1920,height=1080,q=2,frames=24,touch=false,views=config.all?motion:shoreline,kinds=['base','dual','field','shadows','banks','crop','forest']}=config;
+const {width=1920,height=1080,q=2,frames=24,touch=false,views=config.cull?terrainTiming:config.all?motion:shoreline,kinds=config.cull?['uncut','base']:['base','dual','field','shadows','banks','crop','forest']}=config;
 const versions=await revisions(config.against);
+const server=process.env.DIST?await preview({configFile:false,build:{outDir:resolve(process.env.DIST)},preview:{host:'127.0.0.1',port:0,open:false}}):null;
+if(server)process.env.WORLD_URL='http://127.0.0.1:'+server.httpServer.address().port+'/';
 const {page,browser,errors}=await launch({width,height,touch,dpr:touch?2:1,url:(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?q='+q+'&freeze',unlimited:true});
 try{
 const data=await page.evaluate(async({frames,views,kinds,versions})=>{
@@ -32,6 +36,10 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
     o.frustumCulled=false;o.renderOrder=26;o.name='Soil depth'+i;
     ground.group.add(o);o.visible=false;return o;
   });
+  const lens=app.portals.hills;
+  const apply=lens.apply;
+  let crop=true;
+  lens.apply=()=>{if(crop)apply()};
   const omission={
     field:s=>s.replace('base=silt(','if(false)base=silt('),
     shadows:s=>s.replace(/float light=solarAccess.*?;/,'float light=1.;'),
@@ -40,7 +48,7 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
     crop:s=>s.replace('base=cultivated(','if(false)base=cultivated(')
   };
   for(const id of kinds){
-    if(id==='base'||id==='dual'){modes[id]=mains;continue}
+    if(id==='base'||id==='dual'||id==='uncut'){modes[id]=mains;continue}
     const change=versions[id];
     if(!change&&!omission[id])throw Error('Missing variant '+id);
     modes[id]=mains.map(m=>variant(m,change?s=>{
@@ -49,6 +57,7 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
     }:omission[id],id));
   }
   function select(key){
+    crop=key!=='uncut';
     for(const [i,{mesh}] of ground.parts.entries()){
       depth[i].visible=key==='dual';
       mesh.material=modes[key][i];
@@ -80,7 +89,11 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
         const key=kinds[(j*(i%2?-1:1)+Math.floor(i/2)+kinds.length*3)%kinds.length];select(key);
         row=i>=0?{gpu:0,count:0}:null;
         draw(0);
-        if(row)logs[key].push(row);row=null;
+        if(row){
+          row.submitted=crop?lens.count:ground.parts.reduce((a,p)=>a+p.g.instanceCount,0);
+          row.triangles=r.info.render.triangles;
+          logs[key].push(row);
+        }row=null;
         if(j%4===1){await tick();collect()}
       }
     }
@@ -100,4 +113,4 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
 for(const [name,value] of Object.entries(data.samples))console.log(name,value.summary);
 if(output)await writeFile(output,JSON.stringify({config,data,errors},null,2));
 assert.equal(data.error,0);assert.deepEqual(errors,[]);
-}finally{await browser.close()}
+}finally{await browser.close();await server?.close()}

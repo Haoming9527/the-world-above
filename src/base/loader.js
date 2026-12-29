@@ -47,11 +47,12 @@ const opening=/^\/(?:residents\/(?:compact\/)?(?:cloth|weave)|geography\/(?:land
 const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears)|cafe\/(?:sand|harvest))\.webp$/;
 // A pear illustration and a copper normal map each appear in two
 // independently loaded rooms. Let the native image cache share those.
-const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bloom|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c))\.webp$/;
+const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/;
 const advances=new WeakMap();
 class AdvanceLoader extends TextureLoader{
   constructor(manager,compact){super(manager);this.compact=compact}
   early=[];
+  district=[];
   async warm(renderer,start){
     if(!this.early)return;
     const items=this.early.filter(t=>{
@@ -88,6 +89,7 @@ class AdvanceLoader extends TextureLoader{
       return super.load(url,ok,progress,fail);
     const t=new Texture(),key=this.manager.resolveURL(url);
     if(early)this.early.push(t);
+    else if(!this.compact)this.district.push(t);
     const original=async()=>{
       const r=await fetch(key);
       if(!r.ok)throw Error(key);

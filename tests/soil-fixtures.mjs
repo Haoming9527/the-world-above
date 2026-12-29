@@ -47,3 +47,22 @@ export const motion={
   boat:channel.boat,shelf:channel.shelf,board:channel.board,amber:channel.amber,
   pier:channel.pier,balcony:channel.balcony,arch:channel.arch,cab:channel.mast
 };
+
+export const terrainSweep={
+  ...channel,
+  market:{pose:[[208,0,-324],0.35299038782691045,-0.092],hour:8.5},
+  loggia:{pose:[[-0.19952,53.9905,-4.72858],-0.07403146,0.17561771],hour:6.30142,elapsed:6.74166},
+  veranda:{pose:[[-179.52,0,-341.985],0.4946111611837871,-0.015],hour:6.523},
+  wheat:{pose:[[3478,16.05,-3070],-0.27,-0.17],hour:11.34},
+  doorstep:{pose:[[8.66,0.119,-14.55],0.76,-0.048],hour:7.4},
+  poleNear:{pose:[[8030,0,3400],2.37,-0.46],hour:9.76},
+  offSouth:{pose:[[-3100,114,-9338],0.145,0.02],hour:9.22},
+  upperFarm:{pose:[[-5178,142,6197],1.968,-0.262],hour:16.45},
+  under:{pose:[[675,89,-640],2.87,0.367],hour:7.5},
+  westRamp:{pose:[[-670,77,-664],-0.07,0.188],hour:15},
+  northGate:{pose:[[661,166,672],0.887,-0.46],hour:8.35},
+  zeroG:{pose:[[22,2530,-16],-1.22,-0.42],hour:9.28},
+};
+export const terrainTiming=Object.fromEntries(
+  ['amber','market','loggia','veranda','wheat','doorstep'].map(id=>[id,terrainSweep[id]])
+);
