@@ -44,7 +44,7 @@ function handles(app,block,section){
 async function open(app,access,cycles,section){
   const {depot,quay,rig,shadows}=app;
   const [block,cache]=await Promise.all([
-    acquireLot(section,depot,quay.m,cycles),loadCache(depot,'/light/'+section)
+    acquireLot(section,depot,quay.m,cycles),loadCache(depot,'/light/'+section,app.settings.stream)
   ]);
   const {room,distant,frame,base,gain,layout,roots,blocks,name,update:move}=block;
   const parent=group(app.scene,name);
@@ -80,7 +80,9 @@ async function open(app,access,cycles,section){
     const d=camera.position.distanceToSquared(center);
     parent.visible=d<594**2;
     if(!parent.visible)return;
-    room.visible=d<[27,38,52,78][quality]**2;
+    const limit=[27,38,52,78][quality];
+    const lit=transfer.ready?.(app,d,limit)??true;
+    room.visible=lit&&d<limit**2;
     distant.visible=!room.visible;
     if(room.visible)transfer.update();
   }
@@ -89,7 +91,10 @@ async function open(app,access,cycles,section){
 
 export async function arcades(app,access,cycles){
   const ids=Object.keys(lots);
-  const spaces=await Promise.all(ids.map(key=>open(app,access,cycles,key)));
+  const spaces=[];
+  if(app.settings.stream){
+    for(const key of ids)spaces.push(await open(app,access,cycles,key));
+  }else spaces.push(...await Promise.all(ids.map(key=>open(app,access,cycles,key))));
   return {
     ...Object.fromEntries(ids.map((id,i)=>[id,spaces[i]])),
     update(camera){for(const item of spaces)item.update(camera)},

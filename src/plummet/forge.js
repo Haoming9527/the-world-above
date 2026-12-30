@@ -12,22 +12,6 @@ export const deck=(x=0,y=0,z=0)=>toXYZ(S+x,H+y,Z+z)
 export const floorFrame=(x=0,y=0,z=0,a=0)=>new Frame(S+x,H+y,Z+z,a)
 export const machine=new Frame(BALL.s,0,BALL.z)
 const P=new T.Vector3(),N=P.clone(),Q=new T.Quaternion()
-const P0=P.clone(),P1=P.clone(),P2=P.clone()
-
-function clean(g,indices){
-  let n=0
-  const p=g.attributes.position
-  for(let i=0;i<indices.length;i+=3){
-    const a=indices[i],b=indices[i+1],c=indices[i+2]
-    P0.fromBufferAttribute(p,a)
-    P1.fromBufferAttribute(p,b).sub(P0)
-    P2.fromBufferAttribute(p,c).sub(P0)
-    if(P1.cross(P2).lengthSq()<1e-20)continue
-    indices[n++]=a;indices[n++]=b;indices[n++]=c
-  }
-  indices.length=n
-  return indices
-}
 export class Forge extends Works{
   constructor(app,p,mode='deck'){
     super(app,p)
@@ -143,20 +127,19 @@ export class Forge extends Works{
     this.byMaterial=new Map()
     for(const b of this.bins.values()){
       const g=new T.BufferGeometry(),m=b.mat
-      g.setAttribute('position',new T.Float32BufferAttribute(b.position,3))
-      g.setAttribute('normal',new T.Float32BufferAttribute(b.normal,3))
-      g.setAttribute('uv',new T.Float32BufferAttribute(b.st,2))
-      g.setAttribute('color',new T.Float32BufferAttribute(b.color,3))
-      g.setAttribute('patina',new T.Uint8BufferAttribute(b.skin,3,true))
-      g.setIndex(clean(g,b.index))
+      g.setAttribute('position',b.position.finish())
+      g.setAttribute('normal',b.normal.finish())
+      g.setAttribute('uv',b.st.finish())
+      g.setAttribute('color',b.color.finish())
+      g.setAttribute('patina',b.skin.finish())
+      g.setIndex(b.index.finish(g.attributes.position,1e-20))
       g.computeBoundingBox();g.computeBoundingSphere()
       const mesh=new T.Mesh(g,m)
       mesh.name='Minute • '+m.name
       mesh.matrixAutoUpdate=false
       mesh.receiveShadow=false
       mesh.castShadow=false
-      const attr=b.position.length/3>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
-      const far=b.level?null:new attr(clean(g,b.low),1)
+      const far=b.level?null:b.low.finish(g.attributes.position,1e-20)
       const part={mesh,level:b.level,near:g.index,far,bounds:g.boundingBox}
       this.parts.push(part)
       if(!this.byMaterial.has(m))this.byMaterial.set(m,[])

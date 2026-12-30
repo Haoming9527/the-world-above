@@ -1,3 +1,4 @@
+import {openingCube} from './opening.js';
 import * as T from 'three';
 import {HOME} from '../base/space.js';
 
@@ -69,7 +70,13 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
     const energy=()=>rig.uniforms.uFlux.value.r*(rig.solar??1);
     const artificial=()=>state.lamps==null?rig.uniforms.uNight.value:+state.lamps;
     const daylight=()=>rig.uniforms.uSkylight.value.b;
-    function capture(t){
+    function capture(t,progress){
+      if(!progress||!pmrem||small)return run(t).next().value;
+      const job=run(t,progress);
+      return job.next().value.then(result=>job.next(result).value,error=>job.throw(error));
+    }
+    // Yield only during initialization. Later probe updates stay synchronous.
+    function* run(t,progress){
       const previous=rt;
       const shadow=renderer.shadowMap;
       const {autoUpdate,needsUpdate}=shadow;
@@ -86,7 +93,7 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
         for(const o of hidden)o.visible=false;
         const position=block.uStudioCenter.value,near=small?.055:.07,far=small?7:20000;
         if(!small)deck?.restrict(position);
-        rt=pmrem?pmrem.fromScene(scene,0,near,far,{position,size:256}):
+        rt=progress?yield openingCube(renderer,scene,pmrem,position,progress):pmrem?pmrem.fromScene(scene,0,near,far,{position,size:256}):
           byteCube(renderer,scene,near,far,position);
         block.uStudio.value=rt.texture;
       }finally{
@@ -132,7 +139,7 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
     const p=camera?.position;
     if(state.bathOpen||state.bath>.02||p&&p.x< -1.05&&p.x> -4.24&&p.z>2.75&&p.z<4.24)bathLight(t,force);
   }
-  return {uniforms:u,bath,bathLight,update,refresh,setAperture,
+  return {uniforms:u,bath,bathLight,update,refresh,opening:room.capture,setAperture,
     history:{room:room.record,wash:wash.record},
     dispose(){wash.dispose();room.dispose();pmrem?.dispose()}};
 }

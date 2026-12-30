@@ -45,7 +45,7 @@ export function streetIntegral(roots,definition,cache,rig,{gain=1.13,base=.178}=
     for(const root of roots)batchRoom(root);
   };
   if(!cache){assemble();return {update(){},meta:null}}
-  const [meta,values,sky,beam,lamp,more]=cache;
+  const [meta,values,sky=null,beam=null,lamp=null,more=null]=cache;
   const chart=definition(roots,meta.density);
   if(chart.hash!==meta.hash){
     console.warn('Static light cache for '+roots[0].name+' is out of date.',meta.hash,chart.hash);
@@ -88,5 +88,25 @@ export function streetIntegral(roots,definition,cache,rig,{gain=1.13,base=.178}=
     u.lampGain.value=base+(1-base)*f.uNight.value;
   }
   update();
-  return {fixed,update,u,meta};
+  let stream=cache.stream,inFlight=false,retryAt=0,delay=800;
+  function ready(app,distance2,limit,cafe=false){
+    if(!stream)return true;
+    if(inFlight||performance.now()<retryAt)return false;
+    const {user,home,quay}=app;
+    const approach=distance2<Math.max(46,limit+12)**2;
+    const exiting=user.flight||home.state.door||user.p.z>4.12||quay.well.motor.phase==='moving';
+    // The café's covered terrace shares a chart with its interior and
+    // becomes visible from the balcony before the other shop interiors.
+    if(!approach&&!exiting&&!(cafe&&user.p.z< -2))return false;
+    inFlight=true;
+    stream().then(([sky,beam,lamp])=>{
+      u.mapSky.value=sky;u.mapBeam.value=beam;u.mapLamp.value=lamp;
+      stream=null;
+    }).catch(error=>{
+      console.warn('Retrying shop lighting',error);
+      retryAt=performance.now()+delay;delay=Math.min(delay*2,30000);
+    }).finally(()=>{inFlight=false});
+    return false;
+  }
+  return {fixed,update,u,meta,ready};
 }

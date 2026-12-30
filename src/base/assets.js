@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createSurfaces} from '../surfaces/index.js';
 
-export function assets(progress=()=>{},compact=false,renderer){
+export function assets(progress=()=>{},compact=false,renderer,parallel=0){
   const manager=new T.LoadingManager();
   let entries=0,done=0;
   const failures=[];
@@ -17,6 +17,7 @@ export function assets(progress=()=>{},compact=false,renderer){
   manager.onError=url=>{failures.push(url);console.error('Missing asset',url)};
   manager.onLoad=()=>{for(const r of waiters.splice(0))r()};
   const loader=plates(manager,compact,renderer);
+  loader.parallel=parallel;
   const gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
   return {
     compact,manager,loader,failures,surface:createSurfaces(loader,{compact}),

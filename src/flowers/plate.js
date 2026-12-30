@@ -23,5 +23,5 @@ export function disc(k,id,x,y,z,r,n=40){
     k.vertex(x+c*r,y+s*r,z,0,0,1,...uv(id,.5+.5*c,.5+.5*s))
     b.index.push(base,base+i+1,base+(i+1)%n+1)
   }
-  if(!b.level)b.low.push(...b.index.slice(-n*3))
+  if(!b.level)b.low.push(...b.index.tail(n*3))
 }

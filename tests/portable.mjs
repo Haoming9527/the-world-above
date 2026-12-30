@@ -39,7 +39,7 @@ try{
     const gl=renderer.getContext(),expected=sun.key.position.clone().sub(sun.key.target.position).normalize();
     const angleError=quay.light.u.uLocalKey.value.angleTo(expected);
     return {position:user.p.toArray(),eye:camera.position.toArray(),yaw:user.yaw,pitch:user.pitch,
-      mobile:settings.mobile,compact:depot.compact,maxUnits:depot.maxTextures,slide:home.state.slide,
+      mobile:settings.mobile,stream:settings.stream,compact:depot.compact,maxUnits:depot.maxTextures,slide:home.state.slide,
       angularError:angleError,links:renderer.info.programs.length,gl:gl.getError(),visible:!gl.isContextLost(),
       astc:!!gl.getExtension('WEBGL_compressed_texture_astc')};
   });
@@ -95,7 +95,11 @@ try{
   for(const step of [bed,rail,turn])assert(step.gl===0&&step.visible&&step.angularError<1e-6);
   assert(audit.gl===0&&audit.envelope===32&&max<=16&&sun>0);
   assert(audit.programs.every(p=>p.units<=32&&p.linked));
-  assert.equal(turn.links,bed.links);
+  // A streamed boot should leave offscreen programs unlinked. Bound the
+  // work deferred until the balcony and catch a return to all 359 links.
+  if(bed.stream){
+    assert(bed.links<=240&&turn.links<=bed.links+24);
+  }else assert.equal(turn.links,bed.links);
   assert.equal(packets.length,mode==='reference'||mode==='off'||!bed.astc?0:11);
   if(mode==='retry')for(const packet of packets){
     const path=packet.replace('/blocks/','/').replace(/\.bin$/,packet.includes('/compact/')?'.jpg':'.webp');

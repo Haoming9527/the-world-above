@@ -1,3 +1,6 @@
+import {guardedStart} from './view/interrupted.js';
+import {clearStaging} from './intake/staging.js';
+import {drain,rest} from './view/pacing.js';
 import {residentRooms} from './view/resident.js';
 import './style.css';
 import {sounding} from './soundings/index.js';
@@ -65,23 +68,27 @@ const prelude=document.getElementById('prelude'),start=performance.now();
 function dawn(fraction,message){
   if(fraction<=meter.value)return;
   meter.value=fraction;
-  if(message&&message!==prelude.textContent)prelude.textContent=message;
+  if(message&&message!==prelude.textContent){
+    prelude.textContent=message;
+    checkpoint?.(message);
+  }
 }
+let checkpoint;
 const log=step=>console.info(step,Math.round(performance.now()-start));
 const canvas=document.getElementById('world');
 const startup=recovery(canvas,curtain);
-async function enter(){
-  const params=new URLSearchParams(location.search),settings=profile(params);
-  if(startup.retry)Object.assign(settings,{tier:0,compact:true,adaptive:true});
+async function enter(settings){
+  if(startup.retry)Object.assign(settings,{tier:0,compact:true,adaptive:true,stream:true});
   const quality=settings.tier,scene=new T.Scene();
   const renderer=getRenderer(canvas),camera=new T.PerspectiveCamera(defaultFov(innerWidth/innerHeight),innerWidth/innerHeight,.038,26000);
   if(renderer.capabilities.maxTextureSize<4096)settings.compact=true;
   const depot=assets((i,n)=>{
     dawn(.35*i/(n+1),i>18?'Opening the garden':null);
-  },settings.compact,renderer);
+  },settings.compact,renderer,settings.stream?settings.parallel:0);
   // Higher tiers submit more shop finishes together on a steep turn.
   // Keep their original uploads in the first probe, before input starts.
   depot.loader.stageShops=quality===0;
+  depot.loader.storefrontReady=settings.stream;
   depot.uploadPlate=t=>renderer.initTexture(t);
   depot.lightComponents=lightComponents(renderer);
   depot.maxTextures=renderer.capabilities.maxTextures;
@@ -131,18 +138,23 @@ async function enter(){
   const quay=app.quay=createQuay(app,quality,topCache);
   markPromenade(app);
   dawn(.4);
-  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
+  if(settings.stream)await rest();
   const arcade=square(app);
   aheadOfStreet(depot,'water');
   const ward=app.ward=await arcade;
-  dawn(.48);
+  dawn(.48,'Filling the baths');
   aheadOfStreet(depot,'routes');
+  if(settings.stream)await rest();
   const works=app.intake=await intake(app);
   dawn(.51);
+  if(settings.stream)await rest();
   const baths=app.lido=await lido(app);
   dawn(.54);
+  if(settings.stream)await rest();
   const market=app.flowers=await flowers(app);
+  if(settings.stream)await rest();
   const minute=app.plummet=await plummet(app);
+  clearStaging();
   dawn(.58,'First trains');
   const pipit=app.sounding=sounding(app);
   const [traffic,crowd]=await Promise.all([connectRoutes(app),neighborhood(app)]);
@@ -150,12 +162,12 @@ async function enter(){
   indirect=app.indirect=illuminate(home,rig,cache,studio);
   visitor.setLightField(indirect.uniforms);
   dawn(.65);
-  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
+  if(settings.stream)await rest();
   aheadOfStreet(depot,'trees');
   const finishUploads=firstPass(app,peninsula);
-  const releaseRooms=settings.lean?residentRooms(scene,renderer.getContext()):null;
-  dawn(.69);
-  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
+  const releaseRooms=settings.stream&&settings.compact?residentRooms(scene,renderer.getContext()):null;
+  dawn(.69,'Planting the riverbank');
+  if(settings.stream)await rest();
   crowd.start();
   works.visitors.forEach(({frame,pose,seated,collide},i)=>crowd.settle(621+i,frame,pose,seated,{collide}));
   baths.visitors.forEach(({frame,pose,seated,collide},i)=>crowd.settle(661+i,frame,pose,seated,{collide}));
@@ -180,7 +192,7 @@ async function enter(){
   const serviceCuts=[...(land.city.servicePath?.(app)??[]),...(land.city.strand?.(app)??[])];
   woods.commit();
   dawn(.79,'Warming the mirrors');
-  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
+  if(settings.stream)await rest();
   const herbs=app.herbs=await createUnderstory(app,{
     quality,
     exclude:[[-34,-58.275,34,12.2],[-66,-58.275,69,-37.764],[-7.064,-118,7.064,-58.275],[-190.02,-132,110.03,-118],
@@ -203,7 +215,7 @@ async function enter(){
   const ui=app.ui=interfaceFor(app);
   const input=app.input=inputs(app);
   const portals=app.portals=threshold(app);
-  function draw(dt=0){
+  function draw(dt=0,opening=false){
     rig.set(time.hour,time.elapsed);
     rig.solar=clouds.visibilityAt(sun.key.target.position);
     traffic.update(camera);stations.update(camera);
@@ -226,7 +238,19 @@ async function enter(){
     shadows.update(camera);
     works.update(camera,dt);
     baths.update(camera,dt);
+    if(opening)return firstLight();
     studio.update(time.elapsed);
+    finish(dt);
+  }
+  async function firstLight(){
+    await drain(renderer);
+    if(startup.lost)return;
+    await studio.opening(time.elapsed,i=>dawn(.94+i*.008));
+    if(startup.lost)return;
+    finish(0);
+    await drain(renderer);
+  }
+  function finish(dt){
     reflection.render(camera);
     if(camera.position.z>4.18||camera.position.y<52)quay.light.next(camera,time.freeze&&time.snap);
     portals.predraw();
@@ -247,13 +271,14 @@ async function enter(){
   // The forward scene writes linear radiance. Compile for that target,
   // including its sample count, before a vehicle enters the near tier.
   dawn(.83);
-  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
+  if(settings.stream)await rest();
   await preflight(app,n=>dawn(.87+n*.063));
   if(startup.lost)return;
   finishUploads();
   log('compiled');dawn(.94,'First light');
   if(time.freeze)await land.detail(renderer,true);
-  draw();
+  if(settings.stream)await draw(0,true);
+  else draw();
   releaseRooms?.();
   log('first frame submitted');dawn(1);
   if(startup.lost)return;
@@ -269,4 +294,13 @@ async function enter(){
   curtain.classList.add('ready');ui.start();
   if(!time.freeze)land.detail(renderer).catch(e=>console.warn('Running with base terrain',e));
 }
-enter().catch(startup.problem);
+const settings=profile(new URLSearchParams(location.search));
+function launch(mark,clear){
+  checkpoint=mark;
+  enter(settings).then(()=>{if(clear)setTimeout(clear,3500)},error=>{
+    clear?.();
+    startup.problem(error);
+  });
+}
+if(settings.stream&&!startup.retry)guardedStart(curtain,launch);
+else launch();

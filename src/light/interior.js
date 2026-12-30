@@ -1,4 +1,4 @@
-import {assetJSON} from '../base/transfer.js';
+import {assetJSON,assetBlob} from '../base/transfer.js';
 import * as T from 'three';
 import {assetGzip} from '../base/unpack.js';
 import {surfaceSet,layout} from './layout.js';
@@ -11,9 +11,61 @@ import {panelLight} from './panels.js';
 import {rugContacts} from './rug.js';
 import {smooth,mix} from '../base/space.js';
 
-export async function loadCache(depot,path='/light'){
+// The three shop interiors and café each have four illumination plates.
+// Keep the chart layout available to geometry construction. Decode only one
+// room at a time, separate from the manager that tracks the opening scene.
+const queues=new WeakMap();
+function queueRoom(depot,path,folder){
+  const job=(queues.get(depot)??Promise.resolve()).then(async()=>{
+    const maps=[],controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),35000);
+    let packed=false;
+    try{
+      for(const id of ['sky','sun','lamp','aux']){
+        const url=depot.manager.resolveURL(folder+id+'.webp');
+        const blob=await assetBlob(url,{signal:controller.signal});
+        let source;
+        if(typeof createImageBitmap==='function'){
+          try{source=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'})}catch{}
+        }
+        if(!source){
+          const link=URL.createObjectURL(blob);
+          try{source=await new T.ImageLoader().loadAsync(link)}
+          finally{URL.revokeObjectURL(link)}
+        }
+        const t=new T.Texture(source);
+        t.flipY=false;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;
+        t.needsUpdate=true;
+        maps.push(t);
+        depot.uploadPlate(t);
+      }
+      const result=depot.lightComponents(maps,path);
+      if(result[3])throw Error('Inconsistent shop lightmap dimensions');
+      packed=true;
+      return result;
+    }finally{
+      clearTimeout(timeout);
+      for(const t of maps){
+        if(!packed)t.dispose();
+        t.image?.close?.();
+        t.image=null;
+      }
+    }
+  });
+  // A failed room must not block the next one. Its own consumer retries.
+  queues.set(depot,job.then(()=>{},()=>{}));
+  return job;
+}
+
+export async function loadCache(depot,path='/light',defer=false){
   // Compact plates use the same normalized UVs and vertex samples.
   const folder=path+(depot.compact?'/compact/':'/');
+  if(defer&&depot.lightComponents&&depot.uploadPlate){
+    const cache=await Promise.all([assetJSON(path+'/index.json'),assetGzip(path+'/details.bin')]);
+    cache.compact=depot.compact;
+    cache.stream=()=>queueRoom(depot,path,folder);
+    return cache;
+  }
   const tex=async id=>{
     const t=await depot.loader.loadAsync(folder+id+'.webp');
     t.flipY=false;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;

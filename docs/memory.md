@@ -465,3 +465,48 @@ arrays using GPU readback. These measure storage by component and cannot
 be summed to infer peak process memory or physical iOS device limits.
 The six frozen phone PNGs from `tests/engines.mjs webkit --touch --walk`
 were byte-identical to the preceding release.
+
+### Staggered mobile startup after the iPhone crash report
+
+An iPhone user reported Safari terminating the page even at `?safe=1`.
+This indicates an interrupted web process. It does not distinguish a memory
+kill from other browser or driver faults. The device model, jetsam logs
+and physical iOS measurements are unavailable.
+
+The mobile path now limits concurrent texture requests through the plate
+loader to two in Safe Mode or on reported low-memory devices, four on
+phones, and six on other streaming profiles. It groups opening shader
+work by the same budget and defers unseen shader variants. The opening
+reflection renders each full-size face individually, with a fence between
+faces. Three faces that cannot see through the window or the closed
+entrance use the existing indoor visibility layer. Later reflections
+remain dynamic. A recently interrupted load pauses before context creation
+if Safari restores its history marker.
+
+The four shops retain their original lighting dimensions. The visitor's
+route triggers a queue of one interior at a time. At speed or on a slow
+connection, the existing distant shop models may remain visible briefly
+while lights arrive. Public-building construction reuses typed vertex and
+index pages. Fixed, unused mesh arrays compress in a worker and expand
+losslessly on first use. Existing quality tiers and pixel budgets are
+unchanged from e2d663b.
+
+In a local 390 × 844 WPE WebKit 27.2 test using the iPhone user agent,
+0.5-second samples of WebProcess RSS peaked at 2,832 MiB on the prior
+release and 2,408 MiB with the new Safe Mode. These are individual runs
+including host-specific allocations. The numbers vary with garbage
+collection and do not establish an iOS memory requirement. The frozen
+touch route started with 212 shader programs instead of 359.
+Across six matched PNGs the largest per-view mean absolute RGB difference
+was 0.0633 on a scale of 0–255. Peak individual channel difference was
+14 at the evening shop stop. Chromium touch added 12 programs by the
+first balcony turn. The portable regression checks the smaller opening
+budget and bounds later shader growth instead of requiring all programs
+before entry.
+
+Run `npm run verify` then set TEST_BROWSER to a matching Playwright WebKit
+binary and run `node tests/phone.mjs`. Use NORMAL=1 for the default URL,
+ROOMS=1 for deferred lighting and orientation, and INTERRUPTED=1 to simulate
+a restored history entry. The production URL can be passed as WORLD_URL.
+For the same six captures use `node tests/engines.mjs webkit --touch --walk`.
+For Chromium with limited samplers use `DIST=dist node tests/portable.mjs off`.

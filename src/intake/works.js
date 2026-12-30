@@ -1,3 +1,4 @@
+import {Triangles,VertexStream} from './staging.js';
 // Curved masonry and fittings. Dimensions are metres from the intake datum.
 // 2-D setting-out lines are shared by the visible works and the walking map.
 import * as T from 'three';
@@ -10,7 +11,7 @@ export const here=(x,y,z)=>toXYZ(S+x,H+y,Z+z);
 export const origin=(x=0,y=0,z=0,a=0)=>new Frame(S+x,H+y,Z+z,a);
 
 function stream(swatch,level){
-  return {mat:swatch.mat,level,position:[],normal:[],st:[],color:[],skin:[],index:[],low:[]};
+  return {mat:swatch.mat,level,position:new VertexStream(3),normal:new VertexStream(3),st:new VertexStream(2),color:new VertexStream(3),skin:new VertexStream(3,Uint8Array),index:new Triangles(),low:new Triangles()};
 }
 const U=new T.Vector3(),V=new T.Vector3(),W=new T.Vector3();
 const M=new T.Matrix4(),TILT=new T.Quaternion(),turn=new T.Euler(0,0,0,'YXZ');
@@ -24,20 +25,6 @@ const delta=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)];
 const surface=(a,b,c)=>normal.crossVectors(U.fromArray(b).sub(W.fromArray(a)),V.fromArray(c).sub(W)).normalize().toArray();
 const identity=new T.Quaternion();
 const shapes=new Map();
-// Chromatically separate triangular panels can share a crown or a dial
-// centre. Suppress the collapsed half of the last quad at each apex.
-function solidFaces(p,index){
-  let n=0;
-  for(let i=0;i<index.length;i+=3){
-    const a=index[i],b=index[i+1],c=index[i+2];
-    W.fromBufferAttribute(p,a);
-    U.fromBufferAttribute(p,b).sub(W);V.fromBufferAttribute(p,c).sub(W);
-    if(U.cross(V).lengthSq()<1e-19)continue;
-    index[n++]=a;index[n++]=b;index[n++]=c;
-  }
-  index.length=n;
-  return index;
-}
 function sample(type,fn){
   if(!shapes.has(type))shapes.set(type,fn());
   return shapes.get(type);
@@ -174,9 +161,12 @@ export class Works {
       this.vertex(x+U.x,y+U.y,z+U.z,W.x,W.y,W.z,t.getX(i)*dx,t.getY(i)*dy);
     }
     const idx=geo.index?.array;
-    const nidx=idx?idx.length:p.count,start=b.index.length;
-    for(let i=0;i<nidx;i++)b.index.push(first+(idx?idx[i]:i));
-    if(!b.level)for(let i=start;i<b.index.length;i++)b.low.push(b.index[i]);
+    const nidx=idx?idx.length:p.count;
+    for(let i=0;i<nidx;i++){
+      const j=first+(idx?idx[i]:i);
+      b.index.write(j);
+      if(!b.level)b.low.write(j);
+    }
   }
   rod(m,p0,p1,r,opt={}){
     const {seg=12,taper=1,open=false}=opt;
@@ -216,20 +206,19 @@ export class Works {
     const bins=[...this.bins.values()];
     for(const b of bins){
       const g=new T.BufferGeometry(),m=b.mat;
-      const n=b.position.length/3;
-      g.setAttribute('position',new T.Float32BufferAttribute(b.position,3));
-      g.setAttribute('normal',new T.Float32BufferAttribute(b.normal,3));
-      g.setAttribute('uv',new T.Float32BufferAttribute(b.st,2));
-      g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));
-      g.setAttribute('patina',new T.Uint8BufferAttribute(b.skin,3,true));
+      g.setAttribute('position',b.position.finish());
+      g.setAttribute('normal',b.normal.finish());
+      g.setAttribute('uv',b.st.finish());
+      g.setAttribute('color',b.color.finish());
+      g.setAttribute('patina',b.skin.finish());
       bend(g);g.computeBoundingBox();
-      g.setIndex(solidFaces(g.attributes.position,b.index));
+      g.setIndex(b.index.finish(g.attributes.position,1e-19));
       const mesh=new T.Mesh(g,m);
       mesh.name='Intake '+b.level+' • '+m.name;
       mesh.matrixAutoUpdate=false;
       mesh.receiveShadow=!m.transparent;
       mesh.castShadow=false;
-      const far=!b.level?new (n>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute)(solidFaces(g.attributes.position,b.low),1):null;
+      const far=!b.level?b.low.finish(g.attributes.position,1e-19):null;
       this.parts.push({mesh,section:b.section,level:b.level,near:g.index,far,bounds:g.boundingBox});
       this.out.add(mesh);
     }

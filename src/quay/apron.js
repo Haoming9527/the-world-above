@@ -24,7 +24,7 @@ function orders(app){
 export async function secondBloom(app,access){
   const {depot,quay,rig,shadows}=app;
   const [{room,distant,roots,envelope,blocks,guest,seats,staff},cache]=await Promise.all([
-    shop(depot,quay.m),loadCache(depot,'/light/cafe')
+    shop(depot,quay.m),loadCache(depot,'/light/cafe',app.settings.stream)
   ]);
   const terrace=group(app.scene,'Second Bloom • Quay Street');
   terrace.add(room,distant,envelope);
@@ -48,7 +48,8 @@ export async function secondBloom(app,access){
     terrace.visible=distance2<755**2;
     if(terrace.visible){
       const limit=[27,38,52,78][quality];
-      room.visible=distance2<limit**2;
+      const lit=transfer.ready?.(app,distance2,limit,true)??true;
+      room.visible=lit&&distance2<limit**2;
       distant.visible=!room.visible;
       transfer.update();
     }

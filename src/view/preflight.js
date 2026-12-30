@@ -54,10 +54,12 @@ export function firstPass(app,peninsula){
   scene.traverse(o=>{
     if(o.isMesh&&!o.userData.depthOnly&&!o.userData.peninsulaIgnore)peninsula.attach(o.material);
   });
-  const before=renderer.getRenderTarget();
-  renderer.setRenderTarget(view.target);
-  try{renderer.compile(scene,camera)}
-  finally{renderer.setRenderTarget(before)}
+  if(!app.settings?.stream){
+    const before=renderer.getRenderTarget();
+    renderer.setRenderTarget(view.target);
+    try{renderer.compile(scene,camera)}
+    finally{renderer.setRenderTarget(before)}
+  }
 
   // Pack completed static finishes while the link queue runs. No draw or
   // geometry submission has occurred yet, so there is only one GPU copy.
@@ -75,7 +77,31 @@ export function firstPass(app,peninsula){
 }
 
 const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
-export async function preflight({renderer,scene,camera,view,quay,land,fleet,orchard,shadows,depot},progress){
+// Only request shader permutations belonging to the opening room. The
+// normal render pass requests the exterior programs as they come into view.
+// Keep the same light set, layer masks, material keys and colour target.
+async function roomPrograms({renderer,scene,camera,view,home,land,settings},progress){
+  const count=settings.parallel*5;
+  const gl=renderer.getContext(),batch=new Group(),seen=new Set(),meshes=[];
+  home.room.traverseVisible(o=>{
+    if(!o.isMesh||o.userData.depthOnly||seen.has(o.material))return;
+    seen.add(o.material);meshes.push(o);
+  });
+  for(let i=0;i<meshes.length&&!gl.isContextLost();i+=count){
+    batch.children=meshes.slice(i,i+count);
+    const before=renderer.getRenderTarget();
+    renderer.setRenderTarget(view.target);
+    try{renderer.compile(batch,camera,scene)}
+    finally{renderer.setRenderTarget(before)}
+    gl.flush();
+    progress?.(i/meshes.length);
+    await tick();
+  }
+  land.survey.fieldTracks?.(0,0);
+}
+export async function preflight(app,progress){
+  if(app.settings?.stream)return roomPrograms(app,progress);
+  const {renderer,scene,camera,view,quay,land,fleet,orchard,shadows,depot}=app;
   const before=renderer.getRenderTarget();
   const gl=renderer.getContext();
   renderer.setRenderTarget(view.target);

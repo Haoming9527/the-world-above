@@ -70,6 +70,19 @@ class AdvanceLoader extends LocalTextureLoader{
   district=[];
   nearby=[];
   stageShops=false;
+  waiting=[];
+  active=0;
+  async pacedSource(key,progress){
+    if(this.active>=this.parallel)await new Promise(start=>this.waiting.push(start));
+    else this.active++;
+    try{
+      return await imageSource(this,key,this.manager.abortController.signal,progress);
+    }finally{
+      const next=this.waiting.shift();
+      if(next)next();
+      else this.active--;
+    }
+  }
   storefront=[];
   async warm(renderer,start,progress){
     if(!this.early)return;
@@ -116,6 +129,12 @@ class AdvanceLoader extends LocalTextureLoader{
     this.storefront.length=0;
   }
   load(url,ok,progress,fail){
+    // The constrained path lets the browser own one decoded source,
+    // without a second ImageBitmap queue competing with scene assembly.
+    if(this.parallel){
+      const key=this.manager.resolveURL(this.path+url);
+      return fillImage(this.manager,key,new Texture(),()=>this.pacedSource(key,progress),ok,fail);
+    }
     const early=opening.test(url),extra=(this.compact?compactRelief:relief).test(url);
     const street=extra||delayed.test(url)||(!this.compact&&transfer.test(url));
     const shop=this.stageShops&&shopFace.test(url);

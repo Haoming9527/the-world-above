@@ -11,12 +11,16 @@ export function profile(params){
   const phone=appleDevice().handheld||matchMedia('(pointer:coarse)').matches&&(matchMedia('(max-width:1080px)').matches||innerHeight<800);
   const lowMemory=navigator.deviceMemory&&navigator.deviceMemory<=4;
   const lean=leanStart();
+  const stream=!!(lean||phone||lowMemory||matchMedia('(pointer:coarse)').matches);
+  // WebKit omits deviceMemory. A missing value is not unlimited memory.
+  // Bound work in progress independently of the selected picture quality.
+  const parallel=params.has('safe')||lowMemory?2:phone?4:6;
   const auto=phone||lowMemory||lean?0:navigator.hardwareConcurrency<=4?1:2;
   const preferred=Number(params.get('q')??prefs.tier??auto);
   const tier=params.has('safe')?0:[0,1,2,3].includes(preferred)?preferred:auto;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
   return {
-    tier,lean,safe:params.has('safe'),compact:lean||phone||lowMemory||tier===0,mobile:phone,freeze:params.has('freeze'),
+    tier,lean,stream,parallel,safe:params.has('safe'),compact:lean||phone||lowMemory||tier===0,mobile:phone,freeze:params.has('freeze'),
     adaptive:params.get('adaptive')!=='0'&&prefs.adaptive!==false,
     reduce:prefs.reduce??reduced,sound:prefs.sound??true,
     gestures:true,hints:prefs.hints!==false,
