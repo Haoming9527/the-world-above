@@ -6,6 +6,8 @@ Lian has left you the keys to apartment 17D. The day starts at 06:18. Give the r
 
 To reach the street, turn back through the apartment and take the lift. A trail of dates, names and small brass numbers runs from the apartment to the old orchard. If you catch the first trains, look back at the district from across the river.
 
+[Play in your browser](https://spacecity.world-execute.chatgpt.site/) · [Performance](docs/performance.md) · [Review history](docs/review.md) · [4K captures and source recordings](https://github.com/Haoming9527/the-world-above/releases/tag/v1.0.0)
+
 ## Run the world
 
 Use Node 24, npm and a browser with hardware-accelerated WebGL 2. In this directory run
