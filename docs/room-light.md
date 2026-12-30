@@ -56,3 +56,16 @@ The [shade](../src/home/lantern.js) has six paper panels over 32 courses of spli
 A low-order fit estimates the light reaching the inside from the opposite sheet. It integrates the room’s four lighting channels across the paper triangles, accounting for both openings and approximating the globe as a 62 mm occluder. Recheck the fit if the pendant moves or the window changes substantially.
 
 Run `node --test tests/mulberry.test.mjs` to check ceiling contact, socket overlap, rim seating and course registration. The test also installs the full and compact room materials and checks the automatic dimmer and both switch positions.
+
+## The joint beside the curtain
+
+The skim coat meets a 320 mm wide concrete pier beside each curtain. The original shadow pass used the far face of the pier as seen from the sun. At the intersection with plaster, the depth margin falls to zero. Individual taps of the shadow filter then admitted sunlight, drawing a dotted line up the jamb. Using both faces of the visible pier removed that line but incorrectly darkened exposed concrete.
+
+[The two interior depth sections](../src/home/jamb.js) record an additional depth inside the solid. Each fits inside the real pier, with 68 mm clearance to the open side and 70 mm to the front and back faces. The outer edge has 8 mm clearance inside the party wall. They contribute 24 triangles in one shadow draw. The sections stay off the colour, reflection and diffuse bake paths.
+
+Run the second test with a local development server. It isolates the same pier, renderer and directional light. Five sun angles, four map sizes and three receiver planes sample 3,686,400 points per configuration. The real pier with only back-face depth had 70,826 samples over 10% error on the plaster. The two-sided alternative lost 42.6% of the incident light on the exposed edge on average. The interior sections preserved every expected lit and occluded value at the eight-bit readback precision of this check. The test does not measure silhouettes or penumbra width.
+
+```sh
+node --test tests/jamb.test.mjs
+node tests/jamb.mjs
+```

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {add,group,box,quad,cyl,panel,material,wire,ring,peg,ball,visualOnly,luminary} from '../base/form.js';
+import {castJamb,pierDepth} from './jamb.js';
 import {seams,roundover} from './staves.js';
 import {rng} from '../base/space.js';
 import {entranceX,bathZ} from '../controls/physics.js';
@@ -70,12 +71,13 @@ export function shell(room,m){
     b(m.oil,sign*4.185,2.989,.26,.034,.021,7.96);
     b(m.light,sign*4.178,2.95,.27,.044,.061,7.91,.003,{swap:'z'});
     // The structural reveal carries the head, the track recess and jamb.
-    b(m.concrete,sign*4.09,1.509,-3.892,.32,3.08,.62,.005);
+    castJamb(apartment,m.concrete,sign);
     b(m.oak,sign*3.976,1.488,-3.551,.25,2.977,.077,.004);
     b(m.dark,sign*4.138,1.468,-3.553,.048,2.939,.067,.002);
     b(m.oak,sign*3.88,1.375,-3.746,.061,2.75,.375,.004);
   }
 
+  pierDepth(apartment);
   // Rear wall and shallow inset bathroom. Wall partitions finish to doors on both sides.
   for(const [xmin,xmax] of [[-4.21,entranceX-.54],[entranceX+.54,4.21]]){
     const x=(xmin+xmax)/2,w=xmax-xmin;
