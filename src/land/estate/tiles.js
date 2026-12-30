@@ -1,4 +1,5 @@
 import {rng} from '../../base/space.js';
+import {materialAt} from './kilns.js';
 
 // The earliest valleys used mineral pigments in their clay. The rainier
 // north-facing slopes acquired slate and folded zinc in later repairs.
@@ -9,6 +10,12 @@ export function tileType(a){
   const eave=draw(),skin=draw()-.197*(a.era-.5);
   a.hip=a.rise>1.38&&a.sw>8.21&&a.sd>5.45&&eave<.432?retreat(a.sw,a.sd):0;
   a.tile=skin<.311?0:skin<.456?1:skin<.61?2:skin<.799?3:skin<.931?4:5;
+  // The measured family is shared by both the distant shell and the
+  // individual courses resolved near the roof. Keep the repairs local.
+  const stock=materialAt(a.id);
+  if(stock===1)a.tile=skin<.476?0:skin<.709?1:2;
+  if(stock===2)a.tile=3;
+  if(stock===3)a.tile=skin<.73?4:5;
   if(a.use===3)a.tile=draw()<.61?4:5;
   // A few roofs at the Spindle landing are surviving commercial premises.
   switch(a.id){

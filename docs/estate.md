@@ -75,7 +75,7 @@ The route check uses the live collision registry and `world.support`. Each pass 
 | `privet.webp` | 574,306 | Procedural privet normal, pigment and surface relief |
 | `pavilion.webp` | 179,854 | Visibility, indirect light and lantern return for the structural kit |
 
-The remaining 52 buildings did not have a clear route under the packing and clearance rules. Ground planting uses 8,753 accepted garden sites, plus 244 specimens on the towers. The [fixed north bank planting plan](../src/land/estate/yards/bend.js) adds 12 pears and 273 shrubs, in gaps between the original boundaries, outside the paths and seating areas. The clipped beds and hedges use their own leaf geometry. Courtyards include 212 shade houses, 244 service shelters, 125 public hardstands, 167 planting beds and 266 front pads. The same spatial index supplies paving, clearance and exclusion for ground cover.
+The remaining 52 buildings did not have a clear route under the packing and clearance rules. Ground planting uses 8,753 accepted garden sites and 6,800 [hillside trees](hillside.md), plus 244 specimens on the towers. The [fixed north bank planting plan](../src/land/estate/yards/bend.js) adds 12 pears and 273 shrubs, in gaps between the original boundaries, outside the paths and seating areas. The clipped beds and hedges use their own leaf geometry. Courtyards include 212 shade houses, 244 service shelters, 125 public hardstands, 167 planting beds and 266 front pads. The same spatial index supplies paving, clearance and exclusion for ground cover.
 
 Each path segment is ten bytes little-endian. The first two bytes are kind and width in decimetres, followed by signed int16 endpoints `s0, z0, s1, z1` in thirds of a metre. Kind 5 uses set stone and 6 uses fine gravel. The court file starts with ASCII `AWP1`, then three unsigned little-endian 32-bit counts for edges, courts and furniture. Edges and courts use 12 bytes per record and furniture uses eight. See [grid.js](../src/land/estate/yards/grid.js) for the reader. Estate furniture entries in `land.city.amenities` carry `managed: true` because their barriers are already registered.
 
@@ -119,6 +119,7 @@ Run from the project root after installing the Node dependencies and the Python 
 python scripts/estate/steps.py --check
 python scripts/estate/gardens.py --check
 python scripts/estate/plots.py --check
+python scripts/estate/orchard.py --check
 python scripts/estate/privet.py --check
 python scripts/estate/pavilion.py --check
 python scripts/estate/yard-clearance.py

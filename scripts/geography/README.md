@@ -21,6 +21,7 @@ Inspect `output/`, `aligned/overview/`, `transport/` and `checks.json` inside th
 .geo-venv/bin/python scripts/geography/generate.py --from-stage validate --install public/geography
 .geo-venv/bin/python scripts/network/generate.py --work "$OWA_GEO" --plans "$OWA_GEO/transport" --install public/network
 .geo-venv/bin/python scripts/ways/groundcover.py --install public/geography
+.geo-venv/bin/python scripts/estate/kilns.py --check
 .geo-venv/bin/python scripts/geography/validate.py --folder public/geography --surface "$OWA_GEO/reclaimed/groundcover.npy"
 ```
 
@@ -52,7 +53,7 @@ The survey centre is 2,606,840 E and 1,227,900 N in EPSG 2056. The cylinder's ne
 - `land.py` estimates the survey lighting trend from slope and log luminance, partially removes it, compresses deep camera shadows and adds the new shoreline and towpath. It keeps field boundaries, tree belts and the position of surveyed structures.
 - `objects.py` fits rectangles to surveyed buildings, accounts for the wrap, screens excessive slopes and removes intersecting rectangles after quantization. The surveyed use and height of each structure are simplified into four suggested types.
 - `transport.py` makes road, rail and footpath references. It calculates bridge endpoints on dry land and an optional elevated guideway along a connected rail alignment. These planning tables are saved separately from the browser assets.
-- [groundcover.py](../ways/groundcover.py) replaces the old aerial roofs and paved surfaces with local soil and vegetation colours, then adds the actual occupied plots and the distant road network. Broad neighbourhood statistics preserve relative brightness and contrast. The delivered restoration covers every mapped roof and paved core whose survey mask exceeds 188/255 and whose distance to the edited channel exceeds 20 m. Small unclassified details and traces of the original photographic light can remain.
+- [groundcover.py](../ways/groundcover.py) replaces the old aerial roofs and paved surfaces with local soil and vegetation colours, then adds the actual occupied plots and the distant road network. The [hillside materials](../../docs/hillside.md) also read the packaged entrance list, approach paths and estate boundaries. Broad neighbourhood statistics preserve relative brightness and contrast. The delivered restoration covers every mapped roof and paved core whose survey mask exceeds 188/255 and whose distance to the edited channel exceeds 20 m. Small unclassified details and traces of the original photographic light can remain.
 - [plots.py](../ways/plots.py) estimates field interiors after excluding slopes, housing, woods and water. Directional gradients establish the cross-row bearing in 3,055 plots. Another 514 use the long axis of the plot. The fields cover 24.48% of the overview. Both the ground shader and close vegetation use these same bearings.
 - The same script marks 30,134 cells of exposed rock, gravel and scree from the **swissTLM3D ©swisstopo** land-cover polygons. It uses the survey classes `Fels`, `Fels locker`, `Lockergestein` and `Lockergestein locker`. These polygons indicate surface cover. The particular stone tint, grain and weathering are artistic interpretations. The edit preserves every decoded RGB byte by updating only the lossless alpha plane.
 

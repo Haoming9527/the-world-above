@@ -4,7 +4,7 @@ The residential grass and the equal-depth street overlay now share an estimate o
 
 ## Scene data
 
-`src/land/estate/diffuse.js` appends an index and four local lighting grids to the existing linear RGBA32F parcel texture. The runtime uses 36,760 building records with their original position, contracted plan dimensions, azimuth, sill height, wall height and linear cladding pigments. It samples the actual planting schedule and rejects the same roots as the scene when a courtyard blocks a planting. The current survey has 8,753 accepted estate trees and shrubs plus 291 at the bend. No light map is shipped for this layer and no additional sampler is required in either receiving material.
+`src/land/estate/diffuse.js` appends an index and four local lighting grids to the existing linear RGBA32F parcel texture. The runtime uses 36,760 building records with their original position, contracted plan dimensions, azimuth, sill height, wall height and linear cladding pigments. It samples the actual planting schedule and rejects the same roots as the scene when a courtyard blocks a planting. The current survey has 15,553 accepted estate trees and shrubs, including the [hillside groups](hillside.md). The bank has its own planting plan. The light grids update at runtime. The distant street pass shares this register with the terrain.
 
 Each vertical face subtends a fraction of the cosine-weighted hemisphere above a horizontal receiver. For the perpendicular distance d, half-width w, signed offset x along the face and height h, define
 
@@ -33,12 +33,12 @@ Three byte channels fit exactly into a positive 24-bit integer in each float. Th
 
 | Additional GPU allocation | Desktop | Compact |
 | --- | ---: | ---: |
-| Sparse register | 2.344 MiB | 2.344 MiB |
+| Sparse register | 2.578 MiB | 2.578 MiB |
 | Four resident grids | 4 MiB | 1 MiB |
 | Reusable work target | 1 MiB | 0.25 MiB |
-| Total | 7.344 MiB | 3.594 MiB |
+| Total | 7.578 MiB | 3.828 MiB |
 
-Registration took about 18–21 ms in Chrome during the verification runs. In a simulated 16-unit WebGL environment the terrain used 16 unique slots at tier 2 and 15 at compact tier 0. Streets used 15 in both cases.
+Before the hillside planting, registration took about 18–21 ms in Chrome during the verification runs. In a simulated 16-unit WebGL environment the terrain used 16 unique slots at tier 2 and 15 at compact tier 0. Streets used 15 in both cases.
 
 ## Independent physical checks
 

@@ -16,7 +16,11 @@ export function lots(total){
     const W=a.sw*.5+LIP,D=a.sd*.5+LIP;
     const broad=a.floors>4||a.w>32;
     const apron=broad?2.307:a.kind===3?.514:.73+a.seed*.477;
-    const plan=a.door+(broad?4:0)+(a.path?8:0)+Math.round(apron*100)*16;
+    // Carry the volume-equivalent rise in centimetres. A hip at
+    // either end removes two small wedges from the gable prism.
+    // The fractional byte leaves every integer entrance flag intact.
+    const rise=a.rise?a.rise*(.5-(a.hip||0)/(3*a.sw)):0;
+    const plan=Math.round(rise*100)/256+a.door+(broad?4:0)+(a.path?8:0)+Math.round(apron*100)*16;
     table[index]=a.x;table[index+1]=a.z;table[index+2]=W;table[index+3]=D;
     table[index+4]=c;table[index+5]=s;table[index+6]=a.level;table[index+7]=a.h;
     table[index+8]=a.mass.r;table[index+9]=a.mass.g;table[index+10]=a.mass.b;

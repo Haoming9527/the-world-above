@@ -33,15 +33,18 @@ for(let z=0;z<640;z++)for(let x=0;x<512;x++){
   if(marker<0)dense++;
   assert.ok(count>0&&count<=stats.max&&first===begin+references+dense);
   references+=count;
+  let planting=false;
   for(let j=first;j<first+count;j++){
     const key=data[j];
     assert.equal(Number.isInteger(key),true);
     if(key<0){
+      planting=true;
       const index=-key-root;
       assert.ok(index>=0&&index<stats.trees);
       assert.ok(data[-4*key+3]>0);
       roots.add(index);
     }else{
+      assert.ok(!planting,'The distant solar walk stops at the first planting');
       const index=(key-81920)/3;
       assert.ok(Number.isInteger(index)&&index<parcel.count&&data[4*key+2]>0);
       buildings.add(index);

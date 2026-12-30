@@ -1,5 +1,7 @@
 import {assetBytes} from '../base/transfer.js';
 import * as T from 'three';
+import {parcelGLSL} from '../land/estate/lots.js';
+import {uplandGLSL} from '../land/estate/upland.js';
 import {C,L,R,toSHZ,toXYZ,wrap} from '../base/space.js';
 import {airGLSL} from '../land/haze.js';
 import {reliefShadow,groundReceiverGLSL} from '../land/relief.js';
@@ -83,38 +85,44 @@ vec2 deposit(vec2 p){
 float intact(float x){
   return .187+abs(fract(x*1.515)-.5)*.66;
 }
+`;
+// Replay the same lease shadows on level paving, even where the wide
+// municipal tile has given way to individual building silhouettes.
+const remote=pavingGLSL+/*glsl*/`
+${parcelGLSL}
+${uplandGLSL}
 vec4 pathSample(int tag,float edge,float halfWidth,vec2 line,vec2 dx,vec2 dy){
   vec2 transverse=normalize(vec2(-line.y,line.x));
   float footprint=linearSize(transverse,dx,dy);
   float halfPixel=min(3.5,.578*footprint);
   float cover=(min(edge+halfPixel,2.*halfWidth)-max(edge-halfPixel,0.))/(2.*halfPixel);
   cover*=1.-smoothstep(6.1,13.8,footprint);
-  vec3 dry=tag==0?vec3(.294,.262,.205):tag==1?vec3(.158,.149,.132):vec3(.218,.193,.149);
+  vec3 dry=tag==0?vec3(.294,.262,.205):tag==1?vec3(.106,.101,.088):vec3(.218,.193,.149);
   return vec4(dry,max(0.,cover));
 }
-vec4 litStrip(vec4 gravel,float dist,float pixel,vec3 receiver){
+vec4 litStrip(vec4 gravel,float dist,float pixel,float pitch,vec3 receiver){
   vec3 litter=vec3(1.);
   vec3 up=groundUp(vP),sun=dirLight(vP);
   // Even on compact this draw starts beyond 381 m, well outside the
   // local lamp map. Use the municipal and regional maps directly.
   float open=solarAccess(vT,up,sun)*cloudVisibility(vP,uAperture,uTime);
-  if(open>0.&&uFlux.r>0.)open*=shadowVisibility(vP,receiver);
+  vec2 district=hills((vT-.5)*metres,vHeight,vP,up,sun,pitch,dist);
+  if(open>0.&&uFlux.r>0.)open*=max(.0,shadowVisibility(vP,receiver)-district.y);
   vec2 mass=forestVisibilityAt(vT,vP,sun,up,litter,pixel*.43476,open);
-  vec3 lamp=uSkylight*(.862*mass.x)+uFlux*(mass.y*open*max(.0,dot(normalize(vN),sun))/hPi);
+  vec3 lamp=uSkylight*(.862*mass.x*district.x)+uFlux*(mass.y*open*max(.0,dot(normalize(vN),sun))/hPi);
   vec3 road=lightThroughAir(gravel.rgb*(1.-uWet*.23)*lamp,vP);
   return vec4(road,1.)*(gravel.w*(1.-smoothstep(.714*uHills,uHills,dist)));
 }
-`;
 // Resolve the distant approaches separately, before the detailed walks.
 // The passes overlap along the fade. Correct for the fractional part of
 // a pixel that the second pass will leave exposed at the road boundary.
-const remote=pavingGLSL+/*glsl*/`
 void main(){
   #include <logdepthbuf_fragment>
   vec2 loc=(vT-.5)*metres;
   float dist=distance(vP,cameraPosition);
   vec2 dx=dFdx(loc),dy=dFdy(loc);
   vec3 receiver=groundReceiver(normalize(vN));
+  float pitch=max(.08,sqrt(length(cross(dFdx(vRelative),dFdy(vRelative)))));
   if(vHeight< -2.43 || dist>=uHills || dist<=.62*uReach)discard;
   ivec2 cell=clamp(ivec2(vT*vec2(512.,640.)),ivec2(0),ivec2(511,639));
   uint record=indexAt(cell.y*512+cell.x);
@@ -142,7 +150,7 @@ void main(){
   if(gravel.w<.0001)discard;
   float amount=smoothstep(.62*uReach,uReach,dist);
   float weight=amount/max(.0001,1.-(1.-amount)*gravel.w);
-  gl_FragColor=litStrip(gravel,dist,max(length(dx),length(dy)),receiver)*weight;
+  gl_FragColor=litStrip(gravel,dist,max(length(dx),length(dy)),pitch,receiver)*weight;
 }
 `;
 const decal=pavingGLSL+/*glsl*/`

@@ -75,7 +75,9 @@ try{
       assert.ok(fragment.length<=result.rendererMax&&vertex.length<=16);
       assert.ok(fragment.length<=(result.rendererMax>=18?17:16));
       if(c.program==='Farm lanes'){
-        assert.ok(c.count<=7);
+        // Far paving shares the existing lease register with the ground.
+        assert.ok(c.count<=8);
+        assert.ok(fragment.includes('uLots'));
         assert.ok(fragment.includes('uForestShade')&&fragment.includes('uSurvey'));
         assert.ok(!fragment.includes('sNearby'));
       }

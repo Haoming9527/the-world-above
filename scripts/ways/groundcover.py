@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image
 from plots import fields, mineral_codes
 from harvest import harvest
+from courts import courts
 
 APP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(APP / "scripts/geography"))
@@ -419,15 +420,18 @@ def main():
         raise ValueError("Crop pigment crossed a road or building lease")
     result = harvested
     del season, reserve
+    geology = mineral_codes(codes)
+    materials = courts(result, geology, args.public)
     np.save(out / "groundcover.npy", result)
     files = encode(out, result, codes, args.quality)
-    codes = mineral_codes(codes)
+    codes = geology
     plots["exposedRockCells"] = int(np.count_nonzero(codes == 191))
     plots["exposedRockFraction"] = round(float(np.mean(codes == 191)), 6)
     add_geology(out / "land.webp", codes)
     report = verify(out, result, hard, lanes, occupied, files, codes)
     report["plots"] = plots
     report["season"] = stats
+    report["courts"] = materials
     (out / "checks.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
     if args.install:

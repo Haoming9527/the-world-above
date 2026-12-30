@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {relief} from '../survey.js';
 import {parcelGLSL} from './lots.js';
+import {estateCellGLSL,uplandGLSL} from './upland.js';
 import {C,L,R,toSHZ} from '../../base/space.js';
 import {GROVE} from '../../grove/index.js';
 import {gardensAtTheBend} from './yards/bend.js';
@@ -119,14 +120,9 @@ float facadeFraction(float setback,float along,float extent,float h2){
   return max(.0,angle.x-d/r*angle.y)*.1591549431;
 }
 void integrate(vec2 p,float y,inout vec3 sky,inout vec3 beam,inout float stain,inout vec2 firstMoment,inout vec2 secondMoment){
-  ivec2 tile=lotCellAt(p);
-  if(tile.y<0||tile.y>=640)return;
-  int group=parcelIndex(int(uEstate.x)+((tile.x>>2)&127)+128*(tile.y>>2));
-  if(group==0)return;
-  int marker=parcelIndex(group+(tile.x&3)+4*(tile.y&3));
-  if(marker==0)return;
-  int first=int(uEstate.y)+(marker>>5),last=first+(marker&31);
-  if(marker<0){first=1-marker;last=first+parcelIndex(-marker);}
+  ivec2 span=uphillCell(p);
+  int first=span.x,last=span.y;
+  if(first==last)return;
   float radius=worldR-y;
   float wallLuma=.0;
   float total=.0,squares=.0,largest=.0,leaf=1.,trunk=1.,litter=.0;
@@ -199,10 +195,10 @@ void integrate(vec2 p,float y,inout vec3 sky,inout vec3 beam,inout float stain,i
 const plateGLSL=/*glsl*/`
 const float worldR=2560.;
 uniform vec4 stamp;
-uniform highp vec3 uEstate;
 uniform float side;
 ${relief}
 ${parcelGLSL}
+${estateCellGLSL}
 ${integrator}
 float record(vec3 value){
   return dot(round(clamp(value,.0,1.)*255.),vec3(1.,256.,65536.));
@@ -371,7 +367,13 @@ export function diffuse(ground,parcel,trees,species,stats,quality){
     mat.vertexShader=mat.vertexShader.replace('void main(){',vertexGLSL+'\nvoid main(){')
       .replace('vRelative=vP-cameraPosition;','vRelative=vP-cameraPosition;'+sampleGLSL);
     Object.assign(mat.uniforms,sampler);
-    mat.fragmentShader=sun(mat.fragmentShader).replace('float apronLine(',responseGLSL+'\nfloat apronLine(')
+    mat.fragmentShader=sun(mat.fragmentShader).replace('vec2 shelter=forestVisibility',`
+        float rayPixel=max(.08,sqrt(length(cross(dFdx(vRelative),dFdy(vRelative)))));
+        vec2 district=hills(loc,vHeight,vP,orientation,incident,rayPixel,dist);
+        light=max(.0,light-estateDay*district.y);
+        sky*=district.x;
+        vec2 shelter=forestVisibility`)
+      .replace('float apronLine(',responseGLSL+uplandGLSL+'\nfloat apronLine(')
       .replace('vec3 footLamp;footprint','groundReturn(sky,estateDay,light);\n  base*=mix(vec3(1.),vec3(.823,.547,.483),vBed.x);\n  vec3 footLamp;footprint')
       .replace('float amount=.321*cut','float residual=1.-vBed.y;\n  float amount=.321*cut*residual')
       .replace('.063*pool*fade','.063*pool*fade*residual');
