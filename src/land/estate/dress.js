@@ -27,7 +27,10 @@ function drains({a,e,level,coat:C,align,rod,box}){
   const patina=seed<.41?zinc:seed<.72?dark:0x785642;
   const fall=rise?2.*rise/d:0;
   const top=h-(rise?.049+.296*fall:.236);
-  const sides=a.hip?[0,1,2,3]:rise?[0,2]:seed>.61?[1,3]:[0,2];
+  // The slab drain must fall against masonry throughout its run. Keep it
+  // off the open edge and clear of the recessed rooms on both returns.
+  const sides=a.order?.gallery?[(a.order.gallery[0]+2)&3]:
+    a.hip?[0,1,2,3]:rise?[0,2]:seed>.61?[1,3]:[0,2];
   const depth=rise?.334:.291;
   for(const side of sides){
     const width=side&1?d:w;
@@ -368,6 +371,20 @@ function trim({a,e,level,align,box,rod,coat:C}){
           box(C.stone,hard,s*(end+relief)*.5,.376,.166,end-relief,.053,.067);
         }
       }else box(C.stone,hard,0.,.376,.166,f.width+.344,.053,.067);
+      if(f.sliding){
+        const {width,height,sill}=f.opening;
+        for(let j=0;j<f.floors;j++)for(let i=0;i<f.cols;i++){
+          if(j===0&&f.door&&i===(f.cols>>1))continue;
+          const x=(i+.5-.5*f.cols)*f.unit,y=j*f.story+sill;
+          if(f.grade&&f.grade[i]+.118>y)continue;
+          for(const at of [y+.005,y+height-.009]){
+            box(C.zinc,dark,x,at,.212,2.004*width+.042,.023,.043);
+            for(const side of [-1,1]){
+              box(C.zinc,hard,x+side*(width-.029),at,.179,.043,.045,.078);
+            }
+          }
+        }
+      }
       if(use===F.lime&&f.floors>1&&a.style%3===2){
         box(C.render,stone,0.,f.story-.043,.171,f.width+.341,.141,.062);
         box(C.stone,hard,0.,f.story+.018,.189,f.width+.387,.042,.078);
@@ -376,7 +393,7 @@ function trim({a,e,level,align,box,rod,coat:C}){
         // Masonry returns are narrow enough to clear a pair of shutters.
         for(const s of [-1,1]){
           const x=s*(f.width*.5+.038);
-          const height=a.eaves??a.h;
+          const height=a.order?.gallery?f.h:a.eaves??a.h;
           box(C.render,use===F.brick?0xaa8168:0xc6b496,x,height*.5+.068,.164,.234,height-.618,.056);
         }
       }

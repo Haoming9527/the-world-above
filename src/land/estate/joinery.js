@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {seatGLSL} from './folds.js';
 import {LIP} from './lots.js';
+import {dropGLSL} from './openings.js';
 
 // Coordinates are affine functions of full panel width, rough opening,
 // sill height and footing. The coefficients travel with the reusable
@@ -167,6 +168,7 @@ attribute vec4 iBase;
 attribute vec4 trim;
 attribute vec2 scribe;
 ${seatGLSL}
+${dropGLSL}
 `;
 
 export const setting=/* glsl */`
@@ -178,8 +180,19 @@ vec3 section=vec3(position.xy*iSizes.zw+trim.xy*iSizes.xy+scribe,position.z);
 section.x+=ext;
 section.y+=trim.z<0.?-max(.0,iBase.z):trim.z>1.5?iFace.z-iSizes.w*iBase.z:trim.z*iFace.z;
 int detail=int(trim.w+.5);
+// Only the shutter fittings on the lime houses move. This setting-out
+// is shared by the visible sections and the depth-only caster.
+int fitFlags=int(iFace.w+.5);
+bool sliding=((fitFlags>>5)&31)==0&&(fitFlags&16)!=0&&(fitFlags&1)==0;
+if(sliding&&(detail==8||detail==9||detail==16)){
+  vec2 centre=leafCentres(uint(round(iAnchor.w*16384.)));
+  float side=sign(position.x);
+  float wing=(abs(position.x)-.729)*(.49/.406);
+  section.x=((side<.0?centre.x:centre.y)+side*wing)*iSizes.z+scribe.x;
+  if(detail==9)section.x+=side*.064;
+}
 bool drum=((int(max(.0,-iBase.z)+.5)>>8)&63)>=4;
-float run=((int(iFace.w+.5)>>5)&31)==2?rebate(drum?iSizes.w:iSizes.z):.0;
+float run=((fitFlags>>5)&31)==2?rebate(drum?iSizes.w:iSizes.z):.0;
 float fraction=drum?1.-(section.y-iFace.z)/iSizes.w:.5+section.x/iSizes.z;
 bool facePlate=detail==0||detail==11||detail==1&&position.z>.1;
 section.z+=run*(facePlate?1.:fraction);
@@ -221,7 +234,7 @@ void main(){
 export function profileDepth(){
   const depth=new T.MeshDepthMaterial();
   depth.side=T.FrontSide;
-  depth.customProgramCacheKey=()=> 'housing-sections-v2';
+  depth.customProgramCacheKey=()=> 'housing-sections-v3';
   depth.onBeforeCompile=s=>{
     s.vertexShader=joineryAttributes+s.vertexShader.replace('#include <begin_vertex>',setting);
   };

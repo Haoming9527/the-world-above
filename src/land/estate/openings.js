@@ -13,7 +13,7 @@ const table=Object.freeze({
 const family=Object.freeze([
   [.376,.588,.231],[.452,.614,.213],[.491,.553,.257],[.411,.683,.148],
   [.461,.492,.298],[.639,.611,.213],[.428,.639,.176],[.537,.568,.215],
-  [.393,.563,.266],[.599,.498,.293],null,null,
+  [.393,.563,.266],[.599,.498,.293],[.841,.789,.037],[.772,.811,.037],
   [.608,.701,.151],[.703,.662,.172],[.783,.569,.232],[.511,.719,.147]
 ]);
 const priorities={0:'lime',1:'ceramic',2:'tower',3:'shed',14:'brick',15:'terrace',16:'shop',17:'shaft',20:'lantern',24:'loft'};
@@ -35,6 +35,13 @@ float screenDrop(uint lease){
   uint n=(lease^16411u)*747796405u+2891336453u;
   uint k=(n^(n>>(4u+(n>>28u))))*277803737u;
   return (k&255u)<81u?.193+float(k>>24u)*(.676/255.):.0;
+}
+// The pair can be drawn independently or together across the window.
+// Both the distant wall and the individual castings use these centres.
+vec2 leafCentres(uint lease){
+  float drop=screenDrop(lease);
+  bool left=drop>.59||drop>.0&&drop<.395;
+  return vec2(left?-.252:-.757,drop>=.395?.252:.757);
 }
 `;
 

@@ -54,19 +54,21 @@ const began=now();
 const city=settlements(scene,survey,ground,quality,barriers,exclude);
 city.bind?.(depot,windows);
 const build=now()-began;
-const ceiling=firmament(scene,rig,survey);
 shadows.register(ground.group);
 shadows.register(city.group);
+const network={express,rim,bridges,exclude};
+const ceiling=firmament(scene,rig,survey,{depot,ground,barriers,shadows,canvas:renderer.domElement});
+const land={ground,survey,city,network,ceiling,height:survey.height};
 const [river,woods]=await Promise.all([
-  createRiver({renderer,rig,survey,clouds,landMap:ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms}),
-  params.has('trees')?roots(scene,depot,{survey,ground,height:survey.height},rig,clouds,shadows,quality,barriers,lamp,renderer):null,
+  createRiver({renderer,rig,survey,network,clouds,landMap:ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms}),
+  params.has('trees')?roots(scene,depot,land,rig,clouds,shadows,quality,barriers,lamp,renderer):null,
   ground.detail(renderer,true)
 ]);
-const roads=params.has('roads')?await streets({land:{ground,survey,city,height:survey.height},depot,rig,quay:{m:{limestone:depot.field('limestone',{normalScale:.65})}},settings:{tier:quality},camera,world:{places:[]}},scene,alignments({bridges},survey.height)):null;
+const roads=params.has('roads')?await streets({land,depot,rig,quay:{m:{limestone:depot.field('limestone',{normalScale:.65})}},settings:{tier:quality},camera,world:{places:[]}},scene,alignments({bridges},survey.height)):null;
 if(woods)city.plant?.(woods);
 let walks=null;
 if(woods&&roads&&params.has('cut')&&city.servicePath){
-  const world={places:[]},land={ground,survey,city,height:survey.height};
+  const world={places:[]};
   walks=civicLight(scene,rig,shadows,renderer,lamp,quality);
   const m={limestone:depot.field('limestone',{normalScale:.65}),
     rail:depot.surface('steel',{color:0xc1baa8,roughness:.63,normalScale:.54})};
@@ -97,7 +99,7 @@ function draw(config,t=0){
   walks?.update({motor:{h:54}});
   ground.updateLOD(camera.position);
   roads?.update(camera);
-  city.update(camera);ceiling.update();woods?.update(camera);
+  city.update(camera);ceiling.update(camera);woods?.update(camera);
   shadows.update(camera,true);
   view.render(0,true,true);
 }

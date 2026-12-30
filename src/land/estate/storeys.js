@@ -1,6 +1,6 @@
 import {rng} from '../../base/space.js';
 import {cladding as F,moduleHeight,pick,darks,metals,plasters,leaves} from './plans.js';
-import {tileType} from './tiles.js';
+import {tileType,retreat} from './tiles.js';
 import {access} from './service.js';
 
 const zinc=0x989284,lead=0x646662,oxide=0x567268,lime=0xc5b7a8;
@@ -8,8 +8,11 @@ const profile=(x,y)=>Math.min(x,y);
 export function frontage(a){
   if(a.rise){
     tileType(a);
+    const roof=a.order?.roof;
+    if(roof?.rise){a.hip=roof.hip?retreat(a.sw,a.sd):0;a.tile=roof.tile}
     return;
   }
+  if(a.order?.roof==='studio')return;
   const {floors:n,sw:w,sd:d}=a;
   if(a.higher||a.kind>=2||n<3||w<9.35||d<6.55)return;
   const r=rng(a.id*7931+33748);
@@ -56,8 +59,10 @@ function protectedDeck(b,a,r){
   const {x,z,w:W,d:D,n,dir}=t;
   const alloy=pick(metals,r);
   const stone=pick(plasters,r);
-  const tone=r()<.381?a.mass:stone;
-  const wall=a.use===F.brick&&r()<.429?F.brick:F.terrace;
+  let tone=r()<.381?a.mass:stone;
+  let wall=a.use===F.brick&&r()<.429?F.brick:F.terrace;
+  if(a.order?.roof==='slate'){tone=0x353f42;wall=F.ceramic}
+  if(a.order?.roof==='brick'){tone=0x844936;wall=F.brick}
   b.part(wall,tone,W,h-y-.13,D,x,y+.13,z,0,0,0,0,{floors:n,style:a.style});
   let troughs=0;
   if(t.awning>2.499&&(a.id===23574||r()>.483)){
@@ -136,6 +141,7 @@ function works(b,a,r){
 // have different widths, positions and reflective finishes.
 export function roofService(b,a,r){
   if(a.deck){protectedDeck(b,a,r);return true}
+  if(a.order?.gallery)return true;
   if(a.kind===2&&works(b,a,r))return true;
   if(a.use===F.shed)return false;
   const {sw:w,sd:d,h,floors:n,kind}=a;

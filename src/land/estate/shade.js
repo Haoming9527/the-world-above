@@ -21,7 +21,15 @@ import {neighbourGLSL,mirrorGLSL} from './reflection.js';
 // how much irradiance can arrive from the two opposing gallery walls.
 // The remaining lower hemisphere sees the plinth and district below.
 const ceiling=/*glsl*/`
-#if PROFILE == 0
+#if TRIM
+// Cosine-weighted view from the underside of a gallery to the district
+// through its open front. Integrate g*y/(pi*r^4) over the rectangle
+// between the rail and soffit, split at the projected sample position.
+float soffitForm(vec2 ends,float g,float h){
+  float k=length(vec2(g,h));
+  vec2 view=atan(ends/g)-g/k*atan(ends/k);
+  return .5*(view.x+view.y)/hPi;
+}
 vec3 linkPlate(vec2 uv,vec2 px,vec3 N,vec3 U,vec3 V,vec3 L,float daylight,float incident){
   vec2 size=vInfo.yw;
   vec2 address=clamp(uv/size+.5,.0,1.);
@@ -105,6 +113,11 @@ vec3 linkPlate(vec2 uv,vec2 px,vec3 N,vec3 U,vec3 V,vec3 L,float daylight,float 
 `;
 
 const facade=/* glsl */`
+// Rectilinear fittings and the walls they cover use separate packets.
+// The rounded stock carries both. The two pitched profiles have just
+// their own roof, residential or workshop wall and roof light.
+#define SHAPE_TRIM (TRIM || PROFILE > 0)
+#define SHAPE_WALL (!TRIM)
 #include <common>
 #include <logdepthbuf_pars_fragment>
 ${airGLSL}
@@ -178,7 +191,7 @@ void main(){
   if(daylight>.0&&nl>.0)daylight*=plane>.5?localSunVisibility(vP,N):shadowVisibility(vP,N);
   float incident=daylight*nl;
 
-  #if PROFILE == 0
+  #if TRIM
   if(kind==28){
     vec3 underneath=linkPlate(roofUV,rpx,N,U,V,L,daylight,incident);
     gl_FragColor=vec4(lightThroughAir(max(vec3(.0),underneath),vP),1.);
@@ -191,10 +204,29 @@ void main(){
     // Other horizontal returns receive a soft bounce from the
     // district below, filtered by the surrounding occupied volumes.
     occ=.714;
+    #if TRIM
+    if(kind==5&&style>=40.&&style<48.){
+      bool turn=mod(style,2.)>.5;
+      float signOut=mod(style,4.)<2.?1.:-1.;
+      vec2 coord=turn?roofUV.yx:roofUV;
+      vec2 size=turn?dims.zx:dims.xz;
+      vec2 dp=turn?rpx.yx:rpx;
+      float back=.5*size.y+coord.y*signOut;
+      float g=max(.041,size.y-back-(style<44.?.145:.212));
+      vec2 ends=max(vec2(.0),.5*size.x+vec2(coord.x,-coord.x)-.138);
+      float outside=soffitForm(ends,g,style<44.?1.848:1.76);
+      float joint=leaseBand(coord.x/.747,.007,dp.x/.747);
+      float grain=texture2D(uGrit,roofUV*.623+key*53.).g;
+      float seam=leaseFill(g-.153,.013,dp.y);
+      base*=.834+.232*grain-.421*joint-.376*seam;
+      occ=.236+.947*outside;
+    }
+    #endif
   }else if(plane>.5){
     vec2 margin=.5*dims.xz-abs(roofUV);
     float border=min(margin.x,margin.y),blur=max(.001,max(rpx.x,rpx.y));
     float finish=leaseRand(vec2(key,19.));
+    #if SHAPE_WALL
     if(kind<=3||kind==14||kind==15||kind==16||kind==17||kind==25){
       #if PROFILE < 0
         finish=vInfo2.w;
@@ -251,7 +283,10 @@ void main(){
         base=mix(base,vec3(.265,.237,.201)*(.831+.318*alpha),kerb);
         occ=.68+.32*smoothstep(.0,.72,border);
       #endif
-    }else if(kind==23||kind==19||kind==13||kind==8||kind==5){
+    }
+    #endif
+    #if SHAPE_TRIM
+    if(kind==23||kind==19||kind==13||kind==8||kind==5){
       float programme=vInfo2.w;
       vec2 metre=roofUV+key*vec2(37.1,89.6);
       vec2 dp=max(vec2(.0002),rpx);
@@ -421,6 +456,47 @@ void main(){
       occ=.424+.525*max(frame,grille);
       rough=.496;
     }
+    #endif
+  #if TRIM
+  }else if(kind==26&&style>=8.){
+    if(vInfo2.z==style-8.){
+      // The steel channels are separate volumes. Integrate mortar beds
+      // over the pixel before dropping the curved glass relief.
+      vec2 p=(vec2(abs(st.x),st.y)-vec2(.05,.2))*5.;
+      vec2 cell=fract(p)-.5;
+      vec2 stepPx=px*5.;
+      float mortar=max(leaseBand(p.x,.031,stepPx.x),leaseBand(p.y,.031,stepPx.y));
+      float resolved=1.-smoothstep(.186,.924,max(stepPx.x,stepPx.y));
+      vec2 batch=floor(p)+key*75.+vec2(sign(st.x)*17.,.0);
+      vec2 draw=leaseRand4(batch).xy-.5;
+      vec2 form=cell*vec2(sign(st.x),1.);
+      vec2 bevel=smoothstep(vec2(.358),vec2(.469),abs(cell));
+      float edge=max(bevel.x,bevel.y);
+      vec2 mould=st*vec2(13.67,16.2)+draw*7.;
+      vec2 wave=vec2(mottling(mould),mottling(mould.yx+4.27))-.5;
+      vec2 slope=sign(form)*bevel*.368+form*(.25-form*form)*1.074+.108*draw+.193*wave;
+      float landing=exp(-abs(fract(st.y/3.2+.5)-.5)*6.52);
+      float clean=1.-mortar;
+      float relief=resolved*clean;
+      N=normalize(N+relief*(T*slope.x+U*slope.y));
+      incident=daylight*max(.0,dot(N,L));
+      nl=max(.0,dot(N,L));nv=max(.001,dot(N,V));plateNV=nv;
+      eyeRay=reflect(-V,N);
+      float scatter=resolved*(.68*wave.x+.36*wave.y+.39*draw.y+.372*edge);
+      vec3 block=vec3(.055,.079,.074)*(.928-.584*landing+scatter);
+      base=mix(block,vec3(.346,.342,.291)*(1.+.24*wave.x*resolved),mortar);
+      glass=.918*clean;
+      film=vec3(.119,.122,.117);
+      rough=.369-.102*resolved+.246*mortar;
+      // Obscured light from a landing luminaire behind the pressed
+      // glass. Falloff broadens as successive blocks share a pixel.
+      vec2 lamp=vec2(st.x-.462,mod(st.y,3.2)-2.31);
+      float blur=clamp(stepPx.y*.086,.0,.87);
+      float pool=1.33/(1.31+dot(lamp,lamp)+blur);
+      emissive=vec3(.074,.06,.039)*uNight*clean*pool*(1.-.72*landing+.59*scatter);
+    }else base*=.563;
+  #endif
+  #if SHAPE_TRIM || PROFILE < 0
   }else if(kind==25||kind==26){
     vec2 unit=vec2(vGrid.x/max(1.,vGrid.y),dims.y);
     vec2 p=st/unit;
@@ -433,6 +509,8 @@ void main(){
     glass=mask*.725;
     rough=.237;
     emissive=vec3(.126,.121,.091)*mask*uNight*smoothstep(.337,.596,key);
+  #endif
+  #if SHAPE_WALL
   }else if(kind==24&&vInfo2.z!=style){
     float metal=texture2D(uOxide,st*.517+key*41.).g/.077;
     float panel=leaseBand(st.x*2.83,.026,px.x*2.83);
@@ -445,24 +523,31 @@ void main(){
   }else if(kind<=3||kind==14||kind==15||kind==16||kind==17||kind==20||kind==24){
     float width=vGrid.x,columns=vGrid.y,stories=vGrid.z;
     vec2 unit=vec2(width/columns,roof/stories);
-    vec2 probe=clamp(vec2(.5+st.x/(.726*width),(height-.77)/max(.1,.84*roof-.77)),.0,1.);
+    float datum=(kind==1||kind==24)&&vInfo2.w==-2.?3.2:.0;
+    bool gallery=behindGallery(kind,style);
+    bool slide=kind==0&&vInfo2.w==-3.;
+    vec2 probe=clamp(vec2(.5+st.x/(.726*width),(height+datum-.77)/max(.1,.84*(roof+datum)-.77)),.0,1.);
     uint packedFace=uint(vGrid.w)>>1u;
     vec4 horizon=vec4((uvec4(packedFace)>>uvec4(0u,3u,6u,9u))&7u)/7.;
     vec2 cuts=mix(horizon.xy,horizon.zw,probe.x);
     cutSky=mix(cuts.x,cuts.y,probe.y);
     vec2 coordinate=(st+vec2(width*.5,0.))/unit;
     vec2 cell=floor(coordinate);
+    if(gallery){
+      float y=unit.y*fract(coordinate.y);
+      cutSky=mix(1.,cutSky,gallerySky(style,unit.y-y,px.y));
+    }
     bool entry=(uint(vGrid.w)&1u)>0u&&cell.x==floor(columns*.5)&&abs(cell.y)<.5;
     vec4 cut=leaseOpening(kind,style,unit,entry);
     vec2 opening=cut.xy*.5;
     vec2 p=(fract(coordinate)-.5)*unit;
     p.y+=unit.y*.5-opening.y-cut.z;
-    bool curtain=kind==2||kind==15||kind==17||kind==20;
+    bool curtain=PROFILE>=0&&(kind==2||kind==15||kind==17||kind==20);
     if(curtain)px=square;
-    vec2 run=kind==2?plateSlope(cut.xy,vInfo2.z>=4.):vec2(.0);
+    vec2 run=PROFILE>=0&&kind==2?plateSlope(cut.xy,vInfo2.z>=4.):vec2(.0);
     // At grazing incidence the jamb can completely cover the glass,
     // even when the canted unit itself faces the lamp.
-    if(kind==2&&incident>.001){
+    if(PROFILE>=0&&kind==2&&incident>.001){
       vec2 beam=vec2(dot(L,T),dot(L,U))/nl;
       sunWindow=exposedLite(beam,cut.xy,run);
     }
@@ -479,7 +564,7 @@ void main(){
     vec2 wing=vec2((cell.x+.5)*unit.x-.5*width,heightAt(vP)-fract(coordinate.y)*unit.y);
     float lease=float(roomKey(key,cell,vInfo2.z))/16384.;
     if(coarse<1.||curtain){
-      vec4 coating=pressurePlate(wing,key,lease,kind,footprint,round(vReflect.z)-1.);
+      vec4 coating=pressurePlate(wing,key,lease,curtain?kind:0,footprint,round(vReflect.z)-1.);
       film=curtain?coating.rgb:mix(coating.rgb,vec3(.069),coarse);
       vec3 paneN=normalize(N-T*run.x-U*run.y);
       vec3 glassN=batchFilm(paneN,T,U,coating.a,lease,footprint);
@@ -497,8 +582,8 @@ void main(){
         float y=mix(leaseFill(p.y,opening.y,px.y),cut.y/unit.y,blend.y);
         mask=x*y*floorMask;
       }else mask=mix(mask,mean,mixFar)*floorMask;
-      float skirt=1.-smoothstep(-.05,.55,height);
-      float soot=exp(-max(0.,height)*.842);
+      float skirt=1.-smoothstep(-.05,.55,height+datum);
+      float soot=exp(-max(0.,height+datum)*.842);
       float above=1.-smoothstep(.0,1.1,roof-height);
       float cap=leaseBand(coordinate.y,.043,b.y);
       float trim=leaseBand(coordinate.x,.067,b.x);
@@ -515,7 +600,7 @@ void main(){
           base*=.96+.117*(leaseRand(floor(brick)+key)-.5)*(1.-smoothstep(.35,1.7,course.y));
           base=mix(base,vec3(.359,.31,.258),.681*gap);
         }
-        if(kind==0&&style<4.5){
+        if(kind==0&&style<4.5&&!slide){
           float outer=leaseRect(p,opening*vec2(1.88,1.01),px);
           float leaf=max(.0,mix(outer,mean*1.877,mixFar)*floorMask-mask);
           vec3 shutter=liningTint(style,key);
@@ -550,7 +635,7 @@ void main(){
         }
       }
       if(kind==0||kind==1||kind==14){
-        base=wallSkin(base,st,unit,q-opening,px,kind,style,key);
+        base=wallSkin(base,st+vec2(.0,datum),unit,q-opening,px,kind,style,key);
         float slope=.153+alpha*.043;
         float leaf=exp(-max(.0,roof-height-slope)*1.972);
         float sillJet=exp(-max(.0,-p.y-opening.y)*3.73)*step(p.y,-opening.y);
@@ -586,7 +671,7 @@ void main(){
         }
         float viewMask=seeing*(1.-frame);
         float averaged=mix(.86,.631,smoothstep(.35,1.4,length(rays)));
-        if(kind==2)averaged=exposedLite(rays,cut.xy,run);
+        if(PROFILE>=0&&kind==2)averaged=exposedLite(rays,cut.xy,run);
         float done=mix(viewMask,averaged,smoothstep(.117,.608,max(b.x,b.y)));
         vec3 border=mix(ink,metal,.497);
         if(kind==0&&style<4.)border=mix(edge,ink,.392);
@@ -614,7 +699,7 @@ void main(){
             diffuse+=vec3(.193,.185,.126)*working*uNight*.85;
             textureLight=mix(diffuse,textureLight,.136);
           }
-          vec4 plan=fitOut(cell.x,cell.y,vInfo2.z,key,kind);
+          vec4 plan=curtain?fitOut(cell.x,cell.y,vInfo2.z,key,kind):vec4(-1.);
           float lit=1.-smoothstep(.57,1.017,footprint);
           if(plan.x>=.0)textureLight+=lit*lampRow(plan,cut.y,pane.y,px.y,rays.y);
           if(curtain)textureLight=solarVeil(textureLight,wing,cut.y,key,
@@ -630,7 +715,21 @@ void main(){
           through+=mask*done*visibleRoom;
         }
       }
-      if(!entry&&cell.y>=0.&&cell.y<stories&&((kind==0&&style>=5.)||kind==1||kind==14)){
+      if(slide&&!entry&&cell.y>=.0&&cell.y<stories){
+        vec2 panel=p+.047*vec2(fwd,elev)/max(.051,nv);
+        vec2 centres=leafCentres(roomKey(key,cell,vInfo2.z))*cut.x;
+        vec2 span=vec2(.245*cut.x,opening.y);
+        float left=leaseRect(panel-vec2(centres.x,.0),span,px);
+        float right=leaseRect(panel-vec2(centres.y,.0),span,px);
+        float rail=leaseFill(abs(panel.y)-opening.y,.018,px.y)*leaseFill(panel.x,cut.x,px.x);
+        float area=clamp(mix(left+right,mean*.98,mixFar)+rail,.0,1.);
+        vec3 leaf=liningTint(style,key)*(1.-.48*leaseBand(st.y*17.,.191,px.y*17.));
+        base=mix(base,mix(leaf,vec3(.062,.071,.061),rail),area);
+        glass*=1.-area;
+        through*=1.-area;
+        rough=mix(rough,.566,area);
+      }
+      if(!entry&&!gallery&&cell.y>=0.&&cell.y<stories&&((kind==0&&style>=5.)||kind==1||kind==14)){
         float drop=screenDrop(roomKey(key,cell,vInfo2.z));
         if(drop>.0){
           vec2 viewPlane=vec2(fwd,elev)/max(.051,nv);
@@ -657,7 +756,7 @@ void main(){
       if(kind==0||kind==1||kind==14){
         finish*=kind==1?.934:.889;
         if(shut)finish=mix(finish,.834*liningTint(style,key),mean*.886);
-        else finish=mix(finish,sunCloth(fract(key*71.379)),mean*.168);
+        else if(!gallery)finish=mix(finish,sunCloth(fract(key*71.379)),mean*.168);
       }else if(kind==2||kind==20)finish=mix(vec3(.031,.037,.037),vec3(.099,.116,.095),alpha);
       else if(kind==3)finish*=.64;
       vec2 ray=-vec2(fwd,elev)/max(.023,nv);
@@ -667,7 +766,7 @@ void main(){
       float night=roomNight(uHour,uNight,key);
       vec3 room=dwDistrict(ray,cut.xy,sky,beam,night,.037,shop);
       float transmission=(1.-film.g)*(1.-.928*fifth(1.-plateNV));
-      float uncovered=(!shut&&(kind==0||kind==1||kind==14))?.832:1.;
+      float uncovered=slide?.778:(!shut&&!gallery&&(kind==0||kind==1||kind==14))?.832:1.;
       float pane=mean*uncovered*visible;
       vec3 dye=liteTransmission(kind,film);
       vec3 inside=pane*(dye*room*transmission+.0061*uSkylight);
@@ -678,6 +777,28 @@ void main(){
       rough=mix(rough,.716-.542*pane,coarse);
       glass=mix(glass,pane,coarse);
     }
+  #endif
+  #if SHAPE_TRIM
+  #if TRIM
+  }else if(kind==30){
+    // Outdoor blinds hang from the underside of the balcony above.
+    float top=dims.y-st.y;
+    float detail=1.-smoothstep(.083,.427,max(px.x,px.y*.13));
+    float dust=mix(.5,mottling(st*vec2(3.72,.46)+key*18.),detail);
+    float fold=sin(st.x*21.53+st.y*.379+key*18.)*(1.-smoothstep(.047,.144,px.x));
+    float seam=leaseBand(st.x/.632,.005,px.x/.632);
+    float wear=exp(-max(.0,st.y-.031)*8.41);
+    base*=clothWeave(st,px,.66)*(.841+.226*dust+.061*fold-.189*seam-.177*wear);
+    if(style>.0){
+      float rib=leaseBand(st.y/.013,.208,px.y/.013);
+      float welt=leaseFill(st.y-.051,.005,px.y)+leaseFill(st.y-.068,.003,px.y);
+      float thread=leaseBand(st.x/.112,.163,px.x/.112);
+      float curl=sin(st.x*53.4+1.72*st.y)*(1.-smoothstep(.029,.071,px.x));
+      base*=.991+.106*curl-.139*rib-.42*welt+(style>1.?.292:.0)*(thread-.326);
+      occ=.874-.268*exp(-max(.0,top-.002)*33.);
+    }else occ=.832-.468*exp(-max(.0,top-.04)*3.51);
+    rough=.849;
+  #endif
   }else if(kind==29){
     vec2 stPanel=st/vec2(.142,3.48);
     vec2 wide=px/vec2(.142,3.48);
@@ -714,6 +835,17 @@ void main(){
     base*=1.-.219*splash*run;
     rough=.671;
     occ=.817+.158*smoothstep(.0,.063,height);
+  #if TRIM
+  }else if(kind==6&&style==3.){
+    float lip=min(height,dims.y-height);
+    float run=mottling(st*vec2(6.289,1.121)+key*87.);
+    float oil=texture2D(uOxide,st*vec2(1.982,.416)+key*22.).g/.077;
+    float edge=leaseFill(lip-.027,.006,px.y);
+    float wear=exp(-max(.0,lip-.024)*13.13);
+    base*=.65+.311*oil+.348*(run-.5)-.276*edge-.221*wear;
+    occ=.91-.285*wear;
+    rough=.391+.096*run;
+  #endif
   }else if(kind==6){
     float chase=leaseBand(st.x*2.3,.19,px.x*2.3);
     float grade=texture2D(uOxide,st*vec2(.489,.282)+key*17.).g/.077;
@@ -735,10 +867,13 @@ void main(){
     float bead=1.-smoothstep(.022,.068,dy);
     float clampBar=leaseRect(vec2(dx,dy)-vec2(.042,.094),vec2(.061,.019),px);
     float cover=(1.-max(line,bead))*(1.-clampBar);
-    vec3 panel=mix(base,vec3(.032,.047,.039),.73);
+    bool gallery=style==1.;
+    float opacity=1.-smoothstep(.284,.937,st.y);
+    vec3 panel=gallery?mix(base,vec3(.133,.174,.161),.251):mix(base,vec3(.032,.047,.039),.73);
     panel*=.531+.293*stripe+.123*mottling(st*vec2(5.461,.821)+key*45.);
+    if(gallery)panel*=.597+.513*opacity;
     base=mix(vec3(.157,.136,.101)+clampBar*.146,panel,cover);
-    glass=cover*.776;
+    glass=cover*(gallery?.683-.329*opacity:.776);
     rough=.247+.17*bead;occ=.58+.42*smoothstep(0.,.216,st.y);
   }else if(kind==22){
     float copper=texture2D(uOxide,st*.493+key*7.).g/.077;
@@ -771,7 +906,26 @@ void main(){
     base*=1.-.188*(edge+toe)*wear;
     rough=.414+.127*wear;
     occ=.932-.326*edge-.244*toe;
-  }else if(kind==11)emissive+=base*(uNight*1.256+.014);
+  }else if(kind==11){
+    emissive+=base*(uNight*1.256+.014);
+  #endif
+  }
+  #if TRIM
+  if((kind==5||kind==29)&&style>=48.&&plane==.0){
+    // A party wall has two sheltered faces, an end wall just one.
+    float face=mod(vInfo2.z-style,4.);
+    if((face==1.&&style<56.)||(face==3.&&(style<52.||style>=56.))){
+      float back=.5*vGrid.x+(face==1.?-st.x:st.x);
+      float y=mod(height-.064,3.2);
+      float wall=exp(-max(.0,back-.257)*3.18);
+      float slab=exp(-max(.0,min(y-.032,2.99-y))*4.287);
+      float shelter=smoothstep(.021,1.786,vGrid.x-back);
+      float damp=exp(-max(.0,y-.032)*4.87);
+      base*=1.-.133*damp-.065*slab;
+      occ*=1.-.247*wall-.218*slab-.298*shelter;
+    }
+  }
+  #endif
   float skyUse=clamp(.464+.465*dot(N,U),.148,1.);
   vec3 sky=uSkylight*skyUse*(1.-.81*cutSky);
   sky+=uFlux*max(0.,dot(U,L))*.021*(1.-skyUse)*(1.-.742*cutSky);
@@ -795,7 +949,7 @@ void main(){
   if(glass>.002||rough<.631||plane>.5){
     vec3 fr=film+(.936-film)*fifth(1.-(plane>.5?nv:plateNV));
     if(glass>.002){
-      #if PROFILE>=0
+      #if PROFILE >= 0 && SHAPE_WALL
       bool curtainWall=plane==.0&&(kind==2||kind==15||kind==20);
       #else
       const bool curtainWall=false;
@@ -807,15 +961,25 @@ void main(){
       float closest=240.;
       if(plane<.5&&dist<1280.&&glass>.12){
         vec3 nearby=mirrorDistrict(vP,U,eyeRay,reflected,uFlux*daylight,dist,court>0,closest);
-        reflected=mix(reflected,nearby,smoothstep(.12,.31,glass));
+        // A pressed light retains little of the sharp neighbour image
+        // through its irregular inner wall. The wider lobe sees the sky.
+        float sharpWeight=TRIM==1&&kind==26&&style>=8.?.364:1.;
+        reflected=mix(reflected,nearby,sharpWeight*smoothstep(.12,.31,glass));
       }
       if(court>0)reflected=courtReflection(vP,eyeRay,reflected,court,closest,dist);
+      #if PROFILE == 0 && SHAPE_WALL
+      if(plane==.0&&behindGallery(kind,style)){
+        float slope=dot(eyeRay,U)/max(.031,dot(eyeRay,N));
+        float interval=dims.y/vGrid.z;
+        reflected=galleryReturn(reflected,uSkylight,style,mod(height,interval),slope,interval,px.y);
+      }
+      #endif
       col+=glass*fr*reflected;
     }
     if(incident>.001){
       float wide=plane>.5?glint:max(glass,1.-smoothstep(.397,.63,rough));
       // The sun disk follows the canted daylight reflection, including repairs.
-      bool tilted=kind==2&&plane==.0;
+      bool tilted=PROFILE>=0&&TRIM==0&&kind==2&&plane==.0;
       vec3 specN=normalize(V+eyeRay+N*1.e-6);
       float l=tilted?max(.0,dot(specN,L)):nl;
       float v=tilted?plateNV:nv;
@@ -843,9 +1007,10 @@ void main(){
 export function palette(uniforms){
   const gauge={...uniforms,uDwLayout:{value:null},uHaveChart:{value:false},
     uGrit:{value:null},uGritN:{value:null},uOxide:{value:null}};
-  const create=profile=>new T.ShaderMaterial({
-    name:'Housing | '+profile,defines:{PROFILE:profile},vertexShader:structureVertex,
-    fragmentShader:facade,uniforms:gauge
+  const create=(profile,trim=false)=>new T.ShaderMaterial({
+    name:'Housing | '+(trim?'fittings':profile),defines:{PROFILE:profile},vertexShader:structureVertex,
+    // The municipal depth pass still shares a single cuboid program.
+    fragmentShader:'#define TRIM '+Number(trim)+'\n'+facade,uniforms:gauge
   });
   create.bind=(depot,windows)=>{
     gauge.uDwLayout.value=windows?.uDwLayout?.value??null;

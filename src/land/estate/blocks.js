@@ -138,7 +138,7 @@ void main(){
   vec4 grid=fGrid;
   vec4 walls=vec4(0.);
   #if PROFILE <= 0
-  if(kind<=3.||kind==14.){
+  if(kind<=3.||kind==14.||kind==24.){
     walls=floor(grid/1024.);
     grid-=walls*1024.;
   }
@@ -187,7 +187,20 @@ void main(){
   vN=normalize(n);
   vInfo=vec4(kind,size);
   vInfo2=vec4(overhang>1.5?2.:normal.y,style,face,normal.y>.5?tile:entry);
+  // Lime has six finishes. The high bit marks a tracked shutter pair.
+  if(kind==0.&&style>=8.&&normal.y==.0){
+    vInfo2.y=style-8.;
+    vInfo2.w=-3.;
+  }
   #if PROFILE == 0
+    if(kind==1.&&fSize.w>=40.){
+      // The garden cutback has sliding doors. The other three sides
+      // keep the ordinary window order and share the floor datum below.
+      if(mod(fSize.w,4.)==face) vInfo2.y=floor(fSize.w*.25);
+      vInfo2.w=-2.;
+    }
+    if(kind==24.&&fSize.w==1.)vInfo2.w=-2.;
+    if((kind==5.||kind==29.)&&fSize.w>=40.)vInfo2.y=fSize.w;
     if(kind==28.){
       vInfo2.yzw=vec3(fSize.w,turn[0].x,turn[1].x);
       vGrid=fGrid;
@@ -205,8 +218,15 @@ function fit(bound,p,r){
   min.x=Math.min(min.x,p.x-r);min.y=Math.min(min.y,p.y-r);min.z=Math.min(min.z,p.z-r);
   max.x=Math.max(max.x,p.x+r);max.y=Math.max(max.y,p.y+r);max.z=Math.max(max.z,p.z+r);
 }
+// Both packets use precisely the same cuboid geometry. The distinction
+// is made after the core survey so the reflected solids keep their order.
+const trim=4;
+function room(code){
+  const kind=code&31;
+  return wall(kind)||kind===F.lantern;
+}
 function batch(profile,array,box,materials,level=0){
-  const base=solid(profile);
+  const base=solid(profile===trim?0:profile);
   const g=new T.InstancedBufferGeometry();
   const buffer=new T.InstancedInterleavedBuffer(array,width);
   if(level)buffer.setUsage(T.DynamicDrawUsage);
@@ -247,7 +267,7 @@ export class Blocks{
       cw.r,cw.g,cw.b,options.tenant??this.seed,kind+32*this.owner,x,z,foundation,
       receiver?receiver.w:bays(length,kind,door===0||door===2),
       receiver?receiver.d:bays(d,kind,door===1||door===3),receiver?receiver.x:n,
-      (options.tile??0)*128+(receiver?64+receiver.z/d*128:(options.style??0)*8+door+1));
+      (options.tile??0)*128+(receiver?64+receiver.z/d*128:(options.style??0)*8+(options.sliding?64:0)+door+1));
     if(options.site!==undefined){
       const leases=store.leases??(store.leases=[]);
       leases.push(store.data.length-4,options.site);
@@ -266,7 +286,7 @@ export class Blocks{
   finish(material,group,horizon=null){
     const templates=new Map();
     const template=id=>{
-      if(!templates.has(id))templates.set(id,material(id));
+      if(!templates.has(id))templates.set(id,id===trim?material(0,true):material(id));
       return templates.get(id);
     };
     // Static casters stay in broad regional batches. Each small page is
@@ -284,6 +304,16 @@ export class Blocks{
     function enlist(band,page){
       band.pages.push(page);band.bound.union(page.bound);band.span+=page.data.length;
     }
+    function pack(profile,data,level,bound,sphere){
+      if(!data.length)return;
+      const page={level,bound,data,sphere,held:!level};
+      if(!level){
+        const size=profile===-2?4860:2820;
+        const key=profile+10*(Math.floor((data[0]+C*.5)/size)*256+Math.floor((data[2]+L*.5)/size));
+        enlist(claim(outer,key,profile),page);
+        enlist(claim(views,profile,profile),page);
+      }else enlist(claim(near,profile,profile),page);
+    }
     for(const {profile,level,data,bound,leases} of this.batches.values()){
       if(horizon&&leases){
         for(let i=0;i<leases.length;i+=2){
@@ -292,13 +322,23 @@ export class Blocks{
         }
       }
       const sphere=bound.getBoundingSphere(new T.Sphere());
-      const page={level,bound,data:new Float32Array(data),sphere,held:!level};
-      if(!level){
-        const size=profile===-2?4860:2820;
-        const key=profile+10*(Math.floor((data[0]+C*.5)/size)*256+Math.floor((data[2]+L*.5)/size));
-        enlist(claim(outer,key,profile),page);
-        enlist(claim(views,profile,profile),page);
-      }else enlist(claim(near,profile,profile),page);
+      if(profile!==0){pack(profile,new Float32Array(data),level,bound,sphere);continue}
+      // Partition the same allocation into two stable views. A screen,
+      // roof or stair encloses no visitable room. Its shader can drop
+      // the expensive pane interiors. Keep one envelope for both views
+      // so every fitting and its wall enter and leave the pass together.
+      let split=0;
+      for(let i=12;i<data.length;i+=width)if(!room(data[i]))split+=width;
+      const packet=new Float32Array(data.length);
+      let first=0,second=split;
+      for(let i=0;i<data.length;i+=width){
+        const occupied=room(data[i+12]),at=occupied?second:first;
+        for(let j=0;j<width;j++)packet[at+j]=data[i+j];
+        if(occupied)second+=width;
+        else first+=width;
+      }
+      pack(trim,packet.subarray(0,split),level,bound,sphere);
+      pack(0,packet.subarray(split),level,bound,sphere);
     }
     this.batches.clear();
     // Three's municipal shadow clone shares the geometry, and the probe

@@ -1,6 +1,7 @@
 import {Color} from 'three';
 import {R,rng,smooth,clamp} from '../../base/space.js';
 import {entrances} from './entrances.js';
+import {houses} from './housing.js';
 
 // A river district kept its masonry storehouses and added another storey
 // or two. Farther in, the higher leases follow the old utility compounds.
@@ -21,7 +22,7 @@ export const landmarks=new Map([
 export const cladding=Object.freeze({
   lime:0,ceramic:1,tower:2,shed:3,flute:4,white:5,bronze:6,plants:7,seam:8,service:9,sign:10,
   glow:11,array:12,vent:13,brick:14,terrace:15,shop:16,shaft:17,railing:18,louvre:19,lantern:20,
-  slate:21,parapet:22,cap:23,loft:24,monitor:25,clerestory:26,fan:27,soffit:28,strake:29
+  slate:21,parapet:22,cap:23,loft:24,monitor:25,clerestory:26,fan:27,soffit:28,strake:29,screen:30
 });
 const F=cladding;
 export const col=values=>values.map(c=>new Color(c));
@@ -158,7 +159,11 @@ export function estate(survey,i){
   }
   const style=i===140?10:use===F.lime?Math.floor(rand(0,6)):use===F.brick?6+Math.floor(rand(0,4)):
               use===F.shed?10+Math.floor(rand(0,2)):12+Math.floor(rand(0,4));
-  return {...p,...ground,sw,sd,seed,cluster,major,era,door,path,h,floors,use,rise,
-    mass:pigment,higher,family,style,rand};
+  const order=houses.get(i);
+  // The old leases carry their new attics on the original foundations,
+  // including the existing tangent projection onto the cylinder.
+  return {...p,...ground,sw,sd,seed,cluster,major,era,door,path,h,floors,use,
+    rise:order?.roof?.rise??rise,
+    mass:order?.tone??pigment,higher,family,style:order?.style??style,order,rand};
 }
 

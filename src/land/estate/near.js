@@ -102,9 +102,10 @@ export function design(survey,id){
       const cols=bays(width,kind,door||options.door===((side+2)&3));
       const angle=a.yaw+side*Math.PI*.5;
       const unit=width/cols,story=h/floors;
-      const style=options.style??0;
+      const style=options.gallery===side?Math.floor(options.inlay*.25):options.style??0;
       facades.push({
         kind,rgb,side,style,cols,floors,door,unit,story,foundation,tenant:options.tenant,
+        upper:options.gallery!==undefined||kind===F.loft&&options.inlay===1,sliding:!!options.sliding,
         x:x+(side&1?depth*sign*.5:0),z:z+(side&1?0:depth*sign*.5),
         y:lift,width,h,cos:Math.cos(angle),sin:Math.sin(angle),
         opening:opening(kind,style,unit,story,false),entry:door?opening(kind,style,unit,story,true):null
@@ -171,9 +172,9 @@ export function near(survey,parcel,group,uniforms,depot,windows,stats){
     const entry=row===0&&f.door&&col===(cols>>1);
     const p=entry?f.entry:f.opening;
     const top=row===floors-1;
-    const code=f.foundation>0&&parcel.horizon?parcel.horizon[4*a.id+side]:0;
-    const hit=wallCut(code,x,y+.5*story,f.width,a.h);
-    const flags=16384*hit+(entry?1:0)+2*style+32*kind+(top?1024:0)+(f.door?2048:0)+(shopFront(a,f,col)?8192:0);
+    const code=(f.foundation>0||f.upper)&&parcel.horizon?parcel.horizon[4*a.id+side]:0;
+    const hit=wallCut(code,x,f.y+y+.5*story,f.width,a.h);
+    const flags=16384*hit+(entry?1:0)+(f.sliding?16:0)+2*style+32*kind+(top?1024:0)+(f.door?2048:0)+(shopFront(a,f,col)?8192:0);
     const key=estateKey(a,side,col,row,f.tenant);
     slots[0]=origin.x+x*X*c-y*Y;
     slots[1]=origin.y+x*Y*c+y*X;
@@ -202,7 +203,7 @@ export function near(survey,parcel,group,uniforms,depot,windows,stats){
       if(kind===F.lime&&style<5)blinds.push(slots);
     }
     panes.push(slots);
-    if(!entry&&((kind===F.lime&&style>=5)||kind===F.ceramic||kind===F.brick)){
+    if(!entry&&((kind===F.lime&&style>=5)||(kind===F.ceramic&&style!==10&&style!==11)||kind===F.brick)){
       const drop=sunScreen(key);
       if(drop>0){slots[22]=drop;shades.push(slots)}
     }

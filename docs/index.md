@@ -31,7 +31,7 @@ The day starts in 17D. Beyond the apartment the documents contain spoilers. Foll
 | System | Details |
 | --- | --- |
 | Rotating frame | [Engineering](engineering.md), [sky lighting](sunline.md), [ring bearings](../scripts/sky/README.md) and [service decks](../scripts/sky/condition.md) |
-| Neighbourhoods | [Street network](network.md), [paving](ways.md), [doorways](frontages.md), [upper slopes](hillside.md), [settlements](estate.md) and [tower glass](curtain-wall.md) |
+| Neighbourhoods | [Street network](network.md), [paving](ways.md), [doorways](frontages.md), [upper slopes](hillside.md), [settlements](estate.md), [gallery houses](housing.md) and [tower glass](curtain-wall.md) |
 | Survey | [Swiss terrain and imagery](../scripts/geography/README.md), [terrain visibility](terrain.md), [woodland](forest.md), [fields](cultivation.md) and [wheat](ears.md) |
 | Weather | [Air and extinction](air.md) and [clouds](clouds.md) |
 

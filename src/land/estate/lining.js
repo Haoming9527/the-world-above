@@ -5,7 +5,8 @@ import {localSunGLSL} from '../../forest/ground.js';
 import {windowGLSL} from '../../windows/index.js';
 import {airGLSL} from '../haze.js';
 import {reliefShadow} from '../relief.js';
-import {finishGLSL} from './paint.js';
+import {finishGLSL,galleryGLSL} from './paint.js';
+import {dropGLSL} from './openings.js';
 import {coreGLSL} from './cores.js';
 import {longViewGLSL} from './longview.js';
 import {fitOutGLSL} from './tenants.js';
@@ -59,6 +60,7 @@ uniform sampler2D lStoneR;
 uniform sampler2D lPatina;
 uniform sampler2D lPatinaN;
 ${finishGLSL}
+${dropGLSL}
 void main(){
   #include <logdepthbuf_fragment>
   mat3 basis=orientation();
@@ -73,7 +75,8 @@ void main(){
   int id=int(vMode.x+.5),flags=int(vMode.y+.5);
   int kind=(flags>>5)&31;
   bool top=(flags&1024)!=0,entry=(flags&1)!=0;
-  float style=float((flags>>1)&15),key=vMode.w;
+  bool slide=kind==0&&(flags&16)!=0;
+  float style=float((flags>>1)&15)-(slide?8.:0.),key=vMode.w;
   float age=leaseRand(vec2(key,56.));
   vec2 cut=vOpening.xy;
   vec2 pos=vec2(vOffset.x,vOffset.y-vOpening.z);
@@ -204,7 +207,12 @@ void main(){
       ao*=1.-.452*shelter-.229*foot;
     }
     if(kind==0&&style<4.5&&!entry&&!blocked){
-      vec2 q=vec2(abs(pos.x)-.922*cut.x,offset.y);
+      float reach=.922;
+      if(slide){
+        vec2 centre=leafCentres(uint(round(vMode.z*16384.)));
+        reach=.245+abs(pos.x<.0?centre.x:centre.y);
+      }
+      vec2 q=vec2(abs(pos.x)-reach*cut.x,offset.y);
       ao*=1.-.367*exp(-max(.0,max(q.x,q.y))*18.57);
     }
   }else if(foundation||id==1||id==5||id==6||id==13){
@@ -294,6 +302,7 @@ void main(){
   float nl=max(.0,dot(N,L)),nv=max(.002,dot(N,V));
   float ns=max(.0,dot(U,L));
   float horizon=float(flags>>14)/255.;
+  if(behindGallery(kind,style))horizon=mix(1.,horizon,gallerySky(style,floorGap,px.y));
   float sky=(.463+.386*dot(U,N))*(1.-horizon*.81);
   float ground=.369-.248*dot(U,N);
   float fade=exp(-max(0.,height-.05)*1.815);
@@ -329,6 +338,7 @@ void main(){
 const glazing=/*glsl*/`
 ${common}
 ${windowGLSL}
+${galleryGLSL}
 ${tenancyTime}
 ${neighbourGLSL}
 ${coreGLSL}
@@ -351,7 +361,10 @@ void main(){
   float available=solarAccess(estateCoords(vP),U,L)*cloudVisibility(vP,uAperture,uTime);
   float beam=available;
   if(S.z>0.)beam*=localSunVisibility(vP,N);
-  vec3 behind=behindWindow(aperture,metres,inside,uSkylight*(1.-.71*float(flags>>14)/255.),uFlux*beam,S,roomNight(uHour,uNight,vMode.w),seed,pixel,
+  float horizon=float(flags>>14)/255.;
+  float style=float((flags>>1)&15);
+  if(behindGallery(kind,style))horizon=mix(1.,horizon,gallerySky(style,vOpening.w-vOffset.y,pixel.y));
+  vec3 behind=behindWindow(aperture,metres,inside,uSkylight*(1.-.71*horizon),uFlux*beam,S,roomNight(uHour,uNight,vMode.w),seed,pixel,
     vec2(vOpening.z,shop?2.+mod(floor(seed/6.),4.):0.));
   bool works=kind==3&&(flags&1)==0;
   vec2 panel=vec2(fract(aperture.x*(works?4.:2.)),aperture.y);
@@ -406,6 +419,10 @@ void main(){
   float closest;
   reflected=reflectQuarter(vP,ray,reflected,uFlux*available,81920+3*int(vBase.w),rough,court>0,closest);
   if(court>0)reflected=courtReflection(vP,ray,reflected,court,closest,dist);
+  if(behindGallery(kind,style)){
+    float slope=dot(ray,U)/max(.031,dot(ray,N));
+    reflected=galleryReturn(reflected,uSkylight,style,vOffset.y,slope,vOpening.w,pixel.y);
+  }
   float nv=clamp(dot(warped,V),.001,1.);
   float nl=max(.0,dot(warped,L));
   vec3 tint=liteTransmission(kind,film.rgb);

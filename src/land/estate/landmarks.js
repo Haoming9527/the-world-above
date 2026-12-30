@@ -8,6 +8,8 @@ import {upperWorks} from './crowns.js';
 import {flue} from './service.js';
 import {linkFloor} from './soffit.js';
 import {towerDetail} from './louvers.js';
+import {gallery,stairLight} from './galleries.js';
+import {sliding} from './housing.js';
 const STORIES=3.48;
 const H=STORIES;
 const p=(u,v)=>Math.min(u,v);
@@ -30,7 +32,10 @@ export function lowRise(b,a){
   const {sw:w,sd:d,use,style,rise,rand:r,mass,h,floors,stone}=a;
   frontage(a);
   const L=rise?(a.hip?-2:-1):0;
-  b.part(use,mass,w,a.eaves??h,d,0,0,0,L,rise,stone,0,{door:a.door,style,floors:a.baseFloors??floors,tile:a.tile,site:a.id});
+  if(a.order?.gallery)gallery(b,a);
+  else b.part(use,mass,w,a.eaves??h,d,0,0,0,L,rise,stone,0,{
+    door:a.door,style,floors:a.baseFloors??floors,tile:a.tile,site:a.id,sliding:sliding.has(a.id)
+  });
   if(rise){
     roofLights(b,a);
     const slope=2*rise/d;
@@ -49,6 +54,7 @@ export function lowRise(b,a){
     return;
   }
   const edge=pick(plasters,r),shade=pick(darks,r);
+  stairLight(b,a);
   const finished=roofService(b,a,r);
   if(!finished&&(use===F.shed||floors>2||r()<.54)){
     const rw=p(w*.75,25),rd=p(d*.82,23);
@@ -63,7 +69,7 @@ export function lowRise(b,a){
       b.part(F.array,0x647278,2.267,.186,d*.744,x,h+.94,0,0,0,0,1);
     }
   }
-  if(floors>=4&&use!==F.shed){
+  if(floors>=4&&use!==F.shed&&!a.order?.gallery){
     const step=moduleHeight(use);
     const width=p(4.31,w*r(.11,.32)),s=r()<.5?1:-1;
     if(!a.deck&&w>=14&&a.door!==s+2&&a.door!==(s>0?1:3)&&r()>.29){
