@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three'
 import {createGrove} from '../grove/index.js'
 import {decodeGrove} from '../grove/decode.js'
@@ -230,8 +231,7 @@ function grid(layers,sizeX,sizeZ,range,brush,field){
 
 const fields=['total','cells','activeCells','visible','submitted','triangles','draws','street']
 export async function makeNear({source,assets,rig,clouds,shadows,quality,range}){
-  const loader=new T.FileLoader(assets.loader?.manager).setResponseType('arraybuffer')
-  const forks=loader.loadAsync('/forest/forks.bin').then(decodeGrove)
+  const forks=loadBinary(assets.loader?.manager,'/forest/forks.bin').then(decodeGrove)
   const group=new T.Group()
   group.name='Woodland • under the canopy'
   const field={group,epoch:0}

@@ -1,3 +1,4 @@
+import { assetBytes } from '../base/transfer.js'
 import { banks, sampleRate } from './cues.js'
 
 // The published MP3s contain unrelated sounds separated by silent guards.
@@ -44,11 +45,9 @@ export function createLoader(context, ready, portable=false) {
 
   async function request(name) {
     try {
-      const response = await fetch('/audio/' + name + '.mp3', {
+      const raw = await assetBytes('/audio/' + name + '.mp3', {
         signal: abort.signal, priority: name === 'room' ? 'auto' : 'low'
       })
-      if (!response.ok) throw new Error('Audio HTTP ' + response.status)
-      const raw = await response.arrayBuffer()
       bytes += raw.byteLength
       const audio = await decoder.decodeAudioData(raw)
       if (abort.signal.aborted) return false

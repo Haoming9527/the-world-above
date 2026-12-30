@@ -1,3 +1,4 @@
+import {nativeTextures} from '../base/images.js';
 import * as T from 'three';
 import { airGLSL } from '../land/haze.js';
 import { cloudShadowGLSL } from '../clouds/index.js';
@@ -274,7 +275,7 @@ void main(){
 `;
 
 export async function surface({rig,shadows,clouds,landMap,renderer,civic,detail}){
-  const loader=new T.TextureLoader();
+  const loader=nativeTextures();
   const [grain,letters]=await Promise.all(['finish','letters'].map(n=>loader.loadAsync('/flotilla/'+n+'.webp')));
   // Letter coverage is sampled exclusively from red.
   letters.format=T.RedFormat;

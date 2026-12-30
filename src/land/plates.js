@@ -1,3 +1,5 @@
+import {nativeTextures} from '../base/images.js';
+import {assetBlob} from '../base/transfer.js';
 import * as T from 'three';
 import {smooth} from '../base/space.js';
 
@@ -5,7 +7,7 @@ import {smooth} from '../base/space.js';
 // fall back to the same overview, which stays resident for field headings.
 export function terrainPlates(parts,base,albedo,compact,level){
   const order=[parts[1],parts[0],parts[2],parts[3]];
-  const loader=new T.TextureLoader();
+  const loader=nativeTextures();
   const source=new Map();
   let renderer,immediate,blocks,worker,pending=null,queued=false;
   const mode=()=>level===0?0:blocks&&level<3?1:2;
@@ -24,7 +26,9 @@ export function terrainPlates(parts,base,albedo,compact,level){
         texture=albedo(await loader.loadAsync(temp));
         bitmap=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'});
       }catch{
-        // A restricted image policy may disallow Blob URLs.
+        // A policy may disallow Blob URLs. Verify the bytes before
+        // falling back to the direct URL, and reject a corrupt plate.
+        if(!texture)(await createImageBitmap(blob)).close();
       }finally{if(temp)URL.revokeObjectURL(temp)}
     }
     if(!texture)texture=albedo(await loader.loadAsync(url));
@@ -35,9 +39,7 @@ export function terrainPlates(parts,base,albedo,compact,level){
     // is never a second set of decoded plates waiting for the next tier.
     let blob=source.get(url);
     if(!blob&&typeof createImageBitmap==='function'){
-      const response=await fetch(url);
-      if(!response.ok)throw Error('Could not load '+url);
-      blob=await response.blob();
+      blob=await assetBlob(url);
       source.set(url,blob);
     }
     if(kind!==mode())return null;

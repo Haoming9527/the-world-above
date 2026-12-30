@@ -1,7 +1,8 @@
+import {assetJSON} from '../base/transfer.js';
 // Diffuse transfer for the exposed faces of housing blocks. The sun, glass,
 // view-dependent reflections and district air remain the live civic shader.
 import {DataTexture,InstancedBufferAttribute,LinearFilter,RGFormat,RGBAFormat} from 'three';
-import {unpack} from '../base/unpack.js';
+import {assetGzip} from '../base/unpack.js';
 import {chartLayout,residentialParts} from './boxes.js';
 
 const varying=/*glsl*/`
@@ -148,12 +149,6 @@ export function unpackHousing(raw,meta,charts){
   return output;
 }
 
-async function inflate(url){
-  const response=await fetch(url);
-  if(!response.ok)throw Error('Missing residential transfer data');
-  return unpack(response);
-}
-
 // A changed housing layout can still use the larger district's light.
 export async function loadHouses(depot,mode='sun'){
   const compact=!!depot.compact;
@@ -167,8 +162,8 @@ export async function loadHouses(depot,mode='sun'){
   }
   try{
     [meta,raw]=await Promise.all([
-      fetch(base+'.json').then(r=>{if(!r.ok)throw Error('Missing residential metadata.');return r.json()}),
-      inflate(base+'.bin')
+      assetJSON(base+'.json'),
+      assetGzip(base+'.bin')
     ]);
     if(meta.format!==1||meta.channels!==(mode==='sun'?4:2)||meta.levels.length!==meta.channels||
       !meta.levels.every(n=>Number.isInteger(n)&&n>0&&n<256)||!Array.isArray(meta.refine)){

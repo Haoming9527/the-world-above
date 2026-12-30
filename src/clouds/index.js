@@ -3,7 +3,7 @@ import {
   ShaderMaterial, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { gunzipSync } from 'three/addons/libs/fflate.module.js';
+import {assetGzip} from '../base/unpack.js';
 import { marchVertex, marchFragment } from './transport.js';
 
 import { axialSpeed, columnOpacity, directVisibility, driftRate } from './shadow.js';
@@ -12,15 +12,7 @@ export { cloudShadowGLSL } from './shadow.js';
 export { cloudGLSL } from './transport.js';
 
 async function readField(name, w, h, d, maxHeight) {
-  const r = await fetch('/clouds/'+name+'.bin');
-  if (!r.ok) throw Error('Could not fetch cloud field '+name);
-  let data;
-  if (r.body && typeof DecompressionStream!=='undefined') {
-    const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
-    data = new Uint8Array(await new Response(stream).arrayBuffer());
-  } else {
-    data = gunzipSync(new Uint8Array(await r.arrayBuffer()));
-  }
+  let data = await assetGzip('/clouds/'+name+'.bin');
   if (data.length !== w*h*d) throw Error('Unexpected cloud volume dimensions');
   // A conforming WebGL 2 device can cap 3D textures at 256 per side.
   // Halve the long axis of the polar field in that case.

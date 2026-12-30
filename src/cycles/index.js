@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three';
 import {assemble,DESIGNS,prepareCycles,yieldTask} from './assembly.js';
 import {PITCH,SLOT} from './dock.js';
@@ -110,8 +111,7 @@ export async function createCycles(assets,m={}) {
   const models=new Map(),paints=new Map();
   const browser=typeof document!=='undefined';
   const load=browser&&assets.cycleOcclusion===undefined ?
-    new T.FileLoader(assets.manager||assets.loader.manager)
-      .setResponseType('arraybuffer').loadAsync('/cycles/indirect.bin') : assets.cycleOcclusion;
+    loadBinary(assets.manager||assets.loader.manager,'/cycles/indirect.bin') : assets.cycleOcclusion;
   const [data]=await Promise.all([load,browser&&prepareCycles(models)]);
   const shades=data?unpackCycles(data):new Map();
 

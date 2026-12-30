@@ -1,3 +1,4 @@
+import {assetBytes} from '../base/transfer.js';
 import * as T from 'three';
 import {createResidents} from '../residents/index.js';
 import {rng,smooth,mod,TAU} from '../base/space.js';
@@ -26,7 +27,7 @@ export async function neighborhood(app){
   const {ward,shadows,scene,depot,rig,world,time,quay,user,barriers}=app;
   const [people,roads]=await Promise.all([
     createResidents({depot,rig,shadows,cycles:ward.garden.cycles,civic:quay.light,quality:app.settings.tier}),
-    fetch('/citylife/courses.bin').then(r=>r.arrayBuffer())
+    assetBytes('/citylife/courses.bin')
   ]);
   scene.add(people.group);
   const live=[],groups=[],staff=[],table=[],bodies=[],cycles=[],traffic=[];

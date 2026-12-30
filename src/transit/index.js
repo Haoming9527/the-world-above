@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {gunzipSync} from 'three/addons/libs/fflate.module.js';
+import {assetGzip} from '../base/unpack.js';
 import {railcar} from './form.js';
 import {createLibrary,placeCar} from './library.js';
 import {boreFrame} from './bore.js';
@@ -9,15 +9,6 @@ import {riderList,passengerRange} from './seating.js';
 import {trainBanner,idle,yard} from './display.js';
 export {railcar};
 
-async function transfer(){
-  const r=await fetch('/transit/light.bin');
-  if(!r.ok)throw Error('Missing Aster light transport');
-  if(r.body&&typeof DecompressionStream!=='undefined'){
-    const stream=r.body.pipeThrough(new DecompressionStream('gzip'));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
-  }
-  return gunzipSync(new Uint8Array(await r.arrayBuffer()));
-}
 const cutoffs=[
   [14,69,249,2410],
   [20,97,353,2820],
@@ -28,7 +19,7 @@ const within=(d,limit,was)=>d<limit*(was?1.077:1);
 
 export async function createTransit(assets,options){
   const {maxCars=96}=options;
-  const loaded=transfer(),paint=materials(assets,options);
+  const loaded=assetGzip('/transit/light.bin'),paint=materials(assets,options);
   const {levels,parts}=createLibrary();
   const [packet]=await Promise.all([loaded,paint.ready]);
   try{installTransfer(parts,packet)}

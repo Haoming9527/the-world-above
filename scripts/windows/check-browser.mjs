@@ -27,6 +27,7 @@ try {
     const path = new URL(route.request().url()).pathname;
     if (path==='/') return route.fulfill({contentType:'text/html',body:
       '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>'});
+    if (path==='/src/base/binary.js'||path==='/src/base/transfer.js') return route.fulfill({path:join(project,path)});
     if (path==='/reference') return route.fulfill({path:rays});
     if (path==='/benchmark.mjs') return route.fulfill({path:join(here,'benchmark.mjs')});
     for (const [prefix,root] of [['/three/',join(project,'node_modules/three')],

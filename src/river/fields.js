@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { gunzipSync } from 'three/addons/libs/fflate.module.js';
+import {assetGzip} from '../base/unpack.js';
 import { L, clamp, rng } from '../base/space.js';
 
 const N=128, frames=48;
@@ -31,18 +31,8 @@ export function unpackWaves(source){
   return pixels;
 }
 
-async function fieldBytes(name){
-  const response=await fetch('/river/'+name+'.bin');
-  if(!response.ok) throw Error('Missing canal spectrum');
-  let field;
-  if(response.body && typeof DecompressionStream!=='undefined'){
-    const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
-    field=new Uint8Array(await new Response(stream).arrayBuffer());
-  }else field=gunzipSync(new Uint8Array(await response.arrayBuffer()));
-  return field;
-}
 export async function wakeField(){
-  const data=await fieldBytes('wakes');
+  const data=await assetGzip('/river/wakes.bin');
   if(data.byteLength!==224*193*8)throw Error('Unexpected wake table size');
   const map=new T.DataTexture(new Uint16Array(data.buffer,data.byteOffset,data.byteLength/2),193,224,T.RGBAFormat,T.HalfFloatType);
   map.name='Canal · finite-depth dispersion branches';
@@ -51,7 +41,7 @@ export async function wakeField(){
   return map;
 }
 export async function waves(){
-  const field=await fieldBytes('waves');
+  const field=await assetGzip('/river/waves.bin');
   const map=new T.Data3DTexture(unpackWaves(field),N,N,frames);
   map.name='Canal · directional gravity waves';
   map.format=T.RGBAFormat;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;

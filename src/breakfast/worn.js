@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {unpack} from '../base/unpack.js';
+import {assetGzip} from '../base/unpack.js';
 
 export function knitGeometry(buffer){
  const v=new DataView(buffer);
@@ -37,9 +37,7 @@ export async function pullover(loader,compact=false){
  };
  const m=new T.MeshStandardMaterial({name:'Lian’s boatneck',map:get('marled',true),normalMap:get('stitch'),
     normalScale:new T.Vector2(.76,.76),roughness:.91,vertexColors:true,side:T.DoubleSide,userData:{albedo:[.666,.655,.629]}});
- const response=await fetch(root+'boatneck.bin');
- if(!response.ok)throw Error('Could not load the reading chair pullover');
- const bytes=await unpack(response);
+ const bytes=await assetGzip(root+'boatneck.bin');
  const cloth=new T.Mesh(knitGeometry(bytes.buffer),m);
  cloth.name='Tamarind · boatneck';cloth.castShadow=cloth.receiveShadow=true;
  // Densely folded wool and fine darning stitches need more offline paths.

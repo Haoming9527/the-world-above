@@ -1,3 +1,4 @@
+import {assetBytes} from '../base/transfer.js';
 import * as T from 'three';
 import {C,L,R,toSHZ,toXYZ,wrap} from '../base/space.js';
 import {airGLSL} from '../land/haze.js';
@@ -14,12 +15,8 @@ import {kerbs} from './kerbs.js';
 
 async function readSurvey(routes,plan){
   const [buffer,connectors]=await Promise.all([
-    fetch('/network/streets.bin').then(response=>{
-      if(!response.ok)throw Error('Could not fetch street survey');
-      return response.arrayBuffer();
-    }),
-    fetch('/estate/steps.bin').then(r=>r.ok&&!r.headers.get('Content-Type')?.startsWith('text/html')
-      ?r.arrayBuffer():null,()=>null)
+    assetBytes('/network/streets.bin'),
+    assetBytes('/estate/steps.bin').catch(()=>null)
   ]);
   const aprons=apronEdges(routes).concat(serviceTrails(plan));
   if(typeof Worker!=='undefined'){

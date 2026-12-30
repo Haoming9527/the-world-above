@@ -1,5 +1,6 @@
+import {assetBlob,assetBytes,assetJSON} from '../base/transfer.js';
 import {serviceCut} from '../ways/grading.js';
-import {unpack} from '../base/unpack.js';
+import {assetGzip} from '../base/unpack.js';
 import * as T from 'three';
 import {restoreSoil} from '../quarter/earth.js';
 import {applyBanks} from '../riparian/grade.js';
@@ -7,9 +8,7 @@ import {C,L,clamp,mix,smooth} from '../base/space.js';
 
 // Keep the numerical elevation data out of all colour transforms.
 export async function raster(url){
-  const response=await fetch(url);
-  if(!response.ok)throw new Error('Missing '+url);
-  const bitmap=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none'});
+  const bitmap=await createImageBitmap(await assetBlob(url),{colorSpaceConversion:'none'});
   const canvas=document.createElement('canvas'),w=canvas.width=bitmap.width,h=canvas.height=bitmap.height;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close();
   const data=ctx.getImageData(0,0,w,h).data;
@@ -35,9 +34,7 @@ function reliefMap(side,layers=1){
   return map;
 }
 export async function elevation(url,shared,layer=0){
-  const response=await fetch('/geography/'+url+'.bin');
-  if(!response.ok)throw Error('Missing elevation '+url);
-  const bytes=await unpack(response);
+  const bytes=await assetGzip('/geography/'+url+'.bin');
   if(bytes.length<8)throw Error('Incomplete survey '+url);
   const head=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const w=head.getUint32(4,true),h=w,n=w*w;
@@ -82,8 +79,8 @@ export async function surveys(depot){
   const map=reliefMap(coastSize,2);
   const [land,quay,cover,horizon,river,homes]=await Promise.all([
     elevation('ground',map),elevation('quay',map,1),numbers('cover'),numbers('horizon'),
-    fetch('/geography/river.json').then(r=>r.json()),
-    fetch('/geography/homes.bin').then(r=>r.arrayBuffer()).then(b=>new DataView(b))
+    assetJSON('/geography/river.json'),
+    assetBytes('/geography/homes.bin').then(b=>new DataView(b))
   ]);
   if(land.w!==coastSize||quay.w!==portSize)throw Error('Wrong elevation raster size');
   applyBanks({quay});

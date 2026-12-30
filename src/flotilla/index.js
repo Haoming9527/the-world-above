@@ -7,7 +7,7 @@ import { surface } from './surface.js';
 import { solarDetail } from './solar.js';
 import { brokenWater } from './spray.js';
 import { saloonPassengers } from './cabin.js';
-import { gunzipSync } from 'three/addons/libs/fflate.module.js';
+import {assetGzip} from '../base/unpack.js';
 
 const manifest=[
   {...express,name:'Gannet',color:0x17473e,trim:0x923d4e},
@@ -22,15 +22,6 @@ const manifest=[
 const walk=boardingWalk;
 const forward=new T.Quaternion().setFromAxisAngle(Y,-Math.PI*.5);
 const rim=new T.Quaternion(),tmpQ=new T.Quaternion(),tmpV=new T.Vector3();
-
-async function loadTransfer(){
-  const response=await fetch('/flotilla/transfer.bin');
-  if(!response.ok)throw Error('Missing vessel transfer');
-  if(response.body&&typeof DecompressionStream!=='undefined'){
-    return new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-  }
-  return gunzipSync(new Uint8Array(await response.arrayBuffer()));
-}
 
 function applyTransfer(models,data){
   const header=new DataView(data.buffer,data.byteOffset,data.byteLength);
@@ -55,15 +46,15 @@ export async function createFlotilla(options){
   const {scene,survey,river,shadows}=options;
   let quality=options.quality??2;
   const detail=solarDetail(options.renderer,options.rig);
-  const loading=surface({...options,detail}),transfer=loadTransfer();
+  const loading=surface({...options,detail}),transfer=assetGzip('/flotilla/transfer.bin');
   const routes=navigation(survey.river);
   const models={
     express:[0,1,2].map(n=>gannet(n,true)),
     tender:[0,1,2].map(n=>oriole(n))
   };
   const {gate,ramp}=entry(),lines=mooring();
-  const finishes=await loading,all=new Set();
-  applyTransfer(models,await transfer);
+  const [finishes,lighting]=await Promise.all([loading,transfer]),all=new Set();
+  applyTransfer(models,lighting);
   const group=new T.Group();
   group.name='Tamarind · Reed Line';
   scene.add(group);

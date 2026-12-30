@@ -1,5 +1,7 @@
-import {CompressedTexture,TextureLoader,Texture,RGBA_ASTC_6x6_Format,RGBAFormat} from 'three';
-import {unpack} from './unpack.js';
+import {CompressedTexture,Texture,RGBA_ASTC_6x6_Format,RGBAFormat} from 'three';
+import {assetGzip} from './unpack.js';
+import {assetBlob} from './transfer.js';
+import {LocalTextureLoader,fillImage,imageSource,nativeTextures} from './images.js';
 
 // Only continuous surfaces belong here. Keep foliage cutouts, land codes,
 // printed detail and solar angles in their original representations.
@@ -32,9 +34,9 @@ export function mipChain(bytes){
 
 // The planting system needs a CPU image at its own sampling resolution.
 // A lossless copy leaves the high-resolution map compressed on the CPU.
-async function habitat(manager){
-  const bitmap=new Image();
-  bitmap.src=manager.resolveURL('/blocks/habitat.webp');
+async function habitat(loader,signal){
+  const key=loader.manager.resolveURL('/blocks/habitat.webp');
+  const bitmap=await imageSource(loader,key,signal);
   await bitmap.decode();
   if(bitmap.width!==768||bitmap.height!==768)throw Error('Invalid planting mask');
   return bitmap;
@@ -49,7 +51,7 @@ const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindi
 // independently loaded rooms. Let the native image cache share those.
 const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/;
 const advances=new WeakMap();
-class AdvanceLoader extends TextureLoader{
+class AdvanceLoader extends LocalTextureLoader{
   constructor(manager,compact){super(manager);this.compact=compact}
   early=[];
   district=[];
@@ -92,21 +94,33 @@ class AdvanceLoader extends TextureLoader{
     const t=new Texture(),key=this.manager.resolveURL(url);
     if(early)this.early.push(t);
     else if(!this.compact)this.district.push(t);
+    const signal=this.manager.abortController.signal;
+    const native=()=>imageSource(this,key,signal,progress);
     const original=async()=>{
-      const r=await fetch(key);
-      if(!r.ok)throw Error(key);
-      const blob=await r.blob(),image=new Image(),link=URL.createObjectURL(blob);
+      let blob;
+      try{blob=await assetBlob(key,{signal,priority:this.priority})}
+      catch(error){
+        // Keep the older image path if fetch itself is unavailable.
+        if(signal.aborted||error.name!=='Error'||error.status!==undefined)throw error;
+        return native();
+      }
+      const image=new Image();
+      let link;
       try{
+        link=URL.createObjectURL(blob);
         await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=link});
-      }finally{URL.revokeObjectURL(link)}
+      }catch{
+        // A restrictive page may block object URLs. Only try the direct
+        // image path if we can actually decode the downloaded bytes.
+        const bitmap=await createImageBitmap(blob);
+        bitmap.close();
+        if(signal.aborted)throw signal.reason;
+        return native();
+      }finally{if(link)URL.revokeObjectURL(link)}
       advances.set(t.source,blob);
       return image;
     };
-    const publish=image=>{t.image=image;t.needsUpdate=true;ok?.(t)};
-    this.manager.itemStart(key);
-    original().then(publish,()=>super.load(url,img=>publish(img.image),progress,fail))
-      .finally(()=>this.manager.itemEnd(key));
-    return t;
+    return fillImage(this.manager,key,t,original,ok,fail);
   }
 }
 // Three ignores unpack orientation for ImageBitmap sources. Old engines
@@ -149,21 +163,19 @@ class BlockLoader extends AdvanceLoader{
     const {manager}=this;
     const cover=url==='/geography/cover.webp';
     const key=manager.resolveURL('/blocks'+url.replace(/\.[^.]+$/,'.bin'));
-    async function read(){
-      const response=await fetch(key);
-      if(!response.ok)throw Error('Block packet unavailable');
-      return mipChain(await unpack(response));
-    }
+    const signal=manager.abortController.signal;
+    const read=()=>assetGzip(key,{signal}).then(mipChain);
     manager.itemStart(key);
-    Promise.all([read(),cover?habitat(manager):null]).then(([fields,source])=>{
+    Promise.all([read(),cover?habitat(this,signal):null]).then(([fields,source])=>{
       Object.assign(texture,fields);
       if(source)texture.userData.habitat=source;
       texture.needsUpdate=true;
       ok?.(texture);
-    },()=>{
+    },error=>{
+      if(signal.aborted){manager.itemError(key);fail?.(error);return}
       // Keep the object already held by meshes, and let the normal image
       // loader report an error only if this second source fails as well.
-      TextureLoader.prototype.load.call(this,url,img=>{
+      LocalTextureLoader.prototype.load.call(this,url,img=>{
         texture.isCompressedTexture=false;
         texture.format=RGBAFormat;
         texture.generateMipmaps=true;
@@ -181,5 +193,5 @@ export function plates(manager,compact,renderer){
     const ext=renderer.extensions.get('WEBGL_compressed_texture_astc');
     if(ext?.getSupportedProfiles?.().includes('ldr'))return new BlockLoader(manager,compact);
   }
-  return typeof createImageBitmap==='function'?new AdvanceLoader(manager,compact):new TextureLoader(manager);
+  return typeof createImageBitmap==='function'?new AdvanceLoader(manager,compact):nativeTextures(manager);
 }

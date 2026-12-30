@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import {delivery} from './delivery.js';
 import {cart} from './cart.js';
 import {recycle,parcel} from './service.js';
@@ -99,8 +100,7 @@ export async function catalogue(depot,names){
   const material=surfaces(depot);
   if(!shadeCache.has(depot.loader)){
     const light=typeof document==='undefined'||depot.civicOcclusion!==undefined?
-      depot.civicOcclusion:new T.FileLoader(depot.manager||depot.loader.manager)
-        .setResponseType('arraybuffer').loadAsync('/civic/indirect.bin');
+      depot.civicOcclusion:loadBinary(depot.manager||depot.loader.manager,'/civic/indirect.bin');
     shadeCache.set(depot.loader,Promise.resolve(light).then(data=>data?decodeShade(data):null));
   }
   const library={};

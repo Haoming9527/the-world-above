@@ -1,3 +1,5 @@
+import {watchImage} from './images.js';
+
 // Each builder owns its requests. Start the next small batch while the
 // current builder works, after the preceding group has entered the queue.
 // These URLs are common to both device profiles and have no ASTC variant.
@@ -18,6 +20,7 @@ export function aheadOfStreet({manager},group){
     hint.as=path.endsWith('.webp')?'image':'fetch';
     hint.crossOrigin='anonymous';
     hint.href=manager.resolveURL('/'+path);
+    if(hint.as==='image')watchImage(hint.href);
     queue.appendChild(hint);
   }
   doc.head.appendChild(queue);

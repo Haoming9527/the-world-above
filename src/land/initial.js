@@ -1,3 +1,4 @@
+import {assetJSON} from '../base/transfer.js';
 import {firmament} from '../sky/index.js';
 import {settlements} from './town.js';
 import * as T from 'three';
@@ -7,7 +8,7 @@ import {landVertex,worldFragment} from './haze.js';
 import {surveys} from './survey.js';
 import {countryside} from './relief.js';
 async function loadNetwork(){
-  const [express,rim,bridges]=await Promise.all(['express','rim','bridges'].map(key=>fetch('/network/'+key+'.json').then(r=>r.json())));
+  const [express,rim,bridges]=await Promise.all(['express','rim','bridges'].map(key=>assetJSON('/network/'+key+'.json')));
   return {express,rim,bridges,exclude:new Set([...express.exclude,...rim.exclude,...bridges.flatMap(b=>b.exclude??[])])};
 }
 export async function initialLand(scene,assets,rig,cloudsPromise,quality,barriers,shadows){

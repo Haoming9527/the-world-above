@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three'
 import {toSHZ,groundQuat,Y} from '../base/space.js'
 import {decodeGrove} from '../grove/decode.js'
@@ -72,9 +73,8 @@ export async function createPears(assets,rig,{
   quality=assets?.compact?0:2,clouds,shadows
 }={}){
   const {loader=new T.TextureLoader(),compact=false}=assets??{}
-  const raw=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
   const [meshes,wood,woodFinish,sprigs,sprigFinish]=await Promise.all([
-    raw.loadAsync(prefix+'amberfall.bin').then(decodeGrove),
+    loadBinary(loader.manager,prefix+'amberfall.bin').then(decodeGrove),
     image(loader,'orchard.webp',compact,true),image(loader,'orchard-nr.jpg',compact,false),
     image(loader,'spurs.webp',compact,true),image(loader,'spurs-nr.webp',compact,false)
   ])

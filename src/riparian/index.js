@@ -1,3 +1,4 @@
+import {assetBytes} from '../base/transfer.js';
 import * as T from 'three'
 import {smooth,clamp} from '../base/space.js'
 import {habitat} from './planting.js'
@@ -126,10 +127,7 @@ function bins(plan){
 async function read(depot){
   const ext=depot.compact?'.small.webp':'.webp'
   const [buffer,stone,normal]=await Promise.all([
-    fetch('/riparian/toe.bin').then(r=>{
-      if(!r.ok)throw Error('Missing river stone library')
-      return r.arrayBuffer()
-    }),
+    assetBytes('/riparian/toe.bin'),
     depot.loader.loadAsync('/riparian/stone'+ext),
     depot.loader.loadAsync('/riparian/mineral'+ext)
   ])

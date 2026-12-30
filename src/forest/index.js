@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {makeNear} from './nursery.js'
@@ -12,8 +13,7 @@ import {stream,nearby} from './stream.js'
 export {forestShadeGLSL,localSunUniforms,localSunGLSL} from './ground.js'
 
 async function occupancy(loader,compact){
-  const binary=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
-  const bytes=await binary.loadAsync('/forest/plots.bin')
+  const bytes=await loadBinary(loader.manager,'/forest/plots.bin')
   let plots
   if(typeof DecompressionStream!=='undefined'){
     const pipe=new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))

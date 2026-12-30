@@ -1,4 +1,4 @@
-import * as T from 'three';
+import {queueBinary} from '../../../base/binary.js';
 import {servicePath as cutting} from './service.js';
 import {makeStrand} from './strand/index.js';
 import {settlements as town} from '../index.js';
@@ -22,8 +22,7 @@ export function settlements(scene,survey,ground,quality,barriers,excluded){
       base.bind(depot,windows);
       if(bound||!depot?.manager)return;
       bound=true;
-      const loader=new T.FileLoader(depot.manager).setResponseType('arraybuffer');
-      loader.load('/estate/plots.bin',data=>{
+      queueBinary(depot.manager,'/estate/plots.bin',data=>{
         const grid=readSites(river.gateways(data),survey,parcel,barriers,amenities,river.atlas);
         // The local inventory ends with the 24 amenities on the North
         // Strand. Preserve true site identity for seats and shadows.

@@ -105,11 +105,13 @@ async function enter(){
   const studio=studioProbe(renderer,scene,rig,home,camera,time);
   let indirect;
   screen.engines.push(land.ground,land.city,reflection);
-  view.river=await river;
+  // Observe both jobs immediately. A missing forest file also rejects
+  // depot.ready(), which used to leave the forest rejection unhandled.
+  const [woods,water]=await Promise.all([forestry,river]);
+  view.river=water;
   await depot.ready();if(startup.lost)return;
   log('assets ready');
   dawn(.37,'Opening Tamarind Quay');
-  const woods=await forestry;
   const world=localWorld(land,home);world.obstacles=woods.collide;
   const actions=attention(user,camera,world,sound);
   const points=controlsForHome(actions,home,rig,sound);

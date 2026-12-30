@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three';
 import {unpack} from '../base/unpack.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -93,9 +94,8 @@ export async function decodeResidents(file){
 }
 
 export async function residentsData(depot){
-  const loader=new T.FileLoader(depot.manager).setResponseType('arraybuffer');
   const [header,albedo,weave]=await Promise.all([
-    loader.loadAsync('/residents/quay.bin').then(decodeResidents),
+    loadBinary(depot.manager,'/residents/quay.bin').then(decodeResidents),
     depot.loader.loadAsync(depot.compact?'/residents/compact/cloth.webp':'/residents/cloth.webp'),
     depot.loader.loadAsync(depot.compact?'/residents/compact/weave.jpg':'/residents/weave.webp')
   ]);

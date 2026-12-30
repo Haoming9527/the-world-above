@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
@@ -69,7 +70,6 @@ export async function decodeGrove(buffer) {
 }
 
 export async function loadGrove({loader=new T.TextureLoader(),compact=false}={}) {
-  const raw=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
   const image=async(name,srgb,shrink=true)=>{
     const t=await loader.loadAsync(path+(compact&&shrink?'compact/':'')+name)
     t.flipY=false
@@ -79,7 +79,7 @@ export async function loadGrove({loader=new T.TextureLoader(),compact=false}={})
     return t
   }
   const [meshes,wood,woodFinish,sprigs,sprigFinish,canopy,canopyFinish,canopyDrive]=await Promise.all([
-    raw.loadAsync(path+'grove.bin').then(decodeGrove),
+    loadBinary(loader.manager,path+'grove.bin').then(decodeGrove),
     image('wood.webp',true),image('wood-nr.jpg',false),
     image('sprigs.webp',true),image('sprigs-nr.webp',false),
     image('canopy.webp',true,false),image('canopy-nr.webp',false,false),

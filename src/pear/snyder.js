@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three'
 import {clamp,mod,smooth} from '../base/space.js'
 import {decodeGrove} from '../grove/decode.js'
@@ -103,7 +104,6 @@ function visit(bee,t,h,u,visible){
 
 export async function createSnyder(depot,rig,{pears,renderer,quality=depot.compact?0:2,clouds,shadows}={}){
   const loader=depot.loader||new T.TextureLoader()
-  const files=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
   const orchard=pears?.group.children[0]?.material.uniforms
   const textures=[]
   async function map(name,srgb=false){
@@ -115,7 +115,7 @@ export async function createSnyder(depot,rig,{pears,renderer,quality=depot.compa
     return {value:image}
   }
   const [library,wood,woodFinish,sprigs,sprigFinish,uSilk,uLamina]=await Promise.all([
-    files.loadAsync('/snyder/shoot.bin').then(decodeGrove),
+    loadBinary(loader.manager,'/snyder/shoot.bin').then(decodeGrove),
     orchard?.wood??map('/pear/orchard.webp',true),
     orchard?.woodFinish??map('/pear/orchard-nr.jpg'),
     orchard?.sprigs??map('/pear/spurs.webp',true),

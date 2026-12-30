@@ -23,7 +23,8 @@ try {
   const page=await browser.newPage()
   const paths={
     '/three/':join(root,'node_modules/three'),
-    '/src/':join(root,'src/botany'),
+    '/src/botany/':join(root,'src/botany'),
+    '/src/base/':join(root,'src/base'),
     '/botany/':join(root,'public/botany')
   }
   const errors=[]
@@ -44,7 +45,7 @@ try {
   await page.goto('http://leaves.test/')
   const result=await page.evaluate(async compact=>{
     const T=await import('three')
-    const {createBotany}=await import('/src/index.js')
+    const {createBotany}=await import('/src/botany/index.js')
     const botany=await createBotany({compact})
     const renderer=new T.WebGLRenderer({antialias:false})
     renderer.shadowMap.enabled=true

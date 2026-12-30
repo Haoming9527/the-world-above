@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -67,8 +68,7 @@ export function cutPanels(bytes){
 // cutPanels leaves the open state in Three's standard position/normal slots.
 export async function loadFlax(assets){
   const file='/linen/flax.bin';
-  const loader=new T.FileLoader(assets.manager).setResponseType('arraybuffer');
-  const [bytes]=await Promise.all([loader.loadAsync(file),MeshoptDecoder.ready]);
+  const [bytes]=await Promise.all([loadBinary(assets.manager,file),MeshoptDecoder.ready]);
   return cutPanels(bytes);
 }
 

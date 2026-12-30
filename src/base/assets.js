@@ -1,3 +1,4 @@
+import {loadBinary} from './binary.js';
 import {plates} from './loader.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -19,7 +20,11 @@ export function assets(progress=()=>{},compact=false,renderer){
   const gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
   return {
     compact,manager,loader,failures,surface:createSurfaces(loader,{compact}),
-    async loadGLB(path){return (await gltf.loadAsync(path)).scene},
+    async loadGLB(path){
+      const base=T.LoaderUtils.extractUrlBase(path);
+      const model=await loadBinary(manager,path,bytes=>gltf.parseAsync(bytes,base));
+      return model.scene;
+    },
     async ready(){
       if(entries>done)await new Promise(r=>waiters.push(r));
       if(failures.length)throw Error('Could not load '+failures.join(', '));

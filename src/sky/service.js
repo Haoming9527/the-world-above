@@ -1,3 +1,4 @@
+import {nativeTextures} from '../base/images.js';
 import * as T from 'three';
 import {primaryFinish} from './rivets.js';
 import {supportRings} from './anchors.js';
@@ -119,7 +120,7 @@ export async function condition({ground,depot,parent,host,group,coat,template}){
   mat.defaultAttributeValues.facing=[-2,1,1];
   const field=depot.field;
   const active=depot.compact?'shelter-small':'shelter';
-  const atlas=new T.TextureLoader().loadAsync('/sky/'+active+'.webp').then(decode);
+  const atlas=nativeTextures().loadAsync('/sky/'+active+'.webp').then(decode);
   // The scans already serve the streets. Share exactly the same textures,
   // including the compact equivalents and their linear roughness channels.
   const u=mat.uniforms;

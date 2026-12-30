@@ -1,3 +1,4 @@
+import {assetJSON} from '../base/transfer.js';
 import * as T from 'three';
 import {smooth} from '../base/space.js';
 
@@ -31,7 +32,7 @@ function volume(picture,w,h,depth=1){
 export async function loadYard(depot){
   const path='/light/square/'+(depot.compact?'compact/':'');
   const plates=['space0','space1','stone0','stone1'];
-  const [meta,...images]=await Promise.all([fetch(path+'probe.json').then(r=>r.json()),
+  const [meta,...images]=await Promise.all([assetJSON(path+'probe.json'),
     ...plates.map(id=>depot.loader.loadAsync(path+id+'.webp'))]);
   const {width,length,height,walkWidth,walkLength}=meta;
   const maps=images.map((p,i)=>i<2?volume(p,width,length,height):volume(p,walkWidth,walkLength));

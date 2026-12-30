@@ -1,3 +1,4 @@
+import {assetBytes} from '../base/transfer.js';
 import * as T from 'three';
 import {unpack} from '../base/unpack.js';
 import {MeshoptDecoder as codec} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -50,9 +51,7 @@ export async function decodeSkin(bytes){
 export async function cachedSkin(){
   if(typeof document==='undefined'||!codec.supported)return null;
   try{
-    const response=await fetch('/visitor/flight.bin');
-    if(!response.ok)throw Error('HTTP '+response.status);
-    return await decodeSkin(await response.arrayBuffer());
+    return await decodeSkin(await assetBytes('/visitor/flight.bin'));
   }catch(error){
     // The same editable construction script runs in the browser if streaming
     // or decoding fails. The two feather textures are loaded independently.

@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as THREE from 'three';
 import {roomTrace} from './trace.js';
 import {screens} from './screens.js';
@@ -14,7 +15,7 @@ export async function loadWindows(depot) {
   const [paint, light, binary] = await Promise.all([
     depot.loader.loadAsync(path + 'paint.webp'),
     depot.loader.loadAsync(path + 'light.webp'),
-    new THREE.FileLoader(depot.manager).setResponseType('arraybuffer').loadAsync('/windows/court/rooms.bin')
+    loadBinary(depot.manager,'/windows/court/rooms.bin')
   ]);
   const records = new Float32Array(binary);
   const side = depot.compact ? 960 : 2048;

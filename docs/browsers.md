@@ -57,3 +57,18 @@ node tests/compat.mjs --rgba8 --desktop
 [Compatibility checks](../tests/compat.mjs) disable clip control and browser stream decompression. They verify logarithmic depth and the bundled decompressor. The optional byte path also withholds both floating-point colour extensions. Three r188’s prefiltered reflection generator requires a floating-point cube attachment. An earlier build tried to use it on this profile and produced incomplete framebuffers. With byte attachments the [room probes](../src/light/reflection.js) capture the same six directions at each room’s position and regenerate the mip chain after the sixth face. These filtered levels approximate the rough reflections. They clip strong highlights, and the byte pipeline loses precision in the shadows. The usual floating-point path retains the GGX convolution.
 
 On Chrome both 390 × 844 and 1366 × 768 completed four views with no GL errors in the byte test. It read six levels of six faces for each of the day room, washroom and night room. Mean RGB channel values over the 36 equally weighted face levels fell from 14.20 to 3.20 after dark in portrait and from 14.29 to 3.20 on desktop. The two washroom means were 15.85 and 15.88. These checks exercise an emulated feature set. Device memory, driver and thermal limits still apply on physical handsets.
+
+## Interrupted asset transfers
+
+After building, run both checks from the project root.
+
+```sh
+node --test tests/transfer.test.mjs
+node tests/asset-recovery.mjs
+```
+
+The [socket tests](../tests/transfer.test.mjs) drop local connections before the headers and partway through a body. They also cover cancellation, invalid data and loading progress. The [Chrome test](../tests/asset-recovery.mjs) serves the release on loopback and interrupts individual requests during entry, walking, audio startup and flight. It checks both graphics profiles, counts each attempt and verifies the existing recovery button on terminal errors. Chrome will report the injected network failures.
+
+The [asset reader](../src/base/transfer.js) allows two more attempts for a same-origin HTTP(S) GET, after 200 and 800 ms. A rejected network read or HTTP 408, 502, 503 or 504 can trigger the next attempt. A visible `Retry-After` header, a redirected response or an abort ends the sequence. Each managed asset stays pending through the delay. Parsing and decompression errors do not trigger a new download. Existing alternatives such as the WebP fallback for an invalid compressed texture packet are separate assets.
+
+[Native images](../src/base/images.js) keep browser preloading and sharing. An image error alone cannot distinguish a lost connection from a missing or corrupt file. A retry requires a matching resource timing entry with status zero or one of the transient statuses above. Engines without `PerformanceResourceTiming.responseStatus` retain native image handling. The reader still covers their fetched images, geometry, audio and other data. Document, script and worker startup remain browser-managed.

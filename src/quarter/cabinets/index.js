@@ -1,3 +1,4 @@
+import {queueBinary} from '../../base/binary.js';
 import * as T from 'three';
 import {names,build} from './catalogue.js';
 import {span,ceiling} from './joinery.js';
@@ -244,7 +245,7 @@ export function cabinets(ctx){
       root.add(bay);bay.add(mesh);
     }
     app.quay.light.decorate(root);
-    new T.FileLoader(app.depot.manager).setResponseType('arraybuffer').load('/cabinets/lanterns.bin',raw=>{
+    queueBinary(app.depot.manager,'/cabinets/lanterns.bin',raw=>{
       const counts=new Uint32Array(raw,0,names.length);
       let start=counts.byteLength;
       for(let id=0;id<counts.length;id++){

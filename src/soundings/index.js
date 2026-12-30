@@ -1,3 +1,4 @@
+import {assetBytes} from '../base/transfer.js';
 import * as T from 'three';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
 import {state,place,length} from './flight.js';
@@ -11,9 +12,8 @@ function ambient(g){
 }
 
 async function frameLight(level){
-  const r=await fetch('/soundings/irradiance'+level+'.bin');
-  if(!r.ok)throw Error('missing survey lighting');
-  return gunzipSync(new Uint8Array(await r.arrayBuffer()));
+  const buffer=await assetBytes('/soundings/irradiance'+level+'.bin');
+  return gunzipSync(new Uint8Array(buffer));
 }
 
 export function sounding(app){

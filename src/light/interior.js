@@ -1,5 +1,6 @@
+import {assetJSON} from '../base/transfer.js';
 import * as T from 'three';
-import {unpack} from '../base/unpack.js';
+import {assetGzip} from '../base/unpack.js';
 import {surfaceSet,layout} from './layout.js';
 import {batchRoom} from './batch.js';
 import {attachDiffuse,probeGrid} from './lobes.js';
@@ -7,11 +8,6 @@ import {anchorGardens} from './vessels.js';
 import {rugContacts} from './rug.js';
 import {smooth,mix} from '../base/space.js';
 
-async function details(path){
-  const blob=await fetch(path+'/details.bin');
-  if(!blob.ok)throw Error('Could not load interior light samples');
-  return unpack(blob);
-}
 export async function loadCache(depot,path='/light'){
   // Compact plates use the same normalized UVs and vertex samples.
   const folder=path+(depot.compact?'/compact/':'/');
@@ -34,7 +30,7 @@ export async function loadCache(depot,path='/light'){
     return t;
   };
   const [meta,values,...maps]=await Promise.all([
-    fetch(path+'/index.json').then(r=>r.json()),details(path),tex('sky'),tex('sun'),tex('lamp'),tex('aux')
+    assetJSON(path+'/index.json'),assetGzip(path+'/details.bin'),tex('sky'),tex('sun'),tex('lamp'),tex('aux')
   ]);
   const lighting=depot.lightComponents?.(maps,path)??maps;
   const result=[meta,values,...lighting];

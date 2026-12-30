@@ -1,3 +1,4 @@
+import {loadBinary} from '../base/binary.js';
 import * as T from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {botanicalMaterials} from './leaf.js';
@@ -98,9 +99,8 @@ export function decodePlants(buffer) {
 }
 
 export async function createBotany({loader=new T.TextureLoader(),compact=false}={}) {
-  const bytes = new T.FileLoader(loader.manager).setResponseType('arraybuffer');
   const [buffer,room,terrace] = await Promise.all([
-    bytes.loadAsync(ROOT+'botany.bin'),loadPair(loader,'sill',compact),loadPair(loader,'garden',compact),
+    loadBinary(loader.manager,ROOT+'botany.bin'),loadPair(loader,'sill',compact),loadPair(loader,'garden',compact),
     MeshoptDecoder.ready
   ]);
   const models=decodePlants(buffer);

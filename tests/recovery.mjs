@@ -27,7 +27,7 @@ for(const id of tests){
         return get.call(this,type,options);
       };
     },id);
-    if(id==='asset')await page.route('**/bed/sleep-compact.glb',r=>r.fulfill({status:503,body:'test'}),{times:1});
+    if(id==='asset')await page.route('**/bed/sleep-compact.glb',r=>r.fulfill({status:404,body:'test'}),{times:1});
     await page.goto(base+'?freeze&q=2',{waitUntil:'domcontentloaded'});
     const title=page.locator('.problem h2');
     const wait=async()=>page.waitForFunction(()=>window.app&&document.querySelector('#curtain.ready'),null,{timeout:120000});

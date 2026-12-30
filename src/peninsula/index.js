@@ -1,3 +1,4 @@
+import {assetJSON} from '../base/transfer.js';
 import {DataTexture,LinearFilter,Vector4,Color} from 'three';
 import {smooth} from '../base/space.js';
 import {charts,width,resolution,beds,air} from './layout.js';
@@ -51,7 +52,7 @@ function inject(source,glsl,needle,change,label){
 export async function loadPeninsula(depot){
   const compact=!!depot.compact;
   const [meta,map]=await Promise.all([
-    fetch('/peninsula/field.json').then(r=>r.json()),unpack(depot.loader,compact)
+    assetJSON('/peninsula/field.json'),unpack(depot.loader,compact)
   ]);
   if(meta.format!==2||meta.width!==width||JSON.stringify(meta.layout)!==JSON.stringify(charts)||
       meta.beds.join()!==beds.join()||meta.air.join()!==air.join()){
