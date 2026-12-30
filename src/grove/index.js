@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {activeOpening} from '../view/apertures.js'
 import {loadGrove} from './decode.js'
 import {woodlands,sampleLeaves,groveMask} from './material.js'
 import {crownMaterial,crownShell} from './canopy.js'
@@ -89,7 +90,13 @@ function publish(mesh){
   }
 }
 
-function place(item,lod,fade){
+function place(item,lod,fade,tail){
+  // The surveyed sphere encloses the twig meshes. Shared horizon
+  // and shrub shells have their own silhouettes, so retain those.
+  if(tail&&(lod<2||(!item.horizon&&lod===2)||item.family.trained)){
+    tail.push(item,lod,fade)
+    return
+  }
   const draw=item.family.layers[lod]
   if(!draw)return
   const matrix=lod>=2&&item.horizon&&!item.family.trained?item.horizon:item.matrix
@@ -104,7 +111,7 @@ function place(item,lod,fade){
 
 // Two draws overlap only in the transition bands. Both remain in the
 // ordinary depth test, so opaque objects can still sit between the leaves.
-function select(item,d,near,keep,lens,focal,clear){
+function select(item,d,near,keep,lens,focal,clear,tail){
   const hold=Math.max(item.retain,Math.min(clear,item.height*focal))
   const last=item.border?3:2
   for(let layer=0;layer<=last;layer++){
@@ -119,19 +126,19 @@ function select(item,d,near,keep,lens,focal,clear){
     }
     if(d>limit*1.13)continue
     if(d<limit*.87){
-      place(item,layer,keep)
+      place(item,layer,keep,tail)
       return true
     }
     const mix=smooth((d/limit-.87)/.26)
-    if(mix<.9999)place(item,layer,(1-mix)*keep)
+    if(mix<.9999)place(item,layer,(1-mix)*keep,tail)
     // Numeric-reach shrubs can share their family with a border. The
     // presence of a fourth batch must not extend their terminal fade.
     const next=layer<last||!!item.horizon
-    if(mix>.0001&&next)place(item,layer+1,-mix*keep)
+    if(mix>.0001&&next)place(item,layer+1,-mix*keep,tail)
     return next||mix<.9999
   }
   if(!item.horizon)return false
-  place(item,3,keep)
+  place(item,3,keep,tail)
   return true
 }
 
@@ -162,7 +169,8 @@ export async function createGrove(assets,rig,{
   const group=new T.Group()
   group.name='Tamarind • planted canopy'
   const families=new Map(),cells=new Map()
-  const batches=[],casters=[]
+  const batches=[],casters=[],tail=[]
+  let active=null,primary=null
   const eye=new T.Vector3(),shadowCentre=new T.Vector3()
   const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
   const stats={total:0,primed:0,depthTriangles:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
@@ -293,6 +301,14 @@ export async function createGrove(assets,rig,{
       }
     }
     batches.push(...common)
+    // Submit the visible prefix to the visitor. Every secondary view
+    // still receives the full selected population, including local casters.
+    for(const draw of batches){
+      const begin=function(r,s,camera){if(camera===primary&&active)this.count=draw.live}
+      const end=function(r,s,camera){if(camera===primary&&active)this.count=draw.total}
+      draw.mesh.onBeforeRender=begin;draw.mesh.onAfterRender=end
+      if(draw.cover){draw.cover.onBeforeRender=begin;draw.cover.onAfterRender=end}
+    }
     stats.cells=cells.size
     dirty=false
   }
@@ -345,7 +361,9 @@ export async function createGrove(assets,rig,{
     if(dirty)commit()
     camera.updateWorldMatrix(true,false)
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    if(!invalidate&&view.equals(previous))return stats
+    const gate=activeOpening(camera)
+    if(!invalidate&&gate===active&&view.equals(previous))return stats
+    active=gate;primary=camera
     invalidate=false
     previous.copy(view)
     eye.setFromMatrixPosition(camera.matrixWorld)
@@ -381,7 +399,13 @@ export async function createGrove(assets,rig,{
           if(t>=1)continue
           keep=1-smooth(t)
         }
-        if(select(row,scaled,near,keep,lens,focal,clearRange[quality])){
+        let queue=null
+        if(active){
+          // The measured sphere already includes 22 cm for twig sway.
+          const {x,y,z}=row.bounds.center,r=row.bounds.radius+1
+          if(!active.sees(x-r,y-r,z-r,x+r,y+r,z+r))queue=tail
+        }
+        if(select(row,scaled,near,keep,lens,focal,clearRange[quality],queue)){
           stats.visible++
           if(!prime&&eligible&&row.bounds.radius*focalScale>distance*.36){
             // Off-screen plants can still cast a nearby shadow. Keep
@@ -396,6 +420,12 @@ export async function createGrove(assets,rig,{
       surface.depthWrite=!prime
       // Let the opaque street and shopfronts write depth first.
       group.renderOrder=prime?1:0
+    }
+    if(active){
+      for(const draw of batches)draw.live=draw.mesh.count
+      for(let i=0;i<tail.length;i+=3)place(tail[i],tail[i+1],tail[i+2])
+      tail.length=0
+      for(const draw of batches)draw.total=draw.mesh.count
     }
     stats.primed=stats.depthTriangles=0
     for(const {mesh,level,area,cover} of batches){

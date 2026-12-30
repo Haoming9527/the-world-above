@@ -137,7 +137,7 @@ function selection({g,tile,mesh},bounds,separate,index){
   const other=separate?openGround(mesh,g,tile.count,normalOrder+.01*index):null;
   const order=new Uint16Array(tile.count);
   let version=-1,lastSplit=false,n=0;
-  function crop(planes,changed,partition){
+  function crop(planes,changed,partition,opening){
     if(!mesh.visible){version=-1;return 0}
     // An inspection tool may substitute a different surface. Always draw
     // the requested material on every tile in that case.
@@ -160,6 +160,7 @@ function selection({g,tile,mesh},bounds,separate,index){
         const m=6*j;
         const x=volume[m],y=volume[m+1],z=volume[m+2];
         const dx=volume[m+3],dy=volume[m+4],dz=volume[m+5];
+        if(opening&&!opening.sees(x-dx,y-dy,z-dz,x+dx,y+dy,z+dz))continue;
         for(let k=0;k<6;k++){
           const {normal:a,constant:b}=planes[k];
           if(a.x*x+a.y*y+a.z*z+b+Math.abs(a.x)*dx+Math.abs(a.y)*dy+Math.abs(a.z)*dz<0)continue tiles;
@@ -199,9 +200,9 @@ export function terrainView({ground,survey},camera,target,separate=true){
   const bounds=terrainBounds(survey);
   const bins=ground.parts.map((part,index)=>selection(part,bounds,separate,index));
   const frustum=new T.Frustum(),last=new T.Matrix4(),next=new T.Matrix4();
-  let count=0;
+  let count=0,previous=null;
   const options={split:separate,get count(){return count},
-    apply(){
+    apply(opening=null){
       next.copy(camera.projectionMatrix);
       // The exposure pass can shift the projection up to 7/16 of a pixel
       // after this point. Expand by a full pixel on all four sides.
@@ -210,13 +211,14 @@ export function terrainView({ground,survey},camera,target,separate=true){
         next.elements[j]*=x;next.elements[j+1]*=y;
       }
       next.multiply(camera.matrixWorldInverse);
-      const changed=!next.equals(last);
+      const changed=previous!==opening||!next.equals(last);
+      previous=opening;
       if(changed){
         frustum.setFromProjectionMatrix(next,camera.coordinateSystem,camera.reversedDepth);
         last.copy(next);
       }
       count=0;
-      for(const group of bins)count+=group.crop(frustum.planes,changed,options.split);
+      for(const group of bins)count+=group.crop(frustum.planes,changed,options.split,opening);
     },
     restore(){for(const group of bins)group.restore()}
   };

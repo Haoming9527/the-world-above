@@ -2,6 +2,7 @@ import * as T from 'three';
 import {homeTransfers} from './return.js';
 import {HOME} from '../base/space.js';
 import {terrainView} from '../land/visible.js';
+import {apartmentView} from './apertures.js';
 import {roomMask} from './room-mask.js';
 
 // The opaque shell of 17D has exactly two openings. Cull the exterior
@@ -10,6 +11,7 @@ import {roomMask} from './room-mask.js';
 export function threshold(app){
   const {camera,home,land,sun,time,renderer}=app;
   const maskRoom=roomMask(app);
+  const sight=apartmentView(app);
   const transfer=homeTransfers(app);
   const hills=terrainView(land,camera,app.view.target,renderer.capabilities.reversedDepthBuffer);
   const updateOrder=(g,n=20)=>g.traverse(o=>{
@@ -29,13 +31,14 @@ export function threshold(app){
     // through the entrance. A narrow shell remains visible to aerial views.
     home.room.visible=close<221;
     transfer?.(close);
+    sight.track();
     stats.apartment=home.room.visible;
     stats.enclosed=false;
     return stats;
   }
   function predraw(){
     maskRoom.restrict(stats);
-    if(!stats.enclosed)hills.apply();
+    if(!stats.enclosed)hills.apply(sight.begin());
     const mask=renderer.shadowMap;
     mask.autoUpdate=false;
     const s=home.state;
@@ -51,7 +54,7 @@ export function threshold(app){
     }
   }
   function restore(){
-    hills.restore();maskRoom.restore();renderer.shadowMap.autoUpdate=true;
+    sight.restore();hills.restore();maskRoom.restore();renderer.shadowMap.autoUpdate=true;
   }
-  return {residency,predraw,restore,stats,hills};
+  return {residency,predraw,restore,stats,hills,sight};
 }
