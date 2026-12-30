@@ -4,7 +4,7 @@ import {unpack} from '../base/unpack.js';
 import {MeshoptDecoder as codec} from 'three/addons/libs/meshopt_decoder.module.js';
 
 // The cached patch order must match the procedural feather coordinates.
-export const RIG_VERSION=0x53504132;
+export const RIG_VERSION=0x53504133;
 
 export async function decodeSkin(bytes){
   const [plain]=await Promise.all([unpack(bytes),codec.ready]);

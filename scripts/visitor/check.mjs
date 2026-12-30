@@ -41,6 +41,16 @@ for(const [i,material] of mesh.material.slice(0,4).entries()){
     for(const input of inputs)check(declared.has(input),[material.name,stage,input,'needs centroid'].join(' '));
   }
 }
+// The integrated room supplies one live texture before preflight. A
+// standalone visitor still runs with the sky and local rail return.
+const grid={value:new T.Data3DTexture(null,17,36,21)};
+c.setLightField({movingLight:grid});
+for(const material of mesh.material.slice(0,4)){
+  const shader={...T.ShaderLib.standard,uniforms:{}};
+  material.onBeforeCompile(shader);
+  check(shader.uniforms.birdField===grid&&shader.fragmentShader.includes('texture(birdField,'),
+    'Directional light field missing on '+material.name);
+}
 const v=new T.Vector3(),w=new T.Vector3();
 const weight=new T.Vector4();
 const visited=new Set(mesh.geometry.index.array);
@@ -99,13 +109,41 @@ for(let i=0;i<data.length;i+=4){
 const areaMM2=units=>decimal(units/255*(52/width)**2);
 note({padAreasMM2:contacts.map(decimal),footprintMM2:areaMM2(footprint),occlusionMM2:areaMM2(occlusion)});
 check(occlusion>0&&occlusion<=1.02*footprint,'Digit shadow integrated more than once');
+// Keep bilinear sampling out of the atlas border. A clipped toe would
+// otherwise drag its shadow to the edge of the plane.
+for(let i=0;i<width;i++)for(const j of [i,width*(width-1)+i,width*i,width*(i+1)-1]){
+  check(!data[4*j+2],'Digit clipped by contact field');
+}
 const perched=extent();
 const beak=parts.find(p=>p.name==='Culmen');
+// Measure from the feather line to the tip, excluding the hidden
+// keratin inside the head. Intersect both sagittal profiles in the
+// skull frame. The first sample of each bill row lies on the ridge.
+const cap=parts.find(p=>p.name==='Crown and bib');
+const raw=i=>new T.Vector2(attrs.position.getZ(i),attrs.position.getY(i));
+let exposed=0;
+for(let i=cap.start+24;i+49<cap.end;i+=49){
+  const a=raw(i),u=raw(i+49).sub(a);
+  for(let j=beak.start;j+31<beak.end;j+=31){
+    const b=raw(j),d=raw(j+31).sub(b),r=b.clone().sub(a);
+    const det=u.cross(d);
+    if(Math.abs(det)<1e-9)continue;
+    const f=r.cross(d)/det,g=r.cross(u)/det;
+    if(f<0||f>1||g<0||g>1)continue;
+    exposed=raw(beak.end-1).distanceTo(a.clone().addScaledVector(u,f));
+  }
+}
+check(exposed>=9&&exposed<=13,'Exposed bill length');
+for(const wing of model.wings)for(const name of ['Primary','Secondary']){
+  const rows=wing.pens.filter(p=>p.bone.name.startsWith(name+' '));
+  check(rows.length===9&&new Set(rows.map(p=>p.bone.name)).size===9,'Number of '+name+' feathers');
+}
+check(model.tail.tail.length===12,'Rectrix count');
 let overall=0;
 for(const part of parts.filter(p=>p.name==='Tail vane')){
   overall=Math.max(overall,pos(beak.end-1).distanceTo(pos(part.end-1,w)));
 }
-note({perchedExtentMM:perched.getSize(v).toArray().map(decimal),billToTailMM:decimal(overall)});
+note({perchedExtentMM:perched.getSize(v).toArray().map(decimal),billToTailMM:decimal(overall),exposedBillMM:decimal(exposed)});
 check(overall>=125&&overall<155,'Body length');
 model.pose({spread:1,phase:Math.PI*.5,pitch:0,beat:0,tuck:1});
 const span=extent().getSize(v).x;

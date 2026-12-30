@@ -32,8 +32,8 @@ function toes(skin,foot,s){
       return [lateral,h,z*f,k*r,k*r*.858,tint];
     }
     for(const [f,h,r] of [
-      [0,1.36,1.12],[.136,1.25,1.08],[.26,.99,1.14],[.33,.914,1.15],[.39,.956,.991],
-      [.53,1.019,.906],[.62,.87,1.058],[.68,.863,1.096],[.74,.944,.97],[.831,1.03,.849],
+      [0,1.36,1.12],[.136,1.47,1.08],[.26,.99,1.14],[.33,.914,1.15],[.39,.956,.991],
+      [.53,1.335,.906],[.62,.87,1.058],[.68,.863,1.096],[.74,.944,.97],[.831,1.204,.849],
       [.92,.924,1.038],[.969,.967,.971],[1,1.057,.655]
     ])rows.push(center(f,h,r,pink));
     const digitBase=skin.bone(foot,'Proximal '+digit);
@@ -46,8 +46,8 @@ function toes(skin,foot,s){
     flexors.push({digitBase,tip,pivot,axis,angle});
     tube(skin,'Digit '+digit,digitBase,horn,rows,sides,uv,[0,1,0],tip);
     const claw=[
-      center(.964,1.033,.66,.807),center(1.038,1.241,.581,.685),center(1.134,1.385,.458,.53),
-      center(1.221,1.23,.334,.446),center(1.271,.918,.221,.387),center(1.312,.557,.141,.306),
+      center(.964,1.033,.66,.807),center(1.038,1.31,.581,.685),center(1.134,1.62,.458,.53),
+      center(1.221,1.41,.334,.446),center(1.271,1.08,.221,.387),center(1.312,.621,.141,.306),
       center(1.336,.03,0,.238)
     ];
     const clawStart=skin.p.length;
@@ -111,15 +111,15 @@ function leg(skin,s){
   const rows=[[-1.03,0],[-.74,.91],[-.34,1.33],[.25,1.47],[.89,1.44],[1.52,1.15]];
   for(let j=0;j<7;j++){
     const t=1.76+j*2.02;
-    rows.push([t,1-.031*j],[t+.41,.957-.031*j],[t+1.68,.944-.032*j]);
+    rows.push([t,1.123-.026*j],[t+.41,1.079-.026*j],[t+1.68,1.065-.026*j]);
   }
-  rows.push([15.96,.82],[16.97,1.047],[17.81,1.19],[18.34,.88],[18.83,0]);
+  rows.push([15.96,.968],[16.97,1.091],[17.81,1.19],[18.34,.88],[18.83,0]);
   tube(skin,'Scaled tarsus',hock,horn,rows.map(([y,r])=>[0,y,0,r,r*.939,[1.04,1.018,1.06]]),10,legUV);
   const digits=toes(skin,foot,s);
 
   // A flat cap supports a staggered stance. Set the right foot just
   // ahead of the left and retain the same targets throughout each hop.
-  const K=V(),H=V(),P=V(),pole=V(),along=V(),target=V(),rest=V(s*9.48,0,.49-3.49*s);
+  const K=V(),H=V(),P=V(),pole=V(),along=V(),target=V(),rest=V(s*9.92,0,.77-4.17*s);
   function solve(trunk,tuck,reach,travel){
     // Foot targets live outside the moving torso. The hock folds behind the
     // knee, then swings up under the flank when the foot is off the rail.

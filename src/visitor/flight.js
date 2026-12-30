@@ -56,14 +56,22 @@ function fan(skin,trunk,side,rng){
   const pens=[];
   const rel=([x,y,z])=>V(x*s,y,z).sub(joint.position);
   const openNormal=V();
-  function add(label,tile,width,bow,closed,tip,axis,root,sweep,rake,span,tint=1,flexible=false){
+  function add(label,tile,width,bow,closed,tip,axis,root,sweep,rake,span,tint=1,primary=null){
     const bone=skin.bone(joint,label);
     const a=rel(closed),b=rel(root);
     const d=rel(tip).sub(a);
     const L=d.length();
+    // The tapered, overlapping outer primaries lie a little below
+    // the inner shafts after the wrist closes. Keep each measured
+    // quill length and its fully extended direction unchanged.
+    if(primary!==null){
+      const row=primary;
+      d.x+=s*(3.16-3.62*row+.41*sin(23*row));
+      d.y+=2.31+2.24*row+1.03*sin(12.3*row-.92);
+    }
     const q0=basis(d,V(s*cos(axis),sin(axis),0));
     const q1=basis(V(s*cos(sweep),rake,sin(sweep)),openNormal.set(s*.035,1,.08));
-    const bend=blade(skin,label,bone,tile,s,L,width,bow,tint*(.87+rng()*.21),rng,flexible);
+    const bend=blade(skin,label,bone,tile,s,L,width,bow,tint*(.87+rng()*.21),rng,primary!==null);
     pens.push({bone,a,b,q0,q1,L,bend,span});
   }
 
@@ -76,7 +84,7 @@ function fan(skin,trunk,side,rng){
       [18.4+.66*p,1.4+4.98*p*p,-10.9+4.36*p],
       [5.17+1.33*p,9.02+4.68*p*p,lengths[i]],-.111+.37*p,
       [52.25-13.34*p,10.54-.65*p,-19.3+4.63*p],
-      -.104+1.158*p,.08-.149*p,1-.24*p,1,true);
+      -.104+1.158*p,.08-.149*p,1-.24*p,1,p);
     add('Secondary '+(i+1),i<6?i%2+2:5,9.01,3.1-.96*p,
       [19.03-7.38*p,6.28+10.44*p,-6.9+3.93*p],
       [7.26-2.67*p,13.51+4.39*p,35-11.3*p],.252+.759*p,
@@ -161,14 +169,18 @@ function tailFan(skin,trunk,rng){
     const pen=skin.bone(base,'Rectrix '+(i+1));
     // A shallow central notch, curved overlap and small differences in
     // wear break the straight stair that twelve identical shafts make.
-    const wear=.36*sin(i*19.53)+.24*cos(i*3.91);
+    const wear=.57*sin(i*19.53)+.44*cos(i*3.91);
     pen.position.set(3.9*p,1.96-1.32*p*p+.33*wear,0);
-    blade(skin,'Tail vane',pen,i===0||i===11?2:4,Math.sign(p),51.78+1.51*p*p+wear,8.14,.955,.936+rng()*.16,rng);
-    tail.push({pen,p});
+    blade(skin,'Tail vane',pen,i===0||i===11?2:4,Math.sign(p),50.32+3.13*p*p+wear,8.14,.955,.936+rng()*.16,rng);
+    tail.push({pen,p,wear});
   }
   function set(open,lift,yaw){
     base.rotation.set(-.148-lift,yaw,0);
-    for(const {pen,p} of tail)pen.rotation.set(.009*p*p,(.081+.374*open)*p,-.137*p);
+    const folded=1-smooth(.15,.78,open);
+    for(const {pen,p,wear} of tail){
+      pen.rotation.set(.009*p*p+folded*(.017*wear+.006*p*p),
+        (.081+.374*open+.03*folded)*p,-.137*p);
+    }
   }
   return {base,tail,set};
 }

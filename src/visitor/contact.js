@@ -71,7 +71,7 @@ function digitField(legs,geometry,parts){
 }
 
 // The room sun shadow follows the whole bird, but its texels are wider
-// than the 1.8 mm tarsus. Supplement it over the flat part of the timber cap
+// than the 2 mm tarsus. Supplement it over the flat part of the timber cap
 // by tracing a ray from each receiving pixel against the two thin segments.
 export function railContact(legs,geometry,parts,light){
   const field=digitField(legs,geometry,parts);
@@ -86,7 +86,9 @@ export function railContact(legs,geometry,parts,light){
       #include <common>
       #include <logdepthbuf_pars_vertex>
       varying vec2 cap;
+      varying vec3 toEye;
       void main(){
+        toEye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
         cap=(uv-.5)*vec2(96.,-54.9);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         #include <logdepthbuf_vertex>
@@ -100,6 +102,24 @@ export function railContact(legs,geometry,parts,light){
       uniform vec3 ray,heel0,heel1,joint0,joint1;
       uniform float strength,heightMM,offsetMM;
       varying vec2 cap;
+      varying vec3 toEye;
+      // Fraction of the rail's reflected light carried by the direct
+      // beam. At grazing incidence most of a glint can come from that
+      // one source. Use the same oak reflectance and mean microslope
+      // as the receiving surface, only where a toe crosses the ray.
+      float solarShare(){
+        vec3 eye=normalize(toEye);
+        eye.xz=mat2(heading.x,heading.y,-heading.y,heading.x)*eye.xz;
+        vec3 H=normalize(ray+eye);
+        float nv=max(.001,eye.y),nl=max(.001,ray.y);
+        float a2=.0544; // mean oak roughness 0.483 raised to the fourth
+        float b=1.+(a2-1.)*H.y*H.y;
+        float D=a2/(PI*b*b);
+        float vis=.5/(nl*sqrt(a2+(1.-a2)*nv*nv)+nv*sqrt(a2+(1.-a2)*nl*nl));
+        float F=.04+.96*pow(1.-clamp(dot(eye,H),0.,1.),5.);
+        float direct=strength*(1.+PI*F*vis*D/.097046);
+        return direct/(direct+1.-strength);
+      }
       float tarsus(vec3 sampleAt,vec3 heel,vec3 joint){
         vec3 axis=joint-heel;
         vec3 d=heel-sampleAt;
@@ -107,39 +127,42 @@ export function railContact(legs,geometry,parts,light){
         float u=clamp((c*dot(ray,d)-dot(axis,d))/max(.01,dot(axis,axis)-c*c),0.,1.);
         vec3 toLeg=d+axis*u;
         float t=max(0.,dot(toLeg,ray));
-        float radius=.83+.19*u+.29*smoothstep(.76,1.,u);
+        float radius=.95+.17*u+.23*smoothstep(.76,1.,u);
         float penumbra=.174+.0063*t;
         return 1.-smoothstep(radius-penumbra,radius+penumbra,length(toLeg-ray*t));
       }
       vec4 sampleFoot(vec2 p){
         return texture2D(digitMap,.5+vec2(p.x,-p.y-1.8)/52.);
       }
-      float occlusion(vec2 p){
+      float occlusion(vec2 p,float share){
         vec3 g=vec3(p.x,-heightMM,p.y);
         vec2 slope=ray.xz/max(.068,ray.y);
-        float toe=0.;
+        // Integrate the path through a digit. A thin edge transmits
+        // more of the low sun than the full width of the heel.
+        float path=0.;
         for(int i=0;i<24;i++){
           float h=.041+.109*float(i);
           vec3 field=sampleFoot(p+slope*(heightMM+h)).rgb;
           vec2 limits=3.*field.rg/max(.013,field.b);
           float d=min(h-limits.x,limits.y-h);
-          toe=max(toe,field.b*smoothstep(-.22,.23,d));
+          path+=field.b*smoothstep(-.22,.23,d);
         }
+        float toe=1.-exp(-1.17*path*.109/max(.068,ray.y));
         float shin=max(tarsus(g,heel0,joint0),tarsus(g,heel1,joint1));
-        float beam=max(shin,.88*toe)*strength*(1.-smoothstep(15.3,27.42,abs(cap.y)));
-        float ambient=sampleFoot(p).a*.79*exp(-.42*heightMM);
-        return 1.-(1.-beam)*(1.-ambient);
+        float beam=max(shin,toe)*(1.-smoothstep(15.3,27.42,abs(cap.y)));
+        float ambient=sampleFoot(p).a*.87*exp(-.42*heightMM);
+        return mix(ambient,beam*min(1.,(22.-heightMM)/14.),share);
       }
       void main(){
         #include <logdepthbuf_fragment>
         vec2 p=mat2(heading.x,heading.y,-heading.y,heading.x)*(cap-vec2(0.,offsetMM));
         vec2 dx=dFdx(p),dy=dFdy(p);
         // At a grazing view, one pixel spans several millimetres of oak.
-        float shade;
+        float shade,share=solarShare();
         if(max(dot(dx,dx),dot(dy,dy))>.29){
           vec2 a=(dx+3.*dy)*.125,b=(3.*dx-dy)*.125;
-          shade=.25*(occlusion(p+a)+occlusion(p-a)+occlusion(p+b)+occlusion(p-b));
-        }else shade=occlusion(p);
+          shade=.25*(occlusion(p+a,share)+occlusion(p-a,share)+occlusion(p+b,share)+occlusion(p-b,share));
+        }else shade=occlusion(p,share);
         float edge=1.-smoothstep(24.4,27.42,abs(cap.y));
         gl_FragColor=vec4(0.,0.,0.,edge*shade);
       }
@@ -165,8 +188,8 @@ export function railContact(legs,geometry,parts,light){
       const sun=lamp.uSun.value;
       locals.ray.value.set(C*sun.x-S*sun.z,sun.y,S*sun.x+C*sun.z);
       const direct=Math.max(0,sun.y)*lamp.uFlux.value.g*(light.solar??1);
-      const ambient=.055+lamp.uSkylight.value.g*1.19;
-      locals.strength.value=clamp(.69*direct/(ambient+direct))*(1-clamp((y-8)/14));
+      const ambient=.09+lamp.uSkylight.value.g*2.21;
+      locals.strength.value=clamp(direct/(ambient+direct));
     }
   }
   return {plane,update};

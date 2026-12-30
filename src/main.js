@@ -141,6 +141,7 @@ async function enter(){
   const [traffic,crowd]=await Promise.all([connectRoutes(app),neighborhood(app)]);
   Object.assign(app,{traffic,crowd});
   indirect=app.indirect=illuminate(home,rig,cache,studio);
+  visitor.setLightField(indirect.uniforms);
   dawn(.65);
   aheadOfStreet(depot,'trees');
   const finishUploads=firstPass(app,peninsula);

@@ -1,4 +1,4 @@
-import {V,tau,clamp,mix,smooth,materials} from './skin.js';
+import {V,tau,clamp,mix,smooth,materials,coat} from './skin.js';
 import {cachedSkin} from './cache.js';
 import {buildVisitorRig} from './rig.js';
 import {track,outbound,inbound,outEnd,inEnd,landingYaw} from './path.js';
@@ -13,7 +13,7 @@ const pulse=(x,a,b,c,d)=>smooth(a,b,x)*smooth(d,c,x);
 const scan=[
   [0,-.484,-.052,.074],[.85,-.162,.193,-.081],[1.47,-.816,.21,-.151],
   [2.36,.281,.104,.034],[2.918,.078,-.421,.104],[3.59,-.327,-.165,-.005],
-  [4.55,-1.116,.24,-.044],[5.72,-.741,.11,.15],[6.051,-.773,-.077,.15],
+  [4.55,-.365,.139,.174],[5.72,-.741,.11,.15],[6.051,-.773,-.077,.15],
   [6.66,.117,.191,.057],[7.813,.762,-.047,.163],[8.13,.823,.016,-.09],
   [9.43,.266,.115,-.037],[10.01,-.688,.166,.097],[10.54,-.836,.295,-.154],
   [11.86,-1.142,.027,.011],[12.59,-.74,-.103,.05],[12.859,-.43,-.463,.092],
@@ -49,8 +49,17 @@ function glance(t,p,alert,viewer,travel){
 const calls=[2.104,5.11,12.97,19.373,21.88];
 function song(t,p){
   const q=t%29.751;
-  let age=Infinity;
-  for(const call of calls)if(q>=call)age=q-call;
+  let age=Infinity,breath=0;
+  for(const call of calls){
+    if(q>=call)age=q-call;
+    breath+=pulse(q-call,-.179,-.025,.116,.334);
+  }
+  // Rise through the ankles before the two syllables. Both foot targets
+  // remain on the timber, and the tail balances the small shift forward.
+  p.hipY+=2.18*breath;
+  p.hipZ-=1.27*breath;
+  p.flick+=.106*breath;
+  p.fan+=.097*breath;
   p.voice=pulse(age,0,.021,.048,.087)+.63*pulse(age,.127,.145,.176,.208);
   p.tilt+=p.voice*.083;
   return t-age;
@@ -231,7 +240,13 @@ export function controller(model,light){
     pose(p);
     return sound;
   }
-  return {body,mesh:model.mesh,update};
+  function setLightField(room){
+    // The room finish is assembled after the geometry. Attach the live
+    // six-direction field before the first shader is compiled.
+    const local=model.mesh.material[coat].userData.local;
+    if(room?.movingLight)local.birdField=room.movingLight;
+  }
+  return {body,mesh:model.mesh,update,setLightField};
 }
 
 export async function createVisitor(assets,rig){

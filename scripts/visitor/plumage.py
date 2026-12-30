@@ -113,13 +113,17 @@ def head():
     collar=smooth(-12,-6.1,t)*smooth(-3,-6,t)
     base=wash(base,19*collar)
     crown=8.55-1.77*a-6.89*smooth(1.26,2.52,a)
-    top=paint(sh,(84,49,36))
-    top=glaze(top,(109,65,43),.76*smooth(6,15,t)+.13*layer)
+    # A pale arc of auriculars meets the cap immediately behind the eye.
+    crown+=1.79*ellipse(a,t,1.625,4.2,.462,5.54,.93)
+    top=paint(sh,(91,52,37))
+    top=glaze(top,(121,71,45),.76*smooth(6,15,t)+.13*layer)
     top=wash(top,3.7*noise(sh,12)+2.6*layer)
     base=glaze(base,top,smooth(-.73,.58,t-crown))
     # Black lores, eye surround, ear patch and throat bib.
-    eye=ellipse(a,t,1.201,6.15,.339,3.38,.26)
-    stripe=smooth(1.53,1.15,a)*smooth(2.15,4.92,t)*smooth(10.37,8.03,t)
+    eye=ellipse(a,t,1.278,5.97,.222,2.83,.26)
+    stripe=smooth(1.31,1.04,a)*smooth(2.94,5.31,t)*smooth(8.72,6.86,t)
+    brow=ellipse(a,t,1.28,6.23,.287,3.58,.57)
+    base=glaze(base,[166,134,103],.48*brow)
     ear=ellipse(a,t-3.5*(a-1.73),1.75,-1.87,.323,3.43,.41)
     throat=smooth(.05,.145,.455+.061*S(t*.74)+.046*layer-a-.143*smooth(-7,-13,t))
     throat*=smooth(-19,-16,t)*smooth(8,6,t)
@@ -184,7 +188,7 @@ def vane(index,secondary=False):
     if secondary:
         base=paint(sh,[(108,68,44),(111,68,38),(132,82,47)][index%3])
         shaftColor=[203,157,102]
-        tip=.893+.036*S(index*11.31)
+        tip=.866+.036*S(index*11.31)
         edge=.83+.084*S(index*2.04)
         central=clip(1.16-.24*v+.1*bunched)
         base=glaze(base,[52,37,29],central*smooth(edge+.12,edge-.13,w+.13*v+.031*strand))
@@ -202,9 +206,10 @@ def vane(index,secondary=False):
         edgeColor=[(132,102,73),(151,121,88),(168,128,77),(173,138,89),(145,121,85),(147,110,71)][index]
         shaftColor=[181,146,111]
         base=paint(sh,middle)
-        trim=smooth(.869,.994,w+.03*strand+.08*S(v*6+index))
+        # Exposed margins are broader than the fine ribs they frame.
+        trim=smooth(.719,.965,w+.03*strand+.073*S(v*6+index))
         base=glaze(base,edgeColor,trim)
-        base=glaze(base,[211,181,127],smooth(.93,.995,w+.03*strand)*.29)
+        base=glaze(base,[221,196,155],smooth(.817,.975,w+.03*strand)*.57)
         base=glaze(base,[177,126,79],smooth(.951,.998,v+.012*strand)*.41)
     shaft=np.exp(-(q/(.016+.027*(1-v)))**2)
     groove=np.exp(-((w-.058)/.033)**2)

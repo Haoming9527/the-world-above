@@ -66,7 +66,7 @@ export function materials({loader,compact},rig){
     // reflection follows the eye, the viewer and the outdoor illuminant.
     for(const i of [coat,vane,horn,eye]){
       const mat=list[i];
-      mat.customProgramCacheKey=()=>`passer-${i}`;
+      mat.customProgramCacheKey=()=>`passer-${i}-${Number(!!local.birdField)}`;
       mat.onBeforeCompile=shader=>{
         if(i===coat||i===vane){
           shader.vertexShader='attribute vec2 plume;varying vec2 vPlume;\n'+shader.vertexShader
@@ -74,6 +74,28 @@ export function materials({loader,compact},rig){
           shader.fragmentShader='varying vec2 vPlume;\n'+shader.fragmentShader;
         }
         Object.assign(shader.uniforms,local);
+        if(local.birdField){
+          // Apply the same directional irradiance as the moving plants.
+          // Read the normal after skinning and relief, including the
+          // reverse face of each flight feather. Beyond the last probe,
+          // hand back smoothly to the outdoor hemisphere.
+          shader.fragmentShader='uniform highp sampler3D birdField;\n'+shader.fragmentShader
+            .replace('#include <lights_fragment_end>',`
+              vec3 fieldPoint=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+              vec3 fieldN=inverseTransformDirection(geometryNormal,viewMatrix);
+              vec3 cell=(fieldPoint-vec3(-4.,54.17,-6.25)+fieldN*.15)*2.;
+              vec3 where=clamp(cell,vec3(0.),vec3(16.,5.,20.));
+              float outside=length(cell-where);
+              vec3 localField=vec3(0.);
+              for(int j=0;j<3;j++){
+                vec3 index=where+vec3(.5);
+                index.y+=6.*(float(j)+3.*step(fieldN[j],0.));
+                localField+=fieldN[j]*fieldN[j]*texture(birdField,index/vec3(17.,36.,21.)).rgb;
+              }
+              irradiance=mix(localField*PI,irradiance,smoothstep(.82,2.62,outside));
+              #include <lights_fragment_end>
+            `);
+        }
         shader.uniforms.wingOpen=spread;
         shader.uniforms.birdSun=uniforms.uSun;
         shader.uniforms.birdFlux=uniforms.uFlux;
@@ -100,11 +122,19 @@ export function materials({loader,compact},rig){
         float fr=.026+.94*pow(1.-clamp(dot(look,normal),0.,1.),5.);
         float above=smoothstep(-.51,.69,mirrorDir.y);
         float openSky=1.-smoothstep(-.59,.22,mirrorDir.z-.341*mirrorDir.y);
-        float alignment=max(0.,dot(mirrorDir,birdSun));
-        float haze=.16*pow(alignment,12.)+1.3*pow(alignment,118.);
+        // A cornea is only a few pixels across during a walk. Integrate
+        // the reflected lobe over the angular footprint of a pixel. Its
+        // solid angle increases by the same factor that lowers its peak.
+        vec3 qx=dFdx(mirrorDir),qy=dFdy(mirrorDir);
+        float variance=(dot(qx,qx)+dot(qy,qy))/24.;
+        float alignment=clamp(dot(mirrorDir,birdSun),0.,1.);
+        float softened=1.+118.*variance;
+        float haze=.16*pow(alignment,12.)+1.3*pow(alignment,118./softened)/softened;
         float railZ=offset.z+height*mirrorDir.z/max(-mirrorDir.y,.0001);
         float cap=step(mirrorDir.y,0.)*(1.-smoothstep(.031,.047,abs(railZ)));
-        float vault=pow(max(0.,dot(mirrorDir,normalize(vec3(-.35,.93,.09)))),18.);
+        float arch=clamp(dot(mirrorDir,normalize(vec3(-.35,.93,.09))),0.,1.);
+        float width=1.+18.*variance;
+        float vault=pow(arch,18./width)/width;
         outgoingLight+=fr*(birdSky*(.069+above*(.14+.87*openSky)+2.3*vault)+haze*incidentSun+cap*reflectedSun);`:`
         vec3 worldN=inverseTransformDirection(normal,viewMatrix);
         vec2 lower=normalize(vec2(height,-.0395-offset.z));
@@ -121,10 +151,10 @@ export function materials({loader,compact},rig){
           float tissue=smoothstep(.66,.98,vColor.r);
           float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
           float back=max(0.,dot(-mat3(viewMatrix)*birdSun,normalize(vViewPosition)));
-          float chord=.55-.26*facing+.86*(1.-facing)*(1.-facing);
+          float chord=.63-.21*facing+.41*(1.-facing)*(1.-facing);
           vec3 pigment=sqrt(max(vec3(0.),diffuseColor.rgb)*vec3(3.,6.,8.));
           outgoingLight+=tissue*pigment*(.018*birdSky+
-            incidentSun*vec3(.028,.013,.007)*back*back*chord);
+            incidentSun*vec3(.079,.033,.018)*back*back*chord);
           outgoingLight+=(1.-tissue)*pigment*(.041*birdSky+
             incidentSun*vec3(.011,.008,.005)*back*(1.-.68*facing));
           // The pad masks its own return from the oak. A millimetre up,
@@ -163,10 +193,10 @@ function featherLight(flight){
     outgoingLight+=.043*birdSky*tint;
     vec3 penFilter=mix(tint,vec3(1.,.88,.65),.17);
     ${flight?`
-    float edge=max(smoothstep(.82,.995,vPlume.y),smoothstep(.957,1.,vPlume.x));
+    float edge=max(smoothstep(.714,.978,vPlume.y),smoothstep(.884,.998,vPlume.x));
     outgoingLight+=mainFlux*diffuseColor.rgb*.017*scatter*forward;
     float transmit=mix(.017,.091,wingOpen)*scatter+
-                   forward*(.039*edge+.083*margin);
+                   forward*(.129*edge+.089*margin);
     `:`
     float thin=smoothstep(.24,1.,vPlume.x)*vPlume.y;
     diffuseColor.a=1.-.74*thin;

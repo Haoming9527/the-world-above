@@ -189,12 +189,12 @@ function eyes(skin,head,s){
     },{flip:s>0});
   }
   disk('Orbital ring',horn,[
-    [3.07,-.187,.22],[2.85,-.023,.29],[2.67,.072,.34],
-    [2.53,.106,.45],[2.41,.101,.37],[2.29,.042,.13],[2.15,-.142,.09]
+    [3.13,-.168,.52],[2.96,.011,1.61],[2.79,.143,2.82],
+    [2.61,.197,3.27],[2.46,.136,1.47],[2.29,.042,.32],[2.15,-.142,.13]
   ]);
   disk('Corneal dome',eye,[
-    [2.46,-.16,rgb(0x14120f)],[2.31,.091,rgb(0x1e140f)],[2.13,.25,rgb(0x201812)],
-    [1.79,.53,rgb(0x1a130f)],[1.64,.624,rgb(0x120f0e)],[1.54,.691,rgb(0x080608)],
+    [2.46,-.16,rgb(0x1c1410)],[2.31,.091,rgb(0x372720)],[2.13,.25,rgb(0x4b3525)],
+    [1.79,.53,rgb(0x38261b)],[1.64,.624,rgb(0x241810)],[1.54,.691,rgb(0x080608)],
     [.88,.93,rgb(0x070607)],[0,1.033,rgb(0x060507)]
   ]);
   // The tiny, short filoplumes interrupt the outer eye margin. They are
@@ -202,15 +202,18 @@ function eyes(skin,head,s){
   for(let i=0;i<45;i++){
     const azimuth=tau*(i+seed()*.81)/45;
     const start=2.68+seed()*.58,end=2.39+seed()*.21;
-    const width=.019+.036*seed();
+    const width=.023+.043*seed();
     const tilt=seed()*.09-.13;
-    const tint=.58+.61*seed();
+    const tint=.48+.55*seed();
+    // Short warm-grey feathers break up the bare orbital ring. The
+    // darker ones meet the lores towards the base of the bill.
+    const uv=cos(azimuth)<-.35?crownUV(.574,.712):crownUV(.713,.799);
     skin.patch('Orbital filament',head,coat,1,2,(u,v)=>{
       const t=azimuth+v*tilt+(u-.5)*2*width*(1-v);
       const p=cos(t)*mix(start,end,v)*1.037;
       const q=sin(t)*mix(start,end,v)*.954;
       const pt=base.clone().addScaledVector(horizontal,p).addScaledVector(vertical,q).addScaledVector(n,-.31+.48*v+.29*sin(PI*v));
-      return [...pt.toArray(),crownUV(.574,.712),tint,0,n];
+      return [...pt.toArray(),uv,tint,0,n];
     },{flip:s>0});
   }
   disk('Nictitating membrane',lid,[
@@ -243,13 +246,13 @@ function bill(skin,head){
   half('Culmen',head,[
     [-11.1,3.58,4.39,4.22],[-13.4,3.94,4.28,4.54],[-15.4,4.08,3.87,4.27],
     [-15.75,4.095,3.764,4.136],[-16.13,4.11,3.63,3.971],[-16.51,4.126,3.514,3.788],
-    [-16.86,4.14,3.379,3.644],[-17.3,4.16,3.22,3.45],[-17.59,4.16,3.121,3.322],[-19.22,4.14,2.56,2.56],[-21.02,4.01,1.72,1.79],
-    [-22.7,3.77,.97,1.02],[-23.64,3.65,.41,.45],[-24.1,3.61,0,0]
+    [-16.86,4.14,3.379,3.644],[-17.3,4.16,3.22,3.45],[-17.59,4.16,3.121,3.322],[-19.72,4.14,2.64,2.77],[-22.09,4.01,1.87,2.04],
+    [-24.23,3.77,1.03,1.16],[-25.41,3.65,.43,.49],[-26.01,3.61,0,0]
   ],true);
   half('Lower bill',jaw,[
     [0,-.39,4.24,3.45],[-2.76,.04,4.13,3.25],[-4.8,.28,3.69,2.88],
-    [-6.6,.29,3.18,2.31],[-8.32,.25,2.45,1.82],[-10.4,.04,1.57,1.05],
-    [-11.89,-.104,.755,.464],[-12.56,-.193,0,0]
+    [-6.6,.29,3.18,2.31],[-8.86,.25,2.52,1.94],[-11.45,.04,1.68,1.21],
+    [-13.46,-.104,.79,.511],[-14.41,-.193,0,0]
   ],false);
   jaw.position.set(0,3.72,-11);
   const seed=random(12110);
