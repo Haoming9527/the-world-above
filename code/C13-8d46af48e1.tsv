@@ -1,0 +1,5 @@
+status	path	previous_git_blob	current_git_blob	content
+M	docs/visitor.md	b2b37e9d57fb2419c5b4c16e4354bfb35ae8d3e5	8518f46062ec0a15e02d056ed225bfa5cc04e57a	diff
+M	scripts/visitor/check.mjs	d8b1f75add0280cdbd95038a0b66e892a84ba383	ab62e76cc9d01c7d780b4c26cd57fe585a176b53	diff
+A	scripts/visitor/optics.mjs	0000000000000000000000000000000000000000	8d83d17148e2ccf4cec4bdf9d590d0925efc902e	diff
+M	src/visitor/skin.js	df1d524cf8fb38af36499739a3e787fdb51bc1e6	8deef19f1ccf13ace7481b850d1f4fc9700fa333	diff

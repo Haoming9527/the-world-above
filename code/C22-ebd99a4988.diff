@@ -1,0 +1,2236 @@
+diff --git a/docs/bed.md b/docs/bed.md
+index e7a79f810bb325ca295342f03f22ff6af33d01b3..c2ea4e69ce695861edd54da5f074e4d24e7def00 100644
+--- a/docs/bed.md
++++ b/docs/bed.md
+@@ -6,27 +6,29 @@ A striped pillow still holds the shape of a head. The cover has been turned back
+ 
+ - The low timber profiles and warm reflected light in [Kinuta Terrace by Norm Architects and Keiji Ashizawa Design](https://normcph.com/project/kinuta-terrace/) guided the relationship between the platform, wall and pale linen.
+ - In [the folded cover in daylight](https://www.pexels.com/photo/messy-soft-bed-with-pillows-and-blanket-in-daylight-4740586/), the fabric bunches at the bend. A separate [view of compressed white cases](https://www.pexels.com/photo/white-pillows-and-bed-linen-3030684/) helped set the difference in height between the pillows. [Thin creases](https://www.pexels.com/photo/crumpled-fabric-on-soft-bed-6696879/) branch as the fabric changes direction. [Low morning light](https://www.pexels.com/photo/cozy-sunrise-light-on-unmade-bed-in-morning-31373203/) makes the folded edges especially visible.
+-- [Striped bedding beside timber](https://www.pexels.com/photo/bedroom-interior-with-lamp-near-wall-in-sunlight-4792349/) and [a detail of striped fabric](https://www.pexels.com/photo/close-up-photo-of-a-striped-blanket-7225354/) informed the scale of the ticking. [Woven edge bands](https://www.pexels.com/photo/close-up-of-a-stripped-blanket-lying-neatly-on-a-cushion-6773786/) and [a knotted fringe](https://www.pexels.com/photo/close-up-of-a-blanket-hanging-on-the-side-of-a-couch-8419084/) informed the different lengths, angles and colors of the yarn ends.
++- [Striped bedding beside timber](https://www.pexels.com/photo/bedroom-interior-with-lamp-near-wall-in-sunlight-4792349/) and [a detail of striped fabric](https://www.pexels.com/photo/close-up-photo-of-a-striped-blanket-7225354/) informed the scale of the ticking. [Woven edge bands](https://www.pexels.com/photo/close-up-of-a-stripped-blanket-lying-neatly-on-a-cushion-6773786/) and [a knotted fringe](https://www.pexels.com/photo/close-up-of-a-blanket-hanging-on-the-side-of-a-couch-8419084/) informed the different lengths, angles and colors of the yarn ends. The [Sanval throw in rust](https://www.nkuku.com/products/sanval-wool-throw-rust-sa21) shows pale warp threads crossing the darker bands and small bends near the loose tips.
+ 
+ These photographs were used for observation only. All the bed geometry, dye patterns, seam and wrinkle maps were made for this scene. The shared [architectural finishes](surfaces.md) use [Rough Linen](https://polyhaven.com/a/rough_linen) and [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone) by colormass and Rico Cilliers, plus [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) and [Ash Veneer](https://polyhaven.com/a/ash_veneer) by Jenelle van Heerden. The source material maps are available under [CC0 from Poly Haven](https://polyhaven.com/license).
+ 
+ ## Construction
+ 
+-Call `await createBed({ surface, loadGLB, compact })` from `src/bed/index.js`. The returned Three.js group stands on the XZ plane. The headboard is at positive Z. The assembly occupies X from −0.915 to 0.92434 m, Y from 0 to 0.964 m, and Z from −1.12444 to 1.106 m. The 1.65 × 2.06 m mattress rests on slats 270 mm above the floor. Its undeformed top is 500 mm above the floor.
++Call `await createBed({ surface, loadGLB, compact })` from `src/bed/index.js`. The returned Three.js group stands on the XZ plane. The headboard is at positive Z. The assembly occupies X from −0.915 to 0.92395 m, Y from 0 to 0.964 m, and Z from −1.12444 to 1.106 m. The 1.65 × 2.06 m mattress rests on slats 270 mm above the floor. Its undeformed top is 500 mm above the floor.
+ 
+-The frame uses 46 pieces including 15 ash slats and five floor supports. The cloth consists of six closed surfaces. The folded duvet has a single continuous shell with an underside and a compressed sewn edge. At both ends of the throw, 76 knots split into 228 small bundles of warp threads. The whole bed has 108,106 triangles in nine material batches before room batching.
++The frame uses 46 pieces including 15 ash slats and five floor supports. The cloth consists of six closed surfaces. The folded duvet has a single continuous shell with an underside and a compressed sewn edge. The throw has 36 knots on each short edge. They split into 303 tapered cords in groups of three to five. The whole bed uses 121,020 triangles and nine material batches before room batching.
+ 
+-- `scripts/bed/cloth.py` defines the patterns, initial placement, stitching, loft and local compression. The C++17 solver in `drape.cpp` relaxes stretch, shear, bending, volume, friction and contact constraints. The opposing cloth panels and the edge seam share simulation vertices. The solve uses rim-normalized time, with the vertical load equivalent to a time step at apartment gravity. These are static poses. The solver does not reproduce a transient motion in the rotating frame.
+-- `make.py` expands the cloth to its visible thickness. The radius of a sphere tangent to a returning fold limits how thick the filling can be. A separate flange follows the compressed edge. `fringe.py` chooses low-hanging yarn paths with clearance from the duvet and neighboring knots.
+-- `textile.py` estimates local compression from the deformed surface. It directs crease clusters along the fabric tension, adds gathers and a stitch channel at sewn edges, and separates coarse displacement from the fine tangent-space normals. Color filtering uses linear RGB. Reduced normal maps use averaged, renormalized vectors. Both normal tiers are quantized before lossless WebP encoding.
+-- `pack.mjs` writes embedded WebPs and Meshopt-compressed indexed attributes. The GLBs contain cloth. Three.js builds the timber frame and assigns the shared color, roughness and grain maps. Both tiers use identical positions, normals, UVs and indices so they share the room lighting cache.
++- `scripts/bed/cloth.py` defines the patterns, initial placement, stitching, loft and local compression. The C++17 solver in `drape.cpp` relaxes stretch, shear, bending, volume, friction and contact constraints. Opposing panels and seams share simulation vertices. The output is a static pose under apartment gravity.
++- `make.py` expands the cloth to its visible thickness. The radius of a sphere tangent to a returning fold limits how thick the filling can be. `binding.py` rounds the allowance, pinches it at the stitching and settles both sides of the throw against the duvet. Triangle distance queries use angle-weighted normals at shared corners.
++- `fringe.py` joins each knot and its cords to the same closed shell as the cloth. The loose ends retain some of their curl under gravity. The solver alternates length and bending constraints with capsule separation and contact against the knots and the sewn duvet.
++- `textile.py` directs creases along the fabric tension and separates coarse displacement from fine tangent-space normals. The dye map integrates coverage across each stripe boundary in linear RGB. The reduced panel normals use averaged, renormalized vectors.
++- `wool.py` interlaces a two-over-one twill with a 1.92 mm pick spacing and 1.84 mm warp spacing. A 72 × 72 yarn repeat stores the small normal variations in red and blue, roughness in green and the combined effects of pigment and visibility between threads in alpha. Each group has a paler warp. The UVs follow the rolls and turn over the hem. The shared `pile` shader gives the yarns a grazing sheen and responds to the direction of indirect light in the room. The twisted ends have less nap. Their rounded normals use centroid interpolation to avoid highlights from outside a partially covered pixel.
++- `pack.mjs` writes embedded WebPs and Meshopt-compressed indexed attributes. The yarn tile occupies the existing roughness texture slot. Both tiers use identical positions, normals, UVs and indices so they can share the room lighting cache.
+ 
+ | Asset | Bytes | Estimated map memory with RGBA8 mipmaps | Highest RMS normal encoding error per panel |
+ | --- | ---: | ---: | ---: |
+-| `public/bed/sleep.glb` | 3,647,160 | 38.54 MiB | 1.28° |
+-| `public/bed/sleep-compact.glb` | 1,308,724 | 9.64 MiB | 1.63° |
++| `public/bed/sleep.glb` | 3,904,688 | 39.29 MiB | 1.28° |
++| `public/bed/sleep-compact.glb` | 1,474,168 | 9.82 MiB | 1.63° |
+ 
+-Only one tier loads. The memory estimate covers the eight embedded textures and excludes shared finishes, mesh storage and driver overhead. The error is measured against the uncompressed normals at the dimensions of the selected tier.
++Only one tier loads. The memory estimate covers the nine embedded textures and excludes shared finishes, mesh storage and driver overhead. The error compares the six decoded panel normal maps against their uncompressed versions at the selected resolution.
+ 
+ ## Rebuild and verification
+ 
+@@ -39,8 +41,11 @@ python3 -m venv ../bed-tools
+ node scripts/bed/inspect.mjs
+ ```
+ 
+-The generator uses a temporary directory by default. Set `BED_TMP` to an empty directory to retain intermediate meshes and maps. Set `BED_OUT` to an alternate output GLB path to write both tiers elsewhere. Run `node scripts/bed/inspect.mjs path/to/sleep.glb` to check that pair. After editing geometry, regenerate the room lighting cache.
++The generator uses a temporary directory by default. Set `BED_TMP` to an empty directory to retain intermediate meshes and maps. Set `BED_OUT` to an alternate output GLB path to write both tiers elsewhere. Run `node scripts/bed/inspect.mjs path/to/sleep.glb` to check that pair. After editing geometry or mean reflectance, regenerate the room lighting cache.
+ 
+-The inspection decodes both payloads, compares the mesh attributes, checks finite data, winding, face area, mean shading normals and edge pairing, and searches for triangle intersections within and between the cloth pieces. It also checks clearance from the frame, timber bounds, support connections, dimensions and material wiring. The closest pillow and duvet contacts with the sheet measure 0.098–0.118 mm. The throw clears the duvet by 1.37 mm at its nearest point. The closest pillow to the headboard is 0.24 mm away.
++The inspection decodes both payloads and compares all mesh attributes. It checks finite data, winding, face area, mean shading normals, edge pairing, intersections, frame clearance, load paths and material wiring. The closest pillow and duvet contacts with the sheet measure 0.098–0.118 mm. The closest pillow to the headboard is 0.24 mm away.
+ 
+-A clean rebuild reproduced both GLBs byte for byte on the development machine. An isolated Chrome WebGL 2 check loaded both tiers through the application asset loader. It covered the wake-up position, a standing view and close views of the fabric with a three-bounce diffuse lighting preview. The compact checks used 844 × 390 and 390 × 844 browser viewports on the desktop GPU. Physical handset performance needs a separate device run.
++- At the short ends the folded edge is 10.49 mm thick at the median and the stitched channel is 7.15 mm thick. The nearest point of the throw is 0.016 mm from the duvet. Of the 50 cords where the front corner lies on the duvet, 46 have a vertex within 1 mm of it. The median minimum vertex distance is 0.47 mm. The rest of the fringe is free to hang over the edge.
++- The generator checks the darkest stripe in the decoded dye maps. At the junction with the pale band 111 mm from the end, it interpolates the half-contrast position in each row. The 95th percentile change between successive rows stays below 0.10 mm at both ends in the full tier and 0.17 mm in the compact tier.
++
++Two clean rebuilds reproduced both GLBs byte for byte on Linux. Chrome WebGL 2 checks covered the opening, the bedside walk and close views by day and under the lamps. The preview recomputed the duvet and throw vertex lighting with 1,024 paths and five diffuse bounces. The portrait check used a 390 × 844 touch viewport on a desktop GPU. Physical handset performance remains unmeasured.
+diff --git a/docs/chaircast.md b/docs/chaircast.md
+index a2b4eebc01be98f34784a1d9a12008ff7aee4640..8803afabd100166a9d980add32a7ea75eddd5bd0 100644
+--- a/docs/chaircast.md
++++ b/docs/chaircast.md
+@@ -26,12 +26,12 @@ Omit `--destination` to regenerate `public/chaircast/`. The build validates the
+ * `pattern.py` drafts two pieces, opens the cuffs, neck and waist and joins the side and shoulder seams. `build.py` records the selected release, including its initial tucked hem.
+ * `drape.cpp` integrates a cloth approximation with extension, bias shear, bending, gravity, air damping and dry friction. Each time step rebuilds nearby cloth pairs and triangle contacts. The release has 6,780 particles at a nominal 12 mm pitch and an areal mass of 315 g/m². The solve takes 812 steps of 3.6 ms with ten constraint iterations per step. It runs offline. The garment stays still when someone sits down.
+ * `settled.npz` preserves the particle positions selected from the simulation. Friction can make the result sensitive to compiler and processor differences. Use `--pose /tmp/boatneck-work/candidate.npz` to recook a local replay. The comparison on the build host returned zero RMS position error and all three cooked assets matched the supplied files byte for byte.
+-* `press.py` relaxes creases between samples while preserving contact. It carries the folded layers over the small end of the post together. `trim.py` rolls the open edges and seats 95 short coloured stitches on the exact triangles at the elbow. `yarn.py` makes a repeatable 96 mm rib-knit tile with separate colour and tangent-space relief. The body and sleeves follow their own grain. `pack.py` writes the indexed, quantised, compressed geometry.
+-* `src/breakfast/worn.js` creates a single static mesh with 10,150 vertices and 16,558 triangles. The colour and relief plates are 384 × 384. The three new assets total 292,438 bytes in either quality profile. The garment adds one material batch. The light solver uses the measured linear texture mean before applying vertex dyes.
++* `press.py` relaxes creases between samples while preserving contact. It carries the folded layers over the small end of the post together. `slack.py` then relaxes the hanging front against the original spring rest lengths. It fixes all points within 12 mm of a chair surface. `trim.py` rolls the open edges and seats 95 short coloured stitches on the exact triangles at the elbow. `yarn.py` makes a repeatable 96 mm rib-knit tile with separate colour and tangent-space relief. The body and sleeves follow their own grain. `pack.py` writes the indexed, quantised, compressed geometry.
++* `src/breakfast/worn.js` creates a single static mesh with 10,150 vertices and 16,558 triangles. The colour and relief plates are 384 × 384. The three garment assets total 293,015 bytes in either quality profile. The [upholstery atlas](joinery.md) is shared with the chair and window seat. The garment adds one material batch. The light solver uses the measured linear texture mean before applying vertex dyes.
+ 
+ ## Physical and browser checks
+ 
+-`clearance.mjs` runs as part of the build. It compares the decoded mesh with the chair and checks all non-adjacent garment faces against one another. The selected pose has no intersecting pairs. The narrowest garment-to-chair gap is 0.146 mm. The low cuff clears the rug by 177 mm. The seat pan is clear to 0.502 m above the floor within the test box. A loose part of the hem overlaps the lumbar cushion. The smaller distance from the cloth to either seated eye is 528 mm. The armchair action centre has 179 mm clearance. The three action transitions keep the camera at least 523 mm away. At 1920 × 1080, the unoccluded pullover projects into a 101 × 126 pixel box at wake-up. A ray test from the initial eye checks that the teapot, tea and book remain in front of it.
++`clearance.mjs` runs as part of the build. It compares the decoded mesh with the chair and checks all non-adjacent garment faces against one another. The selected pose has no intersecting pairs. The narrowest garment-to-chair gap is 0.146 mm. The low cuff clears the rug by 177 mm. The seat pan is clear to 0.502 m above the floor within the test box. A loose part of the hem overlaps the lumbar cushion. The smaller distance from the cloth to either seated eye is 521 mm. The armchair action centre has 171 mm clearance. The closest approach during the three action transitions measures 516 mm. At 1920 × 1080, the unoccluded pullover projects into a 101 × 126 pixel box at wake-up. A ray test from the initial eye checks that the teapot, tea and book remain in front of it.
+ 
+ The separate breakfast check still validates 53 original contacts, uniform normals, winding, triangle areas, geometry parity across both quality settings and the original furniture budgets. The bare chair and table have 73,437 triangles in 11 draws before room batching. With the pullover the same check counts 89,995 triangles in 12 draws.
+ 
+@@ -44,6 +44,6 @@ node scripts/chaircast/views.mjs http://127.0.0.1:5178/ /tmp/boatneck-touch --to
+ 
+ The desktop test uses 1920 × 1080 and the emulated touch viewport is 390 × 844 at 2× pixel ratio. The tests aim from an unblocked point between chair and table, use the live gaze selection for the armchair, tea and book, check each camera arrival and return, and fail on WebGL or loading errors. Detail frames use a longer focal length to inspect the knit and the darn.
+ 
+-The integrated room (geometry hash `c61e10ef`) passed both viewport runs. The gaze targets, return positions and clearance checks passed, with zero loading and WebGL errors. The light solve traced 8,192 paths for each sweater vertex. Occlusion on the chair was strongest along the fold on the right post.
++The original integrated room (geometry hash `c61e10ef`) passed both viewport runs. The [upholstery study](joinery.md) covers the revised garment. The gaze targets, return positions and clearance checks passed, with zero loading and WebGL errors. The light solve traced 8,192 paths for each sweater vertex. Occlusion on the chair was strongest along the fold on the right post.
+ 
+ Run `node scripts/breakfast/browser.mjs` with and without `--compact` to check the isolated chair and table in WebGL. In a 1200 × 900 run on a shared NVIDIA GB10, moving a direct light shifted the glazed teapot highlight by 151.5 px in standard and 151.6 px in compact. Across 56 GPU timer queries per profile the whole isolated set took a median 0.604 ms and p90 1.147 ms in standard, median 0.684 ms and p90 2.231 ms in compact. Other rendering jobs shared the device during the test. These are diagnostics for that setup, unsuitable for estimating whole-world frame rate or mobile performance.
+diff --git a/docs/joinery.md b/docs/joinery.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d5bc4614112bbca382878972e37da7e7087ec31
+--- /dev/null
++++ b/docs/joinery.md
+@@ -0,0 +1,53 @@
++# Wool and timber in the reading corner
++
++## What the light revealed
++
++At 06:18 the chair faces into the apartment. A floating-point readback at the waking eye found that bounced diffuse light accounted for 91% of the chair fabric's radiance, 84% on the pullover and 86% on the window seat wool. Direct diffuse supplied at most 1.1%. The fine normal maps had little effect in these conditions. The reference was the distinction between wool, pale timber ends and a polished arm in the [Kinuta Terrace sitting room](https://normcph.com/project/kinuta-terrace/). The [Q8 Residence bench](library.md) shows the narrow shadow below a pad. The [Carlotta pullover](https://morecaknit.com/products/carlotta-sweater-no) shows how a doubled hem hangs past the chair. The photographs were used for observation only.
++
++## Contact and wear
++
++* Oil penetrates more deeply where a saw cuts across the fibres. The normal of each eased oak and ash edge sets the proportion of exposed end grain. An oblique cut through the thickness continues the grain from the crown. Repeated wiping polishes the top few millimetres of the table roll. The low rubs from shoes follow the splay of the legs at about 60 mm above the floor. This reuses the [existing handling field](timber.md).
++* The wool back and seat have distinct cuts. A reader's weight flattens the nap at the two existing low points of the window seat. Folds bunch near the piping. The original herringbone repeat stays in metres. A four-repeat offset separates the chair seat from the lumbar panel without changing its fine weave.
++* The [boatneck](chaircast.md) has been washed, stretched at the elbows, mended and folded over the chair. The undyed wrist stripe spans two courses. After smoothing, a horizontal displacement field relaxes the hanging double layer. It leaves gravity and support fixed. Across 19,865 affected links the spring energy fell from 1.029 to 0.909 in solver units. Six alternative loose drapes crossed themselves or the chair and were discarded. The accepted garment keeps 16,558 triangles and the closest clearances are recorded in the garment check.
++
++## Material and transport
++
++`stock.py` cuts eight pieces in the existing metric UVs. A single RGBA atlas carries yarn density on luma, the two slopes of relief below 2 mm on chroma, and local hemisphere visibility on alpha. The slope and visibility come from the same height field. There is no lamp, sun, ambient room image or camera in the atlas. Linear filtering of the encoded channels preserves the slope convention. The full map is 800 × 400 and 101,422 bytes. Compact is 400 × 200 and 22,670 bytes. Nominal RGBA8 storage with mipmaps is 1.63 or 0.41 MiB. The four materials share one texture per loader and profile.
++
++`pile.js` fits a first-order irradiance gradient from the six axial directions of the existing moving-object light grid. The vertex shader retains the component tangent to the surface. Its projection onto the perturbed normal adjusts the local bounced diffuse response and indirect fibre sheen. The correction is bounded in deep shadow. The original room bake still determines visibility and colour there. The direct Charlie sheen follows the same shadow, surface horizon and curtain transmission as the direct specular term. The grid approximates a broad incident direction. It cannot recover the exact incident distribution inside a tight fold.
++
++The room exporter reads the measured linear texture means, material tints and vertex colours. Those include the cut ends, pullover body, wrist, darning, wool and ticking. Mean yarn factors after WebP decoding range from 0.9998 to 1.0024 across the cuts. Fine-scale variation, small hollows and live handling polish stay in the material. Check the actual exported RGB records after any changes. **Rebake the room after a change to drape, dye or cut absorption.** The layout hash samples only a few vertex positions and can remain unchanged.
++
++## Reproduce
++
++Use the [cloth toolchain](chaircast.md) and the installed project dependencies. The two generators take an optional destination for side-by-side comparisons. Omit it to write the public files.
++
++```sh
++python3 scripts/joinery/stock.py /tmp/wool
++python3 scripts/chaircast/build.py --simulate --destination /tmp/boatneck
++python3 scripts/joinery/check.py
++node scripts/joinery/check.mjs
++node scripts/breakfast/check.mjs
++node scripts/library/check.mjs
++node scripts/light/timber/check.mjs
++python3 scripts/light/timber/check.py
++```
++
++The WebP check decodes the two source dyes, regenerates the height fields and compares the shipped maps. The Node check compares every affected triangle in the real lighting export for both quality settings. Each profile contained 84,478 such triangles. The furniture checks cover 53 contacts, 63 supported books and all 1,953 book pairs. The cooked pullover has no intersecting faces or chair crossings. Its smallest gap is 0.146 mm.
++
++With the application on Vite, set `WORLD_URL` if the server runs at another origin. The optional `READ=1` uses the development engine module to measure lighting before exposure. It needs float colour targets. The closer inspection poses use the free space around the table and armchair.
++
++```sh
++READ=1 node scripts/joinery/views.mjs /tmp/furniture
++node scripts/joinery/views.mjs /tmp/furniture-touch --touch
++node scripts/joinery/study.mjs /tmp/fibres
++node scripts/joinery/study.mjs /tmp/fibres-touch --touch
++PAIRS=24 node scripts/joinery/timing.mjs /tmp/timing
++TOUCH=1 PAIRS=24 node scripts/joinery/timing.mjs /tmp/timing
++```
++
++`check.py` also samples 540,000 points per fabric rectangle in the bow, chair seat and window bolster, in each profile. It decodes sRGB before bilinear interpolation. At native texture resolution the brightest yarn tips could take a channel above unity in 0.040%, 0.034% and 0.003% of the full-resolution samples respectively. Capping diffuse reflectance at one changes any measured panel mean by less than 0.000022. No compact samples exceeded one.
++
++`study.mjs` locks the meter and varies the following contributions on the same geometry. The `pile` frame includes all three. In `plain`, the stock map is neutral. In `sheen`, the angular correction is off. In `slope`, the sheen is off. In `none`, all three are off. The placement, tints, camera, room and daylight remain fixed. To read the native desktop crops, run `python3 scripts/joinery/measure.py /tmp/fibres`. Give it two `views.mjs` directories instead to compare complete versions. The crop statistics report approximate display level, relative high-pass RMS after a 2 px Gaussian subtraction, and absolute RGB changes. They are diagnostic measurements.
++
++The paired timing script alternates two compiled programs on the four existing draws, with and without the upholstery additions. It needs WebGL 2 elapsed timer queries. It measures the desktop wake, a portrait turn toward the furniture from beside the bed, and a close approach. Programs used nine attributes and 10–11 active samplers on both tiers. The checks use desktop Chrome and touch emulation. The numbers apply to the measured draws on that GPU.
+diff --git a/docs/roller.md b/docs/roller.md
+index c329bb12b5930092423d06e1e40c6b7630d51360..ba9dd0a5cf33147f81540d91138ed237b986f31f 100644
+--- a/docs/roller.md
++++ b/docs/roller.md
+@@ -18,7 +18,7 @@ The unresolved brush and rounded edges use average lobes. The narrow shoulders u
+ 
+ * The geometric integral was compared with 72 × 72 rays for each of 679 projected footprints across the actual central sections of seven rounded extrusions. The maximum discrepancy in material area was 0.061 percentage point, measured before adding the optical width near the sampling limit.
+ * Five panel positions and ten sun angles exercised the moving wheel seats. All 24,300 mid-tread rays beneath panels encountered a solid. The undercut horizon agreed with the local cassette on 46,200 shoulder rays away from the ends. Of those, 1,417 rays clear of the local cassette also encountered another panel.
+-* The room export at 58 samples per metre retained identical triangle data, sample data and metadata. The light hash remained `c8be01ea`.
++* The sill-only comparison at 58 samples per metre retained identical triangle data, sample data and metadata, with light signature `c8be01ea` on both sides. The later [textile rebuild](room-light.md) has its own signature.
+ 
+ ## Image checks
+ 
+diff --git a/docs/room-light.md b/docs/room-light.md
+index b9c91523fa763d7ad39c8be2ad184b7a2970c058..829daa33d88f68d9c79071b739856a4bbbd1dc63 100644
+--- a/docs/room-light.md
++++ b/docs/room-light.md
+@@ -40,3 +40,9 @@ A recurring flash in the walk from the bed came from the top surface of a 44 mm
+ The [channel shader](../src/home/shoe.js) projects the three upper bevel stations into a plane normal to the light. Its visible tangent determines the fraction of the collector seen over the seal. The retainer uses an inscribed box, and the exposed metal has a higher roughness than the sheltered stiles. The camera and baked geometry retain all the bevels. At the early-morning test viewpoint a group of eight bright samples across the clamp dropped from 8.68–10.26 to about 0.02 in linear green. Glints remain on exposed parts of the channel.
+ 
+ `node tests/channel.mjs` compares the shader with ray intersections against the physical rounded boxes over ten lighting positions. Of 24,576 points along the base, 15 blocked rays fell below half coverage. Of 24,576 points near clips, 88 were missed. No open ray reported majority obstruction in either set. These residuals include the modeled penumbra and the conservative box inside each rounded clip. The same comparison using a square section for the seal missed 418 and 189 blocked rays respectively.
++
++## Woven surfaces in 17D
++
++The [bed](bed.md), chair and draped pullover share a new five-bounce solve at 58 samples per metre. Geometry signature `c8c1c710` covers 889,877 exported triangles. The tracer skipped 2,193 zero-area faces. The field uses four solar directions and 1,024 paths per receiver before selective refinement. The [planter anchors](planter-light.md) restore the 17,159 points on movable geometry.
++
++The ten installed files passed the moving-vertex check. The transfer is 4,136,005 bytes for full lighting or 3,726,523 bytes for compact, including the shared coefficients. In the installation comparison, 14 desktop and 14 emulated portrait views matched the staged bake within one 8-bit code value, including the chair in daylight and at night. Each pass used the same exposure system. This checks reproducibility of installation. The directional and reflection tests above check the light response.
+diff --git a/public/light/index.json b/public/light/index.json
+index ad5b71cf410402a5b36843f13d63f29f2b01b759..5269e4213d2dc0613f709f28177215b18b43ad19 100644
+--- a/public/light/index.json
++++ b/public/light/index.json
+@@ -1 +1 @@
+-{"width":2048,"height":2336,"density":58,"hash":"c8be01ea","vertexCount":586296,"totalPixels":2925822,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":876963,"samples":1024,"bounces":5,"refinements":[{"start":426403,"count":10150,"samples":8192}],"anchors":{"start":7189776,"count":17159,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":4334100,"count":3423,"offset":2944},"heart":{"signature":4062262854,"count":2429,"offset":6367},"herbs":{"signature":663262629,"count":1547,"offset":8796},"flower":{"signature":224739768,"count":1547,"offset":10343},"tomato":{"signature":3683894717,"count":3649,"offset":11890},"calathea":{"signature":2505557350,"count":1620,"offset":15539}}}}
+\ No newline at end of file
++{"width":2048,"height":2336,"density":58,"hash":"c8c1c710","vertexCount":592753,"totalPixels":2925822,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":889877,"samples":1024,"bounces":5,"refinements":[{"start":432860,"count":10150,"samples":8192}],"anchors":{"start":7267260,"count":17159,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":4334100,"count":3423,"offset":2944},"heart":{"signature":4062262854,"count":2429,"offset":6367},"herbs":{"signature":663262629,"count":1547,"offset":8796},"flower":{"signature":224739768,"count":1547,"offset":10343},"tomato":{"signature":3683894717,"count":3649,"offset":11890},"calathea":{"signature":2505557350,"count":1620,"offset":15539}}}}
+\ No newline at end of file
+diff --git a/scripts/bed/binding.py b/scripts/bed/binding.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..89affa468e99810496def97ac985fc9e2952a933
+--- /dev/null
++++ b/scripts/bed/binding.py
+@@ -0,0 +1,115 @@
++"""Fit the broad cloth and a pressed, rounded edge to the sewn duvet."""
++
++import numpy as np
++from cloth import noise, quads, ramp, unit
++from scipy.interpolate import CubicSpline
++from scipy.ndimage import gaussian_filter
++from scipy.spatial import cKDTree
++
++
++def stations(axis, extra):
++    d = axis[-1]
++    return np.r_[0, extra, axis[1:-1], d - np.asarray(extra[::-1]), d]
++
++
++def weight(upper, lower, idx, duvet):
++    # The original solver uses contact balls large enough to span a sewing
++    # grid cell. Resolve the last few mm of settling on both visible skins
++    # together. Gravity increases the drop and bending couples neighbours.
++    # Test points on the chords, too. A convex fold can touch the supporting
++    # surface before any of the three corners reaches it.
++    margin = 0.00095
++    gravity = np.array([0.0, -1.0, 0.0])
++    allowance = 0.010
++    points = np.vstack([upper.reshape(-1, 3), lower.reshape(-1, 3)])
++    faces = np.r_[quads(idx), quads(idx) + idx.size]
++    gap = duvet.near(points)[0]
++    faces = faces[gap[faces].min(axis=1) < 0.018]
++    drop = np.full(idx.size, allowance)
++    # At a returning fold it can be the upper side which is supported.
++    # A pair on opposite sides of the fold can descend together. Limit
++    # relative displacement as the gap tends to zero.
++    i, j = cKDTree(points).query_pairs(0.032, output_type="ndarray").T
++    slack = 0.16 * np.linalg.norm(points[i] - points[j], axis=1)
++    i %= idx.size
++    j %= idx.size
++
++    def limit(moved, sample_ids):
++        depth, normal = duvet.near(moved)
++        rise = np.maximum(0, (margin - depth) / np.maximum(0.28, normal[:, 1]))
++        np.maximum.at(correction, sample_ids % idx.size, rise[:, None])
++
++    for step in range(8):
++        if step < 6:
++            drop = gaussian_filter(drop.reshape(idx.shape), 0.75, mode="nearest").ravel()
++            drop += 0.13 * (allowance - drop)
++        correction = np.zeros_like(drop)
++        moved = points + np.tile(drop, 2)[:, None] * gravity
++        limit(moved, np.arange(len(points))[:, None])
++        if step >= 5:
++            a, b, c = np.moveaxis(moved[faces], 1, 0)
++            # Quadrature over each candidate face, including its open edges.
++            parts = [3, 6, 4][step - 5]
++            for s in range(parts):
++                for t in range(parts + 1 - s):
++                    if s == 0 and t in (0, parts):
++                        continue
++                    limit(a + (b - a) * (s / parts) + (c - a) * (t / parts), faces)
++        drop -= correction
++        for _ in range(2):
++            np.minimum.at(drop, i, drop[j] + slack)
++            np.minimum.at(drop, j, drop[i] + slack)
++    drop = drop.reshape(idx.shape)
++    fall = drop[:, :, None] * gravity
++    return upper + fall, lower + fall
++
++
++def press(g, p, n, limits, textile, duvet):
++    # Keep the original cut and all solved stations. Insert a tight return,
++    # the crown of the folded allowance and the throat at the stitch line.
++    us, vs = g["u"][0], g["v"][:, 0]
++    x = stations(us, [0.0019, 0.0057, 0.011, 0.0142])
++    y = stations(vs, [0.0019, 0.0057, 0.011])
++
++    def interpolate(a):
++        return CubicSpline(vs, CubicSpline(us, a, axis=1)(x), axis=0)(y)
++
++    u, v = np.meshgrid(x, y)
++    uv = np.stack([u, v], axis=-1)
++    edge = np.minimum.reduce([u, x[-1] - u, v, y[-1] - v])
++    fraction = ramp((edge - 0.009) / 0.020)
++    axis = unit(interpolate(n))
++    center = interpolate(p)
++    disp = textile.displacement(uv)[:, :, 0]
++    # Gathers move both skins at the return. Farther in, creases compress the
++    # loft instead. The unpressed field keeps the simulated thickness.
++    center += (disp * (1 - fraction))[:, :, None] * axis
++    profile = np.interp(
++        edge * 1000, [0, 1.9, 5.7, 11, 14.2, 18, 26], [1.35, 3.59, 5.17, 4.63, 3.01, 4.85, 5.89]
++    )
++    # The two returns pick up ripples where the binding draws the long
++    # edge inwards. Keep the seam compressed at the needle.
++    pinch = noise(375, u.shape, (2.2, 1.05)).clip(-2, 2)
++    puff = noise(377, u.shape, (2.25, 1.85)).clip(-2, 2)
++    center += (0.00068 * pinch * (1 - fraction))[:, :, None] * axis
++    profile *= 1.0 + 0.085 * puff
++    radius = (1 - fraction) * profile / 1000 + fraction * (interpolate(g["r"]) * 0.64 + disp)
++    idx = np.arange(u.size).reshape(u.shape)
++    up = center + axis * np.minimum(radius, interpolate(limits[0]))[:, :, None]
++    lo = center - axis * np.minimum(radius, interpolate(limits[1]))[:, :, None]
++    up, lo = weight(up, lo, idx, duvet)
++    return up, lo, idx, uv
++
++
++def rollover(grid):
++    # Give the turning cloth its own length of warp. Integrate the nominal
++    # folded section into the first few rows, taking up the excess length
++    # gradually on the underside. The dyed stripes follow U uninterrupted.
++    front = grid.copy()
++    back = grid.copy()
++    depth = grid[-1, 0, 1]
++    for face, v in [(front, [-1.5, 1.6, 5.7]), (back, [-4.2, -0.85, 3.85, 10.3])]:
++        offsets = np.array(v)[:, None] * 0.001
++        face[: len(v), :, 1] = offsets
++        face[-len(v) :, :, 1] = depth - offsets[::-1]
++    return np.r_[front.reshape(-1, 2), back.reshape(-1, 2)]
+diff --git a/scripts/bed/cloth.py b/scripts/bed/cloth.py
+index b2ea291369d72a33dfb1169db232f297a57c826f..5298f3082f971b093d9d4451c4ab91c08b9eae21 100644
+--- a/scripts/bed/cloth.py
++++ b/scripts/bed/cloth.py
+@@ -95,7 +95,38 @@ def compile_so():
+         + [c.c_int, c.c_int]
+     )
+     solve.restype = None
+-    return solve
++    lib.surface_tree.argtypes = [c.c_void_p, c.c_void_p, c.c_int]
++    lib.surface_tree.restype = c.c_void_p
++    lib.nearest_surface.argtypes = [c.c_void_p, c.c_void_p, c.c_int, c.c_void_p, c.c_void_p]
++    lib.nearest_surface.restype = None
++    lib.release_surface.argtypes = [c.c_void_p]
++    lib.release_surface.restype = None
++    return lib
++
++
++class Support:
++    """Static collision surface for the final, finite-thickness drape."""
++
++    def __init__(self, p, faces):
++        self.lib = compile_so()
++        points = np.ascontiguousarray(p, dtype=np.float64)
++        triangles = np.ascontiguousarray(faces, dtype=np.int32)
++        assert points.ndim == triangles.ndim == 2
++        assert points.shape[1] == triangles.shape[1] == 3
++        assert len(triangles) > 0 and 0 <= np.min(triangles) and np.max(triangles) < len(points)
++        self.tree = self.lib.surface_tree(points.ctypes.data, triangles.ctypes.data, len(triangles))
++
++    def near(self, q):
++        pts = np.ascontiguousarray(q, dtype=np.float64)
++        assert pts.shape[-1] == 3
++        normals = np.empty_like(pts)
++        gap = np.empty(pts.shape[:-1])
++        self.lib.nearest_surface(self.tree, pts.ctypes.data, gap.size, gap.ctypes.data, normals.ctypes.data)
++        return gap, normals
++
++    def __del__(self):
++        if getattr(self, "tree", None):
++            self.lib.release_surface(self.tree)
+ 
+ 
+ def springs(ids, dx, dz, stretch=0.88, shear=0.42, bend=0.08):
+@@ -175,7 +206,7 @@ def settle(
+         for i, (v, size) in enumerate(zip(params, sizes))
+     ]
+     assert x.shape == uv.shape and len(r) == len(x)
+-    f = compile_so()
++    f = compile_so().drape
+     f(
+         x.ctypes.data,
+         len(x),
+diff --git a/scripts/bed/drape.cpp b/scripts/bed/drape.cpp
+index 3b16fb0b8782b66ac631422cf1b12c5c6ff5a611..30b8389db5a4fc24fbe05b9c196c0bd480813277 100644
+--- a/scripts/bed/drape.cpp
++++ b/scripts/bed/drape.cpp
+@@ -188,3 +188,119 @@ extern "C" void drape(V* x,int np,const V* uv,const double* radii,
+         }
+     }
+ }
++
++// Once the thickened duvet has been sewn, the throw and the loose ends
++// can settle against the actual triangles. A sphere grid like the coarse
++// solver's would leave noticeable gaps between threads and their support.
++namespace {
++struct Face {
++    V a,b,c,n;
++    V midpoint()const{return (a+b+c)/3.;}
++    static V edge(V p,V a,V b){
++        V d=b-a;
++        return a+d*std::clamp((p-a).dot(d)/d.len2(),0.,1.);
++    }
++    V closest(V p)const{
++        if((b-a).cross(p-a).dot(n)>=0 && (c-b).cross(p-b).dot(n)>=0 && (a-c).cross(p-c).dot(n)>=0)
++            return p-n*(p-a).dot(n);
++        V q=edge(p,a,b),r=edge(p,b,c),s=edge(p,c,a);
++        if((p-r).len2()<(p-q).len2())q=r;
++        return (p-s).len2()<(p-q).len2()?s:q;
++    }
++};
++struct Node {
++    V lo={1e10,1e10,1e10},hi={-1e10,-1e10,-1e10};
++    int first=0,last=0,left=-1,right=-1;
++    void include(V p){
++        lo={min(lo.x,p.x),min(lo.y,p.y),min(lo.z,p.z)};
++        hi={max(hi.x,p.x),max(hi.y,p.y),max(hi.z,p.z)};
++    }
++    double gap2(V p)const{
++        V d=lo-p,e=p-hi;
++        return V{max(0.,max(d.x,e.x)),max(0.,max(d.y,e.y)),max(0.,max(d.z,e.z))}.len2();
++    }
++};
++struct Hit {
++    double best=1.e18;
++    V delta,n;
++};
++struct Support {
++    vector<Face> faces;
++    vector<Node> tree;
++    int branch(int first,int last){
++        Node node;
++        node.first=first;node.last=last;
++        for(int j=first;j<last;j++){
++            const auto &f=faces[j];
++            node.include(f.a);node.include(f.b);node.include(f.c);
++        }
++        if(last-first>8){
++            V d=node.hi-node.lo;
++            auto measure=[d](V p){
++                return d.x>=max(d.y,d.z)?p.x:d.y>=d.z?p.y:p.z;
++            };
++            int middle=(first+last)/2;
++            std::nth_element(faces.begin()+first,faces.begin()+middle,faces.begin()+last,
++                [measure](const Face& a,const Face& b){
++                    return measure(a.midpoint())<measure(b.midpoint());
++                });
++            node.left=branch(first,middle);
++            node.right=branch(middle,last);
++        }
++        tree.push_back(node);
++        return int(tree.size())-1;
++    }
++    void search(int id,V p,Hit& h)const{
++        const auto& node=tree[id];
++        if(node.left<0){
++            for(int i=node.first;i<node.last;i++){
++                const Face& f=faces[i];
++                V q=f.closest(p),d=p-q;
++                double dist=d.len2();
++                if(dist>h.best+1e-18)continue;
++                // At a shared edge or corner any one arbitrarily chosen
++                // incident face can give the wrong side. Accumulate the
++                // incident normals, weighted by angle at shared vertices.
++                V n=f.n;
++                for(V a:{f.a,f.b,f.c}){
++                    if((q-a).len2()>1e-22)continue;
++                    V u=a-f.a,v=a-f.b,w=a-f.c;
++                    if(u.len2()<1e-22)u=w;
++                    else if(v.len2()<1e-22)v=w;
++                    n=n*std::atan2(std::sqrt(u.cross(v).len2()),u.dot(v));
++                    break;
++                }
++                if(dist<h.best-1e-18)h={dist,d,n};
++                else h.n+=n;
++            }
++            return;
++        }
++        int left=node.left,right=node.right;
++        double a=tree[left].gap2(p),b=tree[right].gap2(p);
++        if(a>b){std::swap(left,right);std::swap(a,b);}
++        if(a<h.best+1e-18)search(left,p,h);
++        if(b<h.best+1e-18)search(right,p,h);
++    }
++};
++}
++
++extern "C" Support* surface_tree(const V* x,const Tri* tri,int nt){
++    auto* m=new Support();
++    m->faces.reserve(nt);
++    for(int i=0;i<nt;i++){
++        auto [a,b,c]=tri[i];
++        V n=(x[b]-x[a]).cross(x[c]-x[a]);
++        m->faces.push_back({x[a],x[b],x[c],n/std::sqrt(n.len2())});
++    }
++    m->branch(0,nt);
++    return m;
++}
++extern "C" void nearest_surface(const Support* m,const V* p,int count,double* gap,V* outward){
++    for(int i=0;i<count;i++){
++        Hit h;
++        m->search(int(m->tree.size())-1,p[i],h);
++        gap[i]=std::copysign(std::sqrt(h.best),h.delta.dot(h.n));
++        outward[i]=h.best>1.e-24?h.delta/gap[i]:h.n/max(std::sqrt(h.n.len2()),1.e-18);
++    }
++}
++extern "C" void release_surface(Support* m){delete m;}
+diff --git a/scripts/bed/fringe.py b/scripts/bed/fringe.py
+index 534403a4b335d4c9ad59bb94e626c07563c66950..d1fe30da22fd5bba764afef661bb9775de7c806f 100644
+--- a/scripts/bed/fringe.py
++++ b/scripts/bed/fringe.py
+@@ -1,190 +1,359 @@
+-"""Short knotted warp ends, grown continuously out of the throw's selvedge."""
++"""Bind the short hems into knots and settle their free warps on the cover."""
+ 
+ import itertools
+ 
+ import numpy as np
+-from cloth import unit
++from cloth import Support, perimeter, quads, ramp, strip, unit
+ from scipy.spatial import cKDTree
+ 
++# The two edge intervals turn the long hems. Each remaining group of warp
++# ends leaves the fabric as three to five twisted cords.
++INTERVALS = 38
+ 
+-def sample_hem(surface):
+-    # A cheap contact field for the tuft guides. Only the two sleeves
+-    # nearest the mattress edge can touch the fringe.
+-    samples = []
+-    for s in surface:
+-        for a, b, c in [(s[:-1, :-1], s[:-1, 1:], s[1:, 1:]), (s[:-1, :-1], s[1:, :-1], s[1:, 1:])]:
+-            near = (np.abs(a[:, :, 0]) > 0.73) & (a[:, :, 2] < -0.25)
+-            aa, bb, cc = [p[near] for p in (a, b, c)]
+-            for i in range(11):
+-                for j in range(11 - i):
+-                    samples.append(aa + (i * (bb - aa) + j * (cc - aa)) * 0.1)
+-    return cKDTree(np.vstack(samples))
+-
+-
+-def guide_fit(target, prior, guide_rng, start, tangent, down):
+-    # Choose a low potential-energy curve from a family of elastic yarn
+-    # bundles. Curvature decreases as the thread becomes vertical. Cloth
+-    # beneath the tuft and adjacent knots constrain its free fall.
+-    trials = 420
+-    step = 0.002
+-    s = np.arange(0, 0.068, step)[:, None]
+-    length = guide_rng.uniform(0.0035, 0.100, (trials, 1, 1))
+-    length[: trials // 3] *= 0.38
+-    drift = guide_rng.normal(size=(trials, 1, 3)) * np.linspace(0.015, 0.46, trials)[:, None, None]
+-    drift[:, :, 1] = 0
+-    drift[-trials // 3 :, :, 0] = np.sign(start[0]) * np.abs(drift[-trials // 3 :, :, 0]) + 0.25
+-    blend = np.exp(-np.maximum(0, s[1:] - 0.5 * step - 0.003) / length)
+-    motion = unit(tangent * blend + down * (1 - blend) + drift * np.sqrt(1 - blend))
+-    q = np.tile(start, (trials, len(s), 1))
+-    q[:, 1:] += step * np.cumsum(motion, axis=1)
+-    gravity = q[:, -1, 1] - start[1]
+-    twist = np.sum(drift**2, axis=(1, 2)) * 0.016
+-    energy = gravity + twist + np.abs(length[:, 0, 0] - 0.012) * 0.056
+-    shield = np.minimum(1, s[:, 0] / 0.005)
+-    envelope = np.maximum(np.abs(q[:, :, 0]) - 0.9213, 0)
+-    bed = np.maximum(0.0051 * shield - target.query(q, distance_upper_bound=0.008)[0], 0)
+-    others = np.vstack(prior)
+-    others = others[np.sum((others - start) ** 2, axis=1) > 0.003**2]
+-    passages = np.maximum(0.0106 * shield - cKDTree(others).query(q, distance_upper_bound=0.014)[0], 0)
+-    err = (envelope**2 + 4.0 * bed**2 + passages**2).sum(axis=1)
+-    pick = np.argmin(energy + err * 2e5)
+-    path = q[pick]
+-
+-    def at(dist):
+-        index = dist / step
+-        i = int(index)
+-        return path[i] + (path[i + 1] - path[i]) * (index - i)
+-
+-    return at, path
+-
+-
+-def orientation(d, t, h, v):
+-    # Rotation with the least twist between two unit tangents.
++
++def counts(sign):
++    rng = np.random.default_rng(1860 + sign)
++    return rng.choice([3, 4, 5], size=INTERVALS, p=[0.075, 0.54, 0.385])
++
++
++def transport(t, d, h):
++    """Carry a section along the minimum rotation between tangents."""
+     axis = np.cross(t, d)
++    rotated = (
++        h
++        + np.cross(axis, h)
++        + np.cross(axis, np.cross(axis, h)) / (1 + np.sum(t * d, axis=-1, keepdims=True))
++    )
++    return rotated, np.cross(rotated, d)
+ 
+-    def rotate(a):
+-        return a + np.cross(axis, a) + np.cross(axis, np.cross(axis, a)) / (1 + t.dot(d))
+-
+-    return rotate(h), rotate(v)
+-
+-
+-def hem(p, uv, idx, faces, bed):
+-    # Each opening in the end hem is necked into a small knot and split
+-    # into three warp bundles. Existing vertices close the root of each knot.
+-    # The bundles hang away from the filaments they extend. Their inclination
+-    # eases from the exit tangent of the drape to the local gravity vector.
+-    rng = np.random.default_rng(123)
+-    guide_rng = np.random.default_rng(418)
+-    target = sample_hem(bed)
+-    count = len(p)
+-    n = idx.size
+-    extra = []
+-    coords = []
+-    out = []
+-    g = np.array([0, -1.0, 0])
+-
+-    def ring(points, tex):
+-        nonlocal count
+-        start = count
+-        extra.extend(points)
+-        coords.extend(tex)
+-        count += len(points)
+-        return np.arange(start, count)
+-
+-    def band(a, b):
+-        for i in range(len(a)):
+-            j = (i + 1) % len(a)
+-            out.extend([[a[i], a[j], b[i]], [a[j], b[j], b[i]]])
+-
+-    # Align the cyclic order of each cut with the corresponding cap.
+-    for sign in (-1, 1):
+-        hemline = idx[::-1, 0] if sign == -1 else idx[:, -1]
+-        crease = (p[hemline] + p[hemline + n]) * 0.5
+-        origin = (crease[1:] + crease[:-1]) * 0.5
+-        forward = unit(
+-            np.cross(
+-                (p[hemline[1:]] - p[hemline[1:] + n]) + (p[hemline[:-1]] - p[hemline[:-1] + n]),
+-                crease[1:] - crease[:-1],
+-            )
++
++class Ends:
++    def __init__(self, p, uv, idx):
++        self.p = list(p)
++        self.uv = list(uv)
++        self.cords = []
++        self.rng = np.random.default_rng(135)
++        self.n = idx.size
++        loop = perimeter(idx)
++        first, last = uv[idx[4, 0], 1], uv[idx[-5, 0], 1]
++        a, b = uv[loop], uv[np.roll(loop, -1)]
++        open_end = (
++            (np.abs(a[:, 0] - b[:, 0]) < 1e-8)
++            & (np.minimum(a[:, 1], b[:, 1]) >= first)
++            & (np.maximum(a[:, 1], b[:, 1]) <= last)
++        )
++        assert open_end.sum() == 2 * (INTERVALS - 2)
++        cap = strip(loop + self.n, loop).reshape(2, len(loop), 3)[:, ~open_end]
++        self.faces = list(np.r_[quads(idx), quads(idx)[:, ::-1] + self.n, cap.reshape(-1, 3)])
++        for sign in (-1, 1):
++            edge = idx[::-1, 0] if sign < 0 else idx[:, -1]
++            self.knots(sign, p, uv, edge[4:-4])
++
++    def ring(self, p, uv):
++        start = len(self.p)
++        self.p.extend(p)
++        self.uv.extend(uv)
++        return np.arange(start, len(self.p))
++
++    def join(self, old, new):
++        # Two horizontal rows per section. Zip unequal arc counts so all
++        # cords share their first four vertices with the closed binding.
++        a, b = old
++        c, d = new
++        self.faces.extend(
++            [[a[0], b[0], c[0]], [b[0], d[0], c[0]], [b[-1], a[-1], d[-1]], [a[-1], c[-1], d[-1]]]
++        )
++        for first, last in ((b, d), (a[::-1], c[::-1])):
++            x, y = len(first) - 1, len(last) - 1
++            i = j = 0
++            while i < x or j < y:
++                if i < x and (i + 1) * y <= (j + 1) * x:
++                    self.faces.append([first[i], first[i + 1], last[j]])
++                    i += 1
++                else:
++                    self.faces.append([first[i], last[j + 1], last[j]])
++                    j += 1
++
++    def knots(self, sign, p, uv, edge):
++        rng = self.rng
++        warp = counts(sign)
++        fold = (p[edge] + p[edge + self.n]) * 0.5
++        center = (fold[1:] + fold[:-1]) * 0.5
++        h = unit(np.diff(fold, axis=0))
++        cross = p[edge] - p[edge + self.n]
++        axis = unit(np.cross(cross[1:] + cross[:-1], h))
++        down = np.array([0.0, -1.0, 0.0])
++        tip = center + axis * 0.009
++        space = cKDTree(tip).query(tip, k=2)[0][:, 1]
++        comb = rng.normal(size=(len(axis), 3))
++        comb = 0.27 * np.roll(comb, 1, 0) + 0.51 * comb + 0.22 * np.roll(comb, -1, 0)
++        for j, (a, b) in enumerate(itertools.pairwise(edge)):
++            end = int(warp[j + 1 if sign > 0 else -2 - j])
++            old = np.array([[a + self.n, b + self.n], [a, b]])
++            packing = np.clip(space[j] / 0.012, 0.55, 1)
++            width = min(0.00099 * end, 0.362 * space[j])
++            length = rng.uniform(0.0085, 0.0107)
++            pitch = rng.uniform(-0.16, 0.16)
++            inward = rng.uniform(0.18, 0.31)
++            bend = rng.uniform(-0.00042, 0.00042)
++            uv0, span = uv[a], uv[b] - uv[a]
++            direction = np.array([sign, 0.0])
++            for f, w, r, cells in [
++                (0.34, 0.00329, 0.00175, 2),
++                (0.67, 0.00468, 0.00287, 2),
++                (1.0, width, 0.00109, end),
++            ]:
++                tangent = unit(axis[j] * (1 - f * inward) + down * f * inward)
++                run = center[j] + f * length * unit(axis[j] + tangent) + bend * h[j] * f
++                across, rise = transport(axis[j], tangent, h[j])
++                x = np.cos(pitch * f) * across + np.sin(pitch * f) * rise
++                y = np.cross(x, tangent)
++                w = min(0.366 * space[j], w)
++                r *= packing
++                offsets = np.linspace(-1, 1, cells + 1)
++                points, ties = [], []
++                for side in [-1, 1]:
++                    for u in offsets:
++                        roll = 0.94 + 0.18 * (1 - u * u)
++                        points.append(run + x * u * w + y * r * side * roll)
++                        ties.append(
++                            uv0 + span * (0.5 + 0.5 * u) + direction * (length * f + 0.00023 * side)
++                        )
++                new = self.ring(points, ties).reshape(2, cells + 1)
++                self.join(old, new)
++                old = new
++            free = rng.uniform(0.037, 0.055)
++            free += 0.0019 * np.sin(8.4 * uv0[1] + 2 * sign)
++            lay = 0.208 * comb[j] + rng.normal(size=3) * 0.062
++            for k in range(end):
++                ids = old[:, k : k + 2]
++                self.cords.append(
++                    (
++                        ids,
++                        x,
++                        tangent,
++                        width,
++                        width / end,
++                        (2 * k + 1 - end) / end,
++                        free + rng.uniform(-0.006, 0.005),
++                        lay,
++                        uv0 + span * ((k + 0.5) / end),
++                        span / end,
++                        direction,
++                        length,
++                    )
++                )
++
++    def tails(self, duvet):
++        starts, h, t, width, radii, lane, reach, sweep, uv, span, side, lengths = [
++            np.asarray(q) for q in zip(*self.cords)
++        ]
++        p = np.asarray(self.p)
++        start = p[starts].mean(axis=(1, 2))
++        rng = self.rng
++        total = len(start)
++        phase = rng.random((total, 1)) * 2 * np.pi
++        lift = rng.uniform(-0.0018, 0.0018, (total, 1))
++        drift = 0.043 * lane + rng.normal(size=total) * 0.017
++        # Segment lengths decrease at the turn out of the knot. A little
++        # retained comb direction in each group joins neighbouring threads.
++        s = np.array([0.0, 0.14, 0.325, 0.54, 0.764, 1.0])
++        u = (s[:-1] + s[1:]) * 0.5
++        weight = np.exp(-reach[:, None] * u / rng.uniform(0.0043, 0.0095, (total, 1)))
++        gravity = np.array([0.0, -1.0, 0.0])
++        direction = unit(
++            t[:, None, :] * weight[:, :, None]
++            + gravity * (1 - weight[:, :, None])
++            + (sweep + drift[:, None] * h)[:, None, :]
++        )
++        distance = reach[:, None] * np.diff(s)
++        curve = np.repeat(start[:, None, :], len(s), axis=1)
++        curve[:, 1:] += np.cumsum(direction * distance[:, :, None], axis=1)
++        a, b = transport(t, gravity, h)
++        bound = width * lane
++        curve += (a - h)[:, None, :] * (ramp(s / 0.42)[None, :] * bound[:, None])[:, :, None]
++        knot = np.r_[0, np.cumsum(np.diff(lane) < 0)]
++        roll = rng.uniform(0, 2 * np.pi, size=(knot[-1] + 1, 1))[knot]
++        wave = 0.00187 * s * np.sin(8.0 * s + roll)
++        curl = 0.00132 * s * np.sin(8.6 * s + phase) + 0.00069 * s * s * np.sin(14.8 * s - phase) + wave
++        curve += (lift * s + curl)[:, :, None] * b[:, None, :]
++        curve += (0.00124 * s * np.sin(7.8 * s + phase) + 1.26 * wave)[:, :, None] * a[:, None, :]
++        radii = np.minimum(radii, 0.00099)
++        thick = (
++            rng.uniform(0.00098, 0.00132, (total, 1))
++            * (1 + 0.061 * np.sin(10.0 * s + phase))
++            * (1 - 0.115 * s * s)
+         )
+-        prior = [origin]
+-        for j, (j0, j1) in enumerate(itertools.pairwise(hemline)):
+-            root = np.array([j0 + n, j0, j1, j1 + n])
+-            corners = p[root]
+-            start = corners.mean(axis=0)
+-            h = unit(corners[2] + corners[3] - corners[0] - corners[1])
+-            v = unit(corners[1] + corners[2] - corners[3] - corners[0])
+-            t = unit(np.cross(v, h))
+-            v = np.cross(h, t)
+-            begin, end = uv[j0], uv[j1]
+-            span = end - begin
+-            offset = np.array([sign, 0])
+-
+-            # Reserve room where the knot on the next part of a folded
+-            # edge will sit, so two returns can slide past one another.
+-            future = origin[j + 1 :] + forward[j + 1 :] * 0.007
+-            provisional = [*prior, future]
+-            guide, path = guide_fit(target, provisional, guide_rng, start, t, g)
+-            prior.append(path)
+-            d = unit(guide(0.0061) - guide(0.0001))
+-            dh, dv = orientation(d, t, h, v)
+-            run = guide(0.0061)
+-            width = rng.uniform(0.00387, 0.00435)
+-            radius = rng.uniform(0.0013, 0.00165)
+-            points = [run + (k / 1.5 - 1) * width * dh + y * radius * dv for y in (-1, 1) for k in range(4)]
+-            tex = [
+-                begin + span * (k / 3) + offset * (0.0061 + y * 0.0002) for y in (-1, 1) for k in range(4)
+-            ]
+-            join = ring(points, tex).reshape(2, 4)
+-            l, r = join
+-            a, b, c, e = root
+-            out.extend(
+-                [
+-                    [a, b, l[0]],
+-                    [b, r[0], l[0]],
+-                    [b, c, r[2]],
+-                    [b, r[2], r[1]],
+-                    [b, r[1], r[0]],
+-                    [c, r[3], r[2]],
+-                    [c, e, r[3]],
+-                    [e, l[3], r[3]],
+-                    [e, a, l[1]],
+-                    [e, l[1], l[2]],
+-                    [e, l[2], l[3]],
+-                    [a, l[0], l[1]],
+-                ]
++        thick[:, -1] *= 0.69
++        thick[:, 0] = radii
++        thick[:, 1] *= np.clip(radii / 0.00091, 0.72, 1.0)
++        # Close the mouths of the knots for contact queries only. In the
++        # exported mesh these openings join the fabric to the free cords.
++        caps = []
++        for lower, upper in starts:
++            a0, b0 = lower
++            c0, d0 = upper
++            caps.extend([[a0, c0, d0], [a0, d0, b0]])
++        knots = Support(p, np.r_[self.faces, caps])
++        curve = settle(curve, thick, duvet, knots, lane, unit(a + h))
++        turns = rng.uniform(-0.76, 0.76, (total, 1)) * s + 0.17 * np.sin(8 * s + phase) * s
++        signs = np.array([[-1, -1], [1, -1], [-1, 1], [1, 1]])
++        rounds = []
++        for j in range(1, len(s)):
++            tangent = unit(curve[:, min(j + 1, len(s) - 1)] - curve[:, j - 1])
++            h, _ = transport(t, tangent, h)
++            t = tangent
++            upright = np.cross(h, t)
++            angle = turns[:, j, None]
++            x = h * np.cos(angle) + upright * np.sin(angle)
++            y = np.cross(x, tangent)
++            dims = (
++                np.stack([x * 0.76, y * 0.625], axis=1)
++                * thick[:, j, None, None]
++                * (0.81 if j == 1 else 1.0)
+             )
+-            overall = rng.uniform(0.043, 0.056)
+-            for k in range(3):
+-                prev = [l[k], r[k], r[k + 1], l[k + 1]]
+-                spread = rng.uniform(1.0, 1.15)
+-                length = overall + rng.uniform(-0.005, 0.006)
+-                twist = rng.uniform(-0.66, 0.66)
+-                drift = rng.normal() * 0.0016
+-                phase = rng.random() * 6.28
+-                for step, s in enumerate((0.013, length * 0.58, length, length + 0.00084)):
+-                    a = s / length
+-                    d = unit(guide(s + 0.0001) - guide(s))
+-                    dh, dv = orientation(d, t, h, v)
+-                    center = guide(s) + (k - 1) * width / 1.5 * (1 + a * (spread - 0.95)) * dh
+-                    center += dv * (a * drift + 0.00082 * np.sin(phase + 6.12 * a))
+-                    if step == 3:
+-                        last = ring([center], [begin + span * ((k + 0.5) / 3) + offset * s])[0]
+-                        for i in range(4):
+-                            out.append([prev[i], prev[(i + 1) % 4], last])
+-                        continue
+-                    angle = twist * a
+-                    x = np.cos(angle) * dh + np.sin(angle) * dv
+-                    y = -np.sin(angle) * dh + np.cos(angle) * dv
+-                    rw = rng.uniform(0.00076, 0.00122) * (1 - 0.14 * a)
+-                    rh = rng.uniform(0.0007, 0.00101) * (1 - 0.11 * a)
+-                    sides = [(-1, -1), (-1, 1), (1, 1), (1, -1)]
+-                    points = [center + x * (cw * rw) + y * (ch * rh) for cw, ch in sides]
+-                    tex = [
+-                        begin + span * ((k + 0.5 + cw * 0.32) / 3) + offset * (s + ch * 0.0002)
+-                        for cw, ch in sides
+-                    ]
+-                    curr = ring(points, tex)
+-                    band(prev, curr)
+-                    prev = curr
+-    return np.r_[p, extra], np.r_[uv, coords], np.r_[faces, out]
++            points = curve[:, j, None, :] + signs @ dims
++            # Shade each fine cord as a continuous elliptic cylinder.
++            # Its surface normal follows the gradient of the ellipse.
++            radial = unit(signs @ np.stack([x / 0.76, y / 0.625], axis=1))
++            rounds.append(radial.reshape(-1, 3))
++            coords = (uv + side * (lengths + reach * s[j])[:, None])[:, None, :]
++            coords = (
++                coords
++                + span[:, None, :] * signs[:, 0:1] * 0.33
++                + side[:, None, :] * signs[:, 1:2] * 0.00022
++            )
++            new = self.ring(points.reshape(-1, 3), coords.reshape(-1, 2)).reshape(total, 2, 2)
++            for old, ring in zip(starts, new):
++                self.join(old, ring)
++            starts = new
++        tips = self.ring(curve[:, -1] + t * 0.00116, uv + side * (lengths + reach + 0.00116)[:, None])
++        for end, (lower, upper) in zip(tips, starts):
++            a, b = lower
++            c, d = upper
++            self.faces.extend([[a, c, end], [c, d, end], [d, b, end], [b, a, end]])
++        return np.vstack([*rounds, t])
++
++
++def dot(a, b):
++    return np.einsum("ij,ij->i", a, b)
++
++
++def pairs(curve):
++    # Each centerline segment is a capsule. Broad phase against its
++    # midpoint and the AABB of the two ends, refreshed as the yarn settles.
++    a, b = curve[:, :-1].reshape(-1, 3), curve[:, 1:].reshape(-1, 3)
++    ctr = (a + b) * 0.5
++    box = np.abs(a - b) * 0.5 + 0.0029
++    m = curve.shape[1] - 1
++    i, j = cKDTree(ctr).query_pairs(0.021, output_type="ndarray").T
++    live = (i // m != j // m) & np.all(np.abs(ctr[i] - ctr[j]) < box[i] + box[j], axis=1)
++    return i[live] + i[live] // m, j[live] + j[live] // m
++
++
++def separate(curve, radii, active):
++    # Project the closest points of two finite segments, sharing the
++    # correction between the four endpoints. Knot endpoints are fixed.
++    pts = curve.reshape(-1, 3)
++    width = curve.shape[1]
++    i, j = active
++    a, b = pts[i], pts[j]
++    u = pts[i + 1] - a
++    v = pts[j + 1] - b
++    w = a - b
++    uu, uv, vv, uw, vw = dot(u, u), dot(u, v), dot(v, v), dot(u, w), dot(v, w)
++    s = np.clip((uv * vw - vv * uw) / np.maximum(1.0e-19, uu * vv - uv * uv), 0, 1)
++    t = np.clip((uv * s + vw) / vv, 0, 1)
++    s = np.clip((uv * t - uw) / uu, 0, 1)
++    # The first section opens directly from the flat seam of the knot.
++    # Exclude their shared edge, and include the two emerging fibres.
++    s = np.maximum(s, 0.24 * (i % width == 0))
++    t = np.clip((uv * s + vw) / vv, 0.24 * (j % width == 0), 1)
++    s = np.clip((uv * t - uw) / uu, 0.24 * (i % width == 0), 1)
++    direction = w + s[:, None] * u - t[:, None] * v
++    dist = np.sqrt(dot(direction, direction))
++    shield = radii[i] + s * (radii[i + 1] - radii[i]) + radii[j] + t * (radii[j + 1] - radii[j])
++    shortage = shield - dist
++    pick = shortage > 0
++    if not np.any(pick):
++        return
++    s, t, i, j = s[pick], t[pick], i[pick], j[pick]
++    away = direction[pick] * (shortage[pick] / np.maximum(1.0e-12, dist[pick]))[:, None]
++    s0 = (1 - s) * (i % width != 0)
++    t0 = (1 - t) * (j % width != 0)
++    force = 0.46 * away / (s * s + t * t + s0 * s0 + t0 * t0)[:, None]
++    for ids, value in [(i, s0), (i + 1, s), (j, -t0), (j + 1, -t)]:
++        np.add.at(pts, ids, value[:, None] * force)
++
++
++def settle(curve, thick, duvet, knots, lane, across):
++    lengths = np.linalg.norm(np.diff(curve, axis=1), axis=2)
++    span = curve.shape[1] - 1
++    x = curve.copy()
++    gap = thick * 1.015 + 0.000235
++    radius = (thick * 1.04 + 0.000041).copy()
++    radius[:, 0] = thick[:, 0]
++    # March along the starting curves so a long loose end encountering
++    # a tight return always finds the outside of the correct layer.
++    for j in range(1, span + 1):
++        d, n = duvet.near(x[:, j])
++        x[:, j:] += n[:, None, :] * np.maximum(0, gap[:, j] - d)[:, None, None]
++    # Work in material space. Retain a little of the lay set by the comb
++    # while gravitational load draws the ends over the support.
++    adjacent = np.flatnonzero(np.diff(lane) > 0)
++    spacing = (thick[adjacent, 1] + thick[adjacent + 1, 1]) * 0.88
++    h = across[adjacent]
++    dl, dr = lengths[:, :-1, None], lengths[:, 1:, None]
++    bend = (dr * curve[:, :-2] + dl * curve[:, 2:]) / (dl + dr) - curve[:, 1:-1]
++    t = np.array([0.25, 0.5, 0.75])[None, None, :, None]
++    reserve = (1 - t[..., 0]) * gap[:, :-1, None] + t[..., 0] * gap[:, 1:, None]
++    for step in range(100):
++        memory = max(0, 1 - step / 63) ** 0.5
++        x[:, 1:] += 0.082 * memory * (curve[:, 1:] - x[:, 1:])
++        x[:, 1:, 1] -= 0.00037 * memory
++        # A thread has modest bending stiffness. Remove sharp kinks that
++        # could appear at a change in contact direction.
++        mid = (dr * x[:, :-2] + dl * x[:, 2:]) / (dl + dr)
++        x[:, 1:-1] += 0.146 * memory * (mid - x[:, 1:-1] - bend)
++        ids = range(span) if step % 2 else reversed(range(span))
++        for j in ids:
++            q = x[:, j + 1] - x[:, j]
++            correction = 0.84 * q * (1 - lengths[:, j] / np.linalg.norm(q, axis=1))[:, None]
++            if j:
++                x[:, j] += 0.5 * correction
++                correction *= 0.5
++            x[:, j + 1] -= correction
++        if step % 5 == 0:
++            active = pairs(x)
++        separate(x, radius.ravel(), active)
++        # Keep the exit order until the fibres have cleared their shared
++        # edge. After the first free section they can pass one another.
++        bound = dot(x[adjacent + 1, 1] - x[adjacent, 1], h)
++        move = 0.46 * np.maximum(spacing - bound, 0)[:, None] * h
++        x[adjacent, 1] -= move
++        x[adjacent + 1, 1] += move
++        # Comb the last few ends back inside the bed's 1.85 m envelope,
++        # allowing for the width of a cord beyond its centreline.
++        x[:, :, 0] = np.clip(x[:, :, 0], -0.9234, 0.9234)
++        d, n = duvet.near(x[:, 1:])
++        x[:, 1:] += n * np.maximum(0, gap[:, 1:] - d)[:, :, None]
++        d, n = knots.near(x[:, 1:3])
++        x[:, 1:3] += n * np.maximum(0, gap[:, 1:3] - d)[:, :, None]
++        if step % 4 == 3:
++            m = (1 - t) * x[:, :-1, None, :] + t * x[:, 1:, None, :]
++            d, n = duvet.near(m)
++            shift = 0.45 * n * np.maximum(0, reserve - d)[:, :, :, None]
++            kd, kn = knots.near(m[:, 1:3])
++            shift[:, 1:3] += 0.45 * kn * np.maximum(0, reserve[:, 1:3] - kd)[:, :, :, None]
++            x[:, 1:] += np.sum(t * shift, axis=2)
++            x[:, 1:-1] += np.sum((1 - t) * shift, axis=2)[:, 1:]
++    extent = np.linalg.norm(np.diff(x, axis=1), axis=2) / lengths
++    print("    warp extension %", np.round(np.percentile(100 * (extent - 1), [0, 1, 50, 99, 100]), 2))
++    assert np.max(abs(extent - 1)) < 0.015
++    return x
++
++
++def hem(points, coords, idx, duvet):
++    ends = Ends(points, coords, idx)
++    rounds = ends.tails(duvet)
++    return np.asarray(ends.p), np.asarray(ends.uv), np.asarray(ends.faces), rounds
+diff --git a/scripts/bed/inspect.mjs b/scripts/bed/inspect.mjs
+index 91f6e45f1955aa3157a2d5a9834e044f7236fd34..59b13b6d8ecc2602d7e62be377e83663c7318e61 100644
+--- a/scripts/bed/inspect.mjs
++++ b/scripts/bed/inspect.mjs
+@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
+ import {strict as assert} from 'node:assert';
+ import {
+   Box3, BufferAttribute, BufferGeometry, Group, Line3, Matrix4, Mesh,
+-  MeshStandardMaterial, SRGBColorSpace, Texture, Vector3,
++  MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture, Vector3,
+ } from 'three';
+ import {MeshBVH} from 'three-mesh-bvh';
+ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+@@ -90,6 +90,17 @@ function payload(path) {
+       mat.map=texture(material.pbrMetallicRoughness.baseColorTexture);
+       mat.map.colorSpace=SRGBColorSpace;
+     }
++    if (material.name==='throw') {
++      const yarn=material.pbrMetallicRoughness.metallicRoughnessTexture;
++      const [width,depth]=mat.userData.repeat;
++      assert.deepEqual(yarn.extensions.KHR_texture_transform.scale,[1/width,1/depth]);
++      assert.deepEqual(spec.samplers[spec.textures[yarn.index].sampler],{wrapS:10497,wrapT:10497});
++      const image=spec.textures[yarn.index].extensions.EXT_texture_webp.source;
++      const [tileX,tileY]=images[image];
++      assert.ok(tileX===tileY && tileX>=192);
++      mat.roughnessMap=new Texture();
++      mat.roughnessMap.userData.repeat=mat.userData.repeat;
++    }
+     const mesh=new Mesh(geo,mat);
+     mesh.name=specMesh.name;
+     group.add(mesh);
+@@ -99,7 +110,7 @@ function payload(path) {
+ 
+ const full=payload(location);
+ const compact=payload(location.replace(/\.glb$/,'-compact.glb'));
+-assert.ok(full.size+compact.size<=5_000_000);
++assert.ok(full.size+compact.size<=5_850_000);
+ assert.deepEqual(compact.images,full.images.map(([w,h])=>[w/2,h/2]));
+ assert.equal(full.group.children.length,6);
+ for (const [i,mesh] of full.group.children.entries()) {
+@@ -192,6 +203,12 @@ const assembly=async (compactMode,group)=>{
+     assert.ok(o.castShadow && o.receiveShadow);
+     assert.ok(m.map && m.roughnessMap && m.normalMap && m.metalness===0);
+     assert.ok(m.userData.albedo.every(c=>c>0 && c<=1));
++    if (m.name==='Bed • throw') {
++      const map=m.roughnessMap;
++      assert.ok(map.wrapS===RepeatWrapping && map.wrapT===RepeatWrapping);
++      assert.deepEqual(map.repeat.toArray(),map.userData.repeat.map(x=>1/x));
++      assert.equal(map.anisotropy,compactMode?4:8);
++    }
+   });
+   assert.equal(calls,9);
+   return root;
+@@ -247,7 +264,7 @@ const bounds=new Box3().setFromObject(root,true);
+ assert.ok(bounds.min.y>=-1e-6 && bounds.max.y<1);
+ assert.ok(bounds.min.x>=-.925 && bounds.max.x<=.925);
+ assert.ok(bounds.min.z>=-1.125 && bounds.max.z<=1.125);
+-assert.ok(total<=110000);
++assert.ok(total<=123000);
+ console.log(stock.length,'pieces of timber, total',total,'triangles, bounds',
+             bounds.min.toArray().map(v=>+v.toFixed(5)),bounds.max.toArray().map(v=>+v.toFixed(5)));
+ 
+@@ -261,4 +278,82 @@ function contact(above,below,toleranceMM) {
+ contact('sheet','oak',.01);
+ contact('left','oak',.4);
+ for (const tag of ['left','right','accent','duvet']) contact(tag,'sheet',.3);
+-contact('throw','duvet',1.8);
++contact('throw','duvet',.3);
++
++// Follow the material cut through the decoded mesh. The optimizer can
++// reorder vertices and faces, so recover the cords by connectivity.
++function checkEnds() {
++  const {geo,faces}=parts.find(a=>a.tag==='throw');
++  const {bvh}=parts.find(a=>a.tag==='duvet');
++  const {position,uv}=geo.attributes;
++  const point=i=>new Vector3().fromBufferAttribute(position,i);
++  const outside=i=>Math.max(-uv.getX(i),uv.getX(i)-1.979);
++  const neighbors=Array.from({length:uv.count},()=>[]);
++  for (let i=0;i<faces.length;i+=3) {
++    for (let j=0;j<3;j++) neighbors[faces[i+j]].push(faces[i+(j+1)%3]);
++  }
++  function components(cut) {
++    const open=new Set();
++    for (let i=0;i<uv.count;i++) if (outside(i)>cut) open.add(i);
++    const groups=[];
++    for (const start of open) {
++      open.delete(start);
++      const group=[start];
++      for (const i of group) for (const j of neighbors[i]) {
++        if (open.delete(j)) group.push(j);
++      }
++      groups.push(group);
++    }
++    return groups;
++  }
++  const knots=components(.001);
++  const cords=components(.012);
++  assert.equal(knots.length,72);
++  assert.equal(cords.length,303);
++  const tips=new Set();
++  const gaps=[];
++  for (const cord of cords) {
++    assert.equal(cord.length,21);
++    cord.sort((a,b)=>outside(a)-outside(b));
++    const tip=cord.at(-1);
++    tips.add(tip);
++    const first=cord.slice(0,4).reduce((y,i)=>y+.25*position.getY(i),0);
++    assert.ok(first-position.getY(tip)>.018,'Loose cord turns back into the binding');
++    if (uv.getX(tip)>0 && uv.getY(tip)>.375) {
++      gaps.push(1000*Math.min(...cord.map(i=>bvh.closestPointToPoint(point(i)).distance)));
++    }
++  }
++  for (const knot of knots) {
++    const ends=knot.filter(i=>tips.has(i)).length;
++    assert.ok(ends>=3 && ends<=5);
++  }
++  // The free fringe overhangs the duvet. Where the corner turns onto
++  // the upholstery, most of its cords should come to rest against it.
++  const close=gaps.filter(g=>g<1).length;
++  assert.equal(gaps.length,50);
++  assert.ok(close>=40);
++  const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)];
++  function thickness(station) {
++    const pairs=new Map();
++    for (let i=0;i<uv.count;i++) {
++      if (Math.abs(outside(i)+station)>.0001) continue;
++      const v=uv.getY(i);
++      if (v<.015 || v>.543) continue;
++      const key=String(uv.getX(i))+','+v;
++      if (!pairs.has(key)) pairs.set(key,[]);
++      pairs.get(key).push(point(i));
++    }
++    assert.ok(pairs.size>=68);
++    return 1000*median([...pairs.values()].map(pair=>{
++      assert.equal(pair.length,2);
++      return pair[0].distanceTo(pair[1]);
++    }));
++  }
++  const raised=thickness(.0057);
++  const stitch=thickness(.0142);
++  assert.ok(raised>8 && raised<13 && stitch>4 && stitch<raised*.78);
++  console.log(knots.length,'knots,',cords.length,'cords,',close,'of',gaps.length,
++              'corner cords within 1 mm of duvet, median gap',+median(gaps).toFixed(3),'mm');
++  console.log('Median hem thickness in mm, folded edge',+raised.toFixed(2),'stitch',+stitch.toFixed(2));
++}
++checkEnds();
+diff --git a/scripts/bed/make.py b/scripts/bed/make.py
+index 335652ee9035f1866364f30210b4be62adf01aa1..a3ef7aa8747ffd3ca2970a52cb38527cc48a53f4 100644
+--- a/scripts/bed/make.py
++++ b/scripts/bed/make.py
+@@ -6,11 +6,13 @@ import subprocess
+ from pathlib import Path
+ 
+ import numpy as np
++from binding import press, rollover
+ from cloth import (
+     BLOCKS,
+     CACHE,
+     HERE,
+     OUT,
++    Support,
+     bedding,
+     box_gap,
+     flat,
+@@ -42,7 +44,7 @@ class Pack:
+         self.items = []
+         self.total = 0
+ 
+-    def add(self, tag, p, uv, f, n=None, col=None, cloth=None):
++    def add(self, tag, p, uv, f, n=None, col=None, cloth=None, rounds=None):
+         p, uv, f = flat(p), flat(uv), np.array(f).reshape(-1, 3)
+         p[:, 1] -= recovery(p)
+         if n is None:
+@@ -51,6 +53,8 @@ class Pack:
+             fn = np.cross(b - a, c - a)
+             for i in f.T:
+                 np.add.at(n, i, fn)
++        if rounds is not None:
++            n[-len(rounds) :] = rounds
+         n = unit(flat(n))
+         # Area-weighted normals favor the broad face of folded cloth.
+         # Keep the interpolated normal in the visible hemisphere on tiny
+@@ -201,18 +205,20 @@ def cover(pack, tag, g, throw=None, base=None):
+     p = smooth(g["surface"], 0.80)
+     n = unit(smooth(normal(p), 0.85))
+     u, v = g["u"], g["v"]
++    textile = Textile(tag, np.stack([u, v], axis=-1), p)
++    if tag == "throw":
++        up, lo, idx, uv = press(g, p, n, clearance(p, n), textile, base)
++        points = np.r_[flat(up), flat(lo)]
++        coords = rollover(uv)
++        points, coords, faces, rounds = hem(points, coords, idx, base)
++        pack.add(tag, points, coords, faces, cloth=textile, rounds=rounds)
++        return
+     w, d = u.max(), v.max()
+     edge = np.minimum.reduce([u, w - u, v, d - v])
+     idx = np.arange(u.size).reshape(u.shape)
+-    loop = perimeter(idx)
+-    r = g["r"].copy()
+-    if tag == "throw":
+-        r *= 0.64
+-    else:
+-        r *= 0.85
+-        r += ramp(edge / 0.04) * noise(45, p.shape[:2], 2.3) * 0.004
++    r = g["r"] * 0.85
++    r += ramp(edge / 0.04) * noise(45, p.shape[:2], 2.3) * 0.004
+     r[edge < 0.0001] = 0.0017
+-    textile = Textile(tag, np.stack([u, v], axis=-1), p)
+     disp = textile.displacement(np.stack([u, v], axis=-1))[:, :, 0]
+     disp *= ramp(edge / 0.027)
+     r += disp
+@@ -244,16 +250,9 @@ def cover(pack, tag, g, throw=None, base=None):
+         side[:] = surface.reshape(side.shape)
+     uv = np.c_[u.ravel(), v.ravel()]
+     points = np.r_[flat(up), flat(lo)]
+-    if tag == "throw":
+-        coords = np.r_[uv, uv]
+-        cap = strip(loop + u.size, loop)
+-        cap = cap[np.ptp(coords[cap, 0], axis=1) > 0.0001]
+-        points, coords, cap = hem(points, coords, idx, cap, base)
+-        faces = np.r_[quads(idx), quads(idx)[:, ::-1] + u.size, cap]
+-    else:
+-        points, coords, faces = flange(tag, idx, points, uv)
++    points, coords, faces = flange(tag, idx, points, uv)
+     pack.add(tag, points, coords, faces, cloth=textile)
+-    return up, lo
++    return Support(np.float32(points), faces)
+ 
+ 
+ def mattress(pack):
+diff --git a/scripts/bed/pack.mjs b/scripts/bed/pack.mjs
+index 2ea02d337f68023d4d41fb1bd47d740505421e90..d1d19500f5368bc94efa8d55e2f709c005e08341 100644
+--- a/scripts/bed/pack.mjs
++++ b/scripts/bed/pack.mjs
+@@ -10,7 +10,7 @@ const ext = 'EXT_meshopt_compression';
+ const asset = {
+   asset: { version: '2.0', generator: 'The World Above / Linens' },
+   extensionsUsed: [ext,'KHR_texture_transform'], extensionsRequired: [ext],
+-  samplers:[{wrapS:33071,wrapT:33071}],
++  samplers:[{wrapS:33071,wrapT:33071},{wrapS:10497,wrapT:10497}],
+   scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [],
+   bufferViews: [], accessors: [],
+ };
+@@ -73,7 +73,7 @@ for (const item of items) {
+     attributes[key] = attribute(ordered,size,name);
+   }
+   const mat = { name: item.tag, pbrMetallicRoughness: {metallicFactor:0, roughnessFactor:.86} };
+-  const load = name=>{
++  const load = (name,tile=null)=>{
+     if (!item[name]) return undefined;
+     if (!asset.textures) {
+       asset.textures = []; asset.images=[];
+@@ -82,13 +82,17 @@ for (const item of items) {
+     const bytes = readFileSync(join(folder, (tier==='compact' ? 'compact-' : '')+item[name]));
+     const view = asset.bufferViews.push({buffer:0, byteOffset:append(bytes), byteLength:bytes.length})-1;
+     const source = asset.images.push({bufferView:view, mimeType:'image/webp'})-1;
+-    const index = asset.textures.push({sampler:0, extensions:{EXT_texture_webp:{source}}})-1;
+-    const [x,y,w,d] = item.panel;
++    const index = asset.textures.push({sampler:tile?1:0, extensions:{EXT_texture_webp:{source}}})-1;
++    const [x,y,w,d] = tile?[0,0,...tile]:item.panel;
+     return {index, extensions:{KHR_texture_transform:{scale:[1/w,1/d],offset:[-x/w,-y/d]}}};
+   };
+   mat.normalTexture = load('normalmap');
+   mat.pbrMetallicRoughness.baseColorTexture = load('colormap');
+-  mat.extras = {panel:item.panel, albedo:item.albedo};
++  if(item.yarnmap){
++    mat.pbrMetallicRoughness.metallicRoughnessTexture = load('yarnmap',item.repeat);
++    mat.pbrMetallicRoughness.roughnessFactor = 1;
++  }
++  mat.extras = {panel:item.panel, albedo:item.albedo, repeat:item.repeat};
+   const material = asset.materials.push(mat)-1;
+   const primitive = {attributes, indices:attribute(indices,1,'indices'), material};
+   const mesh = asset.meshes.push({name:item.tag, primitives:[primitive]})-1;
+diff --git a/scripts/bed/textile.py b/scripts/bed/textile.py
+index 64e6be89194f22003a2d919670a329392a10478b..d6a04222a7f24f9f11f195a136d364c0bce6a8fe 100644
+--- a/scripts/bed/textile.py
++++ b/scripts/bed/textile.py
+@@ -13,8 +13,10 @@ from functools import lru_cache
+ import cv2
+ import numpy as np
+ from cloth import CACHE, HERE, flat, ramp
++from fringe import INTERVALS, counts
+ from PIL import Image
+ from scipy.ndimage import gaussian_filter
++from wool import weave
+ 
+ 
+ @lru_cache(maxsize=1)
+@@ -49,11 +51,42 @@ def bytes_rgb(rgb):
+     return np.rint(rgb).clip(0, 255).astype(np.uint8)
+ 
+ 
++def check_bands(path, panel):
++    """Measure the decoded border in mm at each end of the cut cloth."""
++    data = linear(Image.open(path).convert("RGB"))
++    light = data @ np.float32([0.2126, 0.7152, 0.0722])
++    step = panel[2] * 1000 / light.shape[1]
++    u = (np.arange(light.shape[1]) + 0.5) * step + panel[0] * 1000
++    rows = np.arange(len(light))
++    shifts = []
++    # The 111 mm meeting of the pale and dark bands is the highest
++    # contrast transition. Interpolate the half-contrast crossing to
++    # separate the intended slow meander from single-row aliasing.
++    for field in (light, light[:, ::-1]):
++        pale = field[:, (u > 98) & (u < 106)].mean(axis=1)
++        dark = field[:, (u > 113) & (u < 117)].mean(axis=1)
++        assert (pale - dark).mean() > 0.45
++        half = 0.5 * (pale + dark)
++        mask = (u > 106) & (u < 115)
++        values = field[:, mask]
++        first = np.argmax(values < half[:, None], axis=1)
++        assert np.all(first > 0)
++        left = values[rows, first - 1]
++        right = values[rows, first]
++        edge = u[mask][first] - step * (half - right) / (left - right)
++        assert abs(edge.mean() - 111) < 0.5
++        shifts.append(np.quantile(abs(np.diff(edge)), 0.95))
++    print(f"    {path.name:<29} 95th percentile edge step in mm {shifts[0]:.3f}, {shifts[1]:.3f}")
++    assert max(shifts) < 0.32
++
++
+ def write_texture(fn, rgb, normal=False):
+     # Both tiers quantize tangent vectors directly. Conventional lossy
+     # WebP subsamples the two slope channels and blurs the fine yarn.
+     path = CACHE / fn
+     size = (rgb.shape[1] // 2, rgb.shape[0] // 2)
++    dye = fn == "throw-dye.webp"
++    method = 5 if dye else 4
+     if normal:
+         rgb7 = bytes_rgb(np.rint((np.float32(rgb) - 128) / 7) * 7 + 128)
+         Image.fromarray(rgb7).save(path, lossless=True, method=6, quality=90)
+@@ -61,11 +94,11 @@ def write_texture(fn, rgb, normal=False):
+         half /= np.maximum(np.linalg.norm(half, axis=-1, keepdims=True), 1.0e-8)
+         compact = bytes_rgb(half * 127.5 + 127.5)
+     else:
+-        Image.fromarray(rgb).save(path, quality=88, method=4)
++        Image.fromarray(rgb).save(path, quality=96 if dye else 88, method=method)
+         compact = bytes_rgb(srgb(cv2.resize(linear(rgb), size, interpolation=cv2.INTER_AREA)))
+     small = CACHE / ("compact-" + fn)
+     if not normal:
+-        Image.fromarray(compact).save(small, quality=87, method=4)
++        Image.fromarray(compact).save(small, quality=95 if dye else 87, method=method)
+     else:
+         rgb9 = bytes_rgb(np.rint((np.float32(compact) - 128) / 9) * 9 + 128)
+         Image.fromarray(rgb9).save(small, lossless=True, method=6, quality=90)
+@@ -374,36 +407,43 @@ class Textile:
+ 
+     def warp(self, rgb, normal=False):
+         # Preserve a continuous UV domain beyond the tied ends. One dye
+-        # interval follows one of the three warp bundles in each knot.
++        # interval follows each of the cords emerging from its own knot.
+         pad = self.extension
+         if not pad:
+             return rgb
+         rng = np.random.default_rng(226)
+         t, v = np.meshgrid((np.arange(pad) + 0.5) * self.su, (np.arange(self.nv) + 0.5) * self.sv)
+         fade = ramp((t - 0.0035) / 0.0055)[:, :, None]
+-        q = v / self.d * 114
+-        a = q % 1
++        q = v / self.d * INTERVALS
++        row = q.astype(int)
+         threads = []
+         for side in (-1, 1):
+-            pitch = rng.uniform(0.0027, 0.0046, 114)
+-            phase = 2 * np.pi * (t / pitch[q.astype(int)] + a * 0.51)
+-            variation = rng.normal(size=q.shape) * 0.092
++            per_knot = counts(side)
++            cord = (q - row) * per_knot[row]
++            lane = np.r_[0, np.cumsum(per_knot)][row] + cord.astype(int)
++            pitch = rng.uniform(0.0032, 0.0051, per_knot.sum())
++            phase = 2 * np.pi * (t / pitch[lane] + (cord % 1) * 0.51)
++            variation = rng.normal(size=q.shape) * 0.069
+             border = np.float32(rgb[:, 0:1] if side < 0 else rgb[:, -1:])
+             if normal:
+                 col = np.stack(
+                     [
+-                        127 + 24 * np.cos(phase) + 88 * variation,
+-                        127 - 35 * np.sin(phase) + 92 * variation,
++                        127 + 16 * np.cos(phase) + 72 * variation,
++                        127 - 23 * np.sin(phase) + 81 * variation,
+                         251 + variation * 17,
+                     ],
+                     axis=-1,
+                 )
+             else:
+                 colors = np.array(
+-                    [[188, 145, 109], [113, 63, 38], [199, 164, 127], [92, 59, 42], [171, 93, 54]]
++                    [[192, 156, 118], [149, 91, 62], [214, 183, 147], [125, 81, 56], [180, 110, 74]]
+                 )
+-                yarn = colors[rng.choice(5, size=114, p=[0.18, 0.31, 0.24, 0.11, 0.16])][q.astype(int)]
+-                col = yarn * (1 + 0.043 * np.sin(phase) + variation)[:, :, None]
++                picks = rng.choice(len(colors), size=per_knot.sum(), p=[0.16, 0.33, 0, 0.21, 0.30])
++                # One pale thread follows the middle of each group from
++                # the woven field through the cinch into the open fringe.
++                picks[np.cumsum(per_knot) - 1 - per_knot // 2] = 2
++                yarn = colors[picks[lane]]
++                col = yarn * (1 + 0.032 * np.sin(phase) + variation)[:, :, None]
+             end = np.clip(np.rint(border + fade * (col - border)), 0, 255).astype(np.uint8)
+             threads.append(end[:, ::-1] if side < 0 else end)
+         return np.concatenate([threads[0], rgb, threads[1]], axis=1)
+@@ -413,7 +453,11 @@ class Textile:
+         if self.tag not in ("right", "throw"):
+             return
+         color = self.fiber_tile("c")
+-        u = self.u + self.rough(0.12) * 0.00066 + self.rough(0.005) * 0.00013
++        u = (
++            self.u
++            + self.rough(0.12) * 0.00066
++            + self.rough(0.009 if self.tag == "throw" else 0.005) * 0.00013
++        )
+         if self.tag == "right":
+             p = ((u + 0.004) / 0.0197 + 0.5) % 1 - 0.5
+             band = np.maximum(1 - (np.abs(p) - 0.027) * 22, 0).clip(max=1)
+@@ -421,36 +465,57 @@ class Textile:
+             stripe = 0.31 * band + 0.163 * fine
+             color *= 1 - stripe[:, :, None] * np.array([1, 0.81, 0.66], np.float32)
+         else:
++            # A dyed pick can straddle two texels. Integrate each contiguous
++            # interval at its two edges. The pale and dark bands share a
++            # single transition, with no exposed ground at their junction.
+             end = np.minimum(u, self.w - u)
+-            scale = np.zeros_like(color)
+-            scale[:] = [1.231, 0.81, 0.624]
+-            # Fine undyed warp around two broad clay and tobacco bands.
+-            for center, width, tint in [
+-                (0.011, 0.022, [1.05, 0.62, 0.528]),
+-                (0.032, 0.004, [1.63, 1.451, 1.29]),
+-                (0.094, 0.050, [1.71, 1.59, 1.44]),
+-                (0.115, 0.008, [0.578, 0.499, 0.425]),
+-                (0.154, 0.014, [1.68, 1.57, 1.38]),
+-                (0.197, 0.003, [1.68, 1.57, 1.38]),
+-                (0.211, 0.005, [1.57, 1.41, 1.17]),
+-                (0.271, 0.002, [0.68, 0.54, 0.46]),
++            # The repeating swatch supplies the fine yarns. Keep only
++            # broader variation in this layer of dyed pigment.
++            broad = cv2.GaussianBlur(linear(color), (0, 0), 0.00186 / self.su)
++            color = srgb(broad)
++            color *= 1 + 0.012 * self.rough(0.006)[:, :, None]
++            body = linear(color * np.array([1.231, 0.81, 0.624], np.float32))
++            mixed = body.copy()
++            radius = np.hypot(0.65 * self.su, 0.00042)
++            for a, b, tint in [
++                (-0.010, 0.022, [1.05, 0.62, 0.528]),
++                (0.030, 0.034, [1.63, 1.451, 1.29]),
++                (0.069, 0.111, [1.71, 1.59, 1.44]),
++                (0.111, 0.119, [0.578, 0.499, 0.425]),
++                (0.147, 0.161, [1.68, 1.57, 1.38]),
++                (0.1955, 0.1985, [1.68, 1.57, 1.38]),
++                (0.2085, 0.2135, [1.57, 1.41, 1.17]),
++                (0.270, 0.272, [0.68, 0.54, 0.46]),
+             ]:
+-                scale[np.abs(end - center) <= width * 0.5] = tint
+-            color *= scale * (1 + 0.035 * self.rough(0.003)[:, :, None])
++                cover = ramp(0.5 + (end - a) / (2 * radius)) - ramp(0.5 + (end - b) / (2 * radius))
++                target = linear(color * np.array(tint, np.float32))
++                mixed += cover[:, :, None] * (target - body)
++            color = srgb(mixed)
+         fn = self.tag + "-dye.webp"
+         rgb = bytes_rgb(color)
+         write_texture(fn, self.warp(rgb))
++        if self.tag == "throw":
++            check_bands(CACHE / fn, self.sizes)
++            check_bands(CACHE / ("compact-" + fn), self.sizes)
+         self.info["colormap"] = fn
+         self.info["albedo"] = np.mean(linear(rgb), axis=(0, 1), dtype=np.float64).tolist()
+ 
+     def bake(self):
+         self.color()
++        if self.tag == "throw":
++            self.info.update(weave())
+         h = self.relief
+         # Let the coarse mesh carry broad silhouettes. The baked normal carries
+         # only the residual. Seeded yarn variation breaks up specular glints.
+         low = cv2.GaussianBlur(h, (0, 0), sigmaX=0.010 / self.su, sigmaY=0.010 / self.sv)
+         self.coarse = low * 0.78
+         detail = h - self.coarse
++        if self.tag == "throw":
++            # Submillimeter tucks where the warp draws into each tie.
++            pitch = self.d / INTERVALS
++            distance = np.minimum(self.u, self.w - self.u)
++            phase = 2 * np.pi * (self.v / pitch + 0.026 * self.rough(0.014))
++            detail -= 0.000418 * np.cos(phase) * np.exp(-distance / 0.012)
+         warp = self.fiber_tile("n")[:, :, :2] / 127.5 - 1.0
+         nx = -np.gradient(detail, self.su, axis=1) + warp[:, :, 0] * 1.42
+         ny = -np.gradient(detail, self.sv, axis=0) + warp[:, :, 1] * 1.42
+diff --git a/scripts/bed/wool.py b/scripts/bed/wool.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5b52e680d48d2818c5273e615de592f5a58fa65
+--- /dev/null
++++ b/scripts/bed/wool.py
+@@ -0,0 +1,98 @@
++"""Periodic height field of two-ply, weft-faced wool. Internal units are mm."""
++
++import numpy as np
++from cloth import CACHE, ramp
++from fringe import INTERVALS
++from PIL import Image
++from scipy.ndimage import gaussian_filter, map_coordinates
++
++# One repeat closes both the over-under sequence and the lay of the yarn.
++PICKS, ENDS = 72, 72
++ENDS_PER_KNOT = 8
++WIDTH, DEPTH = 1.92 * PICKS, 558 / (INTERVALS * ENDS_PER_KNOT) * ENDS
++
++
++def spin(n):
++    rng = np.random.default_rng(1538)
++    x, y = np.meshgrid(*[(np.arange(n, dtype=np.float32) + 0.5) / n] * 2)
++
++    def variation(columns, rows):
++        samples = rng.standard_normal((rows, columns), dtype=np.float32)
++        return map_coordinates(samples, [y * rows, x * columns], mode="grid-wrap", order=3)
++
++    # Yarn axes shift as the shuttle packs the rows. Each yarn has its own
++    # twist phase, thickness and wool colour, interrupted by local slubs.
++    u = x * PICKS + 0.16 * variation(6, 4) + 0.078 * variation(30, 10) + 0.035 * variation(99, 31)
++    v = y * ENDS + 0.15 * variation(4, 6) + 0.065 * variation(15, 31) + 0.043 * variation(31, 108)
++
++    def yarn(along, across, count, warp):
++        idx = np.rint(across)
++        lane = idx.astype(int) % count
++        q = across - idx
++        offset, bulk, fibre = rng.standard_normal((3, count), dtype=np.float32)[:, lane]
++        p = along + idx
++        turn = np.cos((2 * np.pi / 3) * p) * (1 if warp else -1)
++        slub = variation(47, 116) if warp else variation(121, 43)
++        width = np.clip(0.54 + 0.019 * bulk + 0.034 * slub, 0.40, 0.655)
++        arc = np.sqrt(np.maximum(0, 1 - np.square(q / width)))
++        # A cord lifted over two neighbours is proud at its crown. Its
++        # nearly elliptical section flattens where the other set binds it.
++        ply = np.cos(np.pi * (2.5 * along + 1.72 * q + offset))
++        lift = 0.409 * turn + arc * (0.885 + 0.058 * bulk + 0.092 * slub + 0.074 * ply)
++        shade = 0.084 * fibre + 0.093 * slub + 0.089 * ply + (0.105 if warp else -0.082)
++        if warp:
++            # A pale tracer runs through each group. Let the alternating
++            # overs and unders and hairiness break up its edges.
++            tracer = (lane % ENDS_PER_KNOT == ENDS_PER_KNOT // 2) * np.exp(-5.2 * q * q)
++            shade += tracer * (0.68 + 0.084 * bulk) * (0.54 + 0.46 * abs(turn))
++        return lift, shade
++
++    warp, end = yarn(u, v, ENDS, True)
++    weft, pick = yarn(v, u, PICKS, False)
++    exposed = ramp(0.5 + (warp - weft) / 0.27)
++    lint = variation(260, 190)
++    height = gaussian_filter(np.maximum(warp, weft) + 0.062 * lint, 0.93, mode="wrap")
++    pigment = 1 + (1 - exposed) * pick + exposed * end + 0.085 * lint
++
++    # Estimate the unblocked part of a cosine hemisphere from eight azimuths.
++    # Only the textile's own tiny cavities are included here. All cast light,
++    # shadows and large-scale contact stay with the room solver.
++    openness = np.zeros_like(x)
++    for i, j in [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]:
++        horizon = np.zeros_like(x)
++        for step in (1, 2, 3, 5, 8, 12):
++            dz = np.roll(height, (step * j, step * i), (0, 1)) - height
++            horizon = np.maximum(horizon, dz * np.float32(n / (step * np.hypot(WIDTH * i, DEPTH * j))))
++        openness += 0.125 / (1 + horizon * horizon)
++
++    # glTF UVs increase from the first stored row down. Average signed slopes
++    # and linear fibre response before quantization or building the mobile tier.
++    dx = (np.roll(height, 1, 1) - np.roll(height, -1, 1)) * (0.5 * n / WIDTH)
++    dy = (np.roll(height, 1, 0) - np.roll(height, -1, 0)) * (0.5 * n / DEPTH)
++    inverse = 1 / np.sqrt(1 + dx * dx + dy * dy)
++    roughness = np.clip(0.94 - 0.083 * height + 0.036 * lint, 0.735, 0.985)
++    response = np.maximum(0.1, pigment) * (0.44 + 0.56 * openness)
++    return np.stack(
++        [0.5 + 0.5 * dx * inverse, roughness, 0.5 + 0.5 * dy * inverse, 0.47 * response / response.mean()],
++        axis=-1,
++    )
++
++
++def weave():
++    n = 384
++    swatch = spin(n * 2)
++    name = "throw-yarn.webp"
++    for factor, prefix in [(2, ""), (4, "compact-")]:
++        side = n * 2 // factor
++        sample = swatch.reshape(side, factor, side, factor, 4).mean(axis=(1, 3)) * 255
++        steps = np.float32([6, 5, 6, 5])
++        stored = np.rint((sample - 128) / steps) * steps + 128
++        stored = np.uint8(stored.clip(1, 255))
++        file = CACHE / (prefix + name)
++        Image.fromarray(stored).save(file, lossless=True, method=6, quality=90)
++        decoded = np.asarray(Image.open(file))
++        assert np.array_equal(stored, decoded)
++        gain = decoded[:, :, 3].mean() / (0.47 * 255)
++        assert abs(gain - 1.0) < 0.001
++        print(f"    {file.name:<29} {file.stat().st_size} bytes, mean fibre gain {gain:.3f}")
++    return {"yarnmap": name, "repeat": [WIDTH / 1000, DEPTH / 1000]}
+diff --git a/scripts/joinery/check.py b/scripts/joinery/check.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..48ba9e2f1ea81716e638338b287f15a916113e87
+--- /dev/null
++++ b/scripts/joinery/check.py
+@@ -0,0 +1,94 @@
++"""Read back the shipped fibres and compare with the generated field."""
++from pathlib import Path
++
++import numpy as np
++from PIL import Image
++from scipy.ndimage import map_coordinates
++from stock import CUTS, W, H, press
++
++PUBLIC = Path(__file__).resolve().parents[2] / 'public'
++
++
++def linear_mean(name, expected):
++    rgb = np.asarray(Image.open(PUBLIC/name).convert('RGB'), dtype=float)/255.
++    linear = np.where(rgb <= .04045, rgb/12.92, ((rgb+.055)/1.055)**2.4)
++    mean = linear.mean((0, 1))
++    print(name, 'linear reflectance', mean.round(6))
++    np.testing.assert_allclose(mean, expected, atol=2.e-6, rtol=0)
++
++
++def unpack(rgb):
++    ply = (rgb[..., :3]-128.)/255.
++    yarn = ply @ np.array([.299, .587, .114])
++    normal = .68*(ply[..., [0, 2]]-yarn[..., None])
++    return 1+1.32*yarn, normal
++
++
++def reflectance_limit(compact, tone, rng):
++    # Sample a native mip bilinearly in linear space on the visible panel
++    # rectangles. Main cloth faces use a unit vertex colour. Darker seam
++    # threads and more distant mips are outside this upper-range test.
++    directory = PUBLIC/'surfaces'
++    if compact:
++        directory /= 'compact'
++    rgb = np.asarray(Image.open(directory/'weave-c.webp').convert('RGB'), dtype='f')/255.
++    linear = np.where(rgb <= .04045, rgb/12.92, ((rgb+.055)/1.055)**2.4)
++    tint = np.array([2.18, 2.63, 3.32])[:, None]
++    cream = np.array([2.195, 2.23, 2.28])[:, None]
++    panels = [('bow', 0., 0., .284, .143, tint),
++              ('chair', 1.0804, 0., .288, .274, tint),
++              ('left', -.149, .396, .532, .188, cream)]
++    for key, u, v, du, dv, dye in panels:
++        x, y, w, h, u0, v0, width, height = CUTS[key]
++        a, b = rng.uniform(-1., 1., (2, 540000))
++        a = a*du+u
++        b = b*dv+v
++        # Three flips the weave vertically. The carded map retains its rows.
++        weave_uv = [(1.-b/.2757)*rgb.shape[0]-.5, a/.2701*rgb.shape[1]-.5]
++        card_uv = [(y+h*(b-v0)/height)/H*tone.shape[0]-.5,
++                   (x+w*(a-u0)/width)/W*tone.shape[1]-.5]
++        base = np.array([map_coordinates(linear[..., k], weave_uv, mode='grid-wrap', order=1)
++                         for k in range(3)])
++        raw = base*map_coordinates(tone, card_uv, mode='nearest', order=1)
++        raw *= dye
++        limited = np.minimum(1., raw)
++        delta = np.mean(raw-limited, axis=1)
++        print(key, 'raw above unity %', round(100*np.mean(np.max(raw, axis=0) > 1.), 5),
++              'peak', raw.max().round(4), 'mean change', delta)
++        assert np.isfinite(limited).all() and limited.min() > 0
++        assert delta.max() < .0001
++
++
++def verify():
++    field = np.zeros((H, W, 4))
++    field[..., 3] = 127./255.
++    for i, (key, (x, y, w, h, *_)) in enumerate(CUTS.items()):
++        field[y:y+h, x:x+w] = press(key, 25675+i)
++    raw = Image.fromarray(np.rint(128+255*field).clip(0, 255).astype('uint8'))
++    rng = np.random.default_rng(875)
++    for scale, filename in [(1, 'carded.webp'), (2, 'carded-small.webp')]:
++        size = W//scale, H//scale
++        decoded = np.asarray(Image.open(PUBLIC/'home'/filename), dtype=float)
++        target = np.asarray(raw.resize(size, Image.Resampling.LANCZOS), dtype=float)
++        assert decoded.shape == target.shape
++        np.testing.assert_array_equal(decoded[..., 3], target[..., 3])
++        tone, slopes = unpack(decoded)
++        original, expected = unpack(target)
++        means = []
++        for x, y, w, h, *_ in CUTS.values():
++            panel = tone[y//scale:(y+h)//scale, x//scale:(x+w)//scale]
++            means.append(panel.mean())
++        error = np.mean((tone-original)**2)**.5
++        tilt = np.mean((slopes-expected)**2)**.5
++        print(filename, 'mean per panel', np.round(means, 5),
++              'tone and slope RMS error', round(error, 5), round(tilt, 5))
++        assert np.max(np.abs(np.array(means)-1)) < .015
++        assert error < .03 and tilt < .03
++        assert tone.min() > 0 and np.isfinite(slopes).all()
++        reflectance_limit(scale == 2, tone.astype('f'), rng)
++
++
++if __name__ == '__main__':
++    linear_mean('chaircast/marled.webp', [.665963, .654602, .628943])
++    linear_mean('library/saffron.webp', [.418823, .151150, .077747])
++    verify()
+diff --git a/scripts/joinery/lobes.mjs b/scripts/joinery/lobes.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..edb18972ced3dd30039a366120b9499f6e2364b5
+--- /dev/null
++++ b/scripts/joinery/lobes.mjs
+@@ -0,0 +1,56 @@
++// In a dev server, isolate light components upstream of exposure, lens and grain.
++export async function install(){
++  const T=await import('/tests/engine.js');
++  const {renderer:r,camera,scene,home}=app;
++  const gl=r.getContext();
++  if(!gl.getExtension('EXT_color_buffer_float'))throw Error('Need floating point readback');
++  const w=r.domElement.width,h=r.domElement.height;
++  const target=new T.WebGLRenderTarget(w,h,{type:T.FloatType,depthBuffer:true});
++  const pixels=new Float32Array(w*h*4);
++  const mats=[],ids=[];
++  home.room.traverse(o=>{
++    if(!o.isMesh)return;
++    const m=o.material;
++    if(!['weave','Pale herringbone wool','Cushion ticking','Lian’s boatneck'].includes(m.name)&&
++      !(m.vertexColors&&['ash','oak'].includes(m.name)&&r.properties.get(m)?.uniforms?.uWoodAmount))return;
++    if(mats.includes(m))return;
++    mats.push(m);ids.push(m.name);
++  });
++  window.measure=()=>{
++    const saved=[];
++    mats.forEach((m,k)=>{
++      const key=m.customProgramCacheKey(),orig=m.customProgramCacheKey,compile=m.onBeforeCompile;
++      m.customProgramCacheKey=()=>key+'-fields'+k;
++      m.onBeforeCompile=function(s,renderer){
++        compile.call(this,s,renderer);
++        const i=s.fragmentShader.lastIndexOf('}');
++        s.fragmentShader=s.fragmentShader.slice(0,i)+
++          'vec3 yWeight=vec3(.2126,.7152,.0722);'+
++          'gl_FragColor=vec4(dot(yWeight,reflectedLight.directDiffuse),dot(yWeight,reflectedLight.indirectDiffuse),'+
++          'dot(yWeight,reflectedLight.directSpecular+reflectedLight.indirectSpecular),-'+(k+1)+'.);}';
++      };
++      m.needsUpdate=true;
++      saved.push(()=>{m.onBeforeCompile=compile;m.customProgramCacheKey=orig;m.needsUpdate=true;});
++    });
++    const prev=r.getRenderTarget();
++    r.setRenderTarget(target);r.clear();r.render(scene,camera);
++    r.readRenderTargetPixels(target,0,0,w,h,pixels);
++    r.setRenderTarget(prev);
++    for(const fn of saved)fn();
++    const values=ids.map(()=>({direct:0,bounce:0,spec:0,n:0,mean:0}));
++    for(let j=0;j<pixels.length;j+=4){
++      const i=-pixels[j+3]-1;
++      if(!values[i])continue;
++      const d=values[i];
++      d.n++;d.direct+=pixels[j];d.bounce+=pixels[j+1];d.spec+=pixels[j+2];
++    }
++    for(const d of values){
++      if(!d.n)continue;
++      const power=d.direct+d.bounce+d.spec;
++      d.mean=power/d.n;
++      for(const k of ['direct','bounce','spec'])d[k]/=power||1;
++    }
++    return Object.fromEntries(ids.map((key,i)=>[key,values[i]]));
++  };
++  return ids;
++}
+diff --git a/scripts/joinery/measure.py b/scripts/joinery/measure.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..56232023d70cae05c09609f8abff3a6bfc30805e
+--- /dev/null
++++ b/scripts/joinery/measure.py
+@@ -0,0 +1,60 @@
++"""Compare fixed native desktop crops from study.mjs or a pair of views.mjs runs."""
++from pathlib import Path
++import argparse
++
++import numpy as np
++from PIL import Image
++from scipy.ndimage import gaussian_filter
++
++
++def read(path):
++    with Image.open(path) as image:
++        assert image.size == (1920, 1080), 'Use the desktop run at native scale'
++        return np.asarray(image.convert('RGB'))
++
++
++def metrics(a, b):
++    def values(frame):
++        y = (frame/255.)**2.2 @ np.array([.2126, .7152, .0722])
++        return 255*y.mean()**(1/2.2), 100*(y-gaussian_filter(y, 2.)).std()/y.mean()
++    d = np.abs(b.astype(float)-a)
++    return np.round([*values(a), *values(b), d.mean(), d.max()], 3)
++
++
++def samples(a, b, rects):
++    for name, (x0, y0, x1, y1) in rects.items():
++        print(name, metrics(a[y0:y1, x0:x1], b[y0:y1, x0:x1]))
++
++
++def compare(first, second):
++    # Coordinates are only for reading these PNGs. The wake image includes
++    # the normal auto-exposure response. A study holds exposure fixed.
++    regions = {
++        'wake': {'back': (1520, 450, 1588, 490), 'knit': (1605, 449, 1635, 480),
++                 'window': (1758, 523, 1903, 532), 'pillow': (1832, 450, 1865, 503)},
++        'back': {'back': (719, 507, 979, 680), 'knit': (1069, 463, 1160, 670)},
++        'seat': {'pad': (1046, 695, 1352, 865), 'bolster': (1065, 373, 1305, 526)},
++    }
++    print('Approximate display level and relative detail RMS (%) at 2 px,',
++          'first then second, followed by mean and peak absolute RGB differences')
++    for pose, rects in regions.items():
++        if second:
++            name = 'bed.png' if pose == 'wake' else pose+'.png'
++            print(name)
++            samples(read(first/name), read(second/name), rects)
++        else:
++            if pose == 'wake':
++                rects['floor'] = (500, 811, 1405, 930)
++                rects['outside'] = (780, 192, 1230, 445)
++            full = read(first/(pose+'-pile.png'))
++            for variant in ('none', 'plain', 'sheen', 'slope'):
++                print(pose, variant, 'to pile')
++                samples(read(first/(pose+'-'+variant+'.png')), full, rects)
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('first', type=Path)
++    parser.add_argument('second', nargs='?', type=Path)
++    args = parser.parse_args()
++    compare(args.first, args.second)
+diff --git a/scripts/joinery/study.mjs b/scripts/joinery/study.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6465a90cc13ce93e71b3c0312dd8bafd471da477
+--- /dev/null
++++ b/scripts/joinery/study.mjs
+@@ -0,0 +1,94 @@
++// Compare independent surface effects at a fixed meter value and camera.
++import {launch,capture} from '../../tests/browser.mjs';
++import {mkdir,writeFile} from 'node:fs/promises';
++import {resolve} from 'node:path';
++import assert from 'node:assert/strict';
++const touch=process.argv.includes('--touch');
++const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const out=resolve(process.argv[2]||'../work/joinery');
++const width=touch?390:1920,height=touch?844:1080,q=touch?0:2;
++await mkdir(out,{recursive:true});
++const {page,browser,errors}=await launch({url:new URL('?freeze&q='+q,base).href,width,height,touch,dpr:touch?2:1});
++function look(eye,to,hour=6.3001111111,fov=touch?79:57.79118661){
++  const [x,y,z]=to.map((p,i)=>p-eye[i]);
++  return {pose:[[eye[0],54,eye[2]],Math.atan2(-x,-z),Math.atan2(y,Math.hypot(x,z)),eye[1]],
++    fov,time:{hour,elapsed:2.025}};
++}
++const poses={
++  wake:{start:true,time:{hour:6.3001111111,elapsed:2.025}},
++  back:look([1.721,1.043,-1.777],[2.571,.728,-2.394]),
++  seat:look([2.926,1.450,-1.405],[3.882,.549,-1.792]),
++};
++try{
++ const report={};
++ report.meta=await page.evaluate(()=>{
++   const a=app,{renderer:r}=a;
++   a.settings.freeze=false;a.settings.adaptive=false;a.settings.reduce=false;
++   a.display.resize();a.time.meter=true;a.time.snap=true;a.user.reset();a.draw(0);
++   // Precompile all four materials even in portrait, where the initial
++   // field of view can miss the right-hand furniture.
++   a.user.pose([-1.663,54,1.544],-.83,-.2,1.605);
++   a.user.align(0,true);a.draw(0);
++   a.user.pose([2.926,54,-1.405],-1.186,-.72,1.45);
++   a.user.align(0,true);a.draw(0);
++   a.user.reset();a.draw(0);
++   const gl=r.getContext(),programs=[],entries=[];
++   a.home.room.traverse(o=>{
++     if(!o.isMesh)return;
++     const m=o.material,props=r.properties.get(m);
++     if(!props?.uniforms?.uCarded)return;
++     const program=props.currentProgram;
++     const samplerTypes=[gl.SAMPLER_2D,gl.SAMPLER_2D_ARRAY,gl.SAMPLER_3D,gl.SAMPLER_CUBE,gl.SAMPLER_2D_SHADOW,gl.SAMPLER_CUBE_SHADOW];
++     const u=Array.from({length:gl.getProgramParameter(program.program,gl.ACTIVE_UNIFORMS)},(_,i)=>gl.getActiveUniform(program.program,i));
++     const units=u.filter(x=>samplerTypes.includes(x.type));
++     programs.push({name:o.name,attrs:Object.keys(program.getAttributes()).length,
++       maps:units.reduce((n,q)=>n+q.size,0),names:units.map(x=>x.name)});
++     entries.push([m,props.uniforms.sheenColor.value.clone()]);
++   });
++   window.setWool=(slope,sheen,thread=1)=>{
++     for(const [m,c] of entries){
++       const u=r.properties.get(m).uniforms;
++       u.sheenColor.value.copy(c).multiplyScalar(sheen);
++       u.uSlopeGain.value=slope;
++       u.uThread.value=thread;
++     }
++   };
++   return {programs,hash:a.indirect.hash,stale:!!a.indirect.stale};
++ });
++ console.log(report.meta);
++ assert(!report.meta.stale);
++ assert.equal(report.meta.programs.length,4);
++ assert(report.meta.programs.every(p=>p.attrs<=16&&p.maps<=16&&
++   p.names.includes('movingLight')&&p.names.includes('uCarded')));
++ for(const [id,view] of Object.entries(poses)){
++   const entry=report[id]={};
++   entry.pose=await page.evaluate(v=>{
++     const {user,camera,renderer:r,time,view,draw}=app;
++     time.meter=time.snap=true;
++     if(v.start)user.reset();else{
++       user.pose(...v.pose);camera.fov=v.fov;camera.updateProjectionMatrix();
++     }
++     user.align(0,true);Object.assign(time,v.time);setWool(1,1);
++     draw(0);draw(0);
++     const field=new Uint8Array(4);
++     r.readRenderTargetPixels(view.transport.meter,0,0,1,1,field);
++     time.meter=false;view.u.uGain.value=2**((field[0]+field[1]/255)*8/255-3);
++     // The street and reflections warm over several draws after a large
++     // camera change. Finish these updates before comparing triangle counts.
++     for(let i=0;i<10;i++)draw(0);
++     const p=user.p.clone();user.barriers.resolve(p);
++     return {eye:camera.position.toArray(),blocked:p.distanceTo(user.p),hour:time.hour};
++   },view);
++   assert(entry.pose.blocked<1.e-4,id+' camera intersects furniture');
++   for(const [name,params] of Object.entries({none:[0,0,0],stock:[0,0,1],slope:[1,0,1],pile:[1,1,1],sheen:[0,1,1],plain:[1,1,0]})){
++     await page.evaluate(values=>setWool(...values),params);
++     entry[name]=await capture(page,resolve(out,id+'-'+name+'.png'));
++   }
++   assert.equal(entry.none.exposure,entry.pile.exposure);
++   assert.equal(entry.none.tris,entry.pile.tris);
++   assert.equal(await page.evaluate(()=>app.renderer.getContext().getError()),0);
++   console.log(id,entry.pose.eye,entry.pose.blocked,entry.pile.exposure);
++ }
++ assert.deepEqual(errors.slice(0,4),[]);
++ await writeFile(resolve(out,'checks.json'),JSON.stringify(report,null,2));
++}finally{await browser.close()}
+diff --git a/scripts/joinery/timing.mjs b/scripts/joinery/timing.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e081ed5ce3b2411cf5216b7c2710648c84ad0b9f
+--- /dev/null
++++ b/scripts/joinery/timing.mjs
+@@ -0,0 +1,110 @@
++// Query only the affected rigid draws of the main camera. Compile a second
++// program without any pile and slope, preserving room lights and furniture.
++import assert from 'node:assert/strict';
++import {mkdir,writeFile} from 'node:fs/promises';
++import {resolve} from 'node:path';
++import {launch} from '../../tests/browser.mjs';
++
++const dir=resolve(process.argv[2]||'../work/joinery');
++const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const touch=!!process.env.TOUCH;
++const count=+(process.env.PAIRS||'32');
++assert(count>=3&&count<=200);
++await mkdir(dir,{recursive:true});
++const url=new URL('?freeze&q='+(touch?0:2),base).href;
++const {page,browser,errors}=await launch({url,width:touch?390:1920,height:touch?844:1080,dpr:touch?2:1,touch});
++try{
++  const records=await page.evaluate(async count=>{
++    const {camera,renderer:r,user,home,time}=app;
++    const gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
++    if(!ext)throw Error('Device lacks elapsed draw queries');
++    app.settings.freeze=false;app.settings.adaptive=false;app.settings.reduce=false;
++    time.freeze=true;time.meter=false;app.display.resize();
++    user.reset();user.align(0,true);app.draw(0);
++    // A portrait wake normally misses the chair. Warm its programs and
++    // time a turn towards it from the same side of the bed.
++    user.pose([-1.663,54,1.544],-.83,-.2,1.605);user.align(0,true);app.draw(0);
++    user.pose([2.926,54,-1.405],-1.186,-.72,1.45);user.align(0,true);app.draw(0);
++    user.reset();user.align(0,true);app.draw(0);
++    const draws=[];
++    let collector=null;
++    home.room.traverse(mesh=>{
++      if(!mesh.isMesh||!r.properties.get(mesh.material).uniforms?.uCarded)return;
++      const live=mesh.material,prior=live.clone();
++      prior.customProgramCacheKey=()=>live.customProgramCacheKey()+'-bare';
++      prior.onBeforeCompile=function(s,renderer){
++        s.defines={...s.defines,UNTREATED:1};
++        live.onBeforeCompile.call(this,s,renderer);
++        if(s.uniforms.uSlopeGain||s.uniforms.uCarded)throw Error('Control failed');
++      };
++      const index=draws.length;
++      draws.push({mesh,live,prior});
++      const start=mesh.onBeforeRender,end=mesh.onAfterRender;
++      let q;
++      mesh.onBeforeRender=function(...args){
++        start.apply(this,args);
++        if(!collector||args[2]!==camera||args[4]!==mesh.material)return;
++        if(collector[index])throw Error('Multiple main camera draws');
++        collector[index]=q=gl.createQuery();
++        gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
++      };
++      mesh.onAfterRender=function(...args){
++        if(q&&args[2]===camera&&args[4]===mesh.material){
++          gl.endQuery(ext.TIME_ELAPSED_EXT);q=null;
++        }
++        end.apply(this,args);
++      };
++    });
++    function render(value,queries=null){
++      for(const p of draws)p.mesh.material=value?p.live:p.prior;
++      collector=queries;app.draw(0);collector=null;
++    }
++    const records={draws:draws.map(p=>p.mesh.name),width:r.domElement.width,height:r.domElement.height};
++    for(const site of ['wake','reach']){
++      if(site==='wake'&&camera.aspect<1)user.pose([-1.663,54,1.544],-.83,-.2,1.605);
++      if(site==='reach')user.pose([1.721,54,-1.777],-.943,-.291,1.043);
++      user.align(0,true);
++      time.hour=site==='wake'?6.3:7.03;
++      for(const v of [0,1,1,0,1,0,0,1])render(v);
++      gl.finish();gl.getParameter(ext.GPU_DISJOINT_EXT);
++      const jobs=[];
++      for(let i=0;i<count;i++){
++        for(const v of i%2?[1,0]:[0,1]){
++          const q=[];
++          render(v,q);
++          if(!q.length)throw Error('No upholstery draws in view');
++          jobs.push({v,q});
++        }
++      }
++      const ready=q=>!q||gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE);
++      gl.finish();
++      for(let i=0;i<300&&!jobs.every(job=>job.q.every(ready));i++)await new Promise(requestAnimationFrame);
++      const times=[[],[]];
++      for(const {v,q} of jobs){
++        times[v].push(draws.map((_,i)=>{
++          if(!q[i])return 0;
++          if(!ready(q[i]))throw Error('Unfinished timer');
++          const ms=gl.getQueryParameter(q[i],gl.QUERY_RESULT)*1.e-6;
++          gl.deleteQuery(q[i]);return ms;
++        }));
++      }
++      if(gl.getError()||gl.getParameter(ext.GPU_DISJOINT_EXT))throw Error('Invalid timer');
++      records[site]=times;
++    }
++    return records;
++  },count);
++  const stats=values=>{
++    const s=values.slice().sort((a,b)=>a-b);
++    return [.1,.5,.9].map(q=>Math.round(s[Math.floor((s.length-1)*q)]*1e5)/1e5);
++  };
++  assert.deepEqual(errors.slice(0,4),[]);
++  assert.equal(records.draws.length,4);
++  console.log('Draw sequence',records.draws,records.width,records.height);
++  for(const site of ['wake','reach']){
++    const [a,b]=records[site].map(rows=>rows.map(t=>t.reduce((x,y)=>x+y,0)));
++    assert(a.length===count&&b.length===count&&a.every(t=>t>0)&&b.every(t=>t>0));
++    console.log(site,'ms p10/p50/p90, prior / pile / paired delta',
++      stats(a),stats(b),stats(b.map((t,i)=>t-a[i])));
++  }
++  await writeFile(resolve(dir,touch?'time-compact.json':'time.json'),JSON.stringify(records));
++}finally{await browser.close()}
+diff --git a/scripts/joinery/views.mjs b/scripts/joinery/views.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ccaa0af2f019d8c0d0d6e5ad02a6b2448cfed4d
+--- /dev/null
++++ b/scripts/joinery/views.mjs
+@@ -0,0 +1,84 @@
++// Native wake frame and fixed inspections from free floor positions.
++import {launch,capture} from '../../tests/browser.mjs';
++import {mkdir,writeFile,readFile} from 'node:fs/promises';
++import {resolve} from 'node:path';
++import assert from 'node:assert/strict';
++const touch=process.argv.includes('--touch');
++const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const out=resolve(process.argv[2]||'../work/joinery');
++const width=touch?390:1920,height=touch?844:1080,q=touch?0:2;
++const baseline=process.env.CONTROL?JSON.parse(await readFile(resolve(process.env.CONTROL,'checks.json'))):null;
++await mkdir(out,{recursive:true});
++const {page,browser,errors}=await launch({url:new URL('?freeze&q='+q,base).href,width,height,touch,dpr:touch?2:1});
++function look(eye,to,hour=6.3001111111,fov=touch?79:57.79118661){
++  const [x,y,z]=to.map((p,i)=>p-eye[i]);
++  return {pose:[[eye[0],54,eye[2]],Math.atan2(-x,-z),Math.atan2(y,Math.hypot(x,z)),eye[1]],
++    fov,time:{hour,elapsed:2.025}};
++}
++function chair([x,y,z]){
++  const c=Math.cos(-.75),s=Math.sin(-.75);
++  return [2.336+c*x+s*z,.0095+y,-2.2-s*x+c*z];
++}
++const poses={
++  fromBed:look([-1.663,1.605,1.544],[1.628,.701,-1.467]),
++  approach:look([.07,1.617,-2.575],[2.18,.627,-2.163]),
++  chair:look(chair([.042,1.62,.707]),chair([.109,.636,-.103])),
++  back:look([1.721,1.043,-1.777],[2.571,.728,-2.394]),
++  seat:look([2.926,1.450,-1.405],[3.882,.549,-1.792]),
++  tea:look([.83,1.107,-.485],[1.263,.444,-1.069]),
++  heel:look([1.721,.502,-1.777],chair([-.264,.079,.291]),7.03,touch?56:38),
++  palm:look([1.721,1.043,-1.777],chair([.314,.572,.251]),7.03,touch?38:26),
++  foot:look([.392,.442,-1.577],[1.02,.083,-1.392],7.03,touch?56:38),
++  lip:look([.392,.735,-1.577],[1.26,.417,-1.011],7.03,48),
++  mend:look(chair([.864,.794,-.024]),chair([.394,.528,.100]),6.3,touch?29.82:21),
++  warm:look(chair([.772,1.598,.172]),chair([.151,.589,-.174]),9.44),
++  night:look(chair([.4892,1.598,.6513]),chair([.151,.589,-.174]),22.8),
++};
++try{
++ const report={};
++ report.bed=await page.evaluate(h=>{
++   const a=app,{renderer:r}=a;
++   a.settings.freeze=false;a.settings.adaptive=false;a.settings.reduce=false;
++   a.display.resize();a.time.meter=true;a.time.snap=true;a.user.reset();a.draw(0);
++   a.time.snap=false;a.time.rate=1;
++   for(let i=0;i<Math.round(.4/h);i++)a.step(h);
++   a.time.freeze=true;
++   const field=new Uint8Array(4);
++   r.readRenderTargetPixels(a.view.transport.meter,0,0,1,1,field);
++   return {hash:a.indirect.hash,stale:!!a.indirect.stale,eye:a.camera.position.toArray(),hour:a.time.hour,
++    size:[r.domElement.width,r.domElement.height],fov:a.camera.fov,ev:(field[0]+field[1]/255)*8/255-3,
++    data:r.domElement.toDataURL().slice(22)};
++ },1/(touch?30:60));
++ await writeFile(resolve(out,'bed.png'),Buffer.from(report.bed.data,'base64'));
++ delete report.bed.data;
++ assert(!report.bed.stale);
++ assert.deepEqual(report.bed.size,touch?[499,1080]:[1920,1080]);
++ console.log(report.bed);
++ if(process.env.READ) {
++   const {install}=await import('./lobes.mjs');
++   report.targets=await page.evaluate(install);
++   report.bed.fields=await page.evaluate(()=>measure());
++   console.log(report.targets);
++ }
++ for(const [id,view] of Object.entries(poses)){
++   if(process.env.VIEWS&&!process.env.VIEWS.split(',').includes(id))continue;
++   const entry=report[id]=await page.evaluate(([v,gain])=>{
++     const {user,camera,renderer:r,time,view,draw}=app;
++     user.pose(...v.pose);camera.fov=v.fov;camera.updateProjectionMatrix();
++     user.align(0,true);Object.assign(time,v.time);time.meter=time.snap=true;
++     draw(0);draw(0);
++     const field=new Uint8Array(4);
++     r.readRenderTargetPixels(view.transport.meter,0,0,1,1,field);
++     time.meter=false;view.u.uGain.value=gain||2**((field[0]+field[1]/255)*8/255-3);
++     const p=user.p.clone();user.barriers.resolve(p);
++     return {eye:camera.position.toArray(),blocked:p.distanceTo(user.p),hour:time.hour};
++   },[view,baseline?.[id]?.capture?.exposure]);
++   console.log(id,entry.eye,entry.blocked);
++   assert(entry.blocked<1.e-4,id+' camera intersects furniture');
++   entry.capture=await capture(page,resolve(out,id+'.png'));
++   if(process.env.READ)entry.fields=await page.evaluate(()=>measure());
++   assert.equal(await page.evaluate(()=>app.renderer.getContext().getError()),0);
++ }
++ assert.deepEqual(errors.slice(0,4),[]);
++ await writeFile(resolve(out,'checks.json'),JSON.stringify(report,null,2));
++}finally{await browser.close()}
+diff --git a/src/bed/index.js b/src/bed/index.js
+index 51607b150b5e13aa40877f85e2404efd57c95e4c..801cd438fc19a446fb58c77dabc3bab1ff1d2794 100644
+--- a/src/bed/index.js
++++ b/src/bed/index.js
+@@ -1,6 +1,7 @@
+-import { Group, Mesh, CylinderGeometry, ClampToEdgeWrapping } from 'three';
++import { Group, Mesh, CylinderGeometry, ClampToEdgeWrapping, RepeatWrapping, ShaderChunk } from 'three';
+ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
++import { pile } from '../surfaces/pile.js';
+ 
+ // Room coordinate convention: the pillows face +Z and the long sides follow Z.
+ // Furniture UVs are in metres, with V parallel to the board grain.
+@@ -90,6 +91,55 @@ function joinery(surface) {
+   return group;
+ }
+ 
++// The repeat follows the cut pattern in metres. Green is conventional
++// roughness. Red and blue carry the crossing yarn normals, and alpha the
++// linear, mean-one variation in fibre colour and interstitial visibility.
++function wool(mat, source, compact) {
++  const { panel, repeat } = source.userData;
++  const tile = mat.roughnessMap = source.roughnessMap;
++  tile.wrapS = tile.wrapT = RepeatWrapping;
++  tile.repeat.set(1/repeat[0],1/repeat[1]);
++  tile.anisotropy = mat.map.anisotropy = compact ? 4 : 8;
++  tile.updateMatrix();
++  mat.customProgramCacheKey = ()=>'handwoven wool';
++  mat.onBeforeCompile = shader=>{
++    // A narrow cord can cover a sample while missing the pixel centre.
++    // Interpolate its radial normal at a covered location. Extrapolation
++    // across the edge can otherwise reverse it and flash in raking light.
++    for (const stage of ['vertex','fragment']) {
++      const chunk = 'normal_pars_'+stage;
++      const key = stage+'Shader';
++      shader[key] = shader[key].replace('#include <'+chunk+'>',
++        ShaderChunk[chunk].replace('varying vec3 vNormal;', 'centroid varying vec3 vNormal;'));
++    }
++    shader.uniforms.clothSpan = {value:[panel[2],panel[0]]};
++    shader.fragmentShader = 'uniform vec2 clothSpan;\n'+shader.fragmentShader
++      .replace('#include <roughnessmap_fragment>',/* glsl */`
++        vec4 strands = texture2D(roughnessMap,vRoughnessMapUv);
++        float fromTie = min(vNormalMapUv.x,1.-vNormalMapUv.x)*clothSpan.x+clothSpan.y;
++        float woven = smoothstep(-.004,.004,fromTie);
++        // Keep the same mean dye reflectance across mip levels. A pale
++        // yarn has less headroom in its red channel than the rust field.
++        vec3 variation = min(diffuseColor.rgb*vec3(.84,1.,1.10),.88*(1.-diffuseColor.rgb));
++        diffuseColor.rgb += variation*(strands.a/.47 - 1.)*woven;
++        float roughnessFactor = mix(.91,strands.g,woven);
++      `)
++      .replace('#include <lights_physical_fragment>',/* glsl */`
++        #include <lights_physical_fragment>
++        #ifdef USE_SHEEN
++          // The tightly twisted ends have a lower nap than the broad cloth.
++          material.sheenColor *= mix(.30,1.,woven);
++        #endif
++      `)
++      .replace('#include <normal_fragment_maps>',/* glsl */`
++        vec3 crease = texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
++        vec2 slope = crease.xy/max(.25,crease.z)+.52*woven*(strands.rb*2.-1.);
++        normal = normalize(tbn*vec3(slope*normalScale,1.));
++      `);
++  };
++  pile(mat,[.288,.19,.144],.65);
++}
++
+ const finishes = {
+   left:   ['linen', 0xf4f6f8],
+   right:  ['linen', 0xffffff],
+@@ -130,6 +180,7 @@ export async function createBed({ surface,loadGLB,compact=false }) {
+         mat.userData.albedo=albedo;
+       }
+     }
++    if (source.userData.repeat) wool(mat,source,compact);
+     mesh.material=mat;
+     source.dispose();
+     mesh.name=`Bed • ${tag}`;
+diff --git a/src/surfaces/carded.js b/src/surfaces/carded.js
+index f5d039c617c53eef810bf93dd5be3a9c47074491..5fa8c8962b1a87a0e11791ee3942aa85c51a9294 100644
+--- a/src/surfaces/carded.js
++++ b/src/surfaces/carded.js
+@@ -65,7 +65,7 @@ export function carded(m,loader,compact,cut,tint,r){
+       float yarn=dot(ply,vec3(.299,.587,.114));
+       vec2 turn=.68*(ply.rb-yarn);
+       normal=normalize(normal+tbn*vec3(turn,0.));
+-      diffuseColor.rgb*=1.+1.32*yarn;
++      diffuseColor.rgb=min(vec3(1.),diffuseColor.rgb*(1.+1.32*yarn));
+       roughnessFactor=clamp(roughnessFactor+.18*yarn,.56,.99);
+     `).replace('#include <lights_physical_fragment>',/*glsl*/`
+       #include <lights_physical_fragment>

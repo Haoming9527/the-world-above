@@ -1,0 +1,269 @@
+diff --git a/README.md b/README.md
+index 1b571863e0729729bf4bc6aad751d9256c7828b7..bd4bfc1209da0770228c45870477e035d31120e3 100644
+--- a/README.md
++++ b/README.md
+@@ -75,6 +75,6 @@ node tests/reply.mjs --touch
+ 
+ `node tests/cross-axis.mjs` uses keyboard flight to cross the core and return home. `node tests/release-assets.mjs` checks the deployed bytes of every distribution file on a local production preview. Supply `WORLD_URL` to either command to check a served build.
+ 
+-The location chapters describe more specific checks. Some scripts write measurements to a sibling directory or launch a separate production preview. Keep these outside the published folder.
++[Cross-browser checks](docs/browsers.md) cover Firefox, Chrome, WebKit, glass at normal incidence and devices without floating-point colour attachments. The location chapters describe more specific checks. Some scripts write measurements to a sibling directory or launch a separate production preview. Keep these outside the published folder.
+ 
+ Terrain adapted from SWISSIMAGE, swissALTI3D and swissTLM3D ©swisstopo. Keep this attribution with exported views. See [Sources and licenses](public/credits.html) for incorporated works and notices.
+diff --git a/docs/browsers.md b/docs/browsers.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..48a0895f5cbf55a110340c3c9dd82d8f841ed84e
+--- /dev/null
++++ b/docs/browsers.md
+@@ -0,0 +1,59 @@
++# Browser checks
++
++The apartment, river and street share a WebGL 2 renderer. Mobile controls and the compact graphics tier are separate settings. A desktop visitor can select Lite. A touchscreen visitor can select High.
++
++## Run from a fresh build
++
++Build with `npm ci` and `npm run build`. Use a machine with working hardware WebGL 2 and the Linux browser libraries Playwright needs. Chrome defaults to `/usr/bin/google-chrome`. Set `CHROME` to change it. Playwright Core supplies the launcher. Install its matching Firefox and WebKit browsers separately. A custom launcher can be passed through `TEST_BROWSER` for a single command.
++
++```sh
++node node_modules/playwright-core/cli.js install firefox webkit
++node tests/engines.mjs chromium --walk
++node tests/engines.mjs firefox --walk
++node tests/engines.mjs webkit --walk
++node tests/engines.mjs chromium --touch --walk
++Q=0 node tests/engines.mjs firefox --walk
++node tests/engines.mjs webkit --touch --walk
++```
++
++[The engine test](../tests/engines.mjs) serves the local distribution unless given a `WORLD_URL` ending in a slash. It checks loading, shader startup, the room light cache, GL error state, frame data, a physical walk and the open sliding panels. It runs six seconds of keyboard input at a fixed 30 Hz, including on the portrait profiles. The square, pier and evening views use fixed camera poses. Each run leaves six lossless images and the camera and renderer measurements in `../scratch/engines`. Use a new `OUT` directory to keep successive runs. The separate [visitor tests](../tests/visit.mjs) exercise gestures.
++
++### Development results
++
++These checks used a Linux ARM64 workstation with an NVIDIA GB10. All six runs reached the balcony stop at axial distance −6.169 m with the panels fully open. The light cache matched c8be01ea. All 36 views drew with clean GL state and no failed requests or page errors.
++
++| Engine | High | Lite |
++| --- | --- | --- |
++| Chrome 159.0.8154.112 | 1024 × 576 | 390 × 844, touch |
++| Playwright Firefox 162.0.1 | 1024 × 576 | 1024 × 576 |
++| Playwright WebKit 27.2 | 1024 × 576 | 390 × 844, touch |
++
++The viewports above are CSS pixels. The portrait configuration uses DPR 2 and a frozen canvas at CSS resolution. These tests measure correctness at a known simulation cadence. The engines share one physical GPU. Playwright WebKit on Linux differs from Safari on a phone.
++
++## When a valid program skips a draw
++
++In Firefox a check after the first image returned `INVALID_OPERATION`. Checking each individual submission found 94 rejected draws in the first group. Solar depth and two families of architectural glass were affected. Program validation alone reported success. Moving the elevation sampler away from unit zero restored the terrain draws. Moving only the rail sampler did nothing. A separate change to the shadow sampler restored a pane. This implicated sampler allocation. The tests do not establish which compiler or driver step caused the failure.
++
++The [solar depth variant](../src/light/blocks.js) now leaves out the [estate light coordinates](../src/land/estate/diffuse.js) and lot texture used only for shading. The [pane material](../src/light/civic.js) evaluates its own outgoing light. It skips the yard and [district](../src/peninsula/index.js) volume samplers whose results it discarded. The resulting trace had zero rejected draws. Across four fixed Chrome views the biggest display difference was a single 8-bit step.
++
++## A ray normal to the sliding glass
++
++The [glazing test](../tests/argon.mjs) holds a particularly sensitive point in the approach. It uses touch input, a 499 × 1080 drawing buffer and a fixed optical offset of (0.25625, 0.05125) pixels. At frame 59 it reads a 9 × 9 patch around (124, 518) before the water and display passes.
++
++A ray there reached the second panel on the left. The two normalized vectors produced a cosine of 1 + 2⁻²³ in float32. That left a negative base for the Schlick fifth power. [GLSL ES 3.00, §8.2](https://registry.khronos.org/OpenGL/specs/es/3.0/GLSL_ES_Specification_3.00.pdf#page=94) leaves that result undefined. All three colour components became NaNs. Bounding incidence to [0, 1] preserves normal reflectance of 0.063 and absorption of 0.016 on both faces. The three invalid values became finite. In the isolated draw the other 2,155,677 half-floats stayed unchanged.
++
++## Reduced capabilities
++
++Run these checks with `npm run dev` active or supply a served build through `WORLD_URL`.
++
++```sh
++node tests/argon.mjs
++node tests/compat.mjs
++node tests/compat.mjs --desktop
++node tests/compat.mjs --rgba8
++node tests/compat.mjs --rgba8 --desktop
++```
++
++[Compatibility checks](../tests/compat.mjs) disable clip control and browser stream decompression. They verify logarithmic depth and the bundled decompressor. The optional byte path also withholds both floating-point colour extensions. Three r188’s prefiltered reflection generator requires a floating-point cube attachment. An earlier build tried to use it on this profile and produced incomplete framebuffers. With byte attachments the [room probes](../src/light/reflection.js) capture the same six directions at each room’s position and regenerate the mip chain after the sixth face. These filtered levels approximate the rough reflections. They clip strong highlights, and the byte pipeline loses precision in the shadows. The usual floating-point path retains the GGX convolution.
++
++On Chrome both 390 × 844 and 1366 × 768 completed four views with no GL errors in the byte test. It read six levels of six faces for each of the day room, washroom and night room. Mean RGB channel values over the 36 equally weighted face levels fell from 14.20 to 3.20 after dark in portrait and from 14.29 to 3.20 on desktop. The two washroom means were 15.85 and 15.88. These checks exercise an emulated feature set. Device memory, driver and thermal limits still apply on physical handsets.
+diff --git a/docs/field.md b/docs/field.md
+index 8a2f96884bfb2a053f1f20cba73c29e798f6e0f0..10fb4c6a0e7c6530a03c7af07d02066f57e31fc9 100644
+--- a/docs/field.md
++++ b/docs/field.md
+@@ -92,6 +92,8 @@ Each exposure uses one draw, nine current texture reads and up to five previous
+ node scripts/optics/resolve-time.mjs ../paired-resolve '{"devices":["touch","desktop","print"],"pairs":96,"compare":"/src/optics/previous.js"}'
+ ```
+ 
++The same change also softened some stationary details. In the opening view from the bed, fine luminance RMS fell from 3.280 to 3.182 (−2.98%) while broad contrast rose 0.002%. In the sunlit floor patch the changes were −4.62% and −0.028%. For this comparison the fine signal subtracts a Gaussian of standard deviation 0.84 pixel. Broad contrast is the standard deviation after a 1.8 pixel Gaussian. The tradeoff was clearest on the timber. The narrow highlights and moving edges above made the wider response worthwhile.
++
+ The separate 100-ray full-screen interior test at 1920 × 1080 measured RGB RMS errors of 1.411 at the bed, 1.355 at the rail, 0.592 near the furniture and 0.702 facing inward. The corresponding single-sample errors were 4.088, 4.402, 1.745 and 2.138. The production build passed both approaching walks. The compatibility checks reached the bed, rail, square and pier on compact and desktop profiles using logarithmic depth.
+ 
+ ```sh
+diff --git a/scripts/optics/phase.py b/scripts/optics/phase.py
+index dbecd4a35da6ebbb4326dfdf8029e5b9fbe08c6f..f9b6f8043846ea1a7a4308cd7f8973d2e8350fe3 100644
+--- a/scripts/optics/phase.py
++++ b/scripts/optics/phase.py
+@@ -79,4 +79,3 @@ if __name__=='__main__':
+         for folder in sorted(Path(root).iterdir()):
+             if (folder/'log.json').exists():
+                 read(folder)
+-
+diff --git a/scripts/seedgarden/gate-profile.mjs b/scripts/seedgarden/gate-profile.mjs
+index 42a7e4c2aec9f9817a3ba0c3ed0ba119f31a9127..fd2088a0176fad6328df8ed41bc4c4df2229b195 100644
+--- a/scripts/seedgarden/gate-profile.mjs
++++ b/scripts/seedgarden/gate-profile.mjs
+@@ -82,4 +82,3 @@ for(const scale of [.0004,.002,.006,.011,.021,.057]){
+ }
+ console.log('Visible timber and bearer intervals',{count,high,where});
+ assert(high<.000011);
+-
+diff --git a/src/land/estate/yards/strand/sleeve.js b/src/land/estate/yards/strand/sleeve.js
+index c54a115aec534f94dba8274c580acad6091c5e19..1fbf10d39b2f5fff96ecd82a486bb39c8a4bd592 100644
+--- a/src/land/estate/yards/strand/sleeve.js
++++ b/src/land/estate/yards/strand/sleeve.js
+@@ -136,4 +136,3 @@ export function currentMarker(app,b){
+   app.shadows?.add(mesh,{side:T.DoubleSide});
+   return ()=>{if(mesh.visible)settle(app.time.elapsed)};
+ }
+-
+diff --git a/src/land/estate/yards/strand/wicket.js b/src/land/estate/yards/strand/wicket.js
+index b0cc057de8fa06d74fe1882d01b2c0b465ede2b3..0d0fa9baa107d16b9df2be25c6aea3098562a9f2 100644
+--- a/src/land/estate/yards/strand/wicket.js
++++ b/src/land/estate/yards/strand/wicket.js
+@@ -98,4 +98,3 @@ export function displayGate(app,b,entry,signs){
+   b.box(m.steel,0,2.601,.765,2.608,.412,.107,{color:0x80543d});
+   signs.inscription(b.at(0,2.601,.82),2.528,.357,1);
+ }
+-
+diff --git a/src/light/reflection.js b/src/light/reflection.js
+index b652079fa156d4427cddb06270be45369ffbd96f..69d6ea7abdc49a0c01879da21df393409a5ed826 100644
+--- a/src/light/reflection.js
++++ b/src/light/reflection.js
+@@ -24,8 +24,28 @@ vec3 sampleStudio(vec3 ray,vec3 origin,float roughness){
+   return textureLod(uStudio,r,lod).rgb*uStudioWeight;
+ }
+ `;
++// PMREM in Three r188 always allocates floating-point colour attachments.
++// A low-capability device can still capture real parallax and changing
++// light in a byte cube. Its mip chain approximates the wide gloss lobes.
++function byteCube(renderer,scene,near,far,position){
++  const face=new T.WebGLCubeRenderTarget(256,{
++    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter
++  });
++  const lens=new T.CubeCamera(near,far,face);
++  lens.position.copy(position);
++  const was=renderer.autoClear;
++  try{
++    renderer.autoClear=true;
++    lens.update(renderer,scene);
++    return face;
++  }catch(error){
++    face.dispose();
++    throw error;
++  }finally{renderer.autoClear=was}
++}
+ export function studioProbe(renderer,scene,rig,home,camera,time){
+-  const pmrem=new T.PMREMGenerator(renderer);
++  const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float');
++  const pmrem=hdr?new T.PMREMGenerator(renderer):null;
+   const center=new T.Vector3(.02,HOME+1.395,-.85);
+   const u={
+     uStudio:{value:null},uStudioWeight:{value:0},uStudioCenter:{value:center},
+@@ -62,8 +82,9 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
+         if(mirror)mirror.visible=false;
+         room.visible=true;
+         for(const o of hidden)o.visible=false;
+-        rt=pmrem.fromScene(scene,0,small?.055:.07,small?7:20000,
+-          {position:block.uStudioCenter.value,size:256});
++        const position=block.uStudioCenter.value,near=small?.055:.07,far=small?7:20000;
++        rt=pmrem?pmrem.fromScene(scene,0,near,far,{position,size:256}):
++          byteCube(renderer,scene,near,far,position);
+         block.uStudio.value=rt.texture;
+       }finally{
+         if(mirror)mirror.visible=mask;
+@@ -109,5 +130,5 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
+   }
+   return {uniforms:u,bath,bathLight,update,refresh,
+     history:{room:room.record,wash:wash.record},
+-    dispose(){wash.dispose();room.dispose();pmrem.dispose()}};
++    dispose(){wash.dispose();room.dispose();pmrem?.dispose()}};
+ }
+diff --git a/tests/compat.mjs b/tests/compat.mjs
+index 04843897dcc9b34c24a60eb4f22cd5d123d39530..67998ff89a76d447cfcad082df3665d4c352dcba 100644
+--- a/tests/compat.mjs
++++ b/tests/compat.mjs
+@@ -6,30 +6,80 @@ import {mkdir} from 'node:fs/promises';
+ const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
+ const out=process.env.OUT||'../private/checks/compat';
+ const touch=!process.argv.includes('--desktop');
++const limited=process.argv.includes('--rgba8');
+ const {page,browser,errors}=await launch({url:null,touch,width:touch?390:1366,height:touch?844:768,dpr:touch?2:1});
+ await mkdir(out,{recursive:true});
+ try{
+-  await page.addInitScript(()=>{
++  await page.addInitScript(limited=>{
+     Object.defineProperty(window,'DecompressionStream',{value:undefined});
+     const original=WebGL2RenderingContext.prototype.getExtension;
+     WebGL2RenderingContext.prototype.getExtension=function(name){
+-      return name==='EXT_clip_control'?null:original.call(this,name);
++      if(name==='EXT_clip_control'||limited&&/^EXT_color_buffer_(half_)?float$/.test(name))return null;
++      return original.call(this,name);
+     };
+-  });
++  },limited);
+   await page.goto(base+'?freeze&q='+(touch?0:2),{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>window.app||document.querySelector('.problem'),{},{timeout:90000});
+   const result=await page.evaluate(()=>{
+     if(!window.app)throw Error(document.querySelector('.problem').innerText);
+     const {renderer,indirect,settings}=app;
+     const {logarithmicDepthBuffer,reversedDepthBuffer}=renderer.capabilities;
+-    return {native:typeof DecompressionStream==='function',logarithmicDepthBuffer,reversedDepthBuffer,hash:indirect.hash,compact:settings.compact};
++    const hasFloat=['EXT_color_buffer_float','EXT_color_buffer_half_float'].some(x=>renderer.extensions.has(x));
++    return {hasFloat,native:typeof DecompressionStream==='function',logarithmicDepthBuffer,reversedDepthBuffer,hash:indirect.hash,compact:settings.compact};
+   });
+   console.log(result);
++  if(limited)assert.equal(result.hasFloat,false);
+   assert.ok(!result.native&&!result.reversedDepthBuffer&&result.logarithmicDepthBuffer&&result.hash);
+   for(const [key,pose] of Object.entries({bed:null,rail:[[.16,54,-6.11],0,.248],square:[[1,.12,-43],.241,.069],pier:[[96,2.8,-141],-.229,.088]})){
+     await page.evaluate(()=>{app.time.meter=app.time.snap=true});
+-    console.log(key,await capture(page,out+'/'+key+(touch?'-touch':'-desktop')+'.png',{pose}));
++    console.log(key,await capture(page,out+'/'+key+(limited?'-rgba8':'')+(touch?'-touch':'-desktop')+'.png',{pose}));
+     assert.equal(await page.evaluate(()=>app.renderer.getContext().getError()),0);
+   }
++  if(limited){
++    // Verify all the levels consumed by sampleStudio in both live rooms.
++    // Attach the texture to a private read framebuffer to leave the
++    // renderer’s draw framebuffer and viewport intact.
++    const probe=await page.evaluate(()=>{
++      const {renderer:r,studio:s,user,time}=app;
++      const g=r.getContext(),fb=g.createFramebuffer(),mode=g.READ_FRAMEBUFFER;
++      const previous=g.getParameter(g.READ_FRAMEBUFFER_BINDING);
++      function read(map){
++        const texture=map.uStudio.value;
++        if(!texture?.isCubeTexture||map.uStudioWeight.value!==1)throw Error('Missing interior reflection');
++        const raw=r.properties.get(texture).__webglTexture;
++        const means=[];
++        g.bindFramebuffer(mode,fb);
++        for(let face=0;face<6;face++)for(let level=0;level<6;level++){
++          g.framebufferTexture2D(mode,g.COLOR_ATTACHMENT0,g.TEXTURE_CUBE_MAP_POSITIVE_X+face,raw,level);
++          if(g.checkFramebufferStatus(mode)!==g.FRAMEBUFFER_COMPLETE)throw Error('Missing reflection level');
++          const n=texture.image[face].width>>level;
++          const data=new Uint8Array(n*n*4);
++          g.readPixels(0,0,n,n,g.RGBA,g.UNSIGNED_BYTE,data);
++          let sum=0;
++          for(let i=0;i<data.length;i+=4)sum+=data[i]+data[i+1]+data[i+2];
++          means.push(sum/(n*n*3));
++        }
++        g.bindFramebuffer(mode,previous);
++        return means;
++      }
++      try{
++        user.reset();time.snap=true;time.choose(9.5,0);app.draw(0);
++        const day=read(s.uniforms);s.bathLight(time.elapsed,true);
++        const bath=read(s.bath);
++        time.choose(22,0);app.draw(0);s.refresh();
++        const night=read(s.uniforms);
++        return {day,bath,night,gl:g.getError()};
++      }finally{g.bindFramebuffer(mode,previous);g.deleteFramebuffer(fb)}
++    });
++    assert.equal(probe.gl,0);
++    const mean=a=>a.reduce((s,x)=>s+x)/a.length;
++    for(const k of ['day','bath','night']){
++      const a=probe[k];
++      console.log('Reflection',k,a.length,'face levels, mean',mean(a));
++      assert.equal(a.length,36);assert.ok(a.every(x=>x>=0&&x<255));
++      assert.ok(mean(a)>0&&Math.max(...a)-Math.min(...a)>1);
++    }
++    assert.ok(mean(probe.day)>mean(probe.night));
++  }
+   assert.deepEqual(errors,[]);
+ }finally{await browser.close()}

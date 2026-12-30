@@ -1,0 +1,599 @@
+diff --git a/docs/memory.md b/docs/memory.md
+index f1031bd720c8361627eccbc3a2e160f426f0bc06..1d39dc847a1f797951d82b16f214ad29f748a5dc 100644
+--- a/docs/memory.md
++++ b/docs/memory.md
+@@ -419,3 +419,28 @@ DIST=dist node tests/aperture.mjs
+ FALLBACK=1 DIST=dist node tests/aperture.mjs
+ Q=3 DIST=dist node tests/aperture.mjs
+ ```
++
++## When a lettering surface can be released
++
++A printed sign can outlive its source canvas. On a coarse pointer, static prints with at least 65,536 design pixels now keep a weak reference to their original canvas once Three.js has transferred it. All texture levels stay on the GPU. If the browser collects the canvas and a caller later needs it, the original drawing instructions reproduce it synchronously. The ferry chart and the orchard labels with shared random state retain their originals. Fine pointers, small labels, live boards and sources without this capability use ordinary canvases.
++
++The memory experiment used Chrome on Linux ARM64 and a GB10 with touch emulation at 414 × 896 CSS pixels, DPR 2.75, Lite. Two requests for garbage collection preceded each measurement. The Chrome renderer canvas allocator and the separate count of reachable backing pixels agreed.
++
++| Stop | Original canvases | Revised | Released |
++| --- | ---: | ---: | ---: |
++| Opening | 113.59 MiB | 66.12 MiB | 47.47 MiB |
++| After travel | 128.55 MiB | 55.29 MiB | 73.26 MiB |
++
++The figures describe the canvas allocator in an isolated comparison. They exclude GPU memory and other process allocations. The browser decides when collection happens. The control, revision and forced fallback retained identical hashes for 602 mip levels across 58 released signs. The [browser check](../tests/sign-memory.mjs) reads back the actual maps and tests reconstruction. Each run needs its own output folder.
++
++```sh
++node --test tests/print-source.test.mjs tests/aperture.test.mjs
++DIST=dist NATIVE=1 node tests/sign-memory.mjs ../prints
++DIST=dist NATIVE=1 FALLBACK=1 node tests/sign-memory.mjs ../prints-fallback
++DIST=dist NATIVE=1 RECOVERY=1 node tests/sign-memory.mjs ../prints-recovery
++DIST=dist NATIVE=1 NO_ASTC=1 node tests/sign-memory.mjs ../prints-byte
++```
++
++Seven paired runs sampled 703 simulation frames per visit at 390 × 844 CSS pixels with touch emulation. The order alternated within pairs. Ordinary stages averaged 58.01 FPS before and 57.98 FPS after this change. In both groups the 95th percentile frame interval was 21.10 ms. All intervals over 33.33 ms occurred during the move to the street or on return. Peak intervals were 66.90 and 72.70 ms, respectively. The advantage was reduced canvas storage.
++
++With the final lettering in place the same allocator check found 39 releasable canvases on entry and 59 after travel. A second run first lost the WebGL context and recovered on Lite. Both runs verified all 612 mip levels of the 59 signs after reconstruction. The journey and apartment reflection needed no repaints.
+diff --git a/src/base/form.js b/src/base/form.js
+index 87260a82778c41c2edcac1f0bce82363c01ae908..a61d8add6ead831eccc2dd2f770cfe02d5898be0 100644
+--- a/src/base/form.js
++++ b/src/base/form.js
+@@ -125,21 +125,53 @@ export function panel(parent,mat,pos,[w,h,thick],radius,bevel=.001,rot){
+   g.translate(0,0,-thick*.5+bevel);
+   g.clearGroups();return add(parent,mergeVertices(g),mat,pos,rot);
+ }
+-export function painted(w,h,draw){
++function raster(w,h,draw){
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+   const ctx=canvas.getContext('2d');
+-  draw(ctx,w,h);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;
++  draw(ctx,w,h);return canvas;
++}
++export function painted(w,h,draw){
++  const texture=new T.CanvasTexture(raster(w,h,draw));texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;
+   return texture;
+ }
++// Uploaded enamel has a complete GPU copy, including mips. Keep its
++// drawing instructions instead of pinning another full RGBA canvas. The
++// shared source can paint synchronously for a re-upload, clone or export.
++// Live boards and non-repeatable painters retain their ordinary canvases.
++function unpin(map,w,h,draw){
++  const {source}=map;
++  let image=new WeakRef(map.image);
++  map.onUpdate=()=>{
++    map.onUpdate=null;
++    if(source.data!==image.deref()||!Object.getOwnPropertyDescriptor(source,'data')?.configurable)return;
++    Object.defineProperty(source,'data',{
++      configurable:true,enumerable:true,
++      get(){
++        const current=image.deref();
++        if(current)return current;
++        const canvas=raster(w,h,draw);
++        image=new WeakRef(canvas);
++        return canvas;
++      },
++      set(value){
++        Object.defineProperty(this,'data',{configurable:true,enumerable:true,writable:true,value});
++      }
++    });
++  };
++}
+ // Draw static signs in their original design coordinates. A coarse pointer
+ // selects a smaller backing store independently of orientation or HUD state.
+-// Atlases with fine type or their own resolution policy can opt out.
+-export function paper(w,h,draw,{fullResolution=false,...params}={}){
+-  const small=!fullResolution&&w>512&&w*h>=300000&&globalThis.matchMedia?.('(pointer: coarse)').matches;
++// Use fullResolution for fine type and retainCanvas for a painter that
++// cannot reproduce its pixels on a fresh context.
++export function paper(w,h,draw,{fullResolution=false,retainCanvas=false,...params}={}){
++  const coarse=w*h>=65536&&globalThis.matchMedia?.('(pointer: coarse)').matches;
++  const small=!fullResolution&&coarse&&w>512&&w*h>=300000;
+   const width=small?Math.round(w*2/3):w,height=small?Math.round(h*2/3):h;
+-  const map=painted(width,height,small?g=>{
++  const render=small?g=>{
+     g.save();g.scale(width/w,height/h);draw(g,w,h);g.restore();
+-  }:draw);
++  }:draw;
++  const map=painted(width,height,render);
++  if(coarse&&!retainCanvas&&typeof WeakRef==='function')unpin(map,width,height,render);
+   const mat=material(0xffffff,.78,0,{map,...params});
+   mat.userData.albedo=[.49,.45,.38];
+   return mat;
+diff --git a/src/harbour/signals.js b/src/harbour/signals.js
+index 506967161daeba83d1ee8a7401e06b90d7002d68..948c19d4f4c4fd4b38426cc14189080928da2bbc 100644
+--- a/src/harbour/signals.js
++++ b/src/harbour/signals.js
+@@ -102,6 +102,7 @@ function pylon(app,K,m,words){
+   K.box(m.ochre,0,.606,.106,.682,.026,.026,{level:2,tone:.863});
+   // A shallow bronze case with a replaceable printed chart below its hood.
+   plaque(post,m,[0,1.245,.104],[.666,1.15],chart(app),0,{resolution:840,fullResolution:true,radius:.004,emissive:.175,plate:m.champagne});
++  // The large painted numeral can rasterize differently on a new canvas.
+   plaque(post,m,[0,2.225,.104],[.677,.73],(g,w,h)=>{
+     g.fillStyle=enamel;g.fillRect(0,0,w,h);
+     reed(g,184,189,223);
+@@ -109,7 +110,7 @@ function pylon(app,K,m,words){
+     line(g,'#7ba0ac',3,60,336,708,336);
+     label(g,'Pier',61,649,180,paperWhite,'left',526,'Newsreader');
+     label(g,'2',678,701,354,paperWhite,'right',554);
+-  },0,{emissive:.46,plate:m.powder});
++  },0,{emissive:.46,plate:m.powder,retainCanvas:true});
+   app.actions.add({id:'pier-chart',point:f.point(0,1.345,.12),label:'Read the river chart',
+     radius:.488,reach:2.42,enabled:()=>app.user.p.z>-131.18,
+     inspect:{eye:f.point(0,1.259,1.315),target:f.point(0,1.245,.114),up:Y.clone().applyQuaternion(f.q),vertical:55,horizontal:35,back:'Step back'}});
+diff --git a/src/quay/wayfinding.js b/src/quay/wayfinding.js
+index 2f306676bb349487e4f029908412d94a44f5ff10..8bad76fc3c4642f37c7df5889d42feb1d5a9beb4 100644
+--- a/src/quay/wayfinding.js
++++ b/src/quay/wayfinding.js
+@@ -41,12 +41,12 @@ export function flower(g,x,y,size,fill=paint.brass){
+   g.quadraticCurveTo(.082,-.411,.112,-.228);g.fill();g.restore();
+ }
+ 
+-export function plaque(root,m,pos,size,draw,rot=0,{thick=.018,radius=.003,emissive=0,plate=m.oil,resolution=768,fullResolution=false}={}){
++export function plaque(root,m,pos,size,draw,rot=0,{thick=.018,radius=.003,emissive=0,plate=m.oil,resolution=768,fullResolution=false,retainCanvas=false}={}){
+   const holder=group(root,'Inset lettering',pos,rot);
+   const [w,h]=size;
+   if(plate)box(holder,plate,[0,0,0],[w,h,thick],radius);
+   const width=Math.min(2048,resolution),height=Math.round(width*h/w);
+-  const face=paper(width,height,draw,{fullResolution});
++  const face=paper(width,height,draw,{fullResolution,retainCanvas});
+   face.roughness=.46;
+   if(emissive){face.emissive.set(0xffffff);face.emissiveMap=face.map;face.emissiveIntensity=emissive;face.userData.lantern=.13}
+   leaf(holder,face,[0,0,thick*.5+.00041],[w-2*radius,h-2*radius],null,'Enamel lettering');
+diff --git a/src/seedgarden/names.js b/src/seedgarden/names.js
+index a3f088f558d28da96d80cebfaf48916c2173bf35..bba4f85d69c4b125fd8971bb5f3f6a01dd1a721f 100644
+--- a/src/seedgarden/names.js
++++ b/src/seedgarden/names.js
+@@ -35,7 +35,7 @@ function inscriptions(ctx,trees){
+       patina(g,3,2,w-6,h-4,178,rand);
+       g.restore();
+     }
+-  },{fullResolution:true,roughness:.53,metalness:.126});
++  },{fullResolution:true,retainCanvas:true,roughness:.53,metalness:.126});
+   for(const [i,t] of trees.entries()){
+     const sign=t.z<lane?1:-1;
+     const yaw=sign===1?rand(-.157,.157):turn+rand(-.11,.11);
+@@ -72,7 +72,7 @@ function guide(ctx,trees){
+   const {app,letters,K,m}=ctx;
+   const f=frame(34.484,-64.889,-.202);
+   const panel=f.align(group(letters,'Morning field book'));
+-  const tilt=-.153,rand=rng(56294);
++  const tilt=-.153;
+   K.set(f);
+   for(const d of both){
+     K.box(m.fumed,.533*d,.944,0,.099,2.029,.095,{tone:d<0?.722:.876});
+@@ -89,6 +89,7 @@ function guide(ctx,trees){
+   const block=group(panel,'Old Seed Garden · index',[0,1.409,.134]);
+   block.rotation.x=tilt;
+   const artist=(g,w,h)=>{
++    const rand=rng(56294);
+     g.save();g.scale(w/1536,h/948);
+     g.fillStyle='#ded8be';g.fillRect(0,0,1536,948);
+     label(g,'The school orchard',54,124,89,ink,'left',456,'Newsreader');
+diff --git a/src/view/aperture.js b/src/view/aperture.js
+index 6a1d2184c5091d18063d2bb86c7f22fc03341d1f..a9487f7cf397d4b3ed6254404a3d7fa65e5b52e2 100644
+--- a/src/view/aperture.js
++++ b/src/view/aperture.js
+@@ -68,7 +68,7 @@ export function aperture({settings,depot,ward,flowers,intake,lido,plummet,render
+        !o.material?.isMeshStandardMaterial)return;
+     // Canvas signs cannot benefit from concurrent image decode. Keep
+     // their original first upload out of a sudden downward turn.
+-    if(o.material.map?.image?.getContext)return;
++    if(o.material.map?.isCanvasTexture||o.material.map?.image?.getContext)return;
+     const g=o.geometry;
+     if(!g.boundingBox)g.computeBoundingBox();
+     box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).expandByScalar(.25);
+diff --git a/tests/aperture.test.mjs b/tests/aperture.test.mjs
+index 91ec68b0259bbcd0109c1cc4d0c9e3e435611d88..b2910c69f12175c425ae463dff5823033a73266e 100644
+--- a/tests/aperture.test.mjs
++++ b/tests/aperture.test.mjs
+@@ -73,13 +73,18 @@ test('the exit prepares at most one fresh store per frame and skips a normal dra
+   Object.assign(material,{map:a,normalMap:b,roughnessMap:c});
+   const o=new Mesh(new BoxGeometry(2,2,2),material);
+   ward.cafe.group.add(o);ward.cafe.group.position.set(0,1,-22);
++  const sign=new Mesh(o.geometry,new MeshStandardMaterial());
++  sign.material.map={isCanvasTexture:true,get image(){throw Error('Probe read a released sign')}};
++  ward.cafe.group.add(sign);
+   const calls=[],properties=new Map();
+   const renderer={properties,initTexture(t){properties.set(t,{__webglTexture:{}});calls.push(t)}};
+   const home={state:{door:false}},camera={position:new Vector3(.02,HOME+1.395,-.85)};
+   const settings={compact:true,tier:0};
+   const deck=aperture({settings,depot:{loader:{stageShops:true,storefrontReady:true}},ward,flowers:block(),lido:block(),intake:block(),plummet:block(),
+     home,camera,renderer,user:{flight:false}});
+-  deck.restrict(camera.position);deck.restore();deck.anticipate();
++  deck.restrict(camera.position);
++  assert.equal(sign.layers.mask,1);
++  deck.restore();deck.anticipate();
+   assert.deepEqual(calls,[]);
+   home.state.door=true;deck.anticipate();
+   assert.deepEqual(calls,[a]);
+diff --git a/tests/memory-gl.mjs b/tests/memory-gl.mjs
+index cca32621d3ca6c95e7ab38073e6a3ea8c3e0ea7a..7e0dc5ae97304dbf6d6886df02e2ddae5ed376ad 100644
+--- a/tests/memory-gl.mjs
++++ b/tests/memory-gl.mjs
+@@ -441,7 +441,9 @@ export function installLedger({slowMs=5}={}){
+       const r=handles.get(renderer.properties.get(t).__webglTexture);
+       if(!r)return;
+       if(t.isRenderTargetTexture||t.isDepthTexture)r.renderTarget=true;
+-      const url=urlOf(t.image);
++      // Reading a released static sign can paint a new canvas. The upload
++      // already recorded any source URL, so inspect only plain data here.
++      const url=t.isCanvasTexture?urlOf(Object.getOwnPropertyDescriptor(t.source,'data')?.value):urlOf(t.image);
+       if(url&&!r.url)r.url=url;
+       label(r,t.name||name,t.name?7:4);
+     };
+diff --git a/tests/print-source.test.mjs b/tests/print-source.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1dedb7db2aecab7f41adaf427c94da55d1cdbbf5
+--- /dev/null
++++ b/tests/print-source.test.mjs
+@@ -0,0 +1,87 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {painted,paper} from '../src/base/form.js';
++
++function fixture(t){
++  const old=new Map();
++  function install(k,value){
++    if(!old.has(k))old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));
++    globalThis[k]=value;
++  }
++  t.after(()=>{
++    for(const [k,v] of old)if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k];
++  });
++  install('document',{createElement(name){
++    assert.equal(name,'canvas');
++    const marks=[];
++    const ctx={marks,save(){marks.push('save')},restore(){marks.push('restore')},scale(x,y){marks.push([x,y])}};
++    return {getContext(name){assert.equal(name,'2d');return ctx},marks};
++  }});
++  const refs=[];
++  install('WeakRef',class{
++    constructor(value){this.value=value;refs.push(this)}
++    deref(){return this.value}
++  });
++  install('matchMedia',()=>({matches:true}));
++  const paint=(g,w,h)=>g.marks.push(['ink',w,h]);
++  return {paint,install,release:()=>{for(const r of refs)r.value=undefined}};
++}
++
++test('An uploaded static print keeps exact drawing coordinates when its source is collected',t=>{
++  const {paint,release}=fixture(t);
++  const map=paper(768,977,paint).map,first=map.image;
++  assert.deepEqual([first.width,first.height],[512,651]);
++  assert.deepEqual(first.marks,['save',[512/768,651/977],['ink',768,977],'restore']);
++  assert.equal(Object.getOwnPropertyDescriptor(map.source,'data').value,first);
++  map.onUpdate(map);
++  assert.equal(map.onUpdate,null);
++  assert.equal(map.image,first);
++  const clone=map.clone();
++  assert.equal(map.source,clone.source);
++  release();
++  const second=clone.image;
++  assert.notEqual(first,second);
++  assert.equal(map.image,second);
++  assert.deepEqual(second.marks,first.marks);
++  assert.deepEqual([second.width,second.height],[first.width,first.height]);
++  release();
++  assert.deepEqual(map.image.marks,first.marks);
++  map.image=first;
++  release();
++  assert.equal(clone.image,first);
++});
++test('Retaining a one-off drawing is independent of the coarse-pointer resolution',t=>{
++  const {paint,release}=fixture(t);
++  const plate=paper(768,828,paint,{retainCanvas:true}).map;
++  assert.equal(plate.onUpdate,null);
++  assert.deepEqual([plate.image.width,plate.image.height],[512,552]);
++  const chart=paper(840,1450,paint,{fullResolution:true}).map;
++  chart.onUpdate(chart);
++  release();
++  assert.deepEqual(chart.image.marks,[['ink',840,1450]]);
++});
++test('Live boards, bespoke atlases, small labels and desktops keep ordinary sources',t=>{
++  const {paint,install}=fixture(t);
++  const dynamic=painted(992,248,paint),atlas=paper(1960,536,paint,{fullResolution:true,retainCanvas:true}).map;
++  const small=paper(256,77,paint).map;
++  install('matchMedia',()=>({matches:false}));
++  const desktop=paper(768,977,paint).map;
++  assert.deepEqual(desktop.image.marks,[['ink',768,977]]);
++  for(const map of [dynamic,atlas,small,desktop])assert.equal(map.onUpdate,null);
++});
++test('Missing weak references, texture replacement and non-configurable data never lose a source',t=>{
++  const {paint,install,release}=fixture(t);
++  const stored=paper(768,977,paint).map,first=stored.image;
++  Object.defineProperty(stored.source,'data',{configurable:false});
++  stored.onUpdate(stored);
++  const swap=paper(768,977,paint).map;
++  swap.image=first;
++  swap.onUpdate(swap);
++  release();
++  assert.equal(stored.image,first);
++  assert.equal(swap.image,first);
++  install('WeakRef',undefined);
++  const fallback=paper(768,977,paint).map;
++  assert.equal(fallback.onUpdate,null);
++  assert.deepEqual(fallback.image.marks,first.marks);
++});
+diff --git a/tests/sign-memory.mjs b/tests/sign-memory.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a1a3cd059ac59e62f4128890c41120b0c5bd7a8d
+--- /dev/null
++++ b/tests/sign-memory.mjs
+@@ -0,0 +1,280 @@
++// DIST=dist node tests/sign-memory.mjs [output folder]
++// Set CONTROL=1 on an earlier build. FALLBACK=1 simulates locked sources.
++// NETWORK=1 stress-tests every station and explicitly uploads all prints.
++// REFERENCE points at an earlier output directory with first.json mip hashes.
++// RECOVERY=1 loses and restores a real GL context before the trip. NATIVE=1
++// adds a Chrome memory-infra census for the renderer's canvas allocator.
++// Untimed. Compare compact canvas retention and the actual resident mip chains,
++// including re-creation after collection. HTML canvas pixels measure reachable
++// RGBA8 source area. They do not measure process RSS or GPU driver allocation.
++import {preview} from 'vite';
++import {resolve} from 'node:path';
++import {mkdir,readFile,writeFile} from 'node:fs/promises';
++import assert from 'node:assert/strict';
++import {launch} from './browser.mjs';
++import {installLedger} from './memory-gl.mjs';
++import {visit} from './memory-visit.mjs';
++
++function audit({fallback}){
++  const recorded=new WeakMap(),sizes=new WeakMap(),items=[];
++  const native=WeakRef,proto=HTMLCanvasElement.prototype,get=proto.getContext;
++  const stats={paints:0,reads:0,misses:0,first:[]};
++  proto.getContext=function(type){
++    const ctx=get.apply(this,arguments);
++    if(type==='2d'&&ctx&&!recorded.has(this)){
++      const item={ref:new native(this),uploaded:false};
++      recorded.set(this,item);items.push(item);
++    }
++    return ctx;
++  };
++  const web=WebGL2RenderingContext.prototype;
++  for(const name of ['texSubImage2D','texImage2D']){
++    const draw=web[name];
++    web[name]=function(){
++      const src=arguments[arguments.length-1];
++      if(arguments[0]===this.TEXTURE_2D&&arguments[1]===0&&recorded.has(src)){
++        const handle=this.getParameter(this.TEXTURE_BINDING_2D);
++        sizes.set(handle,[src.width,src.height]);
++        recorded.get(src).uploaded=true;
++      }
++      return draw.apply(this,arguments);
++    };
++  }
++  // Three also needs WeakRef internally. Simulate a compatible Three with
++  // non-configurable TextureSource.data instead of removing the global.
++  if(fallback){
++    const descriptor=Object.getOwnPropertyDescriptor;
++    Object.getOwnPropertyDescriptor=function(o,name){
++      const d=descriptor.apply(this,arguments);
++      if(o?.isTextureSource&&name==='data'&&d)d.configurable=false;
++      return d;
++    };
++  }
++  globalThis.WeakRef=class extends native{
++    constructor(value){
++      super(value);
++      if(recorded.has(value)){
++        this.canvas=true;
++        stats.paints++;recorded.get(value).tracked=true;
++      }
++    }
++    deref(){
++      const value=super.deref();
++      if(this.canvas){
++        stats.reads++;
++        if(!value){
++          stats.misses++;
++          if(stats.first.length<3)stats.first.push(new Error().stack);
++        }
++      }
++      return value;
++    }
++  };
++  function resident(){
++    const maps=new Map(),{scene,renderer}=app;
++    scene.traverse(o=>{
++      for(const m of Array.isArray(o.material)?o.material:[o.material]){
++        const tex=m?.map;
++        if(!tex?.isCanvasTexture||!renderer.properties.has(tex)||maps.has(tex))continue;
++        const handle=renderer.properties.get(tex).__webglTexture;
++        if(handle&&sizes.has(handle)){
++          const lazy=!!Object.getOwnPropertyDescriptor(tex.source,'data').get;
++          maps.set(tex,{label:(m.name||o.name||'').slice(-68),lazy,size:sizes.get(handle)});
++        }
++      }
++    });
++    return maps;
++  }
++  window.signReport=()=>{
++    let count=0,bytes=0,live=0,cached=0,uploaded=0,uploadedBytes=0;
++    for(const item of items){
++      const c=item.ref.deref();
++      if(!c)continue;
++      count++;bytes+=c.width*c.height*4;
++      if(item.uploaded){uploaded++;uploadedBytes+=c.width*c.height*4}
++      if(item.tracked){live++;cached+=c.width*c.height*4}
++    }
++    const active=Array.from(resident().values()).filter(x=>x.lazy);
++    return {...stats,count,bytes,live,cached,uploaded,uploadedBytes,
++      ready:active.length,readyBytes:active.reduce((n,{size:[w,h]})=>n+w*h*4,0)};
++  };
++  window.signDigest=async reupload=>{
++    const {renderer}=app,gl=renderer.getContext(),out=[];
++    const before=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
++    const fb=gl.createFramebuffer();
++    try{
++      for(const [tex,item] of resident()){
++        const {size:[width,height],lazy}=item;
++        if(reupload&&!lazy)continue;
++        if(reupload){
++          tex.dispose();tex.needsUpdate=true;renderer.initTexture(tex);
++        }
++        gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb);
++        const handle=renderer.properties.get(tex).__webglTexture;
++        const n=tex.generateMipmaps?1+Math.floor(Math.log2(Math.max(width,height))):1;
++        const hashes=[];
++        for(let level=0;level<n;level++){
++          gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,handle,level);
++          if(gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
++            throw Error('Unreadable '+item.label+' level '+level);
++          const w=Math.max(1,width>>level),h=Math.max(1,height>>level);
++          const pixels=new Uint8Array(w*h*4);
++          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
++          if(gl.getError())throw Error('Readback failed '+item.label+' level '+level);
++          const hash=await crypto.subtle.digest('SHA-256',pixels);
++          hashes.push(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join(''));
++        }
++        out.push({...item,hashes});
++      }
++    }finally{
++      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,before);
++      gl.deleteFramebuffer(fb);
++    }
++    return out;
++  };
++}
++
++async function canvasStorage(browser){
++  const session=await browser.newBrowserCDPSession();
++  let bytes=0;
++  session.on('Tracing.dataCollected',({value})=>{
++    for(const e of value){
++      const n=e.args?.dumps?.allocators?.canvas?.attrs?.size?.value;
++      if(n)bytes=Math.max(bytes,parseInt(n,16));
++    }
++  });
++  const done=new Promise(r=>session.once('Tracing.tracingComplete',r));
++  await session.send('Tracing.start',{categories:'-*,disabled-by-default-memory-infra'});
++  const dump=await session.send('Tracing.requestMemoryDump',{deterministic:true,levelOfDetail:'detailed'});
++  await session.send('Tracing.end');
++  await done;
++  await session.detach();
++  assert.ok(dump.success&&bytes,'No canvas allocator in memory dump');
++  return bytes;
++}
++const fallback=process.env.FALLBACK==='1',control=process.env.CONTROL==='1';
++const recovery=process.env.RECOVERY==='1',native=process.env.NATIVE==='1';
++const dir=resolve(process.argv[2]||'../private/checks/sign-memory');
++const port=Number(process.env.PORT||5394);
++await mkdir(dir,{recursive:true});
++const server=await preview({configFile:false,build:{outDir:resolve(process.env.DIST||'dist')},
++  preview:{host:'127.0.0.1',port,strictPort:true,open:false}});
++try{
++  const {browser,page,errors}=await launch({width:414,height:896,touch:true,dpr:2.75,url:null});
++  try{
++    const report={fallback,control,recovery,errors};
++    const client=await page.context().newCDPSession(page);
++    async function store(name){
++      await client.send('HeapProfiler.collectGarbage');
++      await client.send('HeapProfiler.collectGarbage');
++      const sample=report[name]=await page.evaluate(()=>signReport());
++      sample.heap=await client.send('Runtime.getHeapUsage');
++      if(native&&['initial','travel'].includes(name))sample.nativeBytes=await canvasStorage(browser);
++      const mib=n=>(n/1048576).toFixed(2);
++      console.log(name,'all',mib(sample.bytes),'uploaded',mib(sample.uploadedBytes),
++        'replayable',sample.ready,mib(sample.readyBytes),'misses',sample.misses,
++        'heap',mib(sample.heap.usedSize),'backing',mib(sample.heap.backingStorageSize));
++      await writeFile(dir+'/source.json',JSON.stringify(report,null,2));
++    }
++    await page.addInitScript(installLedger);
++    await page.addInitScript(audit,{fallback});
++    if(process.env.NO_ASTC==='1')await page.addInitScript(()=>{
++      const p=WebGL2RenderingContext.prototype,get=p.getExtension;
++      p.getExtension=function(key){return /astc/i.test(key)?null:get.apply(this,arguments)};
++    });
++    await page.goto('http://127.0.0.1:'+port+'/?q=0&adaptive=0&freeze',{waitUntil:'domcontentloaded',timeout:90000});
++    await page.waitForFunction(()=>window.app||document.querySelector('#curtain')?.innerText?.includes('Unable'),null,{timeout:90000});
++    if(recovery){
++      await store('beforeLoss');
++      await page.evaluate(()=>{
++        app.studio.refresh(app.time.elapsed);
++        if(signReport().misses)throw Error('Print redrawn in the original probe');
++        const ext=app.renderer.getContext().getExtension('WEBGL_lose_context');
++        window.restoreSignTest=()=>ext.restoreContext();
++        ext.loseContext();
++      });
++      await page.locator('.problem h2').waitFor();
++      await page.evaluate(()=>restoreSignTest());
++      await page.waitForFunction(()=>history.state?.tamarindRecovery&&window.app&&app.settings.tier===0,null,{timeout:90000});
++      const test=report.recoveryState=await page.evaluate(()=>{
++        const {renderer,studio,time,user}=app;
++        studio.refresh(time.elapsed);
++        const start=user.p.z;
++        for(let i=0;i<40;i++)app.step(1/30,{x:0,z:-1,run:false});
++        const gl=renderer.getContext();
++        return {travel:start-user.p.z,samples:app.view.target.samples,lost:gl.isContextLost(),error:gl.getError()};
++      });
++      assert.ok(test.travel>.25&&!test.samples&&!test.lost&&!test.error);
++    }
++    await page.evaluate(()=>{app.time.freeze=true;app.settings.freeze=false;app.display.resize()});
++    report.beforeCollection=await page.evaluate(()=>signReport());
++    await store('initial');
++    await page.evaluate(()=>app.studio.refresh(app.time.elapsed));
++    await store('initialProbe');
++    assert.equal(report.initialProbe.misses,0,'Opening reflection repainted released signs');
++    const route=await page.evaluate(visit,{frames:4});
++    await writeFile(dir+'/ledger.json',JSON.stringify(route));
++    // Optional upper bound. An ordinary route never forces every station and
++    // unloaded canvas into the renderer together.
++    if(process.env.NETWORK==='1'){
++      const coverage=await page.evaluate(async()=>{
++        const {stations,renderer:r,scene}=app;
++        for(const station of stations.list){
++          const buildings=stations.ensure(station);
++          for(const platform of buildings.platforms)platform.elevator.ensure();
++          await new Promise(requestAnimationFrame);
++        }
++        const plates=new Set();
++        scene.traverse(o=>{
++          for(const m of Array.isArray(o.material)?o.material:[o.material]){
++            const t=m?.map;
++            if(t?.isCanvasTexture&&(!r.properties.has(t)||!r.properties.get(t).__webglTexture))plates.add(t);
++          }
++        });
++        let count=0;
++        for(const t of plates){
++          r.initTexture(t);
++          if(++count%12===0)await new Promise(requestAnimationFrame);
++        }
++        const gl=r.getContext();
++        return {stations:stations.list.length,plates:plates.size,gl:gl.getError(),lost:gl.isContextLost()};
++      });
++      report.coverage=coverage;
++      console.log('full network census',coverage);
++      assert.ok(!coverage.gl&&!coverage.lost);
++    }
++    await store('travel');
++    await page.evaluate(()=>app.studio.refresh(app.time.elapsed));
++    await store('probe');
++    assert.equal(report.probe.misses,0,'Normal travel or room reflection repainted released signs');
++    const first=await page.evaluate(()=>signDigest(false));
++    await writeFile(dir+'/first.json',JSON.stringify(first));
++    const lazy=first.filter(t=>t.lazy);
++    console.log(first.length,'resident,',lazy.length,'replayable,',lazy.reduce((s,t)=>s+t.hashes.length,0),'mips');
++    if(control||fallback)assert.equal(lazy.length,0);
++    else{
++      assert.ok(report.travel.readyBytes>30*1048576);
++      if(process.env.REFERENCE){
++        const path=resolve(process.env.REFERENCE,'first.json');
++        const prior=JSON.parse(await readFile(path,'utf8'));
++        const key=t=>[...t.size,...t.hashes].join('/');
++        const available=prior.map(key);
++        for(const t of lazy){
++          const i=available.indexOf(key(t));
++          assert.ok(i>=0,'Missing reference mip chain for '+t.label+' '+t.size);
++          available.splice(i,1);
++        }
++      }
++      const again=await page.evaluate(()=>signDigest(true));
++      await writeFile(dir+'/again.json',JSON.stringify(again));
++      await store('reloaded');
++      assert.equal(report.reloaded.live,report.probe.live);
++      assert.equal(report.reloaded.misses-report.probe.misses,lazy.length);
++      assert.equal(again.length,lazy.length);
++      for(const [i,expected] of lazy.entries())assert.deepEqual(again[i],expected,'Mip difference at '+i+' '+expected.label);
++    }
++    assert.equal(route.contextLoss,0);
++    assert.deepEqual(route.warnings,[]);
++    assert.deepEqual(errors,[]);
++  }finally{await browser.close()}
++}finally{await server.close()}

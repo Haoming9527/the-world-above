@@ -1,0 +1,837 @@
+diff --git a/docs/botany.md b/docs/botany.md
+index c3e02ede687f7d54015b16bc9259a01b49190c21..63c75b22fb55b34de88f29bb30fb7c88fad15500 100644
+--- a/docs/botany.md
++++ b/docs/botany.md
+@@ -27,7 +27,7 @@ Call `createBotany()` once, add the object returned by `plant(id)` to a scene an
+ 
+ | ID | Height in m | Triangles | Construction |
+ |---|---:|---:|---|
+-| `pachira` | 1.899 | 18,962 | Braided money tree with 90 curved leaflets, pale slip urn and saucer |
++| `pachira` | 1.896 | 18,962 | Braided money tree with 90 curved leaflets, pale slip urn and saucer |
+ | `heart` | 0.841 | 12,065 | Variegated leaves, patterned terracotta, fresh soil |
+ | `calathea` | 0.767 | 10,348 | Two clumps of different ages in a celadon pot |
+ | `succulent` | 0.269 | 7,575 | Zebra rosette, gravel and white pot |
+@@ -35,7 +35,7 @@ Call `createBotany()` once, add the object returned by `plant(id)` to a scene an
+ | `flower` | 0.705 | 18,148 | Periwinkles, ferns, wood sorrel |
+ | `tomato` | 1.343 | 18,324 | Bamboo cane, jute ties, 16 fruits, blossoms and a clay pot |
+ 
+-The library totals 99,737 triangles. Source file sizes total 4,977,448 bytes for a regular load and 4,218,996 bytes for a compact load. For memory planning, the two colour atlases and two packed normal and roughness maps occupy about 91 MiB when decoded as RGBA8 with full mip chains. The optional `createBotany({compact:true})` path halves both dimensions before upload, reducing the estimate to 23 MiB. Compact devices resize the room maps in the browser and load prefiltered outdoor maps. Instances of a species share their geometry and materials. Six-pixel gutters and extended pigment around cutout borders protect the edges in bilinear sampling.
++The library totals 99,737 triangles. Source file sizes total 4,978,767 bytes for a regular load and 4,220,315 bytes for a compact load. For memory planning, the two colour atlases and two packed normal and roughness maps occupy about 91 MiB when decoded as RGBA8 with full mip chains. The optional `createBotany({compact:true})` path halves both dimensions before upload, reducing the estimate to 23 MiB. Compact devices resize the room maps in the browser and load prefiltered outdoor maps. Instances of a species share their geometry and materials. Six-pixel gutters and extended pigment around cutout borders protect the edges in bilinear sampling.
+ 
+ - [Indoor plants](../scripts/botany/inside.py) deform bark and leaf stems together. The nursery scan of the succulent needed narrow tips restored at unresolved ends. [Containers](../scripts/botany/pots.py) have foot rings, turned lips, inner walls and a soil surface with partially buried clay chips. Both balcony trays measure 1.40 × 0.38 m.
+ - [Troughs](../scripts/botany/troughs.py) combine scanned clusters with individual bent shoots, curved blades, a flower funnel and opposing leaf pairs. [The tomato](../scripts/botany/tomato.py) grows compound leaves from a curved central vine. The truss angles leave space for wind deflection. Its largest red fruit sits close to the stalk while the younger crop above it remains green.
+@@ -44,9 +44,17 @@ The library totals 99,737 triangles. Source file sizes total 4,977,448 bytes for
+ 
+ ## Light through the money tree
+ 
+-The [crown generator](../scripts/botany/pachira.py) traces the pale ribs in the scanned colour atlas and maps them onto the original three-dimensional branches. Each of the 18 petioles thickens at the tip where five shorter stalks attach. Each blade has a tapered outline, an arched centreline, an individual twist and separate folds on either side of the midrib. Refer to the [Kwantlen Polytechnic University photographs](https://plantdatabase.kpu.ca/Plant/paaq), [Singapore NParks description](https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3045) and [Flora de México measurements](https://efloramex.ib.unam.mx/cdm_dataportal/taxon/f16baf56-986f-455f-af20-ec26d3765cdf). Only the CC0 scan enters the assets.
++The [crown generator](../scripts/botany/pachira.py) traces the pale ribs in the scanned colour atlas and maps them onto the original three-dimensional branches. Each of the 18 petioles thickens at the tip where five shorter stalks attach. Each centreline bends by rotating successive segments, preserving length and the join at the stalk. A newly opened blade can stand nearly upright while the tip of an older, heavier one hooks downward. The wings unfold by different angles on either side of the rib. A turned margin catches the window from one side while the adjacent surface faces the floor.
+ 
+-Young tissue has a shorter optical path. Midrib coverage uses measured distance in metres, filtered over the pixel footprint. The normal map's local curvature supplies the smaller lateral ridges. A three-channel absorption estimate controls the transmitted colour. It approximates tissue variation without a species-specific spectral measurement.
++The shape references include [Kwantlen Polytechnic University](https://plantdatabase.kpu.ca/Plant/paaq), [Singapore NParks](https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3045) and [Flora de México](https://efloramex.ib.unam.mx/cdm_dataportal/taxon/f16baf56-986f-455f-af20-ec26d3765cdf). The [New York Botanical Garden photograph](https://www.nybg.org/planttalk/the-key-to-good-fortune-with-your-money-tree/) shows the sharp change in transmitted light where one blade crosses another. The [GreenSnap study](https://greensnap.co.jp/columns/rootrot_pachira) shows rolled edges and trailing points. Only the CC0 scan enters the assets.
++
++Table 2 of [the irradiance study of two tropical species](https://www.scielo.br/j/brag/a/dY9qqGPgs5w6msZLqNFfqHP/?lang=en) reports about 143 µm of mesophyll and 30 µm of combined epidermis under partial light for *P. aquatica*. The shader starts at 173 µm, tapering toward the tip and margin. Younger tissue is thinner and contains less pigment. Midrib coverage uses measured distance in metres filtered over the pixel footprint. The local slopes in the scanned normal map change the spacing and strength of the smaller ridges. The pale bundles scatter more light on the lit face and attenuate it on the opposite face.
++
++[The material](../src/botany/leaf.js) uses refraction through an effective index of 1.46 to increase the optical path at grazing angles. Diffuse scattering softens that angle dependence. Three effective extinction coefficients of 24.5, 13.4 and 31.6 per millimetre give a transmission maximum in the green. Each RGB channel has a shared budget for diffuse reflection and hemispherical transmission with a reserve for surface reflection and losses. Weighting the forward lobe by the cosine of the viewing angle and integrating over a hemisphere gives a normal-incidence multiplier of 0.68, the value used for both room fields. The taper, pigment variation, index and extinctions are approximations. No spectral data were measured from this cultivar.
++
++At close range the [backlit money tree photographed by Devin Cunningham](https://photo.devincunningham.com/p/WzaoD6Y7) shows pale conducting bundles, dark shoulders and another order of branching just inside the margin. The shader bends the secondary branches with the scanned relief. Where these branches approach the edge, they turn to meet their neighbours. Smaller channels follow boundaries between nearby groups of cells. The rounded primary bundle broadens near each branch. Its optical thickness differs from that of the green sheet.
++
++The finer networks use irregular cell spacing in millimetres measured along and across the blade. Their scale follows the range of tertiary and smaller veins in [Sack and Frole’s study of ten tropical tree species](https://esapubs.org/archive/ecol/E087/026/appendix-A.htm). This is an analogy across broadleaf species. The living arrangement also contains blind endings and smaller structures below the scale resolved here. Only the larger loops and a subset of their fine connecting channels are explicit. The remaining tissue contributes to the average attenuation.
+ 
+ The room probes supply ordinary indirect light. An additional [aperture estimate](../scripts/botany/flax.mjs) accounts for sunlight scattered by the west linen. At each vertex, 222 rays sample two parts of that curtain from the front and back of the sheet. The ray tests include the trunk, overlapping leaves and one partially transmitting layer. Runtime light follows incident solar power, elevation and curtain position. The visibility is baked at rest, so it follows the moving surface without tracing new paths for individual wrinkles or millimetres of leaf movement. The gallery copies use their own light. Recompute the aperture if the curtain, tree location or branching changes. The room's rigid lighting signatures can stay in place while only the terminal canopy changes within its current 5,784 vertices.
+ 
+@@ -56,9 +64,17 @@ The decoder check measures ground contact, normals, texture bounds, ambient visi
+ 
+ The browser check uses a 32 × 32 readback of a tomato leaf sample from a linear half-float render target. In Chrome WebGL 2 on an NVIDIA GB10, the measured green channel was 0.23178 with direct light and 0.13718 with backlighting. Transmission fell to zero with an opaque obstacle, zero tissue weight or no direct light. Enabling self-shadowing retained the backlit value. At a specular peak the smoother control yielded 0.54131 green and the rough control 0.16359. Advancing the clock by 0.78 s on the actual tomato changed 13,029 of 65,536 pixels. Returning to the start reproduced all four channels exactly. These values describe a controlled material study, independent of apartment exposure. Compact mode also passed the optical checks with 1,408 × 1,024 and 1,024 × 768 texture pairs.
+ 
+-The [crown check](../scripts/botany/pachira-check.mjs) runs with the optional build cache. It tests decoded triangles at rest and 32 wind phases. All 3,564 trunk and blade connections held, with no crossings between shoots or outside the 12 mm junction regions. The shortest and longest leaflets including their stalks measured 95 and 307 mm. The smallest triangle measured 4.27 mm². The minimum dot product between a triangle and its vertex normals was 0.707. The wind test samples the animation and cannot rule out every instant in between. A separate bound allows the full wind envelope at each vertex of the gallery copy. It leaves at least 17.17 mm to the east wall and its projecting trim.
++The [crown check](../scripts/botany/pachira-check.mjs) runs with the optional build cache. It tests decoded triangles at rest and 32 wind phases. All 3,564 trunk and blade connections held, with no crossings between shoots or outside the 12 mm junction regions. The shortest and longest leaflets including their stalks measured 95 and 307 mm. The smallest triangle measured 4.25 mm². The minimum dot product between a triangle and its vertex normals was 0.689. The wind test samples the animation and cannot rule out every instant in between. A separate bound allows the full wind envelope at each vertex of the gallery copy. It leaves at least 28.10 mm to the east wall and its projecting trim.
++
++On one patch of Pachira pigment under reverse illumination, green radiance measured 0.27083 in young tissue, 0.12824 in mature tissue and 0.26077 in the young midrib. An opaque screen or zero incident power returned zero. The compact maps returned 0.26455, 0.12863 and 0.26085. The [optics check](../scripts/botany/optics.mjs) also replaces the pigment with a known reflectance and compares a separate scalar calculation against 32 × 32 linear half-float measurements. It crosses three inclinations and three stages of development with edge and blade samples. The largest absolute error in the 54 RGB comparisons was 0.00024 on both tiers. In all nine pairs the thin margin transmitted more green than the centre of the lamina. These checks validate implementation of the model. They cannot establish an exact match to a living specimen.
+ 
+-On the same patch of Pachira pigment in Chrome, the green readback under reverse illumination measured 0.20545 for young tissue, 0.09331 for mature tissue and 0.18204 on the young midrib. An opaque screen or zero incident power returned zero. Compact mode returned 0.20646, 0.09377 and 0.18254. In a close view of the installed tree at 06:18, the scattered contribution from the linen averaged 0.00443 green radiance across 161,182 fully covered samples in the upper crown. Gathering the linen reduced that term to 0.000068 as direct light entered. The same scattering term was zero at midday and 22:00.
++The same fixture moves from a macro view to a coarser view of a known swatch. For 0.12, 0.27, 0.52 and 1.1 mm per pixel, the small channels change effective optical thickness by an average magnitude of 7.307, 4.195, 3.473 and 0.896 µm. The shader filters their contribution as the sampling area grows. At 1.7 and 3.8 mm per pixel the additional term measured exactly zero. The folds, colour scan, primary rib, wider secondary ridges and two-sided indirect light remain active.
++
++The secondary veins start at slightly different places on either side of the primary rib. A pixel straddling that rib could average across unrelated branches. The shader now measures the rate of change within each half of the blade. To test this, the fixture moves one patch of uniform pigment by exactly one pixel. After alignment, the largest change in transmitted green across two ages and seven sampling distances was 0.000244. The largest sum of diffuse reflection and transmitted light in any colour channel of those patches was 0.4880 for a unit input.
++
++From the bed, the new shoot shows five individually readable leaflets. Measured near their midpoints, the five transverse fold angles now range from 43° to 74°. Across the crown no single step along a midrib turned more than 32.01°. The geometry test reports each folding angle and the change in slope between the middle and tip. The canopy keeps 5,784 vertices and 8,724 triangles. Forty-two sampling stations moved from shorter inner blades to the exposed periphery. Decoded pot, bark and soil data and all six other plants match the earlier geometry exactly. The room lighting binding still covers the same 3,423 rigid samples.
++
++At 06:18 in the installed room, the scattered contribution from the linen averaged 0.00718 green radiance across 154,027 fully covered samples in the upper crown. At 37%, 68% and full gathering the means were 0.00450, 0.00122 and 0.000116. Total green radiance rose from 0.03154 to 0.08621 between the two extremes as direct light entered. The scattered solar term was zero at midday and 22:00. Compare the five blades from the wake pose and just below the fan, looking along their edges. Turn back from the glass to inspect the pale underside of the folded midribs. Check the silhouette of the upper shoot and the tree's floor contact before and after moving the linen.
+ 
+ ### Runtime cost
+ 
+@@ -66,19 +82,23 @@ Start the project with `npm run dev`. From another terminal, run the browser mea
+ 
+ ```sh
+ WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --aperture
+-WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --sway
++WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --sway --repeat-fixed --macro --aperture
++WORLD_URL=http://127.0.0.1:5178/ Q=0 SAMPLES=60 node scripts/botany/timing.mjs --sway --repeat-fixed --macro
+ ```
+ 
+-The [timing tool](../scripts/botany/timing.mjs) brackets the tree's forward and shadow draws in the operating renderer. The first pose matches opening frame 24. The second looks up through the canopy from 1.4 m away. Each pose warms for eight frames. The optional aperture check runs afterwards and reads the scattered term on the linear target before exposure. A fixed pose at a fixed instant reuses its shadow map. The `--sway` run advances wind by 1/60 second per frame to include shadow refreshes.
++The [timing tool](../scripts/botany/timing.mjs) brackets the tree's forward and shadow draws in the operating renderer. The first pose matches opening frame 24. The second looks up through the canopy from 1.4 m away. The optional `--macro` pose looks along the surface normal at the upper-right leaflet from 25 cm. Each pose warms for eight frames. The optional aperture check runs afterwards and reads the scattered term on the linear target before exposure. A fixed pose at a fixed instant reuses its shadow map. The `--sway` run advances wind by 1/60 second per frame to include shadow refreshes. Add `--repeat-fixed` to repeat each pose with the wind clock stopped.
+ 
+ Under Chrome on an NVIDIA GB10 at 1,920 × 1,080, tier 2, 4× MSAA, the installed money tree measured the following GPU times. The figures include the entire plant and pot in their single forward draw. The shadow figures count only frames with a fresh map. They describe this desktop GPU and exclude the rest of the scene.
+ 
+ | Pose | Fixed forward median / p95 | Moving forward median / p95 | Shadow median / p95 | Shadow refreshes |
+ |---|---:|---:|---:|---:|
+-| Wake | 0.094 / 0.096 ms | 0.094 / 0.095 ms | 0.010 / 0.011 ms | 20 / 60 |
+-| Near | 0.173 / 0.182 ms | 0.172 / 0.179 ms | 0.010 / 0.012 ms | 20 / 60 |
++| Wake | 0.0821 / 0.0889 ms | 0.0826 / 0.0844 ms | 0.0099 / 0.0204 ms | 20 / 60 |
++| Near | 0.2614 / 0.2670 ms | 0.2589 / 0.2647 ms | 0.0114 / 0.0530 ms | 20 / 60 |
++| Macro | 0.5151 / 0.5199 ms | 0.5155 / 0.5220 ms | 0.0110 / 0.0133 ms | 20 / 60 |
++
++We ran the original build, the revised build twice, then the original again. The figures average the two medians and 95th percentiles for each version. Each launch used a new browser with 60 frames per condition and pose. The earlier moving tree took 0.0889 ms from bed, 0.1728 ms at 1.4 m and 0.2486 ms at 25 cm by the same median measure. At a distance, the shader uses a single sample of the existing leaf relief for the lateral bundles. It resolves the small channels only where their projected size warrants it. The update adds no texture, sampler or draw call and keeps the same vertex storage.
+ 
+-A separate fixed comparison kept the previous room and changed only the money tree. Median forward cost from the bed went from 0.086 to 0.094 ms. Up close, it went from 0.185 to 0.173 ms. The new shader reads the normal texture at four adjacent points for lateral veins. The blade outlines use triangles, which removes alpha cutouts and their overdraw around the leaves.
++A separate pair used the same desktop, cameras and Chrome viewport, with the compact assets and tier 0. The internal target was 1365 × 768. Moving forward draws from bed, near the tree and at 25 cm respectively took 0.0521, 0.1384, 0.2679 ms. The earlier geometry and material took 0.0467, 0.0833, 0.1253 ms. This test includes reduced resolution and smaller atlases. Phone GPUs may have very different limits.
+ 
+ ## Asset credits
+ 
+diff --git a/scripts/botany/optics.mjs b/scripts/botany/optics.mjs
+index 350199bc107d0d53d4f1b44bccbb3dfeaa3b9d69..4ab578998f3cc167e7cb5ccae8e79ab4f2f8b1a8 100644
+--- a/scripts/botany/optics.mjs
++++ b/scripts/botany/optics.mjs
+@@ -136,6 +136,89 @@ try {
+     for(let i=0;i<n;i++) pinna.setXYZW(i,.5,.34,128/255,.56)
+     pinna.needsUpdate=true
+     tests.rib=light({tissue:.94})
++    // A uniform lamina lets us compare the live 16-bit pass with a
++    // separate scalar solution of Snell's law and exponential attenuation.
++    // Sample just above the petiolule before the first secondary vein.
++    const scan=patch.material.map
++    const gauge=new T.DataTexture(new Uint8Array([12,34,5,255]),1,1)
++    gauge.needsUpdate=true
++    patch.material.map=gauge
++    patch.material.normalScale.set(0,0)
++    const series=[]
++    for (const tilt of [0,.93,-.91]) for(const tissue of [.62,.795,.97]){
++      patch.rotation.x=tilt
++      for(const edge of [false,true]){
++        for(let i=0;i<n;i++)pinna.setXYZW(i,edge?1:.65,.055,.547,.56)
++        pinna.needsUpdate=true
++        const measured=light({tissue})
++        series.push({tilt,tissue,edge,measured})
++      }
++    }
++    // Verify the small network in material space. The camera spans
++    // 0.5 m. Change the sheet scale per pixel without replacing the
++    // shader or its derivatives. Probe the covered central 32 by 32.
++    const networks=[]
++    patch.rotation.x=0
++    const build=patch.material.onBeforeCompile
++    const tag=patch.material.customProgramCacheKey()
++    patch.material.customProgramCacheKey=()=>tag+'-veinlets'
++    patch.material.onBeforeCompile=function(s,r){
++      build.call(this,s,r)
++      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
++        outgoingLight=vec3(abs(film),lobes,conduit);
++        #include <opaque_fragment>`)
++    }
++    patch.material.needsUpdate=true
++    for(const mm of [.12,.27,.52,1.1,1.7,3.8]){
++      for(let i=0;i<n;i++){
++        const scale=mm*size/.5
++        const x=sample.getAttribute('position').getX(i)*scale+17
++        const y=sample.getAttribute('position').getY(i)*scale+112
++        pinna.setXYZW(i,.77,y/226,x/200+128/255,.452)
++      }
++      pinna.needsUpdate=true
++      const [path,net,cores]=light({tissue:.91})
++      networks.push({mm,path,net,cores})
++    }
++    // Slide the midrib exactly one pixel under two scans of the same
++    // untextured tissue. The projected image should shift with it. A
++    // finite difference across a discontinuous phase at the rib would
++    // lose the nearest secondary on alternate pixel pairs.
++    let driftPeak=0,energyPeak=0
++    patch.material.customProgramCacheKey=()=>tag+'-balance'
++    patch.material.onBeforeCompile=function(s,r){
++      build.call(this,s,r)
++      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
++        vec3 transmitted=leafAbsorption*material.diffuseContribution*leafData.x*.68;
++        vec3 total=transmitted+material.diffuseContribution;
++        outgoingLight=vec3(transmitted.g,max(max(total.r,total.g),total.b),0.);
++        #include <opaque_fragment>`)
++    }
++    patch.material.needsUpdate=true
++    for(const tissue of [.65,.925])for(const mm of [.12,.26,.61,1.1,1.55,1.79,2.19]){
++      const translated=shift=>{
++        for(let i=0;i<n;i++){
++          const scale=mm*size/.5
++          const x=sample.getAttribute('position').getX(i)*scale+17+mm*shift
++          const y=sample.getAttribute('position').getY(i)*scale+112
++          pinna.setXYZW(i,.5+x/76,y/226,x/200+128/255,.452)
++        }
++        pinna.needsUpdate=true
++        light({tissue})
++        return Float32Array.from(buffer,T.DataUtils.fromHalfFloat)
++      }
++      const a=translated(0),b=translated(1)
++      for(let y=0;y<32;y++)for(let x=0;x<31;x++){
++        if(Math.abs(17+(x-15)*mm)>32)continue
++        const k=(y*32+x)*4
++        driftPeak=Math.max(driftPeak,Math.abs(a[k+4]-b[k]))
++        energyPeak=Math.max(energyPeak,a[k+5],b[k+1])
++      }
++    }
++    gauge.dispose()
++    patch.rotation.x=0
++    patch.material.map=scan
++    patch.material.normalScale.set(.86,-.86)
+     scene.remove(patch,stop)
+     scene.add(reference)
+     const pixels=new Uint16Array(size*size*4)
+@@ -166,7 +249,7 @@ try {
+     botany.dispose()
+     target.dispose()
+     renderer.dispose()
+-    return {gpu,tests,changed,drift,glError,dimensions}
++    return {gpu,tests,series,networks,driftPeak,energyPeak,changed,drift,glError,dimensions}
+   },compact)
+   console.log(result.gpu,result.dimensions)
+   const k=compact?.5:1
+@@ -185,6 +268,40 @@ try {
+   assert(young[1]>Math.max(young[0],young[2])&&facing[1]>.01,'Pachira green maximum')
+   assert(Math.max(...night,...shaded)<.0005,'Pachira occlusion')
+   assert(rib[1]<young[1],'Pachira vascular thickness')
++  let worst=0
++  const mu0=1/Math.hypot(.09,.16,1)
++  for(const {tilt,tissue,edge,measured} of result.series){
++    const age=(tissue-.62)/.35
++    const sin=Math.sin(tilt)
++    const slant=1/Math.sqrt(1-.47*sin*sin)
++    const lamina=.173-.031*age-.008*.055**2-(edge?.026:0)
++    const chlorophyll=(1.079-.66*34/255)*(1.02-(1.02-.774)*age)
++    const length=lamina*chlorophyll*(1+.79*(slant-1))
++    const incidence=mu0*(Math.cos(tilt)+.16*sin)
++    const phase=(.538+.426*mu0**4)/.68
++    for(const [channel,k] of [24.5,13.4,31.6].entries()){
++      const fraction=.956*Math.exp(-k*length)
++      const expected=4*incidence*phase*fraction/Math.PI
++      const error=Math.abs(measured[channel]-expected)
++      worst=Math.max(worst,error)
++      assert(error<.0018,'Lamina transmission '+JSON.stringify({edge,tissue,tilt,channel,expected,measured,error}))
++    }
++  }
++  console.log('Pachira optical swatches',result.series.length,'maximum radiance error',worst)
++  for(let i=0;i<result.series.length;i+=2){
++    const [field,edge]=result.series.slice(i,i+2)
++    assert(edge.measured[1]>field.measured[1],'Pachira thinner margin')
++  }
++  console.log('Minor vessels, mean absolute path correction in micrometres',
++    result.networks.map(({path})=>(path*1e3).toFixed(3)).join(', '))
++  for(const {mm,path,net,cores} of result.networks){
++    if(mm<.55)assert(path>.0003&&net>.002,'Missing fine tissue')
++    if(mm>1.55)assert.equal(path+net+cores,0,'Distant surface received unresolved veins')
++    assert(path<.023,'Excessive optical path correction')
++  }
++  console.log('Shift residual and maximum diffuse energy',result.driftPeak,result.energyPeak)
++  assert(result.driftPeak<.008,'Transmission shifted across the midrib')
++  assert(result.energyPeak>.32&&result.energyPeak<.905,'Diffuse energy')
+   assert(polish[1]>matte[1]*1.05,'roughness response')
+   assert(result.changed>200 && result.drift===0,'wind and deterministic time')
+ } finally {
+diff --git a/scripts/botany/pachira-check.mjs b/scripts/botany/pachira-check.mjs
+index 58c8485ef1bcd9f4ff2eda004e0a78e865d91981..310a11341c07ea9f598f24d2572a9abbb83ad705 100644
+--- a/scripts/botany/pachira-check.mjs
++++ b/scripts/botany/pachira-check.mjs
+@@ -19,6 +19,8 @@ export function checkCrown(geometry,cache,samples=32){
+   let shortest=Infinity,longest=0,leaves=0,stems=0;
+   let occupied=0,both=0,peak=0;
+   const side=new T.Vector4();
++  const crownAngles=[],crownDrop=[];
++  let maxBend=0;
+   const group=(shoot,blade,base,vertices,faces)=>{
+     const index=topology.slice(first,first+3*faces);
+     first+=3*faces;
+@@ -35,6 +37,7 @@ export function checkCrown(geometry,cache,samples=32){
+     if(shoot>=0){
+       const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+       let dist=0,last=null;
++      const midrib=[];
+       for(let i=0;i<vertices;i++){
+         const k=base+i;
+         const thickness=garden.getZ(k);
+@@ -47,6 +50,7 @@ export function checkCrown(geometry,cache,samples=32){
+         peak=Math.max(peak,up,down);
+         if(Math.abs(pinna.getX(k)-.5)<.01){
+           const p=new T.Vector3().fromArray(x,3*i);
++          midrib.push({p,k});
+           if(last)dist+=last.distanceTo(p);
+           last=p;
+         }
+@@ -56,6 +60,26 @@ export function checkCrown(geometry,cache,samples=32){
+         shortest=Math.min(shortest,dist);longest=Math.max(longest,dist);
+         assert(Math.abs(.5*pinna.getW(base)-dist)<.0017,label+' rib scale');
+         assert(dist>.089&&dist<.313,label+' length');
++        // Read back the folded surface after packing. A smooth tip can
++        // turn through a large total angle without a kink in the bundle.
++        const tangents=midrib.slice(1).map(({p},i)=>p.clone().sub(midrib[i].p).normalize());
++        for(let j=1;j<tangents.length;j++){
++          const bend=T.MathUtils.radToDeg(tangents[j].angleTo(tangents[j-1]));
++          assert(bend<45,label+' kink in midrib');
++          maxBend=Math.max(maxBend,bend);
++        }
++        if(shoot===13){
++          const {p,k}=midrib.reduce((u,v)=>Math.abs(pinna.getY(u.k)-.52)<Math.abs(pinna.getY(v.k)-.52)?u:v);
++          let lo=k,hi=k;
++          while(lo>base&&pinna.getY(lo-1)===pinna.getY(k))lo--;
++          while(hi<base+vertices-1&&pinna.getY(hi+1)===pinna.getY(k))hi++;
++          assert(lo<k&&hi>k,label+' missing leaflet wing');
++          a.fromBufferAttribute(position,lo).sub(p);
++          b.fromBufferAttribute(position,hi).sub(p);
++          crownAngles.push(180-T.MathUtils.radToDeg(a.angleTo(b)));
++          const tip=Math.asin(tangents.at(-1).y),middle=Math.asin(tangents[tangents.length>>1].y);
++          crownDrop.push(T.MathUtils.radToDeg(middle-tip));
++        }
+       }else stems++;
+       for(let k=0;k<index.length;k+=3){
+         a.fromArray(x,index[k]*3);
+@@ -128,6 +152,10 @@ export function checkCrown(geometry,cache,samples=32){
+   }
+   assert.equal(roots,18*(1+samples));
+   assert.equal(attachments,90*(1+samples));
++  assert.equal(crownAngles.length,5);
++  console.log('Upper fan, degrees across the rib',crownAngles.map(Math.round).join(', '),
++    'and signed change from middle to tip',crownDrop.map(Math.round).join(', '),
++    'maximum bend between stations across all blades',maxBend.toFixed(2));
+   console.log('Pachira',stems,'petioles,',leaves,'blades,',
+     Math.round(1000*shortest)+'–'+Math.round(1000*longest),'mm with stalk,',
+     roots+attachments,'attachments checked at rest and in',samples,'sway samples,',
+diff --git a/scripts/botany/pachira.py b/scripts/botany/pachira.py
+index 39bdb58cb959baa9640da6407f67b03057e134d9..1442e5170d7ca4bc57650d6b1fba5222b124372d 100644
+--- a/scripts/botany/pachira.py
++++ b/scripts/botany/pachira.py
+@@ -139,7 +139,22 @@ def stations(shoots):
+     n = 11 + np.floor(demand * 270 / demand.sum()).astype(int)
+     priority = np.argsort(-(11 + demand * 270 / demand.sum() - n))
+     n[priority[: 1260 - n.sum()]] += 1
+-    return n.reshape(18, 5)
++    # The fully unfolded five leaflets on the highest shoot see sky
++    # through almost their entire perimeter. Keep the shared motion
++    # buffer size by using fewer stations on short blades in the core.
++    top = np.arange(65, 70)
++    more = np.array([10, 10, 7, 5, 10])
++    n[top] += more
++    priority = np.argsort(scale)
++    release = [k for k in priority if k // 5 not in (1, 9, 13, 16, 17)]
++    n[release[: more.sum()]] -= 1
++    detail = np.full_like(n, 6)
++    detail[66] += 1
++    detail[69] += 1
++    detail[80] += 1
++    detail[top] += more
++    detail[release[: more.sum()]] -= 1
++    return n.reshape(18, 5), detail.reshape(18, 5)
+ 
+ 
+ def layout(length, span):
+@@ -210,7 +225,7 @@ def move(book, id):
+ # Adjust the trained tips to leave neighboring branches clear. Each
+ # vector carries the distance in mm and a bend mode along the rib.
+ TUCK = {
+-    "1.1": (2, -1, -4, 1),
++    "1.1": (6, -2, -10, 1),
+     "10.0": (2, 0, 8, 1),
+     "10.1": (-25, -8, -6, 1),
+     "10.s": (-2, -16, 4, 0),
+@@ -232,9 +247,76 @@ TUCK = {
+ }
+ 
+ 
++# Measured in the room, the outer leaflets have space to unfurl.
++# At tight junctions adjust the travel of the blade, never its insertion.
++# The final term is an azimuthal twist, in radians, towards the point.
++UNFURL = {
++    (13, 0): (0.37, 0.05),
++    (13, 1): (0.73, -0.38),
++    (13, 2): (0.61, -0.41),
++    (13, 3): (0.39, 0.32),
++    (13, 4): (0.58, 0.45),
++    (16, 0): (0.62, -0.17),
++    (17, 0): (0.64, 0.34),
++    (1, 0): (0.46, 0.22),
++    (1, 4): (0.43, -0.32),
++    (0, 4): (0.53, 0.25),
++}
++LIMIT = {
++    (13, 2): 0.47,
++    (13, 3): 0.67,
++    (13, 1): 0.88,
++    (9, 2): 0.0,
++    (1, 1): 0.53,
++    (1, 0): 0.61,
++    (12, 1): 0.13,
++    (7, 3): 0.61,
++    (17, 4): 0.46,
++    (17, 0): 0.5,
++    (11, 0): 0.18,
++    (8, 3): 0.53,
++    (11, 2): 0.15,
++    (15, 0): 0.31,
++    (8, 4): 0.23,
++    (12, 4): 0.61,
++    (14, 1): 0.3,
++    (11, 1): 0.58,
++}
++
++
++def form(j, i, ts, spine, side):
++    """Rotate each segment about the transverse axis without stretching it."""
++    f = np.random.default_rng(3807 + j * 13 + i).uniform
++    sag, roll = UNFURL.get((j, i), (f(0.19, 0.62), f(-0.34, 0.34)))
++    release = LIMIT.get((j, i), 1.0)
++    # The narrow drip points bend under their own weight. Near the
++    # petiole the increasing bundle radius resists further curvature.
++    h = 0.5 * (ts[:-1] + ts[1:])
++    segment = np.diff(spine, axis=0)
++    s = np.linalg.norm(segment, axis=1)
++    axis = segment / s[:, None]
++    gravity = np.array([0.0, -1.0, 0.0])
++    cross = np.cross(axis, gravity)
++    azimuth = np.linalg.norm(cross, axis=1)
++    axis_down = np.cross(unit(cross), axis)
++    force = h**4.6 + 0.33 * h**10.0
++    bend = (sag * force * azimuth - f(0.052, 0.115) * np.sin(2 * np.pi * h) * np.sqrt(h)) * release
++    bend *= np.clip((h - 0.04) * 5, 0.0, 1.0)
++    # Small differential tension between the two halves turns the drip
++    # point sideways. A mild earlier countercurve keeps the apex attached.
++    turn = f(-0.145, 0.145) * (h**2 - 0.43 * np.sin(np.pi * h)) * release
++    new = unit(axis * np.cos(bend[:, None]) + axis_down * np.sin(bend[:, None]) + side * turn[:, None])
++    if (j, i) == (13, 0):
++        # An exposed tip, with its long axis curving across the fall line.
++        asymmetry = np.clip((h - 0.61) / 0.39, 0.0, 1.0)
++        new = unit(new + asymmetry[:, None] * [-0.71, 0.29, 0.43])
++    out = np.vstack((spine[0], spine[0] + np.cumsum(s[:, None] * new, axis=0)))
++    return out, roll * release, f(0.64, 1.1) * release
++
++
+ def grow(shape, shoots):
+     pieces = []
+-    density = stations(shoots)
++    density, channels = stations(shoots)
+     y = np.array([0.0, 1.0, 0.0])
+     for j, (fan, path, blades) in enumerate(shoots):
+         r = np.random.default_rng(1457 + j).uniform
+@@ -333,6 +415,7 @@ def grow(shape, shoots):
+             cap = 0.30 + 0.007 * np.sin(3.1 + 1.69 * i + 0.96 * j)
+             if run > cap:
+                 spine *= cap / run
++            spine, winding, lip = form(j, i, ts, spine, side)
+             spine += centre
+             tangent = unit(np.gradient(spine, ts, axis=0))
+             natural = unit(gaussian_filter1d(rgt - l, 16, axis=0))
+@@ -349,6 +432,7 @@ def grow(shape, shoots):
+                 twist += 0.21 * ts
+             if (j, i) == (13, 2):
+                 twist -= 0.145 * ts
++            twist += winding * np.sin(np.pi * ts * 0.76) * ts + 0.48 * winding * ts**5
+             normal = up * np.cos(twist[:, None]) - wide * np.sin(twist[:, None])
+             wide = wide * np.cos(twist[:, None]) + up * np.sin(twist[:, None])
+             width = np.quantile(np.linalg.norm(rgt - l, axis=1), 0.91)
+@@ -360,6 +444,12 @@ def grow(shape, shoots):
+                 width *= 0.811
+             outline = np.sin(np.pi * ts) ** r(0.65, 0.87) * (0.82 + r(0.23, 0.55) * ts)
+             outline *= 1 - r(0.08, 0.16) * ts**4
++            # A narrow acumen past the last lateral bundle, with the
++            # centre of mass biased towards the outer half of each blade.
++            acumen = np.clip((ts - 0.758) / 0.22, 0.0, 1.0)
++            outline *= 1 - LIMIT.get((j, i), 1.0) * (0.38 + 0.10 * np.sin(j + 2 * i)) * acumen**2 * (
++                3 - 2 * acumen
++            )
+             outline[:2] = [0.0048 / width, 0.0045 / width]
+             if len(ts) > 15:
+                 outline[2] *= 0.58
+@@ -369,11 +459,9 @@ def grow(shape, shoots):
+             fold = r(0.185, 0.411)
+             curl = r(-0.205, 0.189)
+             rails = [3] * (len(ts) - 1) + [1]
+-            detail = sorted(np.argsort(abs(ts - 0.51))[:6])
++            detail = np.argsort(abs(ts - 0.51))[: channels[j, i]]
+             for k in detail:
+                 rails[k] = 5
+-            if (j, i) in {(13, 1), (13, 4), (16, 0)}:
+-                rails[detail[-1] + 1] = 5
+             tissue = 0.635 + 0.345 * depth
+             tint = (0.95 + depth * 0.14) * np.array(
+                 [0.85 + depth * 0.16, 1.19 + 0.49 * depth, 1.06 + 0.14 * depth]
+@@ -396,7 +484,24 @@ def grow(shape, shoots):
+                     -(tilt * np.abs(u) + curl * u**4)
+                     + (0.037 * np.sin(22 * h + u + phase) + 0.019 * np.cos(31 * h + phase - u)) * u * u
+                 )
+-                p.extend(row + g * ((u * shift1)[:, None] * wide[k] + edge[:, None] * normal[k]))
++                # The young folded fan opens about its rib. Its paper-thin
++                # flanks relax at different rates. The concave lip rolls
++                # back on one side before the terminal acumen.
++                open_leaf = np.sin(np.pi * h) ** 0.59 * lip
++                pleat = (0.15 + 0.115 * depth) * open_leaf * (0.93 + 0.18 * np.cos(9 * h + phase))
++                reverse = open_leaf * (0.325 * np.sin(6 * h + phase + u * 1.46) + 0.022)
++                edge -= pleat * np.abs(u) + reverse * u**4
++                # The hydrated cells between secondary veins hold a slight
++                # fullness. At the long unfurled tip it reaches the margin.
++                if j == 13:
++                    step = 9.2 + 0.0235 * 1000.0 * goal
++                    wave = (h - (0.29 + 0.37 * h) * g / goal * np.abs(u)) * step
++                    wave += 0.145 * np.sin(18.1 * h + 2.9 * step) + 0.095 * np.sin(41.7 * h + depth * 4.0)
++                    wave += 0.21 * np.sign(u)
++                    edge += 0.010 * np.cos(wave * 2 * np.pi) * u * u
++                # Conserve the transverse length as the margin rotates.
++                breadth = u * shift1 * (1 - 0.61 * pleat - 0.062 * reverse)
++                p.extend(row + g * (breadth[:, None] * wide[k] + edge[:, None] * normal[k]))
+                 s = np.clip(0.108 + h * 0.788, 0.11, 0.897)
+                 if fan == 3 and i == 2:
+                     s = 0.169 + h * 0.522
+diff --git a/scripts/botany/timing.mjs b/scripts/botany/timing.mjs
+index 14255749e388a5a5cbd1bc89959c1e4e32c90525..549f1ccb0030fd199d7298b1ac6fd9f86f2e18cb 100644
+--- a/scripts/botany/timing.mjs
++++ b/scripts/botany/timing.mjs
+@@ -9,10 +9,13 @@ const samples=Number(process.env.SAMPLES||60);
+ assert(Number.isInteger(samples)&&samples>=8);
+ const aperture=process.argv.includes('--aperture');
+ const moving=process.argv.includes('--sway');
++const repeat=process.argv.includes('--repeat-fixed');
++const macro=process.argv.includes('--macro');
++assert(!repeat||moving,'--repeat-fixed requires --sway');
+ const q=Number(process.env.Q||2);
+ const {page,browser,errors}=await launch({url:root+'?freeze&q='+q,width:1920,height:1080,dpr:1});
+ try{
+-  const report=await page.evaluate(async ({count,aperture,moving})=>{
++  const report=await page.evaluate(async ({count,aperture,moving,repeat,macro})=>{
+     const {camera,home,renderer,settings,user,view,time}=app;
+     const gl=renderer.getContext();
+     const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+@@ -82,14 +85,14 @@ try{
+         return {hour,fold,n,green:source/n};
+       });
+     }
+-    async function test(name){
++    async function test(name,sway){
+       const times={front:[],depth:[]};
+       for(let i=0;i<8;i++)app.draw();
+       gl.finish();
+       gl.getParameter(timer.GPU_DISJOINT_EXT);
+       gather=true;
+       for(let i=0;i<count;i++){
+-        if(moving)time.elapsed+=1/60;
++        if(sway)time.elapsed+=1/60;
+         app.draw();
+       }
+       gather=false;
+@@ -107,23 +110,41 @@ try{
+       }
+       if(gl.getParameter(timer.GPU_DISJOINT_EXT))throw Error('Invalid GPU clock interval');
+       if(times.front.length!==count)throw Error('Unexpected forward draw count '+times.front.length);
+-      if(moving&&times.depth.length===0)throw Error('No refreshed shadow map during wind');
++      if(sway&&times.depth.length===0)throw Error('No refreshed shadow map during wind');
+       return {name,front:stats(times.front),depth:stats(times.depth)};
+     }
+-    try{
+-      const wake=await test('wake');
+-      user.pose([-2.57,54,-1.388],Math.atan2(.23,1.368),Math.atan2(.136,Math.hypot(.23,1.368)),1.39);
+-      camera.fov=47;camera.updateProjectionMatrix();
++    const milliseconds=[];
++    async function sample(name){
++      const result=await test(name,moving);
++      if(repeat)result.fixed=await test(name,false);
++      milliseconds.push(result);
++    }
++    function aim(x,y,z,dx,dy,dz,fov){
++      user.pose([x,54,z],Math.atan2(-dx,-dz),Math.atan2(dy,Math.hypot(dx,dz)),y);
++      camera.fov=fov;
++      camera.updateProjectionMatrix();
+       app.draw();app.studio.refresh();
+-      const near=await test('near');
++    }
++    const canopy=()=>aim(-2.57,1.39,-1.388,-.23,.136,-1.368,47);
++    try{
++      await sample('wake');
++      canopy();
++      await sample('near');
++      if(macro){
++        // Centre of blade 13.1, viewed along the upper surface normal.
++        const nearTime=time.elapsed;
++        aim(-2.47,1.899,-2.43,-.041,-.075,-.238,39);
++        await sample('macro');
++        if(aperture){time.elapsed=nearTime;canopy()}
++      }
+       return {gpu:gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER),
+         target:[view.target.width,view.target.height],samples:view.target.samples,
+         hash:app.indirect.hash,triangles:money.geometry.index.count/3,
+-        milliseconds:[wake,near],scattered:aperture?readAperture():undefined,error:gl.getError()};
++        milliseconds,scattered:aperture?readAperture():undefined,error:gl.getError()};
+     }finally{
+       renderer.renderBufferDirect=original;
+     }
+-  },{count:samples,aperture,moving});
++  },{count:samples,aperture,moving,repeat,macro});
+   console.log(JSON.stringify(report));
+   if(aperture){
+     const [a,b,c,d,e,f]=report.scattered;
+diff --git a/src/botany/leaf.js b/src/botany/leaf.js
+index 4f9149232a22d6533e97611ca2f00d9821db3dd9..6f142eaf1a297daf10cfc68a149dc360f77bb113 100644
+--- a/src/botany/leaf.js
++++ b/src/botany/leaf.js
+@@ -46,45 +46,221 @@ function pachiraSkin(shader){
+       vGauze=.05*gauze;
+       vPinna=pinna;
+     `);
+-  shader.fragmentShader=shared+shader.fragmentShader
++  shader.fragmentShader=shared+/*glsl*/`
++    // Territories around developing vein endings. Adjacent cells share
++    // the same edge from both sides, including across grid boundaries.
++    vec3 centres(vec3 x) {
++      x=fract(.1031*x);
++      x*=x+19.19;
++      return fract(x*(x+17.53));
++    }
++    vec3 areoles(vec2 p) {
++      vec2 g=floor(p+.5);
++      vec2 q=p-g;
++      float best=4.,nextBest=4.,cell=0.;
++      for(int k=-1;k<2;k++){
++        // Alternate cell rows are staggered. Pick candidates relative
++        // to this row to avoid a seam as the neighbourhood changes.
++        float y=g.y+float(k);
++        float across=p.x-.72*fract(.5*y);
++        float row=floor(across+.5);
++        vec3 key=row+y*167.+vec3(-1.,0.,1.);
++        vec3 hx=centres(key+41.),hy=centres(key+215.32);
++        vec3 dx=(across-row)-vec3(-1.,0.,1.)-.868*(hx-.5);
++        vec3 dy=(q.y-float(k))-.868*(hy-.5);
++        vec3 d=dx*dx+dy*dy;
++        float a=min(min(d.x,d.y),d.z);
++        float b=min(max(d.x,d.y),max(min(d.x,d.y),d.z));
++        if(a<best)cell=dot(step(d,vec3(a)),hx);
++        nextBest=min(min(nextBest,b),max(best,a));
++        best=min(best,a);
++      }
++      // Across the middle of a shared boundary the sum of the
++      // radial distances approximates the spacing between centres.
++      float edge=.5*(sqrt(nextBest)-sqrt(best));
++      return vec3(edge,best,cell);
++    }
++    // Area of a narrow fibre within the local footprint.
++    float fibreWidth(float d,float radius,float pixel) {
++      return clamp((min(d+.5*pixel,radius)-max(d-.5*pixel,-radius))/pixel,0.,1.);
++    }
++  `+shader.fragmentShader
+     .replace('const vec3 leafAbsorption=', 'vec3 leafAbsorption=')
++    // The cosine-weighted mean of the forward lobe at normal incidence is
++    // 0.68, matching the normalization of both diffuse room fields.
++    .replace('.61 + .57*pow4(forwardScatter)', '.538 + .426*pow4(forwardScatter)')
+     .replace('#include <emissivemap_fragment>',/*glsl*/`
+       #include <emissivemap_fragment>
+-      // The scan retains its measured pigment and lateral rib relief. The
+-      // primary vascular bundle thickens toward the petiole. Integrate that
+-      // small width over one pixel so that it tapers at a distance.
++      // Dimensions are metres on the actual blade, independent of its UVs.
++      // Integrating the taper across a pixel keeps a distant rib in scale.
+       float blade=smoothstep(.25,.48,leafData.x);
+-      float lengthwise=vPinna.y;
++      float lengthwise=clamp(vPinna.y,0.,1.);
+       float across=2.*vPinna.x-1.;
+-      float span=.5*vPinna.w;
++      float span=max(.08,.5*vPinna.w);
+       float axialDistance=.2*(vPinna.z-128./255.);
+-      float ribRadius=(.00089-.00073*lengthwise)*clamp(3.7*span,.63,1.17);
+-      float pixel=max(.00012,fwidth(axialDistance));
+-      float mainRib=clamp((min(axialDistance+.5*pixel,ribRadius)-
+-                           max(axialDistance-.5*pixel,-ribRadius))/pixel,0.,1.);
++      float ribRadius=(.00123-.00103*lengthwise)*clamp(3.7*span,.66,1.16);
++      float pixel=max(.000085,fwidth(axialDistance));
++      vec2 sheet=vec2(1000.*axialDistance,1000.*span*lengthwise);
++      float pitch=max(.025,.5*(length(dFdx(sheet))+length(dFdy(sheet))));
++      float magnification=1.-smoothstep(.58,1.55,pitch);
+       float youth=clamp((leafData.x-.62)/.35,0.,1.);
+       float lower=gl_FrontFacing?0.:1.;
+-      float relief=smoothstep(.045,.295,length(perturbation));
+-      float margin=smoothstep(.64,.99,abs(across));
+-      // Resolve lateral venation from the curvature of the scanned
+-      // normals. The slopes are stored in the image tangent frame.
+-      vec2 texel=1.06/vec2(textureSize(normalMap,0));
+-      float slopeU=texture2D(normalMap,vNormalMapUv+vec2(texel.x,0.)).r-
+-                   texture2D(normalMap,vNormalMapUv-vec2(texel.x,0.)).r;
+-      float slopeV=texture2D(normalMap,vNormalMapUv+vec2(0.,texel.y)).g-
+-                   texture2D(normalMap,vNormalMapUv-vec2(0.,texel.y)).g;
+-      float ridge=2.*dot(normalScale,vec2(slopeU,slopeV));
+-      float secondary=(1.-smoothstep(.69,.96,abs(across)))*smoothstep(.001,.003,abs(axialDistance));
+-      float vein=secondary*smoothstep(.045,.35,-ridge);
+-      float shank=secondary*smoothstep(.073,.38,ridge);
+-      float depth=1.24-.441*youth+.242*mainRib+.121*relief-.064*margin+.31*vein-.09*shank;
+-      vec3 tau=exp(-depth*vec3(3.36,2.16,4.84));
+-      vec3 pigment=clamp(diffuseColor.rgb,vec3(.009),vec3(.44));
+-      vec3 throughput=tau*inversesqrt(pigment*vec3(.044,.117,.016))/max(.58,leafData.x);
+-      leafAbsorption=mix(leafAbsorption,clamp(throughput,vec3(.08),vec3(1.92)),blade);
+-      diffuseColor.rgb*=mix(vec3(1.),vec3(1.11,1.05,1.21),lower*blade);
+-      diffuseColor.rgb+=blade*(mainRib*vec3(.031,.045,.012)+vein*vec3(.008,.012,.005));
+-      roughnessFactor=clamp(roughnessFactor+blade*(-.067-.032*youth+.14*lower+.055*mainRib),.265,1.);
++      float leafSide=1.-2.*lower;
++      float margin=smoothstep(.66,.99,abs(across));
++      float edge=smoothstep(.85,.992,abs(across));
++
++      // Scanned minor veins disappear in the coarser mips. Resolve the
++      // relief of the larger, paired ribs in leaf space. The lateral veins
++      // diverge from the midrib and turn forward to meet near the margin.
++      float lengthMM=1000.*span;
++      float count=9.2+.0235*lengthMM;
++      float shoulder=abs(axialDistance)/span;
++      float sideMask=smoothstep(.00035,.0017,abs(axialDistance));
++      float veinMask=sideMask*smoothstep(.055,.206,lengthwise)
++                    *(1.-smoothstep(.847,.989,lengthwise))*(1.-edge);
++      float sweep=(.29+.37*lengthwise)*shoulder+.043*shoulder*margin;
++      float offset=.145*sin(18.1*lengthwise+2.9*count)+.095*sin(41.7*lengthwise+youth*4.);
++      // Shorter vascular arcs on the narrow side. Small variations in
++      // packing follow the scanned corrugations in the lamina.
++      float roll=sin(45.31*lengthwise+3.27*across+2.13*count);
++      // Correlate the broad supporting bundles with the scanned relief.
++      // Resolve the cell texture without moving the primary rib.
++      float trough=clamp(dot(perturbation,vec2(.92,-.58)),-.24,.24);
++      float grain=clamp(dot(perturbation,vec2(.58,.92)),-.28,.28);
++      float fibre=sin(27.27*lengthwise-3.91*across-3.41*count);
++      float stagger=.131*roll+.115*fibre+.214*trough;
++      float fullness=clamp(.81+1.6*grain+.19*fibre,.36,1.12);
++      // Opposite veins start at different positions. Compute slopes within
++      // each half so a pixel crossing the midrib keeps the correct footprint.
++      float comb=(lengthwise-sweep)*count+offset;
++      float flank=sign(across);
++      float cycle=comb+(.16+stagger)*flank;
++      float wave=fract(cycle+.5)-.5;
++      float signRoll=.131*cos(45.31*lengthwise+3.27*across+2.13*count);
++      float signFibre=.115*cos(27.27*lengthwise-3.91*across-3.41*count);
++      float dh=(1.-.37*shoulder)*count+.145*18.1*cos(18.1*lengthwise+2.9*count)
++              +.095*41.7*cos(41.7*lengthwise+youth*4.);
++      dh+=flank*(45.31*signRoll+27.27*signFibre);
++      float z=clamp((abs(across)-.66)/.33,0.,1.);
++      float da=flank*(3.27*signRoll-3.91*signFibre-.043*shoulder*count*(6./.33)*z*(1.-z));
++      float dslope=-flank*count/span*(.29+.37*lengthwise+.043*margin);
++      float patternX=dh*dFdx(lengthwise)+da*dFdx(across)+dslope*dFdx(axialDistance)+flank*.214*dFdx(trough);
++      float patternY=dh*dFdy(lengthwise)+da*dFdy(across)+dslope*dFdy(axialDistance)+flank*.214*dFdy(trough);
++      float footprint=max(.001,abs(patternX)+abs(patternY));
++      float relief=veinMask*(1.-smoothstep(.27,.76,footprint))*fullness;
++      float width=(.018+.012*(1.-lengthwise))*(1.-.76*across*across);
++      float lateral=clamp((min(wave+.5*footprint,width)-max(wave-.5*footprint,-width))/
++                          footprint,0.,1.)*relief;
++      float pleat=sin(6.2831853*wave)*relief*(.67+.13*roll);
++      float ridge=exp(-abs(wave)*9.)*relief;
++      float corrugation=grain-.4*trough;
++      // An oval bundle widening at the branching points. Its flanks
++      // are steeper and more pigmented than the crest. Filter out the
++      // narrow longitudinal bundles as the projected width falls.
++      float shoulderRib=exp(-abs(wave)*14.)*sideMask;
++      float resolve=magnification*blade*(1.-smoothstep(.37,1.24,pixel/ribRadius));
++      ribRadius*=1.+resolve*(.136*shoulderRib+.14*grain+.032*roll);
++      float mainRib=fibreWidth(axialDistance,ribRadius,pixel);
++      float crossSection=clamp(axialDistance/ribRadius,-1.,1.);
++      float oval=sqrt(max(.023,1.-crossSection*crossSection));
++      float cord=2.14*crossSection+.069*sin(2.81*sheet.y)+.09*fibre+.38*trough;
++      float stria=cos(6.2831853*cord)*(1.-smoothstep(.13,.58,fwidth(cord)));
++      float convex=resolve*mainRib;
++      float apex=convex*(.46*(oval-.77)+.067*stria+.48*grain-.118*shoulderRib);
++      float sheathEdge=(1.-smoothstep(ribRadius+.28*pixel,2.*ribRadius+pixel,
++                                    abs(axialDistance)))*(1.-mainRib)
++                                    *min(1.,2.*ribRadius/pixel);
++
++      // Resolve the smaller loops and terminal vessels in the tissue
++      // of a close leaf. Millimetres follow the actual bent surface.
++      float lobes=0.;
++      float conduit=0.;
++      float film=0.;
++      if(magnification*blade*veinMask>.001){
++        float radius=abs(sheet.x)/max(.12,abs(across));
++        float scallop=cos(6.283185*wave);
++        float rim=(abs(across)-.814+.037*scallop-.023*roll+.024*fibre-.086*trough)*radius;
++        float rimLine=fibreWidth(rim,.072,pitch);
++        float rimSide=fibreWidth(rim,.215,pitch);
++        float reach=1.-smoothstep(-pitch-.13,pitch*.54+.115,rim);
++        float core=fibreWidth(wave,width*.447,footprint)*relief;
++        float shown=veinMask*magnification;
++        float below=.69+.31*reach;
++        // The broader secondary branches turn toward each other at the
++        // margin. A pale core runs between denser shoulders.
++        conduit=shown*(reach*core+.82*rimLine);
++        film=magnification*(reach-1.)*(.032*lateral+.014*ridge);
++        film+=shown*(.012*rimSide-.026*rimLine-.047*reach*core);
++
++        // Shift parcels with the changing local directions of the veins
++        // and the scanned ridges. Their boundaries give the thin interlinks.
++        vec2 bend=vec2(fibre+.42*stagger,roll+1.4*trough);
++        vec2 xy=vec2(sheet.x+.27*sheet.y,sheet.y-.57*sweep*lengthMM);
++        xy+=.31*bend+vec2(.26,-.34)*sin(sheet.x*.46+sheet.y*.49);
++        xy+=.184*vec2(cos(.916*sheet.x-.613*sheet.y),sin(.99*sheet.y+.474*sheet.x));
++        xy+=vec2(.616*lengthMM,117.*youth);
++        vec3 large=areoles(xy*vec2(.285,.178));
++        float d=large.x*4.41;
++        float net=fibreWidth(d,.078,pitch);
++        float border=fibreWidth(d,.216,pitch);
++        vec2 local=xy+vec2(.31,.61)*bend+.132*vec2(grain,trough);
++        vec3 fine=areoles(mat2(1.27,.77,-.81,1.34)*local);
++        float close=1.-smoothstep(.37,.87,pitch);
++        float hair=fibreWidth(.67*fine.x,.034,pitch)*close;
++        float gland=smoothstep(.39,.45,abs(large.z-.5));
++        float spot=fibreWidth(3.8*sqrt(large.y),.214,pitch)*gland;
++        float cells=(fine.z-.5)*smoothstep(.0,.21,fine.x)*close;
++        float between=shown*below*(1.-.83*min(1.,ridge+.45*lateral));
++        lobes=between*(.57*net+.235*hair+.70*spot);
++        // Sparse pale areas in the tissue and small variations of
++        // pigment within each parcel are visible through the leaf.
++        // The unresolved bundles contribute to the average path.
++        film+=between*(.009*border-.039*net-.022*hair-.052*spot+.021*cells);
++        film+=shown*(.0027+.00312*close);
++        film+=shown*(.003*fibre+.003*trough)*large.z;
++      }
++      // Project metric slopes into the tangent plane of this individual
++      // leaflet. The lower surface carries a slightly more prominent rib.
++      vec3 ds=dFdx(-vViewPosition),dt=dFdy(-vViewPosition);
++      vec3 du=cross(dt,nonPerturbedNormal),dv=cross(nonPerturbedNormal,ds);
++      vec3 axis=du*dFdx(axialDistance)+dv*dFdy(axialDistance);
++      vec3 crossRib=du*patternX+dv*patternY;
++      axis*=inversesqrt(max(1.e-26,dot(axis,axis)));
++      crossRib*=inversesqrt(max(1.e-26,dot(crossRib,crossRib)));
++      float lip=clamp(axialDistance/max(.00025,ribRadius+.34*pixel),-1.,1.);
++      float centre=1.-smoothstep(.09,.81,abs(across));
++      float ribSlope=lip*(.39*mainRib-.282*centre+.128*margin);
++      ribSlope+=convex*(crossSection*(.215+.179*lower)/max(.42,oval)-.105*lip);
++      normal=normalize(normal+blade*(leafSide*(axis*ribSlope+crossRib*(.123*pleat))
++                       +.42*(normal-nonPerturbedNormal)));
++
++      // Approximate a hydrated blade as a pigmented lamina plus a clear
++      // vascular bundle. Millimetres. A mature shaded Pachira has about
++      // 0.143 mm of mesophyll and 0.030 mm of epidermis. The growing
++      // margin is thinner and the recently opened tissue less pigmented.
++      vec3 eye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
++      float mu=clamp(dot(normal,eye),0.,1.);
++      float slant=inversesqrt(1.-.47*(1.-mu*mu));
++      float path=1.+.79*(slant-1.);
++      float lamina=.173-.031*youth-.008*lengthwise*lengthwise-.026*margin;
++      float pigment=clamp(1.079-.66*diffuseColor.g,.87,1.07)*mix(1.02,.774,youth);
++      float sheath=(.032*mainRib+.060*sheathEdge)*(1.-.37*lengthwise)
++                   +.032*lateral+.015*ridge+.075*corrugation*veinMask-.032*apex;
++      float thickness=path*max(.042,lamina*pigment+sheath+.010*pleat+film);
++      vec3 transmittance=.956*exp(-thickness*vec3(24.5,13.4,31.6));
++      vec3 pith=vec3(.396,.488,.154);
++      diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.06,1.24),lower*blade);
++      diffuseColor.rgb=mix(diffuseColor.rgb,pith,blade*(.82*mainRib+.20*lateral));
++      diffuseColor.rgb+=blade*(vec3(.056,.045,.015)*conduit+vec3(.041,.027,.014)*lobes);
++      diffuseColor.rgb*=1.+blade*(.148*pleat+.152*margin-.169*sheathEdge+.77*apex);
++      // The room probe and the direct lobe multiply by the pigment again.
++      // Express transmission relative to that reflectance, conserving
++      // energy even at the bright, nearly unpigmented primary bundle.
++      vec3 paint=clamp(diffuseColor.rgb,vec3(.009),vec3(.89));
++      vec3 budget=max(vec3(0.),.90-paint);
++      vec3 throughput=min(transmittance,budget)/(paint*max(.32,.68*leafData.x));
++      leafAbsorption=mix(leafAbsorption,throughput,blade);
++      roughnessFactor=clamp(roughnessFactor+blade*(-.075-.027*youth+.138*lower+.10*mainRib),.265,1.);
+     `)
+     .replace('#include <opaque_fragment>',/*glsl*/`
+       #if defined(ANCHOR_LIGHTS) && NUM_DIR_LIGHTS > 0
+@@ -159,7 +335,7 @@ export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
+       `);
+     if(pachira)pachiraSkin(shader);
+   };
+-  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-1':'leaf-skin-2';
++  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-2':'leaf-skin-2';
+   const depth = new T.MeshDepthMaterial({...settings,depthPacking:T.RGBADepthPacking});
+   depth.onBeforeCompile=shader => sway(shader,uniforms,true);
+   depth.customProgramCacheKey=()=> 'leaf-depth-1';

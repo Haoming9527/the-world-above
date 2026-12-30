@@ -1,0 +1,471 @@
+diff --git a/docs/memory.md b/docs/memory.md
+index 88afeadb7972621848a76148d5ed2dbbc4fab6e4..1d7956680321e6728473c3d65b8684de5a17923c 100644
+--- a/docs/memory.md
++++ b/docs/memory.md
+@@ -389,3 +389,18 @@ DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.m
+ DIST=dist node tests/portable.mjs native ../private/checks/surface-memory/controls
+ DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/surface-memory/architecture
+ ```
++
++## Leaving and returning to 17D on compact devices
++
++The [residency check](../src/view/return.js) looks for immutable room surfaces that nothing outside the apartment uses. The first attempt dropped the selected textures entirely. A glance up from the pavement then forced a full upload through the distant opening. The current version copies the smaller mip levels on the GPU before releasing the original allocation. The bedding, rugs nearest the eye, glass, shared materials and generated textures keep their original detail. The existing room visibility test still applies.
++
++During the lift ride back to 17D or an approaching flight, the closest finishes return first. Returning directly to bed keeps the first frame available for the camera and shadows. The [loader](../src/base/loader.js) can decode the large prints again from the blobs kept in memory. A close approach can override the background queue. The renderer releases a distant copy after the corresponding full image becomes available.
++
++In a 390 × 844 CSS-pixel touch session, Chrome on the GB10 measured a reduction of 101,471,680 bytes (96.77 MiB) of allocated WebGL storage on each of two trips. For the 23 images, all 201 reduced levels matched the corresponding original levels and all 247 restored levels matched their originals. These are requested GL stores. The measurement excludes CPU memory, GPU driver overhead and any delayed reclamation. It describes the period outside the apartment, with no reduction to the initial peak.
++
++The browser check reads complete textures from the production build on each trip. Run it after `npm run build`.
++
++```sh
++node --test tests/room-textures.test.mjs
++DIST=dist node tests/room-textures.mjs
++```
+diff --git a/src/base/loader.js b/src/base/loader.js
+index 4b75323f8109a45902f60d2a4bc7dd6fd22dc57b..e57d9720f183aa9d559c06fdff1dbbd841b382a1 100644
+--- a/src/base/loader.js
++++ b/src/base/loader.js
+@@ -55,6 +55,9 @@ const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|po
+ const relief=/^\/(?:grafts\/pot-n|cafe\/(?:copper|copper-rm)|archive\/notices|workshop\/powder-[nr])\.webp$/;
+ const compactRelief=/^\/cafe\/(?:sand-n|harvest-n|kiln-n)\.webp$/;
+ const advances=new WeakMap();
++// Keep the original encoded blobs for two large prints on compact. Their
++// full mips can return from the same asynchronous path on a second visit.
++const prints=new WeakMap();
+ class AdvanceLoader extends LocalTextureLoader{
+   constructor(manager,compact){super(manager);this.compact=compact}
+   early=[];
+@@ -130,6 +133,7 @@ function buffered(loader,t,key,ok,progress,fail){
+       return native();
+     }finally{if(link)URL.revokeObjectURL(link)}
+     advances.set(t.source,blob);
++    if(loader.compact&&/^\/(?:atelier\/print|scope\/marks-c)\.webp$/.test(key))prints.set(t.source,blob);
+     return image;
+   };
+   return fillImage(loader.manager,key,t,original,ok,fail);
+@@ -147,6 +151,13 @@ export async function streamedPlate(renderer,url,flipY){
+   return texture;
+ }
+ 
++export function returnPrint(renderer,t){
++  const blob=prints.get(t.source);
++  if(!blob||!(t.image instanceof HTMLImageElement))return;
++  advances.set(t.source,blob);
++  return ahead(renderer,t);
++}
++
+ // Three ignores unpack orientation for ImageBitmap sources. Old engines
+ // skipping the orientation option must upload their original HTML image.
+ export async function ahead(renderer,t,keep=18000,release){
+diff --git a/src/view/return.js b/src/view/return.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..494ca0da427ea07d3ab4b2427967b771cfb5fed3
+--- /dev/null
++++ b/src/view/return.js
+@@ -0,0 +1,123 @@
++import {TextureSource,UnsignedByteType,RGBAFormat,RGFormat,RedFormat,Sphere,Vector3} from 'three';
++
++import {returnPrint} from '../base/loader.js';
++
++const slots=['map','normalMap','roughnessMap','metalnessMap','bumpMap','emissiveMap'];
++const formats=[RGBAFormat,RGFormat,RedFormat];
++const area=t=>t.image.width*t.image.height;
++
++// Find large immutable plates unique to 17D. Exclude any surface sharing
++// a source with the exterior and the textiles beside the waking eye.
++function roomImages({scene,home,camera,renderer}){
++  const {room}=home;
++  const seen=new Set(),kept=new Set(),materials=new Map();
++  function keep(m){
++    if(!m||seen.has(m))return;
++    seen.add(m);
++    for(const k in m)if(m[k]?.isTexture)kept.add(m[k].source);
++    if(m.uniforms)for(const k in m.uniforms){
++      const t=m.uniforms[k]?.value;
++      if(t?.isTexture)kept.add(t.source);
++    }
++  }
++  function exclude(o){
++    if(Array.isArray(o.material))o.material.forEach(keep);
++    else keep(o.material);
++    keep(o.customDepthMaterial);
++  }
++  for(const o of scene.children)if(o!==room)o.traverse(exclude);
++  const sphere=new Sphere();
++  room.updateWorldMatrix(true,true);
++  room.traverse(o=>{
++    const {material:m,geometry:g}=o;
++    if(!m?.isMeshStandardMaterial||m.transparent||!g){exclude(o);return}
++    if(!g.boundingSphere)g.computeBoundingSphere();
++    const d=sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
++    if(d<1)keep(m);
++    else materials.set(m,Math.min(materials.get(m)??Infinity,d));
++  });
++  const images=new Map();
++  for(const [m,distance] of materials)for(const key of slots){
++    const t=m[key];
++    if(!t?.version||kept.has(t.source)||t.onUpdate||!t.generateMipmaps||t.mipmaps.length||
++       t.isRenderTargetTexture||t.type!==UnsignedByteType||!formats.includes(t.format))continue;
++    const i=t.image;
++    const photo=i instanceof HTMLImageElement&&i.complete&&i.naturalWidth;
++    const bitmap=typeof ImageBitmap==='function'&&i instanceof ImageBitmap;
++    if(!(photo||bitmap)||area(t)<262144||Math.min(i.width,i.height)<4||
++       Math.max(i.width,i.height)>renderer.capabilities.maxTextureSize)continue;
++    if(!images.has(t))images.set(t,{full:t,distance,links:[]});
++    const item=images.get(t);
++    item.distance=Math.min(distance,item.distance);
++    item.links.push({m,key});
++  }
++  return [...images.values()].sort((a,b)=>a.distance-b.distance);
++}
++
++export function homeTransfers(app){
++  const {renderer,quay,settings,user,camera,home}=app;
++  if(!settings.compact)return;
++  const images=roomImages(app),{well}=quay;
++  const ready=t=>renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture;
++  const start=camera.position.clone(),relative=new Vector3();
++  // A fast flight can cover the whole transition in two frames. Begin
++  // returning the fine levels if the current path approaches the room.
++  function approaching(){
++    if(!user.flight)return false;
++    const v=user.velocity;
++    if(v.lengthSq()<1)return false;
++    relative.subVectors(camera.position,home.room.position);
++    const t=Math.min(1.4,-relative.dot(v)/v.lengthSq());
++    return t>0&&relative.addScaledVector(v,t).lengthSq()<32*32;
++  }
++  function far(item){
++    const {full:t,links}=item;
++    if(!ready(t)||links.some(({m,key})=>m[key]!==t))return;
++    // Start the distant texture at the existing second mip. A GPU blit
++    // retains the filter, colour space and orientation of the full image.
++    // Allocate only the reduced chain and never read pixels into JS.
++    if(!item.small){
++      const {width,height}=t.image;
++      const s=item.small=t.clone();
++      s.source=new TextureSource({width:width>>2,height:height>>2});
++      s.source.dataReady=false;
++    }
++    renderer.copyTextureToTexture(t,item.small,null,null,2,0);
++    for(const {m,key} of links)m[key]=item.small;
++    t.dispose();
++  }
++  function near({full,small,links}){
++    if(!small||!ready(small))return;
++    for(const {m,key} of links)if(m[key]===small)m[key]=full;
++    small.dispose();
++    renderer.initTexture(full);
++  }
++  let full=images.length,preparing=false;
++  return close=>{
++    if(close<37&&full===images.length)return;
++    const {motor}=well;
++    const inward=close<37||motor.target===1&&motor.phase==='moving'&&well.aboard()||approaching();
++    if(inward&&full<images.length){
++      // One transfer per frame during an ascent or a return to bed.
++      // Prioritise the closest finishes if a visitor moves immediately.
++      if(!preparing){
++        preparing=true;
++        for(let i=full;i<images.length;i++){
++          const item=images[i],decode=returnPrint(renderer,item.full);
++          if(decode){
++            item.wait=3;
++            decode.finally(()=>{item.wait=0});
++          }
++        }
++        // The first room frame already has to change the view and shadows.
++        if(close<4&&camera.position.distanceToSquared(start)<.16)return;
++      }
++      const reach=close<14?1+camera.position.distanceTo(start):0;
++      const next=images[full];
++      // A slow or unavailable decoder cannot delay close inspection.
++      if(next.wait>0&&next.distance>reach){next.wait--;return}
++      near(images[full++]);
++      while(full<images.length&&images[full].distance<reach)near(images[full++]);
++    }else if(!inward&&close>44&&full){preparing=false;far(images[--full])}
++  };
++}
+diff --git a/src/view/threshold.js b/src/view/threshold.js
+index c2e2e2357bb337728957f8eeaa0d3a65083e2d33..22752918808ce2497c6d4d818ac10076731c7a32 100644
+--- a/src/view/threshold.js
++++ b/src/view/threshold.js
+@@ -1,4 +1,5 @@
+ import * as T from 'three';
++import {homeTransfers} from './return.js';
+ import {HOME} from '../base/space.js';
+ import {terrainView} from '../land/visible.js';
+ import {roomMask} from './room-mask.js';
+@@ -9,6 +10,7 @@ import {roomMask} from './room-mask.js';
+ export function threshold(app){
+   const {camera,home,land,sun,time,renderer}=app;
+   const maskRoom=roomMask(app);
++  const transfer=homeTransfers(app);
+   const hills=terrainView(land,camera,app.view.target,renderer.capabilities.reversedDepthBuffer);
+   const updateOrder=(g,n=20)=>g.traverse(o=>{
+     if(o.isGroup)o.renderOrder=n;
+@@ -26,6 +28,7 @@ export function threshold(app){
+     // When seen from the public gallery the apartment is reachable only
+     // through the entrance. A narrow shell remains visible to aerial views.
+     home.room.visible=close<221;
++    transfer?.(close);
+     stats.apartment=home.room.visible;
+     stats.enclosed=false;
+     return stats;
+diff --git a/tests/room-textures.mjs b/tests/room-textures.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d240cac32852f41123b11ab70dfc094fb8ecdf8
+--- /dev/null
++++ b/tests/room-textures.mjs
+@@ -0,0 +1,133 @@
++// DIST=dist node tests/room-textures.mjs
++// Run against an isolated production bundle. Compare complete GPU levels,
++// including the smallest mips, before departure and after two returns.
++import {strict as assert} from 'node:assert';
++import {resolve} from 'node:path';
++import {preview} from 'vite';
++import {launch} from './browser.mjs';
++import {installLedger} from './memory-gl.mjs';
++
++const server=await preview({configFile:false,build:{outDir:resolve(process.env.DIST||'dist')},
++  preview:{host:'127.0.0.1',port:0,open:false}});
++const url='http://127.0.0.1:'+server.httpServer.address().port+'/?q=0&adaptive=0&freeze';
++const {browser,page,errors}=await launch({width:390,height:844,dpr:2,touch:true,url:null});
++try{
++  await page.addInitScript(installLedger);
++  await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000});
++  await page.waitForFunction(()=>window.app,null,{timeout:120000});
++  const results=await page.evaluate(async()=>{
++    const {renderer:r,user,home,settings,display,draw,ui,quay}=app;
++    const gl=r.getContext(),budget=window.__worldBudget;
++    const check=(ok,message)=>{if(!ok)throw Error(message)};
++    // Keep the simulation clock fixed while using the real touch raster.
++    settings.freeze=false;
++    display.resize();
++    user.reset();draw();
++    check(settings.compact&&settings.mobile,'Expected compact touch profile');
++    const texture=t=>r.properties.has(t)&&r.properties.get(t).__webglTexture;
++    const originals=new Map();
++    home.room.traverse(o=>{
++      const m=o.material;
++      if(!m?.isMeshStandardMaterial)return;
++      for(const key in m){
++        const t=m[key];
++        if(!t?.isTexture||t.isRenderTargetTexture||!t.generateMipmaps||!texture(t))continue;
++        const image=t.image;
++        if(!(image instanceof HTMLImageElement||image instanceof ImageBitmap))continue;
++        if(!originals.has(t))originals.set(t,[]);
++        originals.get(t).push({m,key});
++      }
++    });
++    const fb=gl.createFramebuffer();
++    async function levels(t){
++      const handle=texture(t);
++      check(handle,'Missing texture handle');
++      const {width,height}=t.image,values=[];
++      const last=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
++      try{
++        for(let i=0;i<=Math.floor(Math.log2(Math.max(width,height)));i++){
++          gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb);
++          gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,handle,i);
++          check(gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE,'Incomplete mip '+i);
++          const w=Math.max(1,width>>i),h=Math.max(1,height>>i),raw=new Uint8Array(w*h*4);
++          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,raw);
++          check(gl.getError()===gl.NO_ERROR,'Bad read at mip '+i);
++          const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
++          values.push(w+'x'+h+' '+hash.join('.'));
++        }
++      }finally{gl.bindFramebuffer(gl.READ_FRAMEBUFFER,last)}
++      return values;
++    }
++    const reference=new Map();
++    for(const [t] of originals)reference.set(t,await levels(t));
++    function changed(){
++      return [...originals].filter(([t,links])=>links.some(({m,key})=>m[key]!==t));
++    }
++    let count=0;
++    const rows=[];
++    for(let lap=0;lap<2;lap++){
++      const depart='departure '+lap,back='return '+lap;
++      budget.begin(depart);
++      user.pose([-1.6,.119,-16],.15,.03);
++      for(let i=0;i<60;i++){
++        draw();
++        check(changed().length<=i+1,'Batch of texture copies on departure');
++      }
++      // Looking up through the balcony must not bring the fine levels back.
++      user.pose([-1.6,.119,-16],Math.PI,1.29);
++      draw();
++      const distant=changed();
++      check(distant.length>0&&(!lap||distant.length===count),'Unstable camera residency');
++      count=distant.length;
++      let reduced=0,restored=0;
++      for(const [t,links] of distant){
++        const small=links[0].m[links[0].key];
++        check(!texture(t)&&small!==t&&links.every(({m,key})=>m[key]===small),'Incomplete switch');
++        const actual=await levels(small);
++        check(actual.join()===reference.get(t).slice(2).join(),'Distant mip mismatch '+t.name);
++        reduced+=actual.length;
++      }
++      budget.begin(back);
++      if(!lap)ui.home();
++      else{
++        const {well}=quay;
++        well.motor.reset(0,true);
++        user.pose([well.x,.119,well.z+1.2],0,0);
++        check(well.aboard()&&well.motor.request(1),'Boarding failed');
++        for(let i=0;i<24;i++){well.update(.095);user.align(0,true)}
++        check(well.motor.phase==='moving','Lift failed to move');
++      }
++      let pending=count;
++      for(let i=0;i<60&&pending;i++){
++        await new Promise(requestAnimationFrame);
++        draw();
++        const left=changed().length;
++        check(left===pending||left===pending-1,'Unexpected transfer rate on return');
++        pending=left;
++      }
++      check(!pending,'Return left an image at reduced resolution');
++      for(const [t] of distant){
++        const actual=await levels(t);
++        check(actual.join()===reference.get(t).join(),'Restored mip mismatch '+t.name);
++        restored+=actual.length;
++      }
++      rows.push({depart,back,count,reduced,restored});
++    }
++    gl.deleteFramebuffer(fb);
++    const {objects,warnings,contextLoss}=budget.finish();
++    check(!gl.getError()&&!contextLoss&&!warnings.length,'WebGL error or incomplete allocation accounting');
++    const bytes=xs=>xs.reduce((n,x)=>n+x.last,0);
++    for(const row of rows){
++      const stores=objects.filter(o=>o.kind==='texture'&&!o.renderTarget);
++      const released=stores.filter(o=>o.dead===row.depart);
++      const small=stores.filter(o=>o.created===row.depart&&o.dead===row.back);
++      check(released.length===row.count&&small.length===row.count,'Unbalanced number of image stores');
++      row.saved=bytes(released)-bytes(small);
++    }
++    return rows;
++  });
++  console.log(results);
++  assert.ok(results[0].saved>0);
++  assert.equal(results[0].saved,results[1].saved);
++  assert.deepEqual(errors,[]);
++}finally{await browser.close();await server.close()}
+diff --git a/tests/room-textures.test.mjs b/tests/room-textures.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a57ec172153306acff472acd2d69bb8c05fa910c
+--- /dev/null
++++ b/tests/room-textures.test.mjs
+@@ -0,0 +1,112 @@
++import {test,before,after} from 'node:test';
++import assert from 'node:assert/strict';
++import * as T from 'three';
++import {homeTransfers} from '../src/view/return.js';
++
++class Photo{
++  constructor(w=1024,h=1024){
++    this.width=this.naturalWidth=w;
++    this.height=h;
++    this.complete=true;
++  }
++}
++const original=globalThis.HTMLImageElement;
++before(()=>{globalThis.HTMLImageElement=Photo});
++after(()=>{if(original)globalThis.HTMLImageElement=original;else delete globalThis.HTMLImageElement});
++
++function apartment(){
++  const scene=new T.Scene(),room=new T.Group();
++  scene.add(room);room.position.y=54;
++  const camera=new T.PerspectiveCamera();
++  camera.position.y=54;
++  const properties=new Map(),copied=[],warmed=[];
++  const renderer={
++    properties,capabilities:{maxTextureSize:2048},
++    initTexture(t){
++      warmed.push(t);
++      properties.set(t,{__webglTexture:{}});
++      const remove=()=>{properties.delete(t);t.removeEventListener('dispose',remove)};
++      t.addEventListener('dispose',remove);
++    },
++    copyTextureToTexture(full,small,src,dst,level,out){
++      assert.ok(properties.has(full));
++      assert.deepEqual([src,dst,level,out],[null,null,2,0]);
++      assert.deepEqual(small.image,{width:full.image.width>>2,height:full.image.height>>2});
++      assert.ok(!small.source.dataReady&&full.source.dataReady);
++      assert.equal(small.colorSpace,full.colorSpace);
++      copied.push(full);
++      this.initTexture(small);
++    }
++  };
++  const photos=[];
++  function photo(w,h){
++    const t=new T.Texture(new Photo(w,h));
++    t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;
++    renderer.initTexture(t);photos.push(t);
++    return t;
++  }
++  function mount(t,d=4){
++    const face=new T.MeshStandardMaterial({map:t});
++    const part=new T.Mesh(new T.PlaneGeometry(.4,.3),face);
++    part.position.z=d;
++    room.add(part);
++    return face;
++  }
++  const user={flight:false,velocity:new T.Vector3()};
++  const well={motor:{phase:'parked',target:0},aboard:()=>false};
++  const app={settings:{compact:true},user,home:{room},camera,renderer,quay:{well},scene};
++  return {app,well,user,camera,scene,renderer,photo,mount,copied,photos,properties};
++}
++
++test('Full devices skip all texture selection',()=>{
++  assert.equal(homeTransfers({settings:{compact:false}}),undefined);
++});
++
++test('Mobile retains bedside, shared, dynamic, incomplete and small surfaces',()=>{
++  const {app,scene,photo,mount,copied,photos,properties}=apartment();
++  const shared=photo();
++  scene.add(new T.Mesh(new T.PlaneGeometry(),new T.ShaderMaterial({uniforms:{albedo:{value:shared.clone()}}})));
++  mount(shared);mount(photo(),.7);
++  const small=photo(128,256);mount(small);
++  const dynamic=photo();dynamic.onUpdate=()=>{};mount(dynamic);
++  const pending=photo();pending.image.complete=false;mount(pending);
++  const manual=photo();manual.generateMipmaps=false;mount(manual);
++  const pane=photo();mount(pane).transparent=true;
++  const active=photo(800,1195),a=mount(active),b=mount(active,6);
++  b.emissiveMap=active;
++  const tick=homeTransfers(app);
++  tick(47);tick(48);
++  assert.deepEqual(copied,[active]);
++  assert.ok(!properties.has(active));
++  assert.equal(a.map,b.emissiveMap);assert.equal(a.map,b.map);
++  const smallMap=a.map;
++  assert.equal(properties.size,photos.length);
++  for(const distance of [41,39,43,41])tick(distance);
++  assert.equal(a.map,smallMap);
++  tick(35);
++  assert.ok(!properties.has(smallMap)&&properties.has(active));
++  assert.equal(b.map,active);assert.equal(b.emissiveMap,active);
++  assert.equal(a.map,active);
++});
++
++test('One transfer per frame, with predictive flight and lift approaches',()=>{
++  const {app,user,well,photo,mount,camera,copied}=apartment();
++  const plates=[0,1,2].map(i=>{const t=photo();return {t,finish:mount(t,3+i)}});
++  const full=()=>plates.filter(({t,finish})=>t===finish.map).length;
++  const tick=homeTransfers(app);
++  camera.position.z=250;user.flight=true;
++  for(let i=0;i<3;i++){tick(250);assert.equal(full(),2-i)}
++  assert.deepEqual(copied,plates.map(a=>a.t).reverse());
++  user.velocity.z=300;tick(250);
++  assert.equal(full(),0);
++  user.velocity.z=-300;
++  tick(250);assert.equal(full(),1);
++  user.flight=false;camera.position.z=0;camera.position.y=2;
++  well.motor.phase='moving';well.motor.target=1;
++  tick(52);assert.equal(full(),0);
++  well.aboard=()=>true;
++  tick(52);assert.equal(full(),1);
++  camera.position.y=54;
++  tick(0);assert.equal(full(),2);
++  tick(0);assert.equal(full(),3);
++});

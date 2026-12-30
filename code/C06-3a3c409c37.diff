@@ -1,0 +1,437 @@
+diff --git a/docs/memory.md b/docs/memory.md
+index 5a4994047ea604275fb44bdc7daad3de76927134..68cabc28cb5c5c460e3dab18dea7d9dbdfddd8d9 100644
+--- a/docs/memory.md
++++ b/docs/memory.md
+@@ -308,3 +308,42 @@ DIST=dist node scripts/portable/views.mjs recovery off ../private/checks/recover
+ DIST=dist node scripts/portable/views.mjs recovery retry ../private/checks/recovery-retry
+ .portable-venv/bin/python scripts/portable/compare.py ../private/checks/recovery-off ../private/checks/recovery-retry --max 1
+ ```
++
++## Shared room geometry on compact devices
++
++The apartment, gallery, café, workshop, archive and graft room use the same rigid triangles for surface shading and directional shadows. Separate position and index buffers for the light previously duplicated those triangles on the compact profile. The room builder now writes a shared set of buffers for each group of compatible finishes. Each finish keeps its own material, index range and original culling sphere. The light reads the complete position and index buffers for that group. Transparent, displaced and cutout materials keep their separate shadow paths.
++
++Groups have a common shadow side, vertex layout and packing policy. A group can use up to 65,535 vertices with 16-bit indices. The largest index is 65,534 because WebGL2 reserves 65,535 for primitive restart. Larger single finishes retain 32-bit indices. The compact normal and colour conversions run once per shared attribute, with the existing 96-vertex eligibility test applied to each source finish. The groups share a lifetime with their static assembly. Future code replacing one finish must account for the other users of its attributes.
++
++An audit of the six assembled spaces matched 1,453,957 triangles across the material ranges, all 28,588,939 source attribute components after the usual compact conversion, and the original culling spheres. The 648 test rays produced 851 matching hits, including points, normals and UV coordinates. The source exports used for the six lighting solves were byte-identical. The 318 visible meshes use 415 distinct attributes and indices including the shadow pass, down from 2,941. With all six spaces resident the underlying arrays occupy 78,194,374 bytes, a saving of 31,041,852 bytes (29.60 MiB). The tradeoff is 40 potential shadow draws across those spaces in place of 10. The apartment uses 12 extra draws when its shadow group is visible. The renderer still culls each complete shadow group against its original sphere.
++
++Chrome on the NVIDIA GB10 ran the paired production bundles `index-CTjq6SZc.js` and `index-CuJB1Tr2.js`. Touch emulation used a 414 × 896 viewport and device scale factor of 2.75. These are requested WebGL stores in MiB. Actual driver overhead and performance on a phone will differ.
++
++| Touch route | Before | Shared | Reduction |
++| --- | ---: | ---: | ---: |
++| First draw | 890.20 | 873.97 | 16.24 |
++| Gallery | 919.05 | 901.82 | 17.22 |
++| Café | 997.30 | 975.28 | 22.02 |
++| Archive | 1051.79 | 1022.97 | 28.82 |
++| Peak at Q3 | 1518.16 | 1488.78 | 29.38 |
++| Return home | 1103.29 | 1073.91 | 29.37 |
++
++Differences use unrounded byte counts. The route uploads the geometry needed by each view. At the end 2,469 fewer GL buffers remained live. Triangle counts, texture and renderbuffer bytes, and linked program counts matched on all 23 stages. The first frame used 324 programs and manual quality changes added five. The largest observed increase was 15 draws on a shadow refresh.
++
++Two quality tiers and 13 poses covered the apartment, gallery, street and shop interiors. All 136,314,880 directional shadow depth samples matched exactly after WebGL2 readback.
++The same checks with ASTC and `Float16Array` unavailable matched a second set of 136,314,880 depth samples. In the 44 standard portable architecture views, four of 48,964,608 displayed RGB components differed by one code value. Three were in the seat view and one in the flight view. The remaining 42 views matched exactly.
++
++The desktop profile kept the original room buffers. The paired desktop runs matched on first draw, peak (3117.92 MiB) and return. From the gallery through the intake, the candidate retained 226,464 additional bytes of Aster express guideway buffers. Both runs held the same stores by arrival. All room buffer families matched at every desktop stage. The 13 fixed desktop poses also matched all 54,525,952 directional shadow samples and kept the same draw counts. In these poses only the apartment view had any display difference, with four RGB components differing by one code value.
++
++Touch input testing exercised standing up, walking to the balcony, looking around and rotating the display. The 324 program fingerprints matched, including all 108 programs with a local sunlight uniform. The two builds stayed within the 16-sampler limit per shader stage. No late program appeared during this walk.
++
++The live comparison sampled 80 frames in each of five interiors per run. After the first pair, the builds ran again in reverse order. Both held the 60 Hz presentation limit throughout the sampled views on this workstation. Across the ten view samples per build, mean GPU query time moved from 8.15 to 8.24 ms and mean JavaScript submission time from 6.70 to 6.55 ms. The time differences were small compared with run-to-run variation.
++
++Run the room tests on the new revision. For a paired comparison, run the build and both browser commands from separate copies of the two revisions. Use distinct output directories and compare the two `architecture` folders with `scripts/portable/compare.py`.
++
++```sh
++node --test tests/room-buffers.test.mjs tests/pack.test.mjs
++npm run build
++DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.mjs ../private/checks/room-pages
++DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/room-pages/architecture
++```
+diff --git a/src/light/batch.js b/src/light/batch.js
+index d7bc316c53a1d635adeea470380bf62db049c1b2..7a59a028e3565a25a21d84632c82fe6828563117 100644
+--- a/src/light/batch.js
++++ b/src/light/batch.js
+@@ -53,10 +53,14 @@ export function batchRoom(root,records=surfaceSet(root),gi=null){
+   const group=new T.Group();
+   group.name='17D · rigid assemblies';
+   root.add(group);
+-  const copies=new Map();
+-  for(const [mat,parts] of buckets){
++  const copies=new Map(),streams=gi?.compact?new Map():null;
++  function merged(parts){
+     const geo=parts.length===1?parts[0]:mergeGeometries(parts,false);
+     geo.computeBoundingSphere();
++    return geo;
++  }
++  for(const [mat,parts] of buckets){
++    const geo=streams?new T.BufferGeometry():merged(parts);
+     const shade=gi?gi.material(mat):mat;
+     copies.set(mat,shade);
+     const mesh=new T.Mesh(geo,shade);
+@@ -64,7 +68,9 @@ export function batchRoom(root,records=surfaceSet(root),gi=null){
+     mesh.name=(mat.name||'Joinery')+' · '+parts.length;
+     mesh.matrixAutoUpdate=false;
+     group.add(mesh);
++    streams?.set(mesh,parts);
+   }
+-  uniteDepth(group);
++  uniteDepth(group,streams);
++  if(streams)for(const [mesh,parts] of streams)mesh.geometry=merged(parts);
+   return {group,copies};
+ }
+diff --git a/src/light/interior.js b/src/light/interior.js
+index aa1d11a18e46d45f6ec45677fb7b7b2215511cfc..38262a3da2c870f07082151c9b66d63d23f0269c 100644
+--- a/src/light/interior.js
++++ b/src/light/interior.js
+@@ -37,7 +37,10 @@ export async function loadCache(depot,path='/light'){
+     fetch(path+'/index.json').then(r=>r.json()),details(path),tex('sky'),tex('sun'),tex('lamp'),tex('aux')
+   ]);
+   const lighting=depot.lightComponents?.(maps,path)??maps;
+-  return [meta,values,...lighting];
++  const result=[meta,values,...lighting];
++  // Keep the runtime asset profile with the maps, outside the solve metadata.
++  if(depot.compact)result.compact=true;
++  return result;
+ }
+ 
+ export function illuminate(home,rig,cache,studio){
+@@ -84,7 +87,7 @@ export function illuminate(home,rig,cache,studio){
+     return m;
+   }
+   const footShade=rugContacts(atlas.records,home.breakfast);
+-  const fixed=batchRoom(room,atlas.records,{fill,material});
++  const fixed=batchRoom(room,atlas.records,{fill,material,compact:cache.compact});
+   footShade?.(fixed.copies);
+   const pool=new Set();
+   room.traverse(o=>{
+diff --git a/src/light/pages.js b/src/light/pages.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca36e7d55a3e3f8b9d9c2ea263bb5ddb19992338
+--- /dev/null
++++ b/src/light/pages.js
+@@ -0,0 +1,90 @@
++import {Box3,Sphere,BufferGeometry,BufferAttribute,Vector3,Mesh,MeshBasicMaterial} from 'three';
++import {mergeAttributes} from 'three/addons/utils/BufferGeometryUtils.js';
++
++// The colour pass keeps each finish and its culling sphere. Only finishes
++// with the same later packing policy can share one vertex stream.
++export function packable(material,vertices){
++  return vertices>=96&&!!material?.isMeshStandardMaterial&&!material.transparent&&!material.transmission&&
++    !/glass|glaz|window|mirror|lens/i.test(material.name);
++}
++
++function mergePage({parts,size,count}){
++  const pieces=parts.flatMap(p=>p.pieces);
++  const fields={};
++  for(const key of Object.keys(pieces[0].attributes))
++    fields[key]=mergeAttributes(pieces.map(g=>g.attributes[key]));
++  const positions=fields.position.array;
++  const indices=size<=65535?new Uint16Array(count):new Uint32Array(count);
++  const index=new BufferAttribute(indices,1);
++  let base=0,start=0;
++  for(const part of parts){
++    const g=part.mesh.geometry;
++    // Compute the original bounds on the finish's slice before attaching
++    // the full shared attributes. A draw range limits only the indices.
++    const end=base+part.size;
++    g.setAttribute('position',new BufferAttribute(positions.subarray(3*base,3*end),3));
++    g.computeBoundingSphere();
++    g.userData.sourceVertices=part.size;
++    for(const [key,a] of Object.entries(fields))g.setAttribute(key,a);
++    g.setIndex(index);
++    g.setDrawRange(start,part.count);
++    part.mesh.castShadow=false;
++    for(const piece of part.pieces){
++      const src=piece.index.array;
++      for(let i=0;i<src.length;i++)indices[start++]=src[i]+base;
++      base+=piece.attributes.position.count;
++    }
++  }
++  const shape=new BufferGeometry();
++  shape.setAttribute('position',fields.position);
++  shape.setIndex(index);
++  return shape;
++}
++
++// geometryFor supplies fixed, typed fields and corrected winding. Assemble
++// those pieces just once. The light needs only the positions and indices.
++export function shareDepthPages(group,side,meshes,streams,layer){
++  const pages=[];
++  for(const mesh of meshes){
++    const pieces=streams.get(mesh);
++    streams.delete(mesh);
++    let size=0,count=0;
++    for(const g of pieces){size+=g.attributes.position.count;count+=g.index.count}
++    const key=Object.keys(pieces[0].attributes).join('/')+packable(mesh.material,size);
++    // WebGL2 reserves 0xffff for restart. A single larger finish gets
++    // its own 32-bit page and retains its complete triangle order.
++    let page=pages.find(p=>p.key===key&&p.size+size<=65535);
++    if(!page){
++      page={key,size:0,count:0,parts:[]};
++      pages.push(page);
++    }
++    page.parts.push({mesh,pieces,size,count});
++    page.size+=size;page.count+=count;
++  }
++  // Keep the original light-camera culling decision for the entire side.
++  const box=new Box3(),point=new Vector3(),sphere=new Sphere();
++  for(const page of pages){
++    const g=page.shape=mergePage(page);
++    g.computeBoundingBox();
++    box.union(g.boundingBox);
++  }
++  box.getCenter(sphere.center);
++  let radiusSq=0;
++  for(const {shape} of pages){
++    const {position}=shape.attributes;
++    for(let i=0;i<position.count;i++){
++      point.fromBufferAttribute(position,i);
++      radiusSq=Math.max(radiusSq,sphere.center.distanceToSquared(point));
++    }
++  }
++  sphere.radius=Math.sqrt(radiusSq);
++  const depth=new MeshBasicMaterial({side});
++  for(const {shape,parts} of pages){
++    shape.boundingSphere=sphere.clone();
++    const proxy=new Mesh(shape,depth);
++    proxy.layers.set(layer);proxy.castShadow=true;proxy.matrixAutoUpdate=false;
++    proxy.name='Light · '+parts.length+(parts.length===1?' finish':' finishes');
++    proxy.userData.depthOnly=true;
++    group.add(proxy);
++  }
++}
+diff --git a/src/light/rigid.js b/src/light/rigid.js
+index e2b816c69aa079cedcba2c1da38c3563b5f32d15..5f4bdbabcbceb4e5988be0b55d498866770d58a0 100644
+--- a/src/light/rigid.js
++++ b/src/light/rigid.js
+@@ -1,10 +1,11 @@
+ import * as T from 'three';
++import {shareDepthPages} from './pages.js';
+ 
+ // Layer 30 is reserved for the light's camera. In the opaque, rigid
+ // assemblies only positions, winding and side selection affect visibility.
+ // Reuse identical indices for the depth pass regardless of surface finish.
+ export const depthLayer=30;
+-export function uniteDepth(group){
++export function uniteDepth(group,streams){
+   const bySide=new Map();
+   for(const child of group.children){
+     if(!child.isMesh||!child.castShadow||child.customDepthMaterial||child.userData.depthOnly)continue;
+@@ -16,6 +17,7 @@ export function uniteDepth(group){
+   }
+   for(const [side,parts] of bySide){
+     if(parts.length<5)continue;
++    if(streams){shareDepthPages(group,side,parts,streams,depthLayer);continue}
+     const counts=parts.reduce(([p,n],o)=>[p+o.geometry.attributes.position.count,n+o.geometry.index.count],[0,0]);
+     const position=new Float32Array(counts[0]*3);
+     const elements=counts[0]<65536?new Uint16Array(counts[1]):new Uint32Array(counts[1]);
+diff --git a/src/light/street-bake.js b/src/light/street-bake.js
+index 59b6d70a16d1df5dcdf17035a60a20161e7d76c8..5442ccf644c2b6e4a96e37ec140a035f1649f943 100644
+--- a/src/light/street-bake.js
++++ b/src/light/street-bake.js
+@@ -57,6 +57,7 @@ export function streetIntegral(roots,definition,cache,rig,{gain=1.13,base=.178}=
+     positionWeights:{value:weights},lampGain:{value:0},bounceGain:{value:1}
+   };
+   const packing={
++    compact:cache.compact,
+     material:m=>streetMaterial(m,u),
+     fill(rec,g){
+       const count=g.attributes.position.count;
+diff --git a/src/view/pack.js b/src/view/pack.js
+index d81163b6f9b344b3e04d56d2ee7193ce20b56ab6..f6c4fa0ee6d0cc86260db878ed40de7fea7f105c 100644
+--- a/src/view/pack.js
++++ b/src/view/pack.js
+@@ -1,4 +1,5 @@
+ import {BufferAttribute,StaticDrawUsage} from 'three';
++import {packable} from '../light/pages.js';
+ 
+ // Retain the survey coordinates, UV charts, material coefficients and
+ // light indices. Normalized 16-bit components bound normal error to
+@@ -7,21 +8,24 @@ const fixed=a=>a?.usage===StaticDrawUsage&&!a.normalized&&!a.isInterleavedBuffer
+   a.array instanceof Float32Array&&a.itemSize===3&&a.count>=96;
+ export function packArchitecture({depot,ward,intake,lido,flowers,plummet}){
+   if(!depot.compact)return;
+-  const seen=new Set();
++  const seen=new Set(),shared=new Map();
+   function visit(node){
+     const {geometry:g,material:m}=node;
+-    if(!node.isMesh||node.isSkinnedMesh||!g||seen.has(g)||!m?.isMeshStandardMaterial||
+-      m.transparent||m.transmission||/glass|glaz|window|mirror|lens/i.test(m.name))return;
++    if(!node.isMesh||node.isSkinnedMesh||!g||seen.has(g)||!packable(m,g.userData.sourceVertices??g.attributes.position?.count))return;
+     if(node.matrixAutoUpdate&&!g.hasAttribute('archDiffuse')&&!g.hasAttribute('chartUV'))return;
+     seen.add(g);
+     const {normal,color}=g.attributes;
+-    if(fixed(normal)){
++    // Match a shared source attribute with one shared packed attribute.
++    if(shared.has(normal))g.setAttribute('normal',shared.get(normal));
++    else if(fixed(normal)){
+       const src=normal.array,out=new Int16Array(src.length);
+       for(let i=0;i<out.length;i++)out[i]=Math.round(32767*Math.max(-1,Math.min(1,src[i])));
+-      g.setAttribute('normal',new BufferAttribute(out,3,true));
++      shared.set(normal,new BufferAttribute(out,3,true));g.setAttribute('normal',shared.get(normal));
++    }
++    if(typeof Float16Array!=='undefined'&&fixed(color)){
++      if(!shared.has(color))shared.set(color,new BufferAttribute(new Float16Array(color.array),3));
++      g.setAttribute('color',shared.get(color));
+     }
+-    if(typeof Float16Array!=='undefined'&&fixed(color))
+-      g.setAttribute('color',new BufferAttribute(new Float16Array(color.array),3));
+   }
+   for(const root of [intake.group,lido.group,flowers.group,plummet.group,ward.cafe.room,
+     ward.market.workshop.room,ward.market.archive.room,ward.market.grafts.room])root.traverse(visit);
+diff --git a/tests/room-buffers.test.mjs b/tests/room-buffers.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..65390e9f0cd1c7d72ad4e53689c8a0117640b456
+--- /dev/null
++++ b/tests/room-buffers.test.mjs
+@@ -0,0 +1,152 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import * as T from 'three';
++import {batchRoom} from '../src/light/batch.js';
++import {depthLayer} from '../src/light/rigid.js';
++import {packArchitecture} from '../src/view/pack.js';
++
++function room(compact,counts,shop=false){
++  const source=new T.Group();
++  for(const [i,n] of counts.entries()){
++    const material=new T.MeshStandardMaterial({vertexColors:true});
++    if(shop&&i%2)material.shadowSide=T.DoubleSide;
++    const geometry=new T.BufferGeometry(),p=new Float32Array(n*3);
++    p[3]=1;p[p.length-2]=1;
++    geometry.setAttribute('position',new T.BufferAttribute(p,3));
++    geometry.setAttribute('normal',new T.BufferAttribute(new Float32Array(p.length).fill(.57735),3));
++    geometry.setAttribute('color',new T.BufferAttribute(new Float32Array(p.length).fill(1.27),3));
++    geometry.setIndex([0,1,n-1]);
++    const mesh=new T.Mesh(geometry,material);
++    mesh.position.set(1.23*i,.1,-.2);mesh.rotation.y=.15*i;
++    if(i===2)mesh.scale.x=-1;
++    source.add(mesh);
++  }
++  const {group}=batchRoom(source,undefined,{
++    compact,material:m=>m,
++    fill(_,g){
++      const n=g.attributes.position.count;
++      g.setAttribute('chartUV',new T.BufferAttribute(new Float32Array(n*2).fill(-1),2));
++      g.setAttribute('gi0',new T.BufferAttribute(Uint8Array.from({length:n*3},(_,i)=>i*3),3,true));
++    }
++  });
++  if(shop){
++    const empty=()=>({room:new T.Group()});
++    const app={depot:{compact:true},ward:{cafe:{room:source},
++      market:{workshop:empty(),archive:empty(),grafts:empty()}}};
++    for(const name of ['intake','lido','flowers','plummet'])app[name]={group:new T.Group()};
++    packArchitecture(app);
++  }
++  source.updateMatrixWorld();
++  const surfaces=group.children.filter(o=>!o.userData.depthOnly);
++  const shadows=group.children.filter(o=>o.userData.depthOnly);
++  return {surfaces,shadows};
++}
++
++// Resolve each material's draw range and compare it with its own original
++// geometry. Then verify that the ranges partition each depth draw exactly.
++function verify(full,compact){
++  const ranges=new Map(compact.shadows.map(o=>[o.geometry.index,[]]));
++  assert.equal(full.surfaces.length,compact.surfaces.length);
++  for(const [i,mesh] of compact.surfaces.entries()){
++    const a=full.surfaces[i].geometry,b=mesh.geometry;
++    const {start,count}=b.drawRange;
++    assert.equal(count,a.index.count);
++    assert.ok(a.boundingSphere.equals(b.boundingSphere));
++    const base=b.index.getX(start)-a.index.getX(0);
++    for(let j=0;j<count;j++)assert.equal(b.index.getX(start+j),base+a.index.getX(j));
++    const page=compact.shadows.find(o=>o.geometry.index===b.index);
++    assert.equal(page.material.side,mesh.material.shadowSide??mesh.material.side);
++    assert.equal(page.geometry.attributes.position,b.attributes.position);
++    assert.deepEqual(Object.keys(page.geometry.attributes),['position']);
++    assert.equal(page.layers.mask,1<<depthLayer);
++    assert(page.castShadow&&!mesh.castShadow);
++    const prior=full.shadows.find(o=>o.material.side===page.material.side);
++    assert(page.geometry.boundingSphere.equals(prior.geometry.boundingSphere));
++    ranges.get(b.index).push([start,count]);
++    for(const [key,attr] of Object.entries(a.attributes)){
++      const next=b.attributes[key],offset=base*attr.itemSize;
++      assert.equal(attr.normalized,next.normalized);
++      assert.equal(attr.itemSize,next.itemSize);
++      assert.deepEqual(attr.array,next.array.subarray(offset,offset+attr.array.length));
++    }
++  }
++  for(const [index,sections] of ranges){
++    let end=0;
++    for(const [start,size] of sections.sort((a,b)=>a[0]-b[0])){
++      assert.equal(start,end);
++      end+=size;
++    }
++    assert.equal(end,index.count);
++  }
++}
++
++test('Compact rooms share positions and triangles while retaining bounds and hit locations',()=>{
++  const counts=[4,7,9,8,14,5];
++  const full=room(false,counts),compact=room(true,counts);
++  verify(full,compact);
++  const ray=new T.Raycaster(new T.Vector3(.1,.3,2),new T.Vector3(0,0,-1));
++  const hits=group=>ray.intersectObjects(group.surfaces)
++    .map(o=>[group.surfaces.indexOf(o.object),o.distance,...o.uv.toArray()]);
++  assert(hits(full).length>0);
++  assert.deepEqual(hits(full),hits(compact));
++  assert.equal(new Set(compact.surfaces.map(o=>o.geometry.index)).size,1);
++  assert.equal(new Set(full.surfaces.map(o=>o.geometry.index)).size,counts.length);
++});
++
++test('Shop packing retains original small finishes, light coefficients and one buffer per packed attribute',()=>{
++  const counts=[24,24,225,225,24,24,100,100,24,24,224,224,24,24,24,24];
++  const full=room(false,counts,true),compact=room(true,counts,true);
++  verify(full,compact);
++  assert.equal(compact.shadows.length,4);
++  for(const key of ['normal','color','gi0']){
++    const buffers=new Set(compact.surfaces.map(o=>o.geometry.attributes[key]));
++    assert.equal(buffers.size,4);
++  }
++  assert(compact.surfaces[0].geometry.attributes.normal.array instanceof Float32Array);
++  assert(compact.surfaces[2].geometry.attributes.normal.array instanceof Int16Array);
++});
++
++test('WebGL2 index pages leave 0xffff unused and retain large 32-bit meshes',()=>{
++  const counts=[65435,100,101,65536,104];
++  const compact=room(true,counts),full=room(false,counts);
++  verify(full,compact);
++  const [a,b,c,large]=compact.surfaces.map(o=>o.geometry.index);
++  assert.equal(a,b);
++  assert.notEqual(a,c);
++  assert(a.array instanceof Uint16Array);
++  assert.equal(Math.max(...a.array),65534);
++  assert(large.array instanceof Uint32Array);
++});
++
++test('A small assembly still casts directly from its ordinary finish meshes',()=>{
++  const compact=room(true,[4,8,12]);
++  assert.equal(compact.shadows.length,0);
++  for(const mesh of compact.surfaces){
++    assert(mesh.castShadow);
++    assert.equal(mesh.geometry.index.count,3);
++    assert.equal(mesh.geometry.drawRange.count,Infinity);
++  }
++});
++
++test('Cutout and displaced finishes still cast through their own materials',()=>{
++  const source=new T.Group(),direct=[];
++  for(let i=0;i<8;i++){
++    const material=new T.MeshStandardMaterial();
++    if(i===1)material.alphaTest=.5;
++    if(i===3)material.alphaToCoverage=true;
++    if(i===6)material.displacementMap=new T.Texture();
++    if(i===1||i===3||i===6)direct.push(material);
++    source.add(new T.Mesh(new T.BoxGeometry(),material));
++  }
++  const {group}=batchRoom(source,undefined,{compact:true,material:m=>m,fill(){}});
++  const casters=group.children.filter(o=>o.castShadow);
++  const combined=casters.filter(o=>o.userData.depthOnly);
++  assert.equal(combined.length,1);
++  assert.equal(combined[0].geometry.index.count,5*36);
++  assert.deepEqual(casters.filter(o=>!o.userData.depthOnly).map(o=>o.material),direct);
++  for(const o of casters.filter(o=>!o.userData.depthOnly)){
++    assert.equal(o.geometry.index.count,36);
++    assert.equal(o.geometry.drawRange.count,Infinity);
++    assert.notEqual(o.geometry.index,combined[0].geometry.index);
++  }
++});

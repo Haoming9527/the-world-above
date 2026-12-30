@@ -1,0 +1,95 @@
+diff --git a/docs/botany.md b/docs/botany.md
+index d3ce685eb774346721affdff6163650811792deb..854556731d34656e4aa1fa8810d39521062c8d06 100644
+--- a/docs/botany.md
++++ b/docs/botany.md
+@@ -57,6 +57,8 @@ At a seated eye height of 928 mm, the old tall lip hid most of the planting. The
+ | Desktop, 1,920 × 1,080 | 7.2 px² | 411.4 px² | 51.3 px² | 57.75 px |
+ | Portrait, 390 × 844 CSS, 499 × 1,080 output | 2.8 px² | 93.8 px² | 7.6 px² | 14.25 px |
+ 
++For comparison, a 4× MSAA readback of the actual room material before exposure gave 410 square pixels of soil on desktop. In the portrait run it gave 210 square pixels on the intermediate target, equivalent to 93.3 at the output resolution. The two methods use different sampling patterns.
++
+ The packer appends the new crown after simplifying the actual stem, roots and container. It computes visibility with the assembled crown in place. Rebuild the [apartment lighting](planter-light.md) after changing geometry or occlusion. The surface positions, vertex order and local visibility all affect those records.
+ 
+ ## Light through the money tree
+@@ -93,11 +95,9 @@ The secondary veins start at slightly different places on either side of the pri
+ 
+ The emerging fan folds between 73° and 92° across the five midribs. The older upper fan spans 43° to 75°. The largest change between successive stations along any midrib is 32.45°. The geometry test reports the individual angles. The canopy has 5,784 vertices and 8,676 triangles.
+ 
+-### Earlier room measurement
+-
+-These irradiance readings were made with the earlier 18-petiole crown.
++### Camellia light study
+ 
+-At 06:18 in the installed room, the scattered contribution from the linen averaged 0.00718 green radiance across 154,027 fully covered samples in the upper crown. At 37%, 68% and full gathering the means were 0.00450, 0.00122 and 0.000116. Total green radiance rose from 0.03154 to 0.08621 between the two extremes as direct light entered. The scattered solar term was zero at midday and 22:00. Compare the five blades from the wake pose and just below the fan, looking along their edges. Turn back from the glass to inspect the pale underside of the folded midribs. Check the silhouette of the upper shoot and the tree's floor contact before and after moving the linen.
++The Camellia study used the apartment’s original six-direction air grid. At 06:18 on the bedroom clock, the scattered light contributed an average green radiance of 0.00833 over 145,084 fully covered upper-crown pixels in the desktop study. With the curtain gathered by 37%, 68% and 100%, the means were 0.00521, 0.00141 and 0.000130. Total green radiance changed from 0.03492 to 0.09587 as direct light entered. The scattered solar term was zero at noon and at 22:00. To inspect the effect, look up under the folded fan, then turn back from the glass and gather the curtain.
+ 
+ ### Runtime cost
+ 
+@@ -110,25 +110,56 @@ WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --swa
+ WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --sway --repeat-fixed --macro --pots --frames --touch
+ ```
+ 
+-The [timing tool](../scripts/botany/timing.mjs) brackets the forward and shadow draws of both window plants in the operating renderer. The first pose matches opening frame 24. The canopy view looks up through the leaves from 1.4 m away. The optional `--macro` pose looks toward the midrib of an upper leaflet from 25 cm. Each pose warms for eight frames. The optional aperture check runs afterwards and reads the scattered term on the linear target before exposure. A fixed pose at a fixed instant reuses its shadow map. The `--sway` run advances wind by 1/60 second per frame to include shadow refreshes. Add `--repeat-fixed` to repeat each pose with the wind clock stopped.
++The [timing tool](../scripts/botany/timing.mjs) brackets the forward and shadow draws of both window plants in the operating renderer. The first desktop pose matches opening frame 24. The canopy view looks up through the leaves from 1.4 m away. The optional `--macro` pose looks toward the midrib of an upper leaflet from 25 cm. Each pose warms for eight frames. The optional aperture check runs afterwards and reads the scattered term on the linear target before exposure. A fixed pose at a fixed instant reuses its shadow map. The `--sway` run advances wind by 1/60 second per frame to include shadow refreshes. Add `--repeat-fixed` to repeat each pose with the wind clock stopped.
++
++Add `--pots` for a low inspection view of both planted vessels at an eye height of 821 mm. The `--touch` flag requests Chrome touch emulation at 390 × 844 CSS pixels, DPR 2 and tier 0, and reproduces opening frame 12. An off-screen plant can have zero forward draws. The `--frames` flag runs separate whole GPU frame queries. Presentation cadence needs an independent test such as [the frame profiler](../tests/perf.mjs).
++
++### Paired bedroom measurements for Camellia
++
++The test used production builds in Chrome 159.0.8154.112 on an NVIDIA GB10. The desktop run used tier 2 and a 1,920 × 1,080 target with 4× MSAA. The portrait run used touch emulation on the same GPU, tier 0 and a 749 × 1,620 target with 4× MSAA resolved onto 499 × 1,080 output pixels. These timings do not predict performance on a phone GPU.
++
++We ran the earlier vessels and 18-petiole crown, then the revised plants twice, then the earlier version again. Both builds used the apartment’s original six-direction air grid and the same room plates. Each used rigid surface lighting traced on its own plant geometry. Every pass started a new browser and sampled 60 frames per pose and condition. Entries average the two launch statistics for each version.
+ 
+-Add `--pots` for a closer view of both planted vessels. The `--touch` flag requests Chrome touch emulation at 390 × 844 CSS pixels, DPR 2 and tier 0, and reproduces opening frame 12. An off-screen plant can have zero forward draws. The `--frames` flag runs separate whole GPU frame queries. Presentation cadence needs an independent test such as [the frame profiler](../tests/perf.mjs).
++Times below are GPU milliseconds. Each forward draw includes the leaves, stems and pot. Paired values give the median and 95th percentile. Shadows count only frames with fresh maps. Wind refreshed the tree shadow in 20 of 60 desktop frames and 15 of 60 portrait frames. A dash indicates a culled plant.
+ 
+-### Earlier timing series
++| View | Earlier moving tree, median | Revised fixed tree, median | Revised moving tree | Revised arrowhead | Revised tree shadow | Whole scene with wind |
++|---|---:|---:|---:|---:|---:|---:|
++| Desktop, bed | 0.0831 | 0.0898 | 0.0906 / 0.1197 | 0.0450 / 0.0500 | 0.0089 / 0.0103 | 14.64 / 17.23 |
++| Desktop, pots | 0.2834 | 0.2797 | 0.2806 / 0.2831 | 0.1875 / 0.2125 | 0.0092 / 0.0131 | 11.47 / 12.78 |
++| Desktop, canopy | 0.2619 | 0.2803 | 0.2780 / 0.3121 | — | 0.0096 / 0.0109 | 11.56 / 12.76 |
++| Desktop, leaflet | 0.5216 | 0.4997 | 0.4952 / 0.5011 | — | 0.0101 / 0.0116 | 11.74 / 13.37 |
++| Portrait, bed | 0.0315 | 0.0346 | 0.0350 / 0.0373 | — | 0.0065 / 0.0074 | 11.93 / 13.75 |
++| Portrait, pots | 0.2150 | 0.2133 | 0.2133 / 0.2152 | 0.0515 / 0.0890 | 0.0056 / 0.0064 | 9.91 / 11.68 |
++| Portrait, canopy | 0.3553 | 0.3829 | 0.3822 / 0.3900 | — | 0.0063 / 0.0073 | 6.16 / 7.43 |
++| Portrait, leaflet | 0.3239 | 0.3237 | 0.3177 / 0.3285 | — | 0.0056 / 0.0069 | 6.84 / 8.49 |
+ 
+-The following measurements used the earlier 18-petiole crown and the taller pot.
++The sum of the two forward draw medians changed from 0.1352 to 0.1356 ms at the bed and from 0.5022 to 0.4681 ms at the pots on desktop. At the pots in portrait, it changed from 0.2790 to 0.2648 ms.
+ 
+-Under Chrome on an NVIDIA GB10 at 1,920 × 1,080, tier 2, 4× MSAA, the installed money tree measured the following GPU times. The figures include the entire plant and pot in their single forward draw. The shadow figures count only frames with a fresh map. They describe this desktop GPU and exclude the rest of the scene.
++The frame profiler ran separately for 120 browser animation frames per pose and launch, with fixed resolution and a small continuous change of gaze. The refresh rate can limit the number of frames presented. The final column averages the two 95th percentiles of the time between successive callbacks, including browser scheduling.
+ 
+-| Pose | Fixed forward median / p95 | Moving forward median / p95 | Shadow median / p95 | Shadow refreshes |
++| View | Earlier frames/s | Revised frames/s | Revised GPU frame, median / p95 | Revised callback interval, p95 |
+ |---|---:|---:|---:|---:|
+-| Wake | 0.0821 / 0.0889 ms | 0.0826 / 0.0844 ms | 0.0099 / 0.0204 ms | 20 / 60 |
+-| Near | 0.2614 / 0.2670 ms | 0.2589 / 0.2647 ms | 0.0114 / 0.0530 ms | 20 / 60 |
+-| Macro | 0.5151 / 0.5199 ms | 0.5155 / 0.5220 ms | 0.0110 / 0.0133 ms | 20 / 60 |
++| Desktop, bed | 56.10 | 54.11 | 12.75 / 14.88 ms | 25.10 ms |
++| Desktop, pots | 60.00 | 59.51 | 10.57 / 12.27 ms | 16.75 ms |
++| Portrait, bed | 58.32 | 60.00 | 7.99 / 9.72 ms | 16.70 ms |
++| Portrait, pots | 60.00 | 60.00 | 10.18 / 11.60 ms | 16.80 ms |
+ 
+-We ran the original build, the revised build twice, then the original again. The figures average the two medians and 95th percentiles for each version. Each launch used a new browser with 60 frames per condition and pose. The earlier moving tree took 0.0889 ms from bed, 0.1728 ms at 1.4 m and 0.2486 ms at 25 cm by the same median measure. At a distance, the shader uses a single sample of the existing leaf relief for the lateral bundles. It resolves the small channels only where their projected size warrants it. The update adds no texture, sampler or draw call and keeps the same vertex storage.
++The desktop view from bed did not sustain 60 frames/s. The two launches with the revised garden averaged 57.15 and 51.07 frames/s respectively. The corresponding runs on the older build averaged 54.14 and 58.07 frames/s. Two runs per condition give limited precision for the whole frame.
+ 
+-A separate pair used the same desktop, cameras and Chrome viewport, with the compact assets and tier 0. The internal target was 1365 × 768. Moving forward draws from bed, near the tree and at 25 cm respectively took 0.0521, 0.1384, 0.2679 ms. The earlier geometry and material took 0.0467, 0.0833, 0.1253 ms. This test includes reduced resolution and smaller atlases. Phone GPUs may have very different limits.
++A separate [playback check](../tests/playback.mjs) ran with sound, adaptive resolution and the ordinary animation clock. Keyboard and emulated touch input took the visitor to the rail. A final stop looked down at the two vessels from standing height. During the desktop walk the output shifted once to 1,801 × 1,013. The portrait canvas retained 499 × 1,080 pixels.
++
++| Camellia playback | Bed | Walk | Balcony | Standing by pots |
++|---|---:|---:|---:|---:|
++| Desktop frames/s | 54.68 | 56.84 | 60.00 | 60.00 |
++| Portrait frames/s | 59.16 | 59.83 | 60.00 | 60.00 |
++
++To repeat the two scheduling tests on one production build, run `npm run build` and `npm run preview -- --port 5178` first. Stop the development server if it occupies that port. Each invocation opens a fresh browser.
++
++```sh
++node tests/perf.mjs '{"live":true,"frames":120,"width":1920,"height":1080,"q":2,"views":{"seat":null,"pots":[[-2.87,54,-1.858],0.2817120604494648,-0.5497667728820134,0.821]}}'
++node tests/perf.mjs '{"live":true,"frames":120,"width":390,"height":844,"mobile":true,"q":0,"views":{"seat":null,"pots":[[-2.87,54,-1.858],0.2817120604494648,-0.5497667728820134,0.821]}}'
++WORLD_URL=http://127.0.0.1:5178/ node tests/playback.mjs /tmp/garden-playback '{"bed":3500,"balcony":3400,"hold":3600,"settle":1400,"views":{"pots":[[-2.87,54,-1.858],0.2817120604494648,-1.0001689145164023,1.62]}}'
++```
+ 
+ ## Asset credits
+ 

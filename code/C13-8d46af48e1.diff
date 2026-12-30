@@ -1,0 +1,202 @@
+diff --git a/docs/visitor.md b/docs/visitor.md
+index b2b37e9d57fb2419c5b4c16e4354bfb35ae8d3e5..8518f46062ec0a15e02d056ed225bfa5cc04e57a 100644
+--- a/docs/visitor.md
++++ b/docs/visitor.md
+@@ -34,6 +34,12 @@ When the renderer retains separate multisample buffers, the river reads the reso
+ 
+ For a raw bed read, inject `installFrameProbe` from `tests/raw-frame.mjs` into the Playwright page, then call `drawForwardFrame(destination)` there. It reads the resolved forward colour immediately before water in the same draw. Rooms that skip water use the completed frame. There is no runtime readback.
+ 
++## Fine feathers and feet
++
++One camera pixel spans about 8.31 mm at the rail from the bed, 4.15 mm at 4K and 1.63 mm after the morning walk at 1080p. The tarsus therefore projects to roughly 0.22, 0.43 and 1.1 pixels respectively. The first view can convey leg contrast over a couple of rows. Individual scales and toes resolve as the viewer approaches.
++
++A narrow triangle can cover a subsample while missing the pixel centre. Extrapolating its attributes to the centre sometimes placed the texture lookup on a different tract and even produced negative pigment. The sparrow materials use centroid interpolation for colour, texture coordinates, surface normal, view position and plume coordinates. The rasterizer chooses a covered location for those inputs. The pigment square roots also enforce nonnegative inputs. The same scene optics then integrate the bird, the timber and the water.
++
+ ## Regeneration and checks
+ 
+ Run from the project directory. The texture generator uses Python with Pillow, NumPy and SciPy. The browser checks use Playwright Core and an installed Chrome. Set `CHROME_BIN` for an alternate executable.
+@@ -51,9 +57,15 @@ After editing the construction functions in `src/visitor`, rebuild the packed me
+ 
+ Run these checks against a local development server. The visit exercises an approach, departure, wait and landing. The water probe draws a diagonal foreground with known radiance and lens distance over open water. It reads linear HDR before bloom or display conversion.
+ 
++The optics check uses the project's shared Chrome launcher, which accepts `CHROME` for an alternate executable. It follows keyboard or touch input through eight sample offsets at each stop and checks every HDR channel around the bird before the river pass. The compact reproduction preserves the two-sample offset that exposed a negative blue value on a flight feather at frame 128, pixel (226, 713) from the top left of a 499 × 1080 target.
++
+ ```sh
+ export WORLD_URL=http://127.0.0.1:5173/
+ node scripts/visitor/visit.mjs "$WORLD_URL"
++node scripts/visitor/optics.mjs
++node scripts/visitor/optics.mjs --compact
++node scripts/visitor/optics.mjs --compact --original-phase
++node scripts/visitor/optics.mjs --4k
+ node tests/river-samples.mjs
+ node tests/river-samples.mjs --compact
+ node tests/river-samples.mjs --compact --single
+diff --git a/scripts/visitor/check.mjs b/scripts/visitor/check.mjs
+index d8b1f75add0280cdbd95038a0b66e892a84ba383..ab62e76cc9d01c7d780b4c26cd57fe585a176b53 100644
+--- a/scripts/visitor/check.mjs
++++ b/scripts/visitor/check.mjs
+@@ -27,6 +27,20 @@ const size=readFileSync(new URL('../../public/visitor/plumage.webp',import.meta.
+ note({vertices:n,triangles:mesh.geometry.index.count/3,bones:mesh.skeleton.bones.length,maps:size,geometryBytes:bytes.length,total:size+bytes.length});
+ check(size+bytes.length<=1300000,'Sparrow exceeds its transfer budget');
+ check(mesh.geometry.index.count/3<30000,'Over 30k triangles');
++
++// A pigment floor keeps a shader finite even if a Three.js update changes
++// a declaration. Check covered interpolation independently of that floor.
++for(const [i,material] of mesh.material.slice(0,4).entries()){
++  const shader={...T.ShaderLib.standard,uniforms:{}};
++  material.onBeforeCompile(shader);
++  const inputs=['vColor','vNormal','vViewPosition'];
++  if(material.map)inputs.push('vMapUv','vNormalMapUv');
++  if(i<2)inputs.push('vPlume');
++  for(const stage of ['vertexShader','fragmentShader']){
++    const declared=new Set(Array.from(shader[stage].matchAll(/centroid varying \w+ (\w+)/g),m=>m[1]));
++    for(const input of inputs)check(declared.has(input),[material.name,stage,input,'needs centroid'].join(' '));
++  }
++}
+ const v=new T.Vector3(),w=new T.Vector3();
+ const weight=new T.Vector4();
+ const visited=new Set(mesh.geometry.index.array);
+diff --git a/scripts/visitor/optics.mjs b/scripts/visitor/optics.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d83d17148e2ccf4cec4bdf9d590d0925efc902e
+--- /dev/null
++++ b/scripts/visitor/optics.mjs
+@@ -0,0 +1,90 @@
++// Capture the visitor on real keyboard and touch approaches. Inspect the
++// half-floats before the river can reflect a bad sample into another pixel.
++import assert from 'node:assert/strict';
++import {launch} from '../../tests/browser.mjs';
++
++const argv=process.argv.slice(2);
++const compact=argv.includes('--compact'),wide=argv.includes('--4k');
++const exact=compact&&argv.includes('--original-phase');
++const url=new URL(argv.find(a=>!a.startsWith('--'))||process.env.WORLD_URL||'http://127.0.0.1:5173/');
++url.searchParams.set('freeze','1');
++url.searchParams.set('q',compact?'0':wide?'3':'2');
++const width=compact?390:wide?3840:1920,height=compact?844:wide?2160:1080;
++const {browser,page,errors}=await launch({touch:compact,dpr:compact?2:1,width,height,url:url.href,wait:false});
++try{
++  await page.waitForFunction(()=>window.app?.visitor?.mesh,null,{timeout:120000});
++  await page.evaluate(async ({compact,exact})=>{
++    const T=await import('/tests/engine.js');
++    const {view,user,time,renderer,visitor,settings}=window.app;
++    const bird=visitor.mesh;
++    settings.freeze=false;settings.adaptive=false;settings.reduce=false;
++    app.display.resize();
++    if(view.target.texture.type!==T.HalfFloatType)throw Error('Expected a half-float HDR target');
++    // Keep a repro of the two-sample offset that exposed the defect even
++    // when the default exposure sequence changes.
++    if(exact)view.emulsion.stagger=.82;
++    Object.assign(time,{meter:true,snap:true,elapsed:1.625,hour:6.3,rate:1});
++    user.reset();app.draw(0);time.snap=false;
++    let frame=0;
++    const stops=compact?[12,128,155]:[24,307];
++    const dt=1/(compact?30:60);
++    window.advance=n=>{while(frame<n){frame++;app.step(dt)}};
++    window.samples=[];
++    const get=bird.onAfterRender;
++    let vane=false;
++    bird.onAfterRender=function(...args){
++      if(args[0].getRenderTarget()===view.target&&args[4].name==='Flight feathers')vane=true;
++      get.apply(this,args);
++    };
++    const next=view.river.render.bind(view.river);
++    view.river.render=(camera,forward,...rest)=>{
++      // The eight phases sample each edge from different positions.
++      if(stops.some(stop=>frame<=stop&&frame>stop-8)){
++        const {width:w,height:h}=forward;
++        const center=new T.Vector3(0,34,0).applyMatrix4(bird.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
++        const radius=Math.ceil(.148*h*camera.projectionMatrix.elements[5]/(-2*center.z-.296))+2;
++        center.applyMatrix4(camera.projectionMatrix);
++        const x=Math.max(0,Math.floor((center.x+1)*w*.5)-radius);
++        const y=Math.max(0,Math.floor((center.y+1)*h*.5)-radius);
++        const aw=Math.min(w-x,radius*2),ah=Math.min(h-y,radius*2);
++        const pixels=new Uint16Array(4*aw*ah);
++        renderer.readRenderTargetPixels(forward,x,y,aw,ah,pixels);
++        let invalid=0;
++        for(const u of pixels)if((u&0x7c00)===0x7c00)invalid++;
++        const sample={frame,phase:view.emulsion.phase.toArray(),size:[w,h],vane,invalid,channels:pixels.length};
++        if(compact&&frame===128&&w===499&&h===1080){
++          // A nearly edge-on feather used to extrapolate a negative blue
++          // pigment here. Check this sample and every channel around it.
++          const ix=226-x,iy=h-1-713-y;
++          if(ix<0||ix>=aw||iy<0||iy>=ah)throw Error('Check the touch approach');
++          const i=4*(ix+iy*aw);
++          sample.track=[...pixels.slice(i,i+4)].map(T.DataUtils.fromHalfFloat);
++        }
++        samples.push(sample);
++      }
++      vane=false;
++      return next(camera,forward,...rest);
++    };
++  },{compact,exact});
++  await page.evaluate(n=>advance(n),compact?12:24);
++  if(compact){
++    const cdp=await page.context().newCDPSession(page);
++    for(const [type,y] of [['touchStart',614],['touchMove',564]]){
++      await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:99,y,id:1,force:1}]});
++    }
++  }else await page.keyboard.down('w');
++  const result=await page.evaluate(n=>{advance(n);return {samples,gl:app.renderer.getContext().getError()}},compact?155:307);
++  const {samples}=result,track=samples.find(s=>s.track);
++  const invalid=samples.filter(s=>s.invalid||!s.vane);
++  console.log({size:samples[0]?.size,frames:samples.length,channels:samples.reduce((n,s)=>n+s.channels,0),track,invalid});
++  assert.deepEqual(errors,[]);assert.equal(result.gl,0);
++  assert.equal(samples.length,compact?24:16);
++  if(!compact)assert.deepEqual(samples[0].size,[width,height]);
++  assert.equal(new Set(samples.map(s=>s.phase.join(','))).size,8);
++  assert.deepEqual(invalid,[]);
++  if(track)assert(track.track.length===4&&track.track.every(Number.isFinite));
++  if(exact){
++    assert(track,'The compact reproduction requires a 499 × 1080 internal buffer');
++    assert(Math.abs(track.phase[0]-.35875)<1e-6&&Math.abs(track.phase[1]+.35875)<1e-6);
++  }
++}finally{await browser.close()}
+diff --git a/src/visitor/skin.js b/src/visitor/skin.js
+index df1d524cf8fb38af36499739a3e787fdb51bc1e6..8deef19f1ccf13ace7481b850d1f4fc9700fa333 100644
+--- a/src/visitor/skin.js
++++ b/src/visitor/skin.js
+@@ -18,6 +18,16 @@ export const legUV=tile(960,1024,288,256),beakUV=tile(1248,1024,288,256);
+ export const vaneUV=Array.from({length:18},(_,i)=>tile(960+i%6*96,i<6?0:640+Math.floor((i-6)/6)*192,96,i<6?640:192));
+ export const coat=0,vane=1,horn=2,eye=3,lid=4;
+ 
++// A vane or claw may cover a single MSAA sample far from the pixel centre.
++// Extrapolation there can even give a negative pigment under a square root.
++// Interpolate the surface at a covered point, keeping the shadow and depth
++// declarations and the renderer’s shared shader chunks untouched.
++function covered(source){
++  return source
++    .replace(/#include <((?:uv|color|normal)_pars_(?:vertex|fragment))>/g,(_,slot)=>T.ShaderChunk[slot])
++    .replace(/varying (vec[234] (?:vNormal|vViewPosition|vPlume|vMapUv|vNormalMapUv|vColor));/g,'centroid varying $1;');
++}
++
+ export function materials({loader,compact},rig){
+   const map=loader.load('/visitor/plumage.webp'),normalMap=loader.load('/visitor/relief.webp');
+   map.colorSpace=T.SRGBColorSpace;
+@@ -112,7 +122,7 @@ export function materials({loader,compact},rig){
+           float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+           float back=max(0.,dot(-mat3(viewMatrix)*birdSun,normalize(vViewPosition)));
+           float chord=.55-.26*facing+.86*(1.-facing)*(1.-facing);
+-          vec3 pigment=sqrt(diffuseColor.rgb*vec3(3.,6.,8.));
++          vec3 pigment=sqrt(max(vec3(0.),diffuseColor.rgb)*vec3(3.,6.,8.));
+           outgoingLight+=tissue*pigment*(.018*birdSky+
+             incidentSun*vec3(.028,.013,.007)*back*back*chord);
+           outgoingLight+=(1.-tissue)*pigment*(.041*birdSky+
+@@ -125,6 +135,8 @@ export function materials({loader,compact},rig){
+         ${featherLight(i===vane)}`}`;
+         shader.fragmentShader='uniform float wingOpen,birdSolar,birdPerched;uniform vec3 birdSun,birdFlux,birdSky,birdAnchor;\n'+shader.fragmentShader
+           .replace('#include <opaque_fragment>',rail+extra+'\n#include <opaque_fragment>');
++        shader.vertexShader=covered(shader.vertexShader);
++        shader.fragmentShader=covered(shader.fragmentShader);
+       };
+     }
+   }
+@@ -145,7 +157,7 @@ function featherLight(flight){
+     float scatter=clamp(-dot(N,L),0.,1.);
+     float sunward=smoothstep(-.31,.39,dot(N,L+look*back));
+     float margin=(1.-facing)*(1.-facing)*(.17+.83*sunward);
+-    vec3 tint=sqrt(diffuseColor.rgb);
++    vec3 tint=sqrt(max(vec3(0.),diffuseColor.rgb));
+     // Broad sky return from the interlocking barbs. Light crossing
+     // only a feather tip takes a shorter path through its pigment.
+     outgoingLight+=.043*birdSky*tint;

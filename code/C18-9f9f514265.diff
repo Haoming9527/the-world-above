@@ -1,0 +1,1646 @@
+diff --git a/docs/browsers.md b/docs/browsers.md
+index 48a0895f5cbf55a110340c3c9dd82d8f841ed84e..819d0b04dcd4a1bacbdf1688d7d22133ba6d527b 100644
+--- a/docs/browsers.md
++++ b/docs/browsers.md
+@@ -57,3 +57,18 @@ node tests/compat.mjs --rgba8 --desktop
+ [Compatibility checks](../tests/compat.mjs) disable clip control and browser stream decompression. They verify logarithmic depth and the bundled decompressor. The optional byte path also withholds both floating-point colour extensions. Three r188’s prefiltered reflection generator requires a floating-point cube attachment. An earlier build tried to use it on this profile and produced incomplete framebuffers. With byte attachments the [room probes](../src/light/reflection.js) capture the same six directions at each room’s position and regenerate the mip chain after the sixth face. These filtered levels approximate the rough reflections. They clip strong highlights, and the byte pipeline loses precision in the shadows. The usual floating-point path retains the GGX convolution.
+ 
+ On Chrome both 390 × 844 and 1366 × 768 completed four views with no GL errors in the byte test. It read six levels of six faces for each of the day room, washroom and night room. Mean RGB channel values over the 36 equally weighted face levels fell from 14.20 to 3.20 after dark in portrait and from 14.29 to 3.20 on desktop. The two washroom means were 15.85 and 15.88. These checks exercise an emulated feature set. Device memory, driver and thermal limits still apply on physical handsets.
++
++## Interrupted asset transfers
++
++After building, run both checks from the project root.
++
++```sh
++node --test tests/transfer.test.mjs
++node tests/asset-recovery.mjs
++```
++
++The [socket tests](../tests/transfer.test.mjs) drop local connections before the headers and partway through a body. They also cover cancellation, invalid data and loading progress. The [Chrome test](../tests/asset-recovery.mjs) serves the release on loopback and interrupts individual requests during entry, walking, audio startup and flight. It checks both graphics profiles, counts each attempt and verifies the existing recovery button on terminal errors. Chrome will report the injected network failures.
++
++The [asset reader](../src/base/transfer.js) allows two more attempts for a same-origin HTTP(S) GET, after 200 and 800 ms. A rejected network read or HTTP 408, 502, 503 or 504 can trigger the next attempt. A visible `Retry-After` header, a redirected response or an abort ends the sequence. Each managed asset stays pending through the delay. Parsing and decompression errors do not trigger a new download. Existing alternatives such as the WebP fallback for an invalid compressed texture packet are separate assets.
++
++[Native images](../src/base/images.js) keep browser preloading and sharing. An image error alone cannot distinguish a lost connection from a missing or corrupt file. A retry requires a matching resource timing entry with status zero or one of the transient statuses above. Engines without `PerformanceResourceTiming.responseStatus` retain native image handling. The reader still covers their fetched images, geometry, audio and other data. Document, script and worker startup remain browser-managed.
+diff --git a/scripts/audio/check.mjs b/scripts/audio/check.mjs
+index 42643c43589191490485a35e144b34c4b825aa8d..04f4b7be3da90d0c0f51d171f58dcb83a391afe1 100644
+--- a/scripts/audio/check.mjs
++++ b/scripts/audio/check.mjs
+@@ -41,7 +41,7 @@ async function wave(label) {
+ const base = new URL('https://local.test/')
+ const ensurePath = (url) => {
+   if (url.origin !== base.origin) throw new Error(url.href)
+-  if (/^\/src\/audio\/[a-z]+\.js$/.test(url.pathname) || url.pathname==='/src/plummet/measure.js') {
++  if (/^\/src\/audio\/[a-z]+\.js$/.test(url.pathname) || ['/src/plummet/measure.js','/src/base/transfer.js'].includes(url.pathname)) {
+     return {src:url.pathname, type:'text/javascript'}
+   }
+   if (/^\/audio\/[a-z]+\.mp3$/.test(url.pathname)) {
+diff --git a/scripts/botany/optics.mjs b/scripts/botany/optics.mjs
+index 4ab578998f3cc167e7cb5ccae8e79ab4f2f8b1a8..9db609157b3441cbe5663e7fcb9f7ad55866b43a 100644
+--- a/scripts/botany/optics.mjs
++++ b/scripts/botany/optics.mjs
+@@ -23,7 +23,8 @@ try {
+   const page=await browser.newPage()
+   const paths={
+     '/three/':join(root,'node_modules/three'),
+-    '/src/':join(root,'src/botany'),
++    '/src/botany/':join(root,'src/botany'),
++    '/src/base/':join(root,'src/base'),
+     '/botany/':join(root,'public/botany')
+   }
+   const errors=[]
+@@ -44,7 +45,7 @@ try {
+   await page.goto('http://leaves.test/')
+   const result=await page.evaluate(async compact=>{
+     const T=await import('three')
+-    const {createBotany}=await import('/src/index.js')
++    const {createBotany}=await import('/src/botany/index.js')
+     const botany=await createBotany({compact})
+     const renderer=new T.WebGLRenderer({antialias:false})
+     renderer.shadowMap.enabled=true
+diff --git a/scripts/windows/check-browser.mjs b/scripts/windows/check-browser.mjs
+index 0c7d917d1a358a7774cb07de9d4e7f2ff413b003..85cd03676818a05110d968526ab6b782675f2213 100644
+--- a/scripts/windows/check-browser.mjs
++++ b/scripts/windows/check-browser.mjs
+@@ -27,6 +27,7 @@ try {
+     const path = new URL(route.request().url()).pathname;
+     if (path==='/') return route.fulfill({contentType:'text/html',body:
+       '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>'});
++    if (path==='/src/base/binary.js'||path==='/src/base/transfer.js') return route.fulfill({path:join(project,path)});
+     if (path==='/reference') return route.fulfill({path:rays});
+     if (path==='/benchmark.mjs') return route.fulfill({path:join(here,'benchmark.mjs')});
+     for (const [prefix,root] of [['/three/',join(project,'node_modules/three')],
+diff --git a/src/audio/buffers.js b/src/audio/buffers.js
+index 86a1d9679bae6447d725c2d9b0364305e432afac..f8c0ebf1c0a9104f1d04eae1c40da0014f5d2477 100644
+--- a/src/audio/buffers.js
++++ b/src/audio/buffers.js
+@@ -1,3 +1,4 @@
++import { assetBytes } from '../base/transfer.js'
+ import { banks, sampleRate } from './cues.js'
+ 
+ // The published MP3s contain unrelated sounds separated by silent guards.
+@@ -44,11 +45,9 @@ export function createLoader(context, ready, portable=false) {
+ 
+   async function request(name) {
+     try {
+-      const response = await fetch('/audio/' + name + '.mp3', {
++      const raw = await assetBytes('/audio/' + name + '.mp3', {
+         signal: abort.signal, priority: name === 'room' ? 'auto' : 'low'
+       })
+-      if (!response.ok) throw new Error('Audio HTTP ' + response.status)
+-      const raw = await response.arrayBuffer()
+       bytes += raw.byteLength
+       const audio = await decoder.decodeAudioData(raw)
+       if (abort.signal.aborted) return false
+diff --git a/src/base/ahead.js b/src/base/ahead.js
+index 907e104dd0164cd804894c5a5858577e60b94641..c6f8f3f11db0142e8e2712e9f4934405516f290d 100644
+--- a/src/base/ahead.js
++++ b/src/base/ahead.js
+@@ -1,3 +1,5 @@
++import {watchImage} from './images.js';
++
+ // Each builder owns its requests. Start the next small batch while the
+ // current builder works, after the preceding group has entered the queue.
+ // These URLs are common to both device profiles and have no ASTC variant.
+@@ -18,6 +20,7 @@ export function aheadOfStreet({manager},group){
+     hint.as=path.endsWith('.webp')?'image':'fetch';
+     hint.crossOrigin='anonymous';
+     hint.href=manager.resolveURL('/'+path);
++    if(hint.as==='image')watchImage(hint.href);
+     queue.appendChild(hint);
+   }
+   doc.head.appendChild(queue);
+diff --git a/src/base/assets.js b/src/base/assets.js
+index b820b0daf8885457fed2413bb19eec5a5719fbd0..c9b407dbe5578239feb002ccf9be736cd3835bfc 100644
+--- a/src/base/assets.js
++++ b/src/base/assets.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from './binary.js';
+ import {plates} from './loader.js';
+ import * as T from 'three';
+ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+@@ -19,7 +20,11 @@ export function assets(progress=()=>{},compact=false,renderer){
+   const gltf=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+   return {
+     compact,manager,loader,failures,surface:createSurfaces(loader,{compact}),
+-    async loadGLB(path){return (await gltf.loadAsync(path)).scene},
++    async loadGLB(path){
++      const base=T.LoaderUtils.extractUrlBase(path);
++      const model=await loadBinary(manager,path,bytes=>gltf.parseAsync(bytes,base));
++      return model.scene;
++    },
+     async ready(){
+       if(entries>done)await new Promise(r=>waiters.push(r));
+       if(failures.length)throw Error('Could not load '+failures.join(', '));
+diff --git a/src/base/binary.js b/src/base/binary.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7fa5bb62e89aec5de9c3e56953a13f3de30e4ab
+--- /dev/null
++++ b/src/base/binary.js
+@@ -0,0 +1,25 @@
++import {DefaultLoadingManager} from 'three';
++import {assetBytes} from './transfer.js';
++
++// One loading-manager item covers every attempt, including the quiet
++// interval between requests. Keep it open for any dependent resources
++// started by a callback or an asynchronous GLB parse.
++export async function loadBinary(manager=DefaultLoadingManager,path,consume){
++  const key=manager.resolveURL(path);
++  manager.itemStart(key);
++  try{
++    const bytes=await assetBytes(key,{signal:manager.abortController.signal});
++    return consume?await consume(bytes):bytes;
++  }catch(error){
++    manager.itemError(key);
++    throw error;
++  }finally{
++    manager.itemEnd(key);
++  }
++}
++
++// These callbacks start work without awaiting it. The manager owns the
++// failure and depot.ready() reports it together with any missing textures.
++export function queueBinary(manager,path,consume){
++  loadBinary(manager,path,consume).catch(()=>{});
++}
+diff --git a/src/base/images.js b/src/base/images.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b3ac15f01c875f01b6a37598dddb4646659a8e0d
+--- /dev/null
++++ b/src/base/images.js
+@@ -0,0 +1,79 @@
++import {ImageLoader,LoadingManager,Texture,TextureLoader} from 'three';
++import {localAsset,retryAsset,transientStatus} from './transfer.js';
++
++// An image element gives exactly the same error event for a lost
++// connection, a 404 and a bad WebP. Keep native loading and its shared
++// cache. Retry only when the browser gives positive transport evidence.
++// A normal launch exceeds the default resource timing buffer, so watch
++// in-flight loads without changing the page's buffer or retaining images.
++const pending=new Map();
++function record(entries){
++  for(const item of entries){
++    if(item.initiatorType!=='img'&&item.initiatorType!=='link')continue;
++    const state=pending.get(item.name);
++    if(state)state.failed=item.responseStatus===0||transientStatus(item.responseStatus)?item.startTime:null;
++  }
++}
++const observer=typeof document!=='undefined'&&typeof PerformanceObserver==='function'&&typeof PerformanceResourceTiming==='function'&&
++  'responseStatus' in PerformanceResourceTiming.prototype&&
++  PerformanceObserver.supportedEntryTypes?.includes('resource')?
++  new PerformanceObserver(entries=>record(entries.getEntries())):null;
++const images=new LoadingManager();
++
++// A failed preload may be delivered directly to the first image without
++// a second timing record. Start watching when the hint is attached.
++export function watchImage(href){
++  if(!observer||!localAsset(href))return;
++  if(!pending.size)observer.observe({type:'resource'});
++  if(!pending.has(href))pending.set(href,{users:0,failed:null});
++  return pending.get(href);
++}
++
++export async function imageSource(loader,key,signal,progress){
++  if(!observer){
++    const native=new TextureLoader(images).setPriority(loader.priority).setCrossOrigin(loader.crossOrigin);
++    return (await native.loadAsync(key,progress)).image;
++  }
++  const reader=new ImageLoader(images).setPriority(loader.priority).setCrossOrigin(loader.crossOrigin);
++  const href=new URL(key,document.baseURI).href,state=watchImage(href);
++  if(!state)return reader.loadAsync(key,progress);
++  state.users++;
++  try{
++    for(let attempt=0;;attempt++){
++      if(signal.aborted)throw signal.reason;
++      const start=attempt?performance.now():0;
++      try{return await reader.loadAsync(key,progress)}
++      catch(error){
++        record(observer.takeRecords());
++        if(state.failed===null||state.failed<start||!await retryAsset(key,attempt,signal))throw error;
++      }
++    }
++  }finally{
++    if(--state.users===0)pending.delete(href);
++    if(!pending.size)observer.disconnect();
++  }
++}
++
++export function fillImage(manager,key,texture,read,ok,fail){
++  manager.itemStart(key);
++  read().then(image=>{
++    texture.image=image;texture.needsUpdate=true;
++    ok?.(texture);
++  }).catch(error=>{
++    manager.itemError(key);
++    fail?.(error);
++  }).finally(()=>manager.itemEnd(key));
++  return texture;
++}
++
++export class LocalTextureLoader extends TextureLoader{
++  load(url,ok,progress,fail){
++    if(!observer||url.startsWith('blob:')||url.startsWith('data:'))return super.load(url,ok,progress,fail);
++    const {manager}=this,key=manager.resolveURL(this.path+url);
++    return fillImage(manager,key,new Texture(),()=>imageSource(this,key,manager.abortController.signal,progress),ok,fail);
++  }
++}
++
++export function nativeTextures(manager){
++  return observer?new LocalTextureLoader(manager):new TextureLoader(manager);
++}
+diff --git a/src/base/loader.js b/src/base/loader.js
+index 957c6eb5aa3c56639f6d52ef2a073191e8e99eb5..455b533eb20c4ef9415314dc925f30c0978686f5 100644
+--- a/src/base/loader.js
++++ b/src/base/loader.js
+@@ -1,5 +1,7 @@
+-import {CompressedTexture,TextureLoader,Texture,RGBA_ASTC_6x6_Format,RGBAFormat} from 'three';
+-import {unpack} from './unpack.js';
++import {CompressedTexture,Texture,RGBA_ASTC_6x6_Format,RGBAFormat} from 'three';
++import {assetGzip} from './unpack.js';
++import {assetBlob} from './transfer.js';
++import {LocalTextureLoader,fillImage,imageSource,nativeTextures} from './images.js';
+ 
+ // Only continuous surfaces belong here. Keep foliage cutouts, land codes,
+ // printed detail and solar angles in their original representations.
+@@ -32,9 +34,9 @@ export function mipChain(bytes){
+ 
+ // The planting system needs a CPU image at its own sampling resolution.
+ // A lossless copy leaves the high-resolution map compressed on the CPU.
+-async function habitat(manager){
+-  const bitmap=new Image();
+-  bitmap.src=manager.resolveURL('/blocks/habitat.webp');
++async function habitat(loader,signal){
++  const key=loader.manager.resolveURL('/blocks/habitat.webp');
++  const bitmap=await imageSource(loader,key,signal);
+   await bitmap.decode();
+   if(bitmap.width!==768||bitmap.height!==768)throw Error('Invalid planting mask');
+   return bitmap;
+@@ -49,7 +51,7 @@ const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindi
+ // independently loaded rooms. Let the native image cache share those.
+ const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/;
+ const advances=new WeakMap();
+-class AdvanceLoader extends TextureLoader{
++class AdvanceLoader extends LocalTextureLoader{
+   constructor(manager,compact){super(manager);this.compact=compact}
+   early=[];
+   district=[];
+@@ -92,21 +94,33 @@ class AdvanceLoader extends TextureLoader{
+     const t=new Texture(),key=this.manager.resolveURL(url);
+     if(early)this.early.push(t);
+     else if(!this.compact)this.district.push(t);
++    const signal=this.manager.abortController.signal;
++    const native=()=>imageSource(this,key,signal,progress);
+     const original=async()=>{
+-      const r=await fetch(key);
+-      if(!r.ok)throw Error(key);
+-      const blob=await r.blob(),image=new Image(),link=URL.createObjectURL(blob);
++      let blob;
++      try{blob=await assetBlob(key,{signal,priority:this.priority})}
++      catch(error){
++        // Keep the older image path if fetch itself is unavailable.
++        if(signal.aborted||error.name!=='Error'||error.status!==undefined)throw error;
++        return native();
++      }
++      const image=new Image();
++      let link;
+       try{
++        link=URL.createObjectURL(blob);
+         await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=link});
+-      }finally{URL.revokeObjectURL(link)}
++      }catch{
++        // A restrictive page may block object URLs. Only try the direct
++        // image path if we can actually decode the downloaded bytes.
++        const bitmap=await createImageBitmap(blob);
++        bitmap.close();
++        if(signal.aborted)throw signal.reason;
++        return native();
++      }finally{if(link)URL.revokeObjectURL(link)}
+       advances.set(t.source,blob);
+       return image;
+     };
+-    const publish=image=>{t.image=image;t.needsUpdate=true;ok?.(t)};
+-    this.manager.itemStart(key);
+-    original().then(publish,()=>super.load(url,img=>publish(img.image),progress,fail))
+-      .finally(()=>this.manager.itemEnd(key));
+-    return t;
++    return fillImage(this.manager,key,t,original,ok,fail);
+   }
+ }
+ // Three ignores unpack orientation for ImageBitmap sources. Old engines
+@@ -149,21 +163,19 @@ class BlockLoader extends AdvanceLoader{
+     const {manager}=this;
+     const cover=url==='/geography/cover.webp';
+     const key=manager.resolveURL('/blocks'+url.replace(/\.[^.]+$/,'.bin'));
+-    async function read(){
+-      const response=await fetch(key);
+-      if(!response.ok)throw Error('Block packet unavailable');
+-      return mipChain(await unpack(response));
+-    }
++    const signal=manager.abortController.signal;
++    const read=()=>assetGzip(key,{signal}).then(mipChain);
+     manager.itemStart(key);
+-    Promise.all([read(),cover?habitat(manager):null]).then(([fields,source])=>{
++    Promise.all([read(),cover?habitat(this,signal):null]).then(([fields,source])=>{
+       Object.assign(texture,fields);
+       if(source)texture.userData.habitat=source;
+       texture.needsUpdate=true;
+       ok?.(texture);
+-    },()=>{
++    },error=>{
++      if(signal.aborted){manager.itemError(key);fail?.(error);return}
+       // Keep the object already held by meshes, and let the normal image
+       // loader report an error only if this second source fails as well.
+-      TextureLoader.prototype.load.call(this,url,img=>{
++      LocalTextureLoader.prototype.load.call(this,url,img=>{
+         texture.isCompressedTexture=false;
+         texture.format=RGBAFormat;
+         texture.generateMipmaps=true;
+@@ -181,5 +193,5 @@ export function plates(manager,compact,renderer){
+     const ext=renderer.extensions.get('WEBGL_compressed_texture_astc');
+     if(ext?.getSupportedProfiles?.().includes('ldr'))return new BlockLoader(manager,compact);
+   }
+-  return typeof createImageBitmap==='function'?new AdvanceLoader(manager,compact):new TextureLoader(manager);
++  return typeof createImageBitmap==='function'?new AdvanceLoader(manager,compact):nativeTextures(manager);
+ }
+diff --git a/src/base/transfer.js b/src/base/transfer.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf2fc39bcc70018b99f3f8399a4a73c6260b3fbb
+--- /dev/null
++++ b/src/base/transfer.js
+@@ -0,0 +1,60 @@
++// The world is served from one HTTP origin. Never replay an external
++// request or a local object URL, even if a loader rewrites the original.
++export function localAsset(path){
++  const here=globalThis.location;
++  if(!here)return false;
++  try{
++    const url=new URL(path,globalThis.document?.baseURI||here.href);
++    return (url.protocol==='http:'||url.protocol==='https:')&&
++      url.origin===here.origin&&!url.username&&!url.password;
++  }catch{return false}
++}
++
++const delays=[200,800];
++export const transientStatus=status=>status===408||status===502||status===503||status===504;
++
++export async function retryAsset(url,attempt,signal){
++  if(attempt>=delays.length||!localAsset(url))return false;
++  if(signal?.aborted)throw signal.reason;
++  await new Promise((resolve,reject)=>{
++    const timer=setTimeout(()=>{
++      signal?.removeEventListener('abort',abort);
++      resolve();
++    },delays[attempt]);
++    function abort(){
++      clearTimeout(timer);
++      reject(signal.reason);
++    }
++    signal?.addEventListener('abort',abort,{once:true});
++  });
++  return true;
++}
++
++// Retry the transfer only. A broken stream and a rejected decoder can
++// both surface as TypeError. Mark failures at the source of the bytes,
++// before parsing JSON, unpacking gzip or building any scene objects.
++export async function transfer(url,body,{signal,priority}={}){
++  for(let attempt=0;;attempt++){
++    if(signal?.aborted)throw signal.reason;
++    let retry=false,redirected=false;
++    const interrupted=error=>{retry=error instanceof TypeError;throw error};
++    try{
++      const response=await fetch(url,{signal,priority,cache:attempt?'reload':'default'}).catch(interrupted);
++      redirected=response.redirected;
++      if(!response.ok||response.headers.get('Content-Type')?.startsWith('text/html')){
++        retry=transientStatus(response.status)&&!response.headers.has('Retry-After');
++        response.body?.cancel().catch(()=>{});
++        const error=Error('Could not load '+url+' (HTTP '+response.status+')');
++        error.status=response.status;
++        throw error;
++      }
++      return await body(response,interrupted);
++    }catch(error){
++      if(!retry||redirected||!await retryAsset(url,attempt,signal))throw error;
++    }
++  }
++}
++
++export const assetBytes=(url,options)=>transfer(url,(r,fail)=>r.arrayBuffer().catch(fail),options);
++export const assetBlob=(url,options)=>transfer(url,(r,fail)=>r.blob().catch(fail),options);
++export const assetJSON=(url,options)=>transfer(url,(r,fail)=>r.text().catch(fail),options).then(JSON.parse);
+diff --git a/src/base/unpack.js b/src/base/unpack.js
+index 2bd2651db69dea2f5f331117540d2b2c2a374fb1..4611fc98918cb3cd86e2caac24ed2b9f83fe128e 100644
+--- a/src/base/unpack.js
++++ b/src/base/unpack.js
+@@ -1,15 +1,33 @@
++import {transfer} from './transfer.js';
+ import {gunzipSync} from 'three/addons/libs/fflate.module.js';
+ 
++// Only a failed source read can start a second transfer. In particular,
++// a corrupt archive may cause the inflater to cancel a healthy source.
++function watch(body,interrupted){
++  const reader=body.getReader();
++  return new ReadableStream({
++    async pull(output){
++      const {done,value}=await reader.read().catch(interrupted);
++      if(done)output.close();
++      else output.enqueue(value);
++    },
++    cancel(reason){return reader.cancel(reason)}
++  });
++}
++
+ // The file is a gzip payload inside an octet stream. HTTP content decoding
+ // has already happened when fetch returns its Response. Older WebViews
+ // have no native stream decoder. Use the same decoder as the forest there.
+-export async function unpack(source){
++export async function unpack(source,interrupted){
+   const r=source instanceof Response?source:new Response(source);
+   if(r.body&&typeof DecompressionStream==='function'){
+-    const plain=r.body.pipeThrough(new DecompressionStream('gzip'));
++    const body=interrupted?watch(r.body,interrupted):r.body;
++    const plain=body.pipeThrough(new DecompressionStream('gzip'));
+     return new Uint8Array(await new Response(plain).arrayBuffer());
+   }
+-  const bytes=gunzipSync(new Uint8Array(await r.arrayBuffer()));
++  const bytes=gunzipSync(new Uint8Array(await r.arrayBuffer().catch(interrupted)));
+   // Geometry readers make typed views starting at byte 0 of the buffer.
+   return bytes.byteOffset||bytes.buffer.byteLength!==bytes.byteLength?bytes.slice():bytes;
+ }
++
++export const assetGzip=(url,options)=>transfer(url,unpack,options);
+diff --git a/src/botany/index.js b/src/botany/index.js
+index 7ead990592a00fc7d4e6b148ddace2edf88ec9cb..6a14ab14764e8441dbba65cef59961456f437738 100644
+--- a/src/botany/index.js
++++ b/src/botany/index.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three';
+ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+ import {botanicalMaterials} from './leaf.js';
+@@ -98,9 +99,8 @@ export function decodePlants(buffer) {
+ }
+ 
+ export async function createBotany({loader=new T.TextureLoader(),compact=false}={}) {
+-  const bytes = new T.FileLoader(loader.manager).setResponseType('arraybuffer');
+   const [buffer,room,terrace] = await Promise.all([
+-    bytes.loadAsync(ROOT+'botany.bin'),loadPair(loader,'sill',compact),loadPair(loader,'garden',compact),
++    loadBinary(loader.manager,ROOT+'botany.bin'),loadPair(loader,'sill',compact),loadPair(loader,'garden',compact),
+     MeshoptDecoder.ready
+   ]);
+   const models=decodePlants(buffer);
+diff --git a/src/breakfast/worn.js b/src/breakfast/worn.js
+index 13b3dea22a8a1466fce149dd70eb95cce443c4b4..cbeaa0db1df26a10861a53e828cf12cc829f26d0 100644
+--- a/src/breakfast/worn.js
++++ b/src/breakfast/worn.js
+@@ -1,5 +1,5 @@
+ import * as T from 'three';
+-import {unpack} from '../base/unpack.js';
++import {assetGzip} from '../base/unpack.js';
+ 
+ export function knitGeometry(buffer){
+  const v=new DataView(buffer);
+@@ -37,9 +37,7 @@ export async function pullover(loader,compact=false){
+  };
+  const m=new T.MeshStandardMaterial({name:'Lian’s boatneck',map:get('marled',true),normalMap:get('stitch'),
+     normalScale:new T.Vector2(.76,.76),roughness:.91,vertexColors:true,side:T.DoubleSide,userData:{albedo:[.666,.655,.629]}});
+- const response=await fetch(root+'boatneck.bin');
+- if(!response.ok)throw Error('Could not load the reading chair pullover');
+- const bytes=await unpack(response);
++ const bytes=await assetGzip(root+'boatneck.bin');
+  const cloth=new T.Mesh(knitGeometry(bytes.buffer),m);
+  cloth.name='Tamarind · boatneck';cloth.castShadow=cloth.receiveShadow=true;
+  // Densely folded wool and fine darning stitches need more offline paths.
+diff --git a/src/citylife/index.js b/src/citylife/index.js
+index 3c1fc1b8e27b5c2139b548899a3795a37a995229..168c747cc4730d55853425d8a71056026987d82a 100644
+--- a/src/citylife/index.js
++++ b/src/citylife/index.js
+@@ -1,3 +1,4 @@
++import {assetBytes} from '../base/transfer.js';
+ import * as T from 'three';
+ import {createResidents} from '../residents/index.js';
+ import {rng,smooth,mod,TAU} from '../base/space.js';
+@@ -26,7 +27,7 @@ export async function neighborhood(app){
+   const {ward,shadows,scene,depot,rig,world,time,quay,user,barriers}=app;
+   const [people,roads]=await Promise.all([
+     createResidents({depot,rig,shadows,cycles:ward.garden.cycles,civic:quay.light,quality:app.settings.tier}),
+-    fetch('/citylife/courses.bin').then(r=>r.arrayBuffer())
++    assetBytes('/citylife/courses.bin')
+   ]);
+   scene.add(people.group);
+   const live=[],groups=[],staff=[],table=[],bodies=[],cycles=[],traffic=[];
+diff --git a/src/civic/models.js b/src/civic/models.js
+index b5f0244dab78b65eab9936a7f425933167e34023..1f793452169551e7cca3ca122b506fd6756eaaf5 100644
+--- a/src/civic/models.js
++++ b/src/civic/models.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import {delivery} from './delivery.js';
+ import {cart} from './cart.js';
+ import {recycle,parcel} from './service.js';
+@@ -99,8 +100,7 @@ export async function catalogue(depot,names){
+   const material=surfaces(depot);
+   if(!shadeCache.has(depot.loader)){
+     const light=typeof document==='undefined'||depot.civicOcclusion!==undefined?
+-      depot.civicOcclusion:new T.FileLoader(depot.manager||depot.loader.manager)
+-        .setResponseType('arraybuffer').loadAsync('/civic/indirect.bin');
++      depot.civicOcclusion:loadBinary(depot.manager||depot.loader.manager,'/civic/indirect.bin');
+     shadeCache.set(depot.loader,Promise.resolve(light).then(data=>data?decodeShade(data):null));
+   }
+   const library={};
+diff --git a/src/clouds/index.js b/src/clouds/index.js
+index 835b76e5a42c50f48ab56738b1fb05c277293e7e..db3031d726014283493f71f270a3c0d9584560c6 100644
+--- a/src/clouds/index.js
++++ b/src/clouds/index.js
+@@ -3,7 +3,7 @@ import {
+   ShaderMaterial, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget,
+ } from 'three';
+ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+-import { gunzipSync } from 'three/addons/libs/fflate.module.js';
++import {assetGzip} from '../base/unpack.js';
+ import { marchVertex, marchFragment } from './transport.js';
+ 
+ import { axialSpeed, columnOpacity, directVisibility, driftRate } from './shadow.js';
+@@ -12,15 +12,7 @@ export { cloudShadowGLSL } from './shadow.js';
+ export { cloudGLSL } from './transport.js';
+ 
+ async function readField(name, w, h, d, maxHeight) {
+-  const r = await fetch('/clouds/'+name+'.bin');
+-  if (!r.ok) throw Error('Could not fetch cloud field '+name);
+-  let data;
+-  if (r.body && typeof DecompressionStream!=='undefined') {
+-    const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
+-    data = new Uint8Array(await new Response(stream).arrayBuffer());
+-  } else {
+-    data = gunzipSync(new Uint8Array(await r.arrayBuffer()));
+-  }
++  let data = await assetGzip('/clouds/'+name+'.bin');
+   if (data.length !== w*h*d) throw Error('Unexpected cloud volume dimensions');
+   // A conforming WebGL 2 device can cap 3D textures at 256 per side.
+   // Halve the long axis of the polar field in that case.
+diff --git a/src/cycles/index.js b/src/cycles/index.js
+index 75503d53ac8f63af00c49bddb9bda4aa64513906..594a78482c2be246b94cd6668564b86c37f687a9 100644
+--- a/src/cycles/index.js
++++ b/src/cycles/index.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three';
+ import {assemble,DESIGNS,prepareCycles,yieldTask} from './assembly.js';
+ import {PITCH,SLOT} from './dock.js';
+@@ -110,8 +111,7 @@ export async function createCycles(assets,m={}) {
+   const models=new Map(),paints=new Map();
+   const browser=typeof document!=='undefined';
+   const load=browser&&assets.cycleOcclusion===undefined ?
+-    new T.FileLoader(assets.manager||assets.loader.manager)
+-      .setResponseType('arraybuffer').loadAsync('/cycles/indirect.bin') : assets.cycleOcclusion;
++    loadBinary(assets.manager||assets.loader.manager,'/cycles/indirect.bin') : assets.cycleOcclusion;
+   const [data]=await Promise.all([load,browser&&prepareCycles(models)]);
+   const shades=data?unpackCycles(data):new Map();
+ 
+diff --git a/src/flotilla/index.js b/src/flotilla/index.js
+index d2ac98f0376f3c7a4aaef31d5a90960f152d1c6f..8ccf4e79546cc99d27f2e915e26249a427cc083b 100644
+--- a/src/flotilla/index.js
++++ b/src/flotilla/index.js
+@@ -7,7 +7,7 @@ import { surface } from './surface.js';
+ import { solarDetail } from './solar.js';
+ import { brokenWater } from './spray.js';
+ import { saloonPassengers } from './cabin.js';
+-import { gunzipSync } from 'three/addons/libs/fflate.module.js';
++import {assetGzip} from '../base/unpack.js';
+ 
+ const manifest=[
+   {...express,name:'Gannet',color:0x17473e,trim:0x923d4e},
+@@ -23,15 +23,6 @@ const walk=boardingWalk;
+ const forward=new T.Quaternion().setFromAxisAngle(Y,-Math.PI*.5);
+ const rim=new T.Quaternion(),tmpQ=new T.Quaternion(),tmpV=new T.Vector3();
+ 
+-async function loadTransfer(){
+-  const response=await fetch('/flotilla/transfer.bin');
+-  if(!response.ok)throw Error('Missing vessel transfer');
+-  if(response.body&&typeof DecompressionStream!=='undefined'){
+-    return new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+-  }
+-  return gunzipSync(new Uint8Array(await response.arrayBuffer()));
+-}
+-
+ function applyTransfer(models,data){
+   const header=new DataView(data.buffer,data.byteOffset,data.byteLength);
+   let index=0;
+@@ -55,15 +46,15 @@ export async function createFlotilla(options){
+   const {scene,survey,river,shadows}=options;
+   let quality=options.quality??2;
+   const detail=solarDetail(options.renderer,options.rig);
+-  const loading=surface({...options,detail}),transfer=loadTransfer();
++  const loading=surface({...options,detail}),transfer=assetGzip('/flotilla/transfer.bin');
+   const routes=navigation(survey.river);
+   const models={
+     express:[0,1,2].map(n=>gannet(n,true)),
+     tender:[0,1,2].map(n=>oriole(n))
+   };
+   const {gate,ramp}=entry(),lines=mooring();
+-  const finishes=await loading,all=new Set();
+-  applyTransfer(models,await transfer);
++  const [finishes,lighting]=await Promise.all([loading,transfer]),all=new Set();
++  applyTransfer(models,lighting);
+   const group=new T.Group();
+   group.name='Tamarind · Reed Line';
+   scene.add(group);
+diff --git a/src/flotilla/surface.js b/src/flotilla/surface.js
+index 2ddae964dfa50fc3b00890a7d7c2100c42c55074..0070eb7ad52c4da697a0f559c9e8aabe5e940d96 100644
+--- a/src/flotilla/surface.js
++++ b/src/flotilla/surface.js
+@@ -1,3 +1,4 @@
++import {nativeTextures} from '../base/images.js';
+ import * as T from 'three';
+ import { airGLSL } from '../land/haze.js';
+ import { cloudShadowGLSL } from '../clouds/index.js';
+@@ -274,7 +275,7 @@ void main(){
+ `;
+ 
+ export async function surface({rig,shadows,clouds,landMap,renderer,civic,detail}){
+-  const loader=new T.TextureLoader();
++  const loader=nativeTextures();
+   const [grain,letters]=await Promise.all(['finish','letters'].map(n=>loader.loadAsync('/flotilla/'+n+'.webp')));
+   // Letter coverage is sampled exclusively from red.
+   letters.format=T.RedFormat;
+diff --git a/src/forest/index.js b/src/forest/index.js
+index bd4d5a6971ee0e2692799b360461cf7898afeb41..e30e16a19b17d99ec5f82eceb63b9f7577d0e0b4 100644
+--- a/src/forest/index.js
++++ b/src/forest/index.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three'
+ import {gunzipSync} from 'three/addons/libs/fflate.module.js'
+ import {makeNear} from './nursery.js'
+@@ -12,8 +13,7 @@ import {stream,nearby} from './stream.js'
+ export {forestShadeGLSL,localSunUniforms,localSunGLSL} from './ground.js'
+ 
+ async function occupancy(loader,compact){
+-  const binary=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
+-  const bytes=await binary.loadAsync('/forest/plots.bin')
++  const bytes=await loadBinary(loader.manager,'/forest/plots.bin')
+   let plots
+   if(typeof DecompressionStream!=='undefined'){
+     const pipe=new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))
+diff --git a/src/forest/nursery.js b/src/forest/nursery.js
+index f4e93cdd93ef06aaf9a03c13f333dab644b9ad75..59b765158be160e9bcee716a616a30787495a8e4 100644
+--- a/src/forest/nursery.js
++++ b/src/forest/nursery.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three'
+ import {createGrove} from '../grove/index.js'
+ import {decodeGrove} from '../grove/decode.js'
+@@ -230,8 +231,7 @@ function grid(layers,sizeX,sizeZ,range,brush,field){
+ 
+ const fields=['total','cells','activeCells','visible','submitted','triangles','draws','street']
+ export async function makeNear({source,assets,rig,clouds,shadows,quality,range}){
+-  const loader=new T.FileLoader(assets.loader?.manager).setResponseType('arraybuffer')
+-  const forks=loader.loadAsync('/forest/forks.bin').then(decodeGrove)
++  const forks=loadBinary(assets.loader?.manager,'/forest/forks.bin').then(decodeGrove)
+   const group=new T.Group()
+   group.name='Woodland • under the canopy'
+   const field={group,epoch:0}
+diff --git a/src/grove/decode.js b/src/grove/decode.js
+index 6d20d97624521ee122010e12016ef6e26145d50c..d8d3ea527631e43b6b80edf041f2f7230e374af7 100644
+--- a/src/grove/decode.js
++++ b/src/grove/decode.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three'
+ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+ import {gunzipSync} from 'three/addons/libs/fflate.module.js'
+@@ -69,7 +70,6 @@ export async function decodeGrove(buffer) {
+ }
+ 
+ export async function loadGrove({loader=new T.TextureLoader(),compact=false}={}) {
+-  const raw=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
+   const image=async(name,srgb,shrink=true)=>{
+     const t=await loader.loadAsync(path+(compact&&shrink?'compact/':'')+name)
+     t.flipY=false
+@@ -79,7 +79,7 @@ export async function loadGrove({loader=new T.TextureLoader(),compact=false}={})
+     return t
+   }
+   const [meshes,wood,woodFinish,sprigs,sprigFinish,canopy,canopyFinish,canopyDrive]=await Promise.all([
+-    raw.loadAsync(path+'grove.bin').then(decodeGrove),
++    loadBinary(loader.manager,path+'grove.bin').then(decodeGrove),
+     image('wood.webp',true),image('wood-nr.jpg',false),
+     image('sprigs.webp',true),image('sprigs-nr.webp',false),
+     image('canopy.webp',true,false),image('canopy-nr.webp',false,false),
+diff --git a/src/home/fabric-strip.js b/src/home/fabric-strip.js
+index 38b59c963915dcf321ece33c13f43a5abc259185..120233122e94ef02fe6cf985fdbbead4818aa57c 100644
+--- a/src/home/fabric-strip.js
++++ b/src/home/fabric-strip.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three';
+ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+ 
+@@ -67,8 +68,7 @@ export function cutPanels(bytes){
+ // cutPanels leaves the open state in Three's standard position/normal slots.
+ export async function loadFlax(assets){
+   const file='/linen/flax.bin';
+-  const loader=new T.FileLoader(assets.manager).setResponseType('arraybuffer');
+-  const [bytes]=await Promise.all([loader.loadAsync(file),MeshoptDecoder.ready]);
++  const [bytes]=await Promise.all([loadBinary(assets.manager,file),MeshoptDecoder.ready]);
+   return cutPanels(bytes);
+ }
+ 
+diff --git a/src/land/estate/yards/index.js b/src/land/estate/yards/index.js
+index 23f896c1cf4878e17093305bd962a9821846c08f..a83b2859cab64af10bd72274714c84029bfd63d8 100644
+--- a/src/land/estate/yards/index.js
++++ b/src/land/estate/yards/index.js
+@@ -1,4 +1,4 @@
+-import * as T from 'three';
++import {queueBinary} from '../../../base/binary.js';
+ import {servicePath as cutting} from './service.js';
+ import {makeStrand} from './strand/index.js';
+ import {settlements as town} from '../index.js';
+@@ -22,8 +22,7 @@ export function settlements(scene,survey,ground,quality,barriers,excluded){
+       base.bind(depot,windows);
+       if(bound||!depot?.manager)return;
+       bound=true;
+-      const loader=new T.FileLoader(depot.manager).setResponseType('arraybuffer');
+-      loader.load('/estate/plots.bin',data=>{
++      queueBinary(depot.manager,'/estate/plots.bin',data=>{
+         const grid=readSites(river.gateways(data),survey,parcel,barriers,amenities,river.atlas);
+         // The local inventory ends with the 24 amenities on the North
+         // Strand. Preserve true site identity for seats and shadows.
+diff --git a/src/land/initial.js b/src/land/initial.js
+index b99c90db7cbb41c527a321cfbf4118de6a44b543..b1979aae9aae237e4c17443881a272aba7bec466 100644
+--- a/src/land/initial.js
++++ b/src/land/initial.js
+@@ -1,3 +1,4 @@
++import {assetJSON} from '../base/transfer.js';
+ import {firmament} from '../sky/index.js';
+ import {settlements} from './town.js';
+ import * as T from 'three';
+@@ -7,7 +8,7 @@ import {landVertex,worldFragment} from './haze.js';
+ import {surveys} from './survey.js';
+ import {countryside} from './relief.js';
+ async function loadNetwork(){
+-  const [express,rim,bridges]=await Promise.all(['express','rim','bridges'].map(key=>fetch('/network/'+key+'.json').then(r=>r.json())));
++  const [express,rim,bridges]=await Promise.all(['express','rim','bridges'].map(key=>assetJSON('/network/'+key+'.json')));
+   return {express,rim,bridges,exclude:new Set([...express.exclude,...rim.exclude,...bridges.flatMap(b=>b.exclude??[])])};
+ }
+ export async function initialLand(scene,assets,rig,cloudsPromise,quality,barriers,shadows){
+diff --git a/src/land/plates.js b/src/land/plates.js
+index 9e2f2a930b1fd783ee42727cdc94015a2469d8b2..98919c6e0ba178a4d18d3d1945193755517fdcf3 100644
+--- a/src/land/plates.js
++++ b/src/land/plates.js
+@@ -1,3 +1,5 @@
++import {nativeTextures} from '../base/images.js';
++import {assetBlob} from '../base/transfer.js';
+ import * as T from 'three';
+ import {smooth} from '../base/space.js';
+ 
+@@ -5,7 +7,7 @@ import {smooth} from '../base/space.js';
+ // fall back to the same overview, which stays resident for field headings.
+ export function terrainPlates(parts,base,albedo,compact,level){
+   const order=[parts[1],parts[0],parts[2],parts[3]];
+-  const loader=new T.TextureLoader();
++  const loader=nativeTextures();
+   const source=new Map();
+   let renderer,immediate,blocks,worker,pending=null,queued=false;
+   const mode=()=>level===0?0:blocks&&level<3?1:2;
+@@ -24,7 +26,9 @@ export function terrainPlates(parts,base,albedo,compact,level){
+         texture=albedo(await loader.loadAsync(temp));
+         bitmap=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+       }catch{
+-        // A restricted image policy may disallow Blob URLs.
++        // A policy may disallow Blob URLs. Verify the bytes before
++        // falling back to the direct URL, and reject a corrupt plate.
++        if(!texture)(await createImageBitmap(blob)).close();
+       }finally{if(temp)URL.revokeObjectURL(temp)}
+     }
+     if(!texture)texture=albedo(await loader.loadAsync(url));
+@@ -35,9 +39,7 @@ export function terrainPlates(parts,base,albedo,compact,level){
+     // is never a second set of decoded plates waiting for the next tier.
+     let blob=source.get(url);
+     if(!blob&&typeof createImageBitmap==='function'){
+-      const response=await fetch(url);
+-      if(!response.ok)throw Error('Could not load '+url);
+-      blob=await response.blob();
++      blob=await assetBlob(url);
+       source.set(url,blob);
+     }
+     if(kind!==mode())return null;
+diff --git a/src/land/survey.js b/src/land/survey.js
+index 8992c05577f7ec34523df27f0471d3fed376b0ad..aa6cb237133d03fad56ef4c1a8a9efd19c4aa576 100644
+--- a/src/land/survey.js
++++ b/src/land/survey.js
+@@ -1,5 +1,6 @@
++import {assetBlob,assetBytes,assetJSON} from '../base/transfer.js';
+ import {serviceCut} from '../ways/grading.js';
+-import {unpack} from '../base/unpack.js';
++import {assetGzip} from '../base/unpack.js';
+ import * as T from 'three';
+ import {restoreSoil} from '../quarter/earth.js';
+ import {applyBanks} from '../riparian/grade.js';
+@@ -7,9 +8,7 @@ import {C,L,clamp,mix,smooth} from '../base/space.js';
+ 
+ // Keep the numerical elevation data out of all colour transforms.
+ export async function raster(url){
+-  const response=await fetch(url);
+-  if(!response.ok)throw new Error('Missing '+url);
+-  const bitmap=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none'});
++  const bitmap=await createImageBitmap(await assetBlob(url),{colorSpaceConversion:'none'});
+   const canvas=document.createElement('canvas'),w=canvas.width=bitmap.width,h=canvas.height=bitmap.height;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close();
+   const data=ctx.getImageData(0,0,w,h).data;
+@@ -35,9 +34,7 @@ function reliefMap(side,layers=1){
+   return map;
+ }
+ export async function elevation(url,shared,layer=0){
+-  const response=await fetch('/geography/'+url+'.bin');
+-  if(!response.ok)throw Error('Missing elevation '+url);
+-  const bytes=await unpack(response);
++  const bytes=await assetGzip('/geography/'+url+'.bin');
+   if(bytes.length<8)throw Error('Incomplete survey '+url);
+   const head=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+   const w=head.getUint32(4,true),h=w,n=w*w;
+@@ -82,8 +79,8 @@ export async function surveys(depot){
+   const map=reliefMap(coastSize,2);
+   const [land,quay,cover,horizon,river,homes]=await Promise.all([
+     elevation('ground',map),elevation('quay',map,1),numbers('cover'),numbers('horizon'),
+-    fetch('/geography/river.json').then(r=>r.json()),
+-    fetch('/geography/homes.bin').then(r=>r.arrayBuffer()).then(b=>new DataView(b))
++    assetJSON('/geography/river.json'),
++    assetBytes('/geography/homes.bin').then(b=>new DataView(b))
+   ]);
+   if(land.w!==coastSize||quay.w!==portSize)throw Error('Wrong elevation raster size');
+   applyBanks({quay});
+diff --git a/src/light/interior.js b/src/light/interior.js
+index 38262a3da2c870f07082151c9b66d63d23f0269c..d16a0dbf0e7f99befe3e7a7545f05054248d6205 100644
+--- a/src/light/interior.js
++++ b/src/light/interior.js
+@@ -1,5 +1,6 @@
++import {assetJSON} from '../base/transfer.js';
+ import * as T from 'three';
+-import {unpack} from '../base/unpack.js';
++import {assetGzip} from '../base/unpack.js';
+ import {surfaceSet,layout} from './layout.js';
+ import {batchRoom} from './batch.js';
+ import {attachDiffuse,probeGrid} from './lobes.js';
+@@ -7,11 +8,6 @@ import {anchorGardens} from './vessels.js';
+ import {rugContacts} from './rug.js';
+ import {smooth,mix} from '../base/space.js';
+ 
+-async function details(path){
+-  const blob=await fetch(path+'/details.bin');
+-  if(!blob.ok)throw Error('Could not load interior light samples');
+-  return unpack(blob);
+-}
+ export async function loadCache(depot,path='/light'){
+   // Compact plates use the same normalized UVs and vertex samples.
+   const folder=path+(depot.compact?'/compact/':'/');
+@@ -34,7 +30,7 @@ export async function loadCache(depot,path='/light'){
+     return t;
+   };
+   const [meta,values,...maps]=await Promise.all([
+-    fetch(path+'/index.json').then(r=>r.json()),details(path),tex('sky'),tex('sun'),tex('lamp'),tex('aux')
++    assetJSON(path+'/index.json'),assetGzip(path+'/details.bin'),tex('sky'),tex('sun'),tex('lamp'),tex('aux')
+   ]);
+   const lighting=depot.lightComponents?.(maps,path)??maps;
+   const result=[meta,values,...lighting];
+diff --git a/src/light/yard.js b/src/light/yard.js
+index 9e06370f8ad2dfd3b333e7a710478535c4432dd5..b6b3be28b04efe8f08f0b4501c0d5ee2893a0ea7 100644
+--- a/src/light/yard.js
++++ b/src/light/yard.js
+@@ -1,3 +1,4 @@
++import {assetJSON} from '../base/transfer.js';
+ import * as T from 'three';
+ import {smooth} from '../base/space.js';
+ 
+@@ -31,7 +32,7 @@ function volume(picture,w,h,depth=1){
+ export async function loadYard(depot){
+   const path='/light/square/'+(depot.compact?'compact/':'');
+   const plates=['space0','space1','stone0','stone1'];
+-  const [meta,...images]=await Promise.all([fetch(path+'probe.json').then(r=>r.json()),
++  const [meta,...images]=await Promise.all([assetJSON(path+'probe.json'),
+     ...plates.map(id=>depot.loader.loadAsync(path+id+'.webp'))]);
+   const {width,length,height,walkWidth,walkLength}=meta;
+   const maps=images.map((p,i)=>i<2?volume(p,width,length,height):volume(p,walkWidth,walkLength));
+diff --git a/src/main.js b/src/main.js
+index 86e2c36d93e8ccf76fecec9e1029d4198f4f3b97..b515b046f9f16e5fd1a289004a965d8fda349f95 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -105,11 +105,13 @@ async function enter(){
+   const studio=studioProbe(renderer,scene,rig,home,camera,time);
+   let indirect;
+   screen.engines.push(land.ground,land.city,reflection);
+-  view.river=await river;
++  // Observe both jobs immediately. A missing forest file also rejects
++  // depot.ready(), which used to leave the forest rejection unhandled.
++  const [woods,water]=await Promise.all([forestry,river]);
++  view.river=water;
+   await depot.ready();if(startup.lost)return;
+   log('assets ready');
+   dawn(.37,'Opening Tamarind Quay');
+-  const woods=await forestry;
+   const world=localWorld(land,home);world.obstacles=woods.collide;
+   const actions=attention(user,camera,world,sound);
+   const points=controlsForHome(actions,home,rig,sound);
+diff --git a/src/pear/index.js b/src/pear/index.js
+index 90bfbd1d105b57cfaa8b3b4290128e8a1138a657..26ecda8a69a41604cfbc02b01ebd960237c462ec 100644
+--- a/src/pear/index.js
++++ b/src/pear/index.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three'
+ import {toSHZ,groundQuat,Y} from '../base/space.js'
+ import {decodeGrove} from '../grove/decode.js'
+@@ -72,9 +73,8 @@ export async function createPears(assets,rig,{
+   quality=assets?.compact?0:2,clouds,shadows
+ }={}){
+   const {loader=new T.TextureLoader(),compact=false}=assets??{}
+-  const raw=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
+   const [meshes,wood,woodFinish,sprigs,sprigFinish]=await Promise.all([
+-    raw.loadAsync(prefix+'amberfall.bin').then(decodeGrove),
++    loadBinary(loader.manager,prefix+'amberfall.bin').then(decodeGrove),
+     image(loader,'orchard.webp',compact,true),image(loader,'orchard-nr.jpg',compact,false),
+     image(loader,'spurs.webp',compact,true),image(loader,'spurs-nr.webp',compact,false)
+   ])
+diff --git a/src/pear/snyder.js b/src/pear/snyder.js
+index 30233b1af6674e9329fb325e4d49a256cafeb593..9059d467eb82d09522a011ecc36aebb0e6002775 100644
+--- a/src/pear/snyder.js
++++ b/src/pear/snyder.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three'
+ import {clamp,mod,smooth} from '../base/space.js'
+ import {decodeGrove} from '../grove/decode.js'
+@@ -103,7 +104,6 @@ function visit(bee,t,h,u,visible){
+ 
+ export async function createSnyder(depot,rig,{pears,renderer,quality=depot.compact?0:2,clouds,shadows}={}){
+   const loader=depot.loader||new T.TextureLoader()
+-  const files=new T.FileLoader(loader.manager).setResponseType('arraybuffer')
+   const orchard=pears?.group.children[0]?.material.uniforms
+   const textures=[]
+   async function map(name,srgb=false){
+@@ -115,7 +115,7 @@ export async function createSnyder(depot,rig,{pears,renderer,quality=depot.compa
+     return {value:image}
+   }
+   const [library,wood,woodFinish,sprigs,sprigFinish,uSilk,uLamina]=await Promise.all([
+-    files.loadAsync('/snyder/shoot.bin').then(decodeGrove),
++    loadBinary(loader.manager,'/snyder/shoot.bin').then(decodeGrove),
+     orchard?.wood??map('/pear/orchard.webp',true),
+     orchard?.woodFinish??map('/pear/orchard-nr.jpg'),
+     orchard?.sprigs??map('/pear/spurs.webp',true),
+diff --git a/src/peninsula/houses.js b/src/peninsula/houses.js
+index e02e84e7bcf6a8dbd697130da256d262f10196e4..6d84e71a10168172367ed7df35b8b2d0451df911 100644
+--- a/src/peninsula/houses.js
++++ b/src/peninsula/houses.js
+@@ -1,7 +1,8 @@
++import {assetJSON} from '../base/transfer.js';
+ // Diffuse transfer for the exposed faces of housing blocks. The sun, glass,
+ // view-dependent reflections and district air remain the live civic shader.
+ import {DataTexture,InstancedBufferAttribute,LinearFilter,RGFormat,RGBAFormat} from 'three';
+-import {unpack} from '../base/unpack.js';
++import {assetGzip} from '../base/unpack.js';
+ import {chartLayout,residentialParts} from './boxes.js';
+ 
+ const varying=/*glsl*/`
+@@ -148,12 +149,6 @@ export function unpackHousing(raw,meta,charts){
+   return output;
+ }
+ 
+-async function inflate(url){
+-  const response=await fetch(url);
+-  if(!response.ok)throw Error('Missing residential transfer data');
+-  return unpack(response);
+-}
+-
+ // A changed housing layout can still use the larger district's light.
+ export async function loadHouses(depot,mode='sun'){
+   const compact=!!depot.compact;
+@@ -167,8 +162,8 @@ export async function loadHouses(depot,mode='sun'){
+   }
+   try{
+     [meta,raw]=await Promise.all([
+-      fetch(base+'.json').then(r=>{if(!r.ok)throw Error('Missing residential metadata.');return r.json()}),
+-      inflate(base+'.bin')
++      assetJSON(base+'.json'),
++      assetGzip(base+'.bin')
+     ]);
+     if(meta.format!==1||meta.channels!==(mode==='sun'?4:2)||meta.levels.length!==meta.channels||
+       !meta.levels.every(n=>Number.isInteger(n)&&n>0&&n<256)||!Array.isArray(meta.refine)){
+diff --git a/src/peninsula/index.js b/src/peninsula/index.js
+index 781f183e577650dcb31d1997c98d43de9703b070..bef4aaa4d6923c6d79a2945f46af7be05cc87d00 100644
+--- a/src/peninsula/index.js
++++ b/src/peninsula/index.js
+@@ -1,3 +1,4 @@
++import {assetJSON} from '../base/transfer.js';
+ import {DataTexture,LinearFilter,Vector4,Color} from 'three';
+ import {smooth} from '../base/space.js';
+ import {charts,width,resolution,beds,air} from './layout.js';
+@@ -51,7 +52,7 @@ function inject(source,glsl,needle,change,label){
+ export async function loadPeninsula(depot){
+   const compact=!!depot.compact;
+   const [meta,map]=await Promise.all([
+-    fetch('/peninsula/field.json').then(r=>r.json()),unpack(depot.loader,compact)
++    assetJSON('/peninsula/field.json'),unpack(depot.loader,compact)
+   ]);
+   if(meta.format!==2||meta.width!==width||JSON.stringify(meta.layout)!==JSON.stringify(charts)||
+       meta.beds.join()!==beds.join()||meta.air.join()!==air.join()){
+diff --git a/src/quarter/cabinets/index.js b/src/quarter/cabinets/index.js
+index 38a132c9394a1d807d62cf8d6c5c945a5a9f1f96..b3ac43b5af8d4376e2c12260074cdf8fe43b44f9 100644
+--- a/src/quarter/cabinets/index.js
++++ b/src/quarter/cabinets/index.js
+@@ -1,3 +1,4 @@
++import {queueBinary} from '../../base/binary.js';
+ import * as T from 'three';
+ import {names,build} from './catalogue.js';
+ import {span,ceiling} from './joinery.js';
+@@ -244,7 +245,7 @@ export function cabinets(ctx){
+       root.add(bay);bay.add(mesh);
+     }
+     app.quay.light.decorate(root);
+-    new T.FileLoader(app.depot.manager).setResponseType('arraybuffer').load('/cabinets/lanterns.bin',raw=>{
++    queueBinary(app.depot.manager,'/cabinets/lanterns.bin',raw=>{
+       const counts=new Uint32Array(raw,0,names.length);
+       let start=counts.byteLength;
+       for(let id=0;id<counts.length;id++){
+diff --git a/src/residents/load.js b/src/residents/load.js
+index e0cbf101cfd64729ef990fc04306579796f5a468..8b359e3db1c1e81768f6d486e77741cc69aa3cf8 100644
+--- a/src/residents/load.js
++++ b/src/residents/load.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as T from 'three';
+ import {unpack} from '../base/unpack.js';
+ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+@@ -93,9 +94,8 @@ export async function decodeResidents(file){
+ }
+ 
+ export async function residentsData(depot){
+-  const loader=new T.FileLoader(depot.manager).setResponseType('arraybuffer');
+   const [header,albedo,weave]=await Promise.all([
+-    loader.loadAsync('/residents/quay.bin').then(decodeResidents),
++    loadBinary(depot.manager,'/residents/quay.bin').then(decodeResidents),
+     depot.loader.loadAsync(depot.compact?'/residents/compact/cloth.webp':'/residents/cloth.webp'),
+     depot.loader.loadAsync(depot.compact?'/residents/compact/weave.jpg':'/residents/weave.webp')
+   ]);
+diff --git a/src/riparian/index.js b/src/riparian/index.js
+index c362e229424f6395d0e30c1a4a8ed563cf5bf33a..4fbad6c27012e21279b7262b1c6482bdf6789c48 100644
+--- a/src/riparian/index.js
++++ b/src/riparian/index.js
+@@ -1,3 +1,4 @@
++import {assetBytes} from '../base/transfer.js';
+ import * as T from 'three'
+ import {smooth,clamp} from '../base/space.js'
+ import {habitat} from './planting.js'
+@@ -126,10 +127,7 @@ function bins(plan){
+ async function read(depot){
+   const ext=depot.compact?'.small.webp':'.webp'
+   const [buffer,stone,normal]=await Promise.all([
+-    fetch('/riparian/toe.bin').then(r=>{
+-      if(!r.ok)throw Error('Missing river stone library')
+-      return r.arrayBuffer()
+-    }),
++    assetBytes('/riparian/toe.bin'),
+     depot.loader.loadAsync('/riparian/stone'+ext),
+     depot.loader.loadAsync('/riparian/mineral'+ext)
+   ])
+diff --git a/src/river/fields.js b/src/river/fields.js
+index 184a0a6abaa7cbf44817fc0bcd6caa82e2aa2015..1a06890bb0bffe578ab6ed32f26260a8947d1668 100644
+--- a/src/river/fields.js
++++ b/src/river/fields.js
+@@ -1,5 +1,5 @@
+ import * as T from 'three';
+-import { gunzipSync } from 'three/addons/libs/fflate.module.js';
++import {assetGzip} from '../base/unpack.js';
+ import { L, clamp, rng } from '../base/space.js';
+ 
+ const N=128, frames=48;
+@@ -31,18 +31,8 @@ export function unpackWaves(source){
+   return pixels;
+ }
+ 
+-async function fieldBytes(name){
+-  const response=await fetch('/river/'+name+'.bin');
+-  if(!response.ok) throw Error('Missing canal spectrum');
+-  let field;
+-  if(response.body && typeof DecompressionStream!=='undefined'){
+-    const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+-    field=new Uint8Array(await new Response(stream).arrayBuffer());
+-  }else field=gunzipSync(new Uint8Array(await response.arrayBuffer()));
+-  return field;
+-}
+ export async function wakeField(){
+-  const data=await fieldBytes('wakes');
++  const data=await assetGzip('/river/wakes.bin');
+   if(data.byteLength!==224*193*8)throw Error('Unexpected wake table size');
+   const map=new T.DataTexture(new Uint16Array(data.buffer,data.byteOffset,data.byteLength/2),193,224,T.RGBAFormat,T.HalfFloatType);
+   map.name='Canal · finite-depth dispersion branches';
+@@ -51,7 +41,7 @@ export async function wakeField(){
+   return map;
+ }
+ export async function waves(){
+-  const field=await fieldBytes('waves');
++  const field=await assetGzip('/river/waves.bin');
+   const map=new T.Data3DTexture(unpackWaves(field),N,N,frames);
+   map.name='Canal · directional gravity waves';
+   map.format=T.RGBAFormat;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+diff --git a/src/sky/service.js b/src/sky/service.js
+index b2481cddaaa7869862d3e8ac4078c855be5f4acc..9ede808f33dee46f98de5c60c6a46ba880a4261f 100644
+--- a/src/sky/service.js
++++ b/src/sky/service.js
+@@ -1,3 +1,4 @@
++import {nativeTextures} from '../base/images.js';
+ import * as T from 'three';
+ import {primaryFinish} from './rivets.js';
+ import {supportRings} from './anchors.js';
+@@ -119,7 +120,7 @@ export async function condition({ground,depot,parent,host,group,coat,template}){
+   mat.defaultAttributeValues.facing=[-2,1,1];
+   const field=depot.field;
+   const active=depot.compact?'shelter-small':'shelter';
+-  const atlas=new T.TextureLoader().loadAsync('/sky/'+active+'.webp').then(decode);
++  const atlas=nativeTextures().loadAsync('/sky/'+active+'.webp').then(decode);
+   // The scans already serve the streets. Share exactly the same textures,
+   // including the compact equivalents and their linear roughness channels.
+   const u=mat.uniforms;
+diff --git a/src/soundings/index.js b/src/soundings/index.js
+index a1a9e8c4581da49328bc9f94ef543e9f9d5ad7e8..b5a8765dabe7aec0393011fdc19461b8e5f0765f 100644
+--- a/src/soundings/index.js
++++ b/src/soundings/index.js
+@@ -1,3 +1,4 @@
++import {assetBytes} from '../base/transfer.js';
+ import * as T from 'three';
+ import {gunzipSync} from 'three/addons/libs/fflate.module.js';
+ import {state,place,length} from './flight.js';
+@@ -11,9 +12,8 @@ function ambient(g){
+ }
+ 
+ async function frameLight(level){
+-  const r=await fetch('/soundings/irradiance'+level+'.bin');
+-  if(!r.ok)throw Error('missing survey lighting');
+-  return gunzipSync(new Uint8Array(await r.arrayBuffer()));
++  const buffer=await assetBytes('/soundings/irradiance'+level+'.bin');
++  return gunzipSync(new Uint8Array(buffer));
+ }
+ 
+ export function sounding(app){
+diff --git a/src/transit/index.js b/src/transit/index.js
+index 4c1f4de66f6dbfe438e71cfa3fd46e40f431b82d..c44ecfe1d80ed820fe2ded7f43ef27f80ebd2007 100644
+--- a/src/transit/index.js
++++ b/src/transit/index.js
+@@ -1,5 +1,5 @@
+ import * as T from 'three';
+-import {gunzipSync} from 'three/addons/libs/fflate.module.js';
++import {assetGzip} from '../base/unpack.js';
+ import {railcar} from './form.js';
+ import {createLibrary,placeCar} from './library.js';
+ import {boreFrame} from './bore.js';
+@@ -9,15 +9,6 @@ import {riderList,passengerRange} from './seating.js';
+ import {trainBanner,idle,yard} from './display.js';
+ export {railcar};
+ 
+-async function transfer(){
+-  const r=await fetch('/transit/light.bin');
+-  if(!r.ok)throw Error('Missing Aster light transport');
+-  if(r.body&&typeof DecompressionStream!=='undefined'){
+-    const stream=r.body.pipeThrough(new DecompressionStream('gzip'));
+-    return new Uint8Array(await new Response(stream).arrayBuffer());
+-  }
+-  return gunzipSync(new Uint8Array(await r.arrayBuffer()));
+-}
+ const cutoffs=[
+   [14,69,249,2410],
+   [20,97,353,2820],
+@@ -28,7 +19,7 @@ const within=(d,limit,was)=>d<limit*(was?1.077:1);
+ 
+ export async function createTransit(assets,options){
+   const {maxCars=96}=options;
+-  const loaded=transfer(),paint=materials(assets,options);
++  const loaded=assetGzip('/transit/light.bin'),paint=materials(assets,options);
+   const {levels,parts}=createLibrary();
+   const [packet]=await Promise.all([loaded,paint.ready]);
+   try{installTransfer(parts,packet)}
+diff --git a/src/visitor/cache.js b/src/visitor/cache.js
+index a67b0108d1b17e7bd5eb8e5cc23fc85752a92835..7db1956a0cb179a6066b9002c6abdaa1a69125fc 100644
+--- a/src/visitor/cache.js
++++ b/src/visitor/cache.js
+@@ -1,3 +1,4 @@
++import {assetBytes} from '../base/transfer.js';
+ import * as T from 'three';
+ import {unpack} from '../base/unpack.js';
+ import {MeshoptDecoder as codec} from 'three/addons/libs/meshopt_decoder.module.js';
+@@ -50,9 +51,7 @@ export async function decodeSkin(bytes){
+ export async function cachedSkin(){
+   if(typeof document==='undefined'||!codec.supported)return null;
+   try{
+-    const response=await fetch('/visitor/flight.bin');
+-    if(!response.ok)throw Error('HTTP '+response.status);
+-    return await decodeSkin(await response.arrayBuffer());
++    return await decodeSkin(await assetBytes('/visitor/flight.bin'));
+   }catch(error){
+     // The same editable construction script runs in the browser if streaming
+     // or decoding fails. The two feather textures are loaded independently.
+diff --git a/src/ways/streets.js b/src/ways/streets.js
+index db4e4783a314f7f8ff4f280c5ba4332edbbcf65b..7c588f34684f421cd42d14119075d3f4e024f684 100644
+--- a/src/ways/streets.js
++++ b/src/ways/streets.js
+@@ -1,3 +1,4 @@
++import {assetBytes} from '../base/transfer.js';
+ import * as T from 'three';
+ import {C,L,R,toSHZ,toXYZ,wrap} from '../base/space.js';
+ import {airGLSL} from '../land/haze.js';
+@@ -14,12 +15,8 @@ import {kerbs} from './kerbs.js';
+ 
+ async function readSurvey(routes,plan){
+   const [buffer,connectors]=await Promise.all([
+-    fetch('/network/streets.bin').then(response=>{
+-      if(!response.ok)throw Error('Could not fetch street survey');
+-      return response.arrayBuffer();
+-    }),
+-    fetch('/estate/steps.bin').then(r=>r.ok&&!r.headers.get('Content-Type')?.startsWith('text/html')
+-      ?r.arrayBuffer():null,()=>null)
++    assetBytes('/network/streets.bin'),
++    assetBytes('/estate/steps.bin').catch(()=>null)
+   ]);
+   const aprons=apronEdges(routes).concat(serviceTrails(plan));
+   if(typeof Worker!=='undefined'){
+diff --git a/src/windows/index.js b/src/windows/index.js
+index f168b3d62589ce46a0b5223eedee4571a7df964b..0153bd9029aff6cab357b3475dda77320e9c7281 100644
+--- a/src/windows/index.js
++++ b/src/windows/index.js
+@@ -1,3 +1,4 @@
++import {loadBinary} from '../base/binary.js';
+ import * as THREE from 'three';
+ import {roomTrace} from './trace.js';
+ import {screens} from './screens.js';
+@@ -14,7 +15,7 @@ export async function loadWindows(depot) {
+   const [paint, light, binary] = await Promise.all([
+     depot.loader.loadAsync(path + 'paint.webp'),
+     depot.loader.loadAsync(path + 'light.webp'),
+-    new THREE.FileLoader(depot.manager).setResponseType('arraybuffer').loadAsync('/windows/court/rooms.bin')
++    loadBinary(depot.manager,'/windows/court/rooms.bin')
+   ]);
+   const records = new Float32Array(binary);
+   const side = depot.compact ? 960 : 2048;
+diff --git a/tests/asset-recovery.mjs b/tests/asset-recovery.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef27cc92ebdd2ea472e4012a55986633196faf05
+--- /dev/null
++++ b/tests/asset-recovery.mjs
+@@ -0,0 +1,159 @@
++// Break selected requests in a fresh browser context. Leave the document,
++// JS, loaders, resource timing buffer and WebGL implementation untouched.
++import {chromium} from 'playwright-core';
++import {preview} from 'vite';
++import {resolve} from 'node:path';
++import assert from 'node:assert/strict';
++
++const server=await preview({configFile:false,build:{outDir:resolve(process.env.DIST||'dist')},
++  preview:{host:'127.0.0.1',port:Number(process.env.PORT||0),strictPort:true,open:false}});
++const base='http://127.0.0.1:'+server.httpServer.address().port+'/';
++let browser;
++try{
++  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',
++    args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=gl','--disable-dev-shm-usage','--mute-audio']});
++  for(const touch of [true,false])await visit(touch);
++  for(const [path,status,tries] of [
++    ['/bed/sleep-compact.glb',503,3],
++    ['/forest/plots.bin',404,1],
++    ['/network/express.json',200,1],
++    ['/geography/ground.bin',200,1],
++    ['/visitor/plumage.webp',404,1],
++    ['/windows/court/compact/light.webp',200,1]
++  ])await terminal(path,status,tries);
++}finally{
++  await browser?.close();
++  await server.close();
++}
++
++async function session(touch,run){
++  const page=await browser.newPage({isMobile:touch,hasTouch:touch,deviceScaleFactor:touch?2:1,
++    viewport:touch?{width:390,height:844}:{width:1920,height:1080}});
++  const counts={},errors=[];
++  let loads=0;
++  page.on('pageerror',error=>errors.push(error.message));
++  page.on('request',request=>{
++    if(request.isNavigationRequest())loads++;
++    const key=new URL(request.url()).pathname;
++    counts[key]=(counts[key]||0)+1;
++  });
++  try{
++    await run(page,counts);
++    assert.equal(loads,1,'unexpected reload');
++    assert.deepEqual(errors,[],'unhandled errors');
++  }finally{await page.close()}
++}
++
++async function open(page,touch){
++  await page.goto(base+'?adaptive=0&q='+(touch?0:2),{waitUntil:'domcontentloaded'});
++  await page.waitForFunction(()=>window.app||document.querySelector('#curtain .problem'),null,{timeout:150000});
++}
++
++async function visit(touch){
++  await session(touch,async(page,counts)=>{
++    const interrupted=[
++      '/network/express.json','/visitor/flight.bin','/windows/court/rooms.bin',
++      '/visitor/plumage.webp','/geography/ground.bin','/clouds/banks.bin',
++      '/estate/plots.bin','/forest/plots.bin','/residents/quay.bin',
++      '/flotilla/letters.webp','/cabinets/lanterns.bin','/intake/radiance.webp','/audio/room.mp3',
++      '/soundings/irradiance2.bin',touch?'/sky/shelter-small.webp':'/sky/shelter.webp',
++      touch?'/windows/court/compact/light.webp':'/windows/court/light.webp',
++      touch?'/peninsula/houses/compact/sun.bin':'/peninsula/houses/full/sun.bin',
++      ...(touch?[]:['/geography/land-10.webp'])
++    ];
++    const glb=touch?'/bed/sleep-compact.glb':'/bed/sleep.glb';
++    const unexpected=[],intentional=new WeakSet();
++    page.on('requestfailed',r=>{
++      if(!intentional.has(r))unexpected.push(r.url()+' '+r.failure()?.errorText);
++    });
++    page.on('response',r=>{
++      if(r.status()>=400&&!intentional.has(r.request()))unexpected.push(r.url()+' '+r.status());
++    });
++    page.on('console',m=>{
++      const text=m.text();
++      if(m.type()==='error'&&!text.startsWith('Failed to load resource')||
++        /Rebuilding sparrow|Using district light|Running with base terrain|Keeping the long-range|Pipit uses/.test(text))
++        unexpected.push(text);
++    });
++    for(const path of interrupted)
++      await page.route(base+path.slice(1),route=>{
++        intentional.add(route.request());
++        return route.abort('connectionreset');
++      },{times:1});
++    await page.route(base+glb.slice(1),route=>{
++      intentional.add(route.request());
++      return route.fulfill({status:503,body:'busy'});
++    },{times:2});
++    await open(page,touch);
++    if(await page.locator('.problem').count())console.error({unexpected,counts:Object.fromEntries(interrupted.map(p=>[p,counts[p]]))});
++    const start=await page.evaluate(async()=>{
++      if(!window.app)throw Error(document.querySelector('#curtain').innerText);
++      app.time.freeze=true;
++      const {land,houses,visitor,windows,indirect,renderer,settings,canvas}=app;
++      await land.ground.pendingDetail;
++      return {tier:settings.tier,compact:settings.compact,size:[canvas.width,canvas.height],
++        hash:indirect.hash,stale:!!indirect.stale,positions:land.network.express.points.length,
++        rooms:windows.uDwLayout.value.image.data.length,paint:windows.uDwLight.value.image.width,
++        courts:land.city.stats.courts.padCount,houses:houses.stats.attached,
++        bones:visitor.mesh.skeleton.bones.length,
++        tiles:land.ground.parts.filter(p=>p.u.uTile.value.image.width===4096).length,
++        draws:renderer.info.render.calls,gl:renderer.getContext().getError()};
++    });
++    assert.equal(start.tier,touch?0:2);
++    assert.equal(start.compact,touch);
++    assert.equal(start.gl,0);
++    assert.ok(start.hash&&!start.stale&&start.draws&&start.positions&&start.bones&&start.courts&&start.houses);
++    assert.equal(start.rooms,298*16*4);
++    assert.equal(start.paint,touch?960:2048);
++    assert.equal(start.tiles,touch?0:4);
++    await page.keyboard.down('w');
++    const travel=await page.evaluate(()=>{
++      const before=app.user.p.z;
++      for(let i=0;i<40;i++)app.step(1/30);
++      return before-app.user.p.z;
++    });
++    await page.keyboard.up('w');
++    assert.ok(travel>.25);
++    await page.waitForFunction(()=>app.sound.status().decoded>=5);
++    const flight=await page.evaluate(async()=>{
++      const {user,draw,sounding,land}=app;
++      user.pose([222.59,229,-583],0,0);draw(0);
++      await sounding.ready();draw(0);
++      const lod=sounding.stats().lod;
++      const shaded=sounding.mesh.geometry.attributes.irradiance.array.some(v=>v!==255);
++      user.pose([0,248,-2630],0,.1);draw(0);draw(0);
++      const n=land.ceiling.supports.plan.find(n=>n.code==='A03');
++      user.pose([n.s+24,n.elevation+41,n.z+29],.7,-.5);draw(0);
++      return {lod,shaded};
++    });
++    assert.deepEqual(flight,{lod:2,shaded:true});
++    await page.waitForFunction(()=>{
++      app.draw(0);
++      return app.land.ceiling.supports.group.children[0].material.uniforms.sReady?.value===1;
++    },null,{polling:120,timeout:30000});
++    const end=await page.evaluate(()=>{
++      app.user.reset();app.user.align(0,true);app.draw(0);
++      const gl=app.renderer.getContext();
++      return {missing:app.sound.status().missing,failures:app.depot.failures,gl:gl.getError(),lost:gl.isContextLost()};
++    });
++    console.log({start,flight,travel,end,attempts:Object.fromEntries([...interrupted,glb].map(p=>[p,counts[p]])),unexpected});
++    assert.deepEqual(end,{missing:[],failures:[],gl:0,lost:false});
++    assert.deepEqual(unexpected,[]);
++    assert.equal(counts[glb],3);
++    for(const path of interrupted)assert.equal(counts[path],2,path);
++  });
++}
++
++async function terminal(path,status,tries){
++  await session(true,async(page,counts)=>{
++    await page.route(base+path.slice(1),r=>r.fulfill({status,body:'bad bytes',
++      contentType:path.endsWith('.webp')?'image/webp':'application/octet-stream'}));
++    await open(page,true);
++    assert.equal(await page.locator('.problem h2').innerText(),'Unable to enter');
++    await page.waitForTimeout(1200);
++    assert.equal(counts[path],tries,path);
++    assert.ok(await page.locator('.problem button').isVisible());
++    assert.equal(await page.evaluate(()=>!!window.app||!!history.state?.tamarindRecovery),false);
++    console.log({path,status,tries});
++  });
++}
+diff --git a/tests/recovery.mjs b/tests/recovery.mjs
+index 371f10ccef58e6df0ba0d473c1ef61728e24a0b9..727268b5679d7b9fc34cc0945fb0aa0efa4b573f 100644
+--- a/tests/recovery.mjs
++++ b/tests/recovery.mjs
+@@ -27,7 +27,7 @@ for(const id of tests){
+         return get.call(this,type,options);
+       };
+     },id);
+-    if(id==='asset')await page.route('**/bed/sleep-compact.glb',r=>r.fulfill({status:503,body:'test'}),{times:1});
++    if(id==='asset')await page.route('**/bed/sleep-compact.glb',r=>r.fulfill({status:404,body:'test'}),{times:1});
+     await page.goto(base+'?freeze&q=2',{waitUntil:'domcontentloaded'});
+     const title=page.locator('.problem h2');
+     const wait=async()=>page.waitForFunction(()=>window.app&&document.querySelector('#curtain.ready'),null,{timeout:120000});
+diff --git a/tests/transfer.test.mjs b/tests/transfer.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..41932d939b22847c2b5d439ebcdcffe056738226
+--- /dev/null
++++ b/tests/transfer.test.mjs
+@@ -0,0 +1,182 @@
++// Real sockets exercise both rejected fetch() calls and broken body streams.
++// No request leaves loopback and the host fetch implementation stays intact.
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {once} from 'node:events';
++import {setTimeout as delay} from 'node:timers/promises';
++import {gzipSync} from 'node:zlib';
++import {LoadingManager} from 'three';
++import {assetBlob,assetBytes,assetJSON,localAsset} from '../src/base/transfer.js';
++import {assetGzip} from '../src/base/unpack.js';
++import {loadBinary,queueBinary} from '../src/base/binary.js';
++import {assets} from '../src/base/assets.js';
++
++async function fixture(t,send){
++  const hits={};
++  const server=createServer((req,res)=>{
++    const path=req.url;
++    hits[path]=(hits[path]||0)+1;
++    res.setHeader('Connection','close');
++    send(res,path,hits[path]);
++  });
++  server.listen(0,'127.0.0.1');
++  await once(server,'listening');
++  const base='http://127.0.0.1:'+server.address().port;
++  const saved=Object.getOwnPropertyDescriptor(globalThis,'location');
++  globalThis.location=new URL(base+'/');
++  t.after(()=>{
++    if(saved)Object.defineProperty(globalThis,'location',saved);
++    else delete globalThis.location;
++    server.closeAllConnections();
++    server.close();
++  });
++  return {base,hits};
++}
++
++test('A reset before headers or part way through a response restarts just that asset',async t=>{
++  const text='The World Above',data=Buffer.from(text),compressed=gzipSync(data);
++  const {base,hits}=await fixture(t,(res,path,n)=>{
++    if(path==='/route'&&n===1)return res.destroy();
++    const bytes=path==='/field'?compressed:path==='/route'?JSON.stringify({text}):data;
++    if(n===1){
++      res.writeHead(200,{'Content-Length':bytes.length});
++      res.write(bytes.subarray(0,8));
++      setTimeout(()=>res.destroy(),20);
++    }else res.end(bytes);
++  });
++  const [route,blob,field,buffer]=await Promise.all([
++    assetJSON(base+'/route'),assetBlob(base+'/image'),
++    assetGzip(base+'/field'),assetBytes(base+'/rooms')
++  ]);
++  assert.deepEqual(route,{text});
++  assert.equal(await blob.text(),text);
++  assert.deepEqual(Buffer.from(field),data);
++  assert.deepEqual(Buffer.from(buffer),data);
++  assert.deepEqual(hits,{'/route':2,'/image':2,'/field':2,'/rooms':2});
++});
++
++test('Each transient HTTP error has at most two retries, even across changing status codes',async t=>{
++  const {base,hits}=await fixture(t,(res,path,n)=>{
++    if(path==='/ok'&&n===3)return res.end('{"ready":true}');
++    res.writeHead(path==='/ok'?[408,502][n-1]:n===2?504:503);
++    res.end();
++  });
++  const [route]=await Promise.all([
++    assetJSON(base+'/ok'),
++    assert.rejects(assetBytes(base+'/down'),{status:503})
++  ]);
++  assert.equal(route.ready,true);
++  assert.deepEqual(hits,{'/ok':3,'/down':3});
++});
++
++test('An HTTP refusal, invalid body, redirect or server back-off instruction is final',async t=>{
++  const {base,hits}=await fixture(t,(res,path)=>{
++    if(path==='/redirect')res.writeHead(302,{Location:'/destination'});
++    if(path==='/destination')res.writeHead(503);
++    if(path==='/later')res.writeHead(503,{'Retry-After':'60'});
++    if(path==='/fallback')res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
++    if(/^\/\d+$/.test(path))res.writeHead(Number(path.slice(1)));
++    res.end('bad bytes');
++  });
++  for(const status of [400,401,403,404,410,429,500,501]){
++    await assert.rejects(assetBytes(base+'/'+status),{status});
++  }
++  await assert.rejects(assetBlob(base+'/later'),{status:503});
++  await assert.rejects(assetBytes(base+'/redirect'),{status:503});
++  await assert.rejects(assetBytes(base+'/fallback'),{status:200});
++  await assert.rejects(assetJSON(base+'/route'),SyntaxError);
++  await assert.rejects(assetGzip(base+'/field'));
++  const native=globalThis.DecompressionStream;
++  try{
++    globalThis.DecompressionStream=undefined;
++    await assert.rejects(assetGzip(base+'/fallback-field'));
++  }finally{globalThis.DecompressionStream=native}
++  assert.ok(Object.values(hits).every(n=>n===1),JSON.stringify(hits));
++});
++
++test('An external origin or unsupported URL is never retried',async t=>{
++  const {base,hits}=await fixture(t,res=>res.destroy());
++  assert(localAsset('/survey.bin'));
++  assert(localAsset('./windows/rooms.bin'));
++  assert(localAsset(base+'/survey.bin'));
++  for(const url of ['data:,local','blob:'+base+'/x','file:///x','//example.invalid/x',
++    'https://example.invalid/x','http://bad:password@'+new URL(base).host+'/x','https://[']){
++    assert.equal(localAsset(url),false,url);
++  }
++  globalThis.location=new URL('http://127.0.0.1:1/');
++  await assert.rejects(assetBytes(base+'/remote'),TypeError);
++  assert.equal(hits['/remote'],1);
++});
++
++test('Abort before, during or between attempts preserves the reason and cancels pending work',async t=>{
++  const entered=Promise.withResolvers(),paused=Promise.withResolvers();
++  const {base,hits}=await fixture(t,(res,path)=>{
++    if(path==='/pause'){res.writeHead(503);res.end();paused.resolve()}
++    else entered.resolve();
++  });
++  const stop=new TypeError('User left');
++  await assert.rejects(assetBytes(base+'/before',{signal:AbortSignal.abort(stop)}),e=>e===stop);
++  const active=new AbortController(),pausing=new AbortController();
++  const a=assetBytes(base+'/active',{signal:active.signal});
++  await entered.promise;
++  active.abort(stop);
++  await assert.rejects(a,e=>e===stop);
++  const b=assetBytes(base+'/pause',{signal:pausing.signal});
++  await paused.promise;
++  await delay(50);
++  pausing.abort(stop);
++  await assert.rejects(b,e=>e===stop);
++  await delay(225);
++  assert.deepEqual(hits,{'/active':1,'/pause':1});
++});
++
++test('One manager entry spans the retry and the consumer, and resolves only after both',async t=>{
++  const {base,hits}=await fixture(t,(res,path,n)=>{
++    if(n===1){res.writeHead(503);res.end()}
++    else res.end('bytes');
++  });
++  const progress=[],depot=assets((i,n)=>progress.push([i,n]));
++  depot.manager.setURLModifier(path=>base+path);
++  const gate=Promise.withResolvers(),started=Promise.withResolvers();
++  const request=loadBinary(depot.manager,'/rooms',async data=>{
++    started.resolve();
++    await gate.promise;
++    return data.byteLength;
++  });
++  let finished=false;
++  const ready=depot.ready().then(()=>{finished=true});
++  await started.promise;
++  assert.equal(finished,false);
++  assert.deepEqual(progress,[]);
++  gate.resolve();
++  assert.equal(await request,5);
++  await ready;
++  assert.deepEqual(hits,{'/rooms':2});
++  assert.deepEqual(progress,[[1,1]]);
++  assert.deepEqual(depot.failures,[]);
++});
++
++test('Manager cancellation and consumer errors end their item once without replaying the parser',async t=>{
++  const started=Promise.withResolvers();
++  const {base,hits}=await fixture(t,(res,path)=>{
++    if(path==='/paused'){started.resolve();res.writeHead(503)}
++    res.end('incomplete');
++  });
++  const completed=[],errors=[];
++  const manager=new LoadingManager(undefined,(url,i,n)=>completed.push([i,n]),url=>errors.push(url));
++  const pending=loadBinary(manager,base+'/paused');
++  await started.promise;
++  await delay(40);
++  manager.abort();
++  await assert.rejects(pending,{name:'AbortError'});
++  const parse=()=>{throw new TypeError('Bad model')};
++  await assert.rejects(loadBinary(manager,base+'/bad',parse),/Bad model/);
++  const queued=Promise.withResolvers();
++  manager.onLoad=queued.resolve;
++  queueBinary(manager,base+'/queued',parse);
++  await queued.promise;
++  assert.deepEqual(errors,['/paused','/bad','/queued'].map(path=>base+path));
++  assert.deepEqual(completed,[[1,1],[2,2],[3,3]]);
++  assert.deepEqual(hits,{'/paused':1,'/bad':1,'/queued':1});
++});

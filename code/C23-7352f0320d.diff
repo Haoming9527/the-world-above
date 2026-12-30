@@ -1,0 +1,1215 @@
+diff --git a/docs/citylife.md b/docs/citylife.md
+index bceb1a1728e60e99f66d1505862c114f3e3c5f12..324f85813430ee95423ae8c69756b505dc60e4bc 100644
+--- a/docs/citylife.md
++++ b/docs/citylife.md
+@@ -6,7 +6,7 @@ A person crossing Tamarind Square has a destination and a shift. At the end of a
+ 
+ The permanent street survey in `public/citylife/courses.bin` carries knots and curve radii. Elevation changes the metric in the spin direction. `course.js` uses an arc scale of 1 − h/R and inserts tangent circular arcs at turns. The visitor can keep pace with a cyclist and see the wheels roll. The rider position and the cargo box use the same distance along the curve. The thirty-six freight courses have wider swept paths than ordinary bicycles.
+ 
+-The street survey includes 96,458 permanent obstacles. It covers both reaches of the north riverfront, handrails, the approaches to the 96 support footings, the kitchen gardens and the new stalls and moorings. The route generator decodes the elevation PNGs and applies the graded banks before taking any road heights. The browser uses its packed elevation files. The two heights agreed at all 1,976,088 tested positions. Two independent runs from the fixed obstacles produced identical 542,504-byte course files. There are 2,417 courses including 2,124 pedestrian, 257 cycle and 36 freight courses. Their lengths totalled 1,367.425 km including returns, with 1,223.192 km of distinct paths. This describes the network. Only the stretches near the visitor need live actors. After travelling 27 m the loader revisits the streets within 369 m. A stable seed restores local clothing, starting phases and working hours when a street is revisited. The short arcs in the central district use separately authored routes.
++The street survey includes 103,258 permanent obstacles. It covers both reaches of the north riverfront, handrails, the approaches to the 96 support footings, the kitchen gardens and the new stalls and moorings. Extending the inventory to the 6,800 additional hillside trees left the routes intact. The route generator decodes the elevation PNGs and applies the graded banks before taking any road heights. The browser uses its packed elevation files. The two heights agreed at all 1,976,088 tested positions. Two independent runs from the fixed obstacles produced identical 542,504-byte course files. There are 2,417 courses including 2,124 pedestrian, 257 cycle and 36 freight courses. Their lengths totalled 1,367.425 km including returns, with 1,223.192 km of distinct paths. This describes the network. Only the stretches near the visitor need live actors. After travelling 27 m the loader revisits the streets within 369 m. A stable seed restores local clothing, starting phases and working hours when a street is revisited. The short arcs in the central district use separately authored routes.
+ 
+ At the north landing of Spindle Bridge, three circuits follow the terrain of the shore. Twenty-three walkers use Mill Gardens, 22 pass the tea tables at Net Makers and 21 follow the Flood Doors circuit. Twenty-eight of the 46 individual seats have scheduled visitors. The circuits use different outgoing and return paths where the terrain allows it. The survey for the longer routes is separate from these local circuits.
+ 
+diff --git a/docs/estate.md b/docs/estate.md
+index 5f51026bc22920d90b82dd0cac6e05f184a5cbe4..1ad89064c1c6d32d960adea3760ae920bbd50baf 100644
+--- a/docs/estate.md
++++ b/docs/estate.md
+@@ -75,7 +75,7 @@ The route check uses the live collision registry and `world.support`. Each pass
+ | `privet.webp` | 574,306 | Procedural privet normal, pigment and surface relief |
+ | `pavilion.webp` | 179,854 | Visibility, indirect light and lantern return for the structural kit |
+ 
+-The remaining 52 buildings did not have a clear route under the packing and clearance rules. Ground planting uses 8,753 accepted garden sites and 6,800 [hillside trees](hillside.md), plus 244 specimens on the towers. The [fixed north bank planting plan](../src/land/estate/yards/bend.js) adds 12 pears and 273 shrubs, in gaps between the original boundaries, outside the paths and seating areas. The clipped beds and hedges use their own leaf geometry. Courtyards include 212 shade houses, 244 service shelters, 125 public hardstands, 167 planting beds and 266 front pads. The same spatial index supplies paving, clearance and exclusion for ground cover.
++The remaining 52 buildings did not have a clear route under the packing and clearance rules. Ground planting uses 8,753 accepted garden sites and 6,800 [hillside trees](hillside.md), plus 244 specimens on the towers. The [fixed north bank planting plan](../src/land/estate/yards/bend.js) adds 12 pears and 273 shrubs in gaps between the original boundaries, outside paths and seating areas. The [extension along the frontage](../src/land/estate/yards/strand/flora.js) supplies another 28 pears, 17 planes, 4 pines and 283 shrubs. Together these plans place 617 plants. The taller riparian woodland is [surveyed separately](north-bank.md). The clipped beds and hedges use their own leaf geometry. Courtyards include 212 shade houses, 244 service shelters, 125 public hardstands, 167 planting beds and 266 front pads. The same spatial index supplies paving, clearance and exclusion for ground cover.
+ 
+ Each path segment is ten bytes little-endian. The first two bytes are kind and width in decimetres, followed by signed int16 endpoints `s0, z0, s1, z1` in thirds of a metre. Kind 5 uses set stone and 6 uses fine gravel. The court file starts with ASCII `AWP1`, then three unsigned little-endian 32-bit counts for edges, courts and furniture. Edges and courts use 12 bytes per record and furniture uses eight. See [grid.js](../src/land/estate/yards/grid.js) for the reader. Estate furniture entries in `land.city.amenities` carry `managed: true` because their barriers are already registered.
+ 
+diff --git a/docs/strand-cut.md b/docs/strand-cut.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a9e264f1de4751a9c847af355f5e797bfe563568
+--- /dev/null
++++ b/docs/strand-cut.md
+@@ -0,0 +1,57 @@
++# North Strand from Spindle Bridge to the Express
++
++## Street plan
++
++The bridge spreads into a stone landing between the cycle shelter and the jetty. One arm follows the river. The other crosses the green and turns up the avenue. The inn, grocer, sail loft and bookshop each have a wider apron where the route turns. The inn keeps brick around its outdoor tables. Brick and flagstones meet the lighter main walk at different angles as the frontage turns with the bank.
++
++The second route leads to the mews, the lower stair and the switchback below the Express. A separate upper path joins the head of the stairs. The paths pick up 13 residential doorways in their own house frames. The 22 new named runs sum to 559.4 m including shared stretches. They preserve the existing walls, steps, gate openings and traffic lanes.
++
++The three benches in the rail cutting have 21 stretches of pitched stone. They follow the steeper exposed faces between levels, leaving gaps at trees, service entrances and gardens. The lower courses contain 194 individual limestone keys bedded into the slope. Nine iron catchpits line up with the existing downpipes. Three pipe boots needed extensions on the downhill side. These fit within the existing 159 mm collision radius.
++
++## Photographic references
++
++- [ASPECT Studios, Caulfield to Dandenong Railway and Linear Park](https://www.aspect-studios.com/projects/caulfield-to-dandenong-railway-linear-park) informed the contrast between large stone drainage beds, planted strips and smooth public paths beneath the spans.
++- [TGP, Drehbrückenplatz](https://landezine.com/the-drehbruckenplatz-by-tgp/) shows the paving widening into a gathering place beside a bridge. [AJ Landskap, Henriksdalshamnen](https://landezine.com/henriksdalsamnen/) and [Kjellander Sjöberg, Fredriksdal](https://kjellandersjoberg.se/en/projects/project/fredriksdal-2/) informed the changing depth of the courts, tree wells and margins along the quay.
++- [Granite paving at Central Wharf](https://www.landscapeperformance.org/sites/default/files/styles/lightbox/public/Central%20Wharf-Granite%20Pavers.jpg?itok=U3oU8x2o) and the [Kapana slot drain](https://www.aco.pl/fileadmin/standard/aco-pl/images/Slotdrain/csm_Kapana_SlotDrain3_6cbc0e50bbref.png?fileVersion=1501071621) show the width and recess of a drainage line between paving courses.
++
++These images served as visual references only. The site ships original geometry and uses the existing terrain scans and their project credits.
++
++## Construction
++
++The source is in `src/land/estate/yards/strand/`. See [the original district](strand.md) and [landing stages](strand-terraces.md) for the earlier surveys and measurements.
++
++- `terraces.js` and `scarp.js` work in intrinsic metres along the cylinder. The latter uses the same diagonal survey as the maintenance walk. The plans supply walkable surface registrations and understory exclusions. The rock faces follow the actual grade. Their floor remains the terrain.
++- `page.js` packs signed margins, stone type, wear, local sky exposure and well positions into the existing parcel texture. Each occupied 8 m cell has 23 × 23 samples. Adjacent cells share identical edge values. The two 24-bit words reserve one bit for pitched ground and six for shade. Gravel stops at newly laid slabs and bricks.
++- `field.js` and `mineral.js` shade the existing ground triangles. Slabs, basalt flags and brick have different course dimensions. Differential filtering reduces fine joints and rough stone relief as the projected footprint grows. Pitched faces use the cliff scan, displaced cell boundaries and recessed joints. The surface uses the local sun, sky, shadows, traffic wear and wetness, with a GGX direct reflection term and a fitted sky response. Only the keyed courses, drain bodies and fittings add geometry.
++- `drainage.js` fits each casting to the local gradients on the shell. The contact plane is the radial intercept with that instance. The 38 slot sections follow the actual width changes in the bridge joint. Each catchpit has a buried box, four edges and open bars. The buried system is implied. No fluid flow is simulated.
++
++In the isolated Strand build, the register grew from 510 to 882 occupied cells and from 2,629,484 to 3,824,684 bytes including alignment. It holds 874 plan records and 1,621 shadow references. The fittings raise the inventory from 4,409 to 4,885 parts and from 32 to 34 instance groups. They follow the existing close detail policy. There is no extra ground draw, texture sampler or shadow map.
++
++## Reproduction
++
++The support table comes from the running line's surveyed station frames and collision register. Regenerate after an alignment change with `node scripts/estate/strand/supports.mjs --write`. The check without that switch tests exact reproduction.
++
++Run the following from the project directory with a development server at `WORLD_URL`. The inventory uses development modules to record planted stems. Set `OUT` to an empty scratch directory.
++
++```sh
++export WORLD_URL=http://127.0.0.1:5178/
++unset OUT
++export VIEWS=loggia,spindle,foot,throat,market,bay,studio,easternGate,express,inlet,inlet2,coating,backStreet,workyard,glow
++for check in supports layout atlas project mooring
++do
++  node scripts/estate/strand/$check.mjs
++done
++for check in survey nursery clearance
++do
++  node scripts/estate/strand/$check.mjs --check
++done
++export OUT=../private/strand-cut
++node scripts/estate/strand/watch.mjs --inventory --links --tables --areas
++SITES="$OUT/input.json" node scripts/estate/strand/corridor.mjs --check
++SITES="$OUT/input.json" node scripts/estate/strand/drainage.mjs
++OUT="$OUT/compact" node scripts/estate/strand/watch.mjs --touch --inventory --links --tables --areas
++```
++
++The isolated checks found zero mismatches in 35,075 shared chart sample pairs. Across 13,175 exposed margin probes the 95th percentile reconstruction error was 22.5 mm and the largest was 172 mm. The route check covered 72 itineraries and 139,506 probes, including continuous walks of 247 m to a villa and 314 m to the lower stairs. All 30 table approaches remained accessible. The separate static obstacle sweep covered 1,035,125 probes.
++
++A 13 × 13 grid on each of 241 castings checks the contact plane against the terrain and verifies burial. Maximum rises above ground were 20.2 mm for the slots, 44.4 mm for the catchpits and 64.1 mm for keys on sloping faces. The test also inspects emitted post extents, checks sleeve overlaps and cross-checks plant centres against the surface plan.
+diff --git a/scripts/estate/strand/atlas.mjs b/scripts/estate/strand/atlas.mjs
+index 05f96c97df7f5672cde17b2af0b0b87a09082965..89947f8b1f4a58976a40b175092bcd2b1a3dda4e 100644
+--- a/scripts/estate/strand/atlas.mjs
++++ b/scripts/estate/strand/atlas.mjs
+@@ -3,22 +3,25 @@ import {itinerary} from './links.mjs';
+ import {measure} from '../survey.mjs';
+ import {district,pathDistance} from '../../../src/land/estate/yards/strand/plan.js';
+ import {placeCourts} from '../../../src/land/estate/yards/strand/courts.js';
+-import {columns,rows,width,buildGrid} from '../../../src/land/estate/yards/strand/page.js';
++import {columns,rows,width,buildGrid,tx,tz,cell} from '../../../src/land/estate/yards/strand/page.js';
+ const survey=measure(),p=district(survey);placeCourts(survey,p);
+ const grid=buildGrid(p.surface),base=4;
+ const data=new Float32Array(grid.memory+base);
+ const ray=grid.pack(data,base);
+ const n=columns*rows;
+-let pairs=0,divergence=0,samples=0,peak=0;
++let pairs=0,divergence=0,samples=0,peak=0,joins=0,pitched=0;
+ const nearest=(x,z)=>{
+- let path=2,bed=2;
++ let hard=2,gravel=2,bed=2,stone=2;
+  for(const item of p.surface){
+    if(item.kind>5)continue;
+    if(Math.abs(x-item.s)+Math.abs(z-item.z)>item.w+item.d+3.2)continue;
+    const d=pathDistance(item,x,z);
+-   if(item.kind<=3)path=Math.min(path,d);else bed=Math.min(bed,d);
++   if(item.kind===2.5)gravel=Math.min(gravel,d);
++   else if(item.kind===3.5)stone=Math.min(stone,d);
++   else if(item.kind<=3)hard=Math.min(hard,d);
++   else bed=Math.min(bed,d);
+  }
+- return [Math.max(-2,path),Math.max(-2,bed)];
++ return [Math.max(-2,Math.min(hard,gravel)),Math.max(-2,Math.min(bed,stone)),hard,gravel,stone];
+ };
+ for(let index=0;index<n;index++){
+  const at=data[base+index];
+@@ -39,12 +42,24 @@ for(let index=0;index<n;index++){
+    }
+    const j=(index+17*k)%width;
+    const pair=data[at+(k*width+j)*2];
+-   const actual=nearest(col*8-288+j*8/(width-1),row*8-456+k*8/(width-1));
++   const actual=nearest(col*cell-tx+j*cell/(width-1),row*cell-tz+k*cell/(width-1));
+    const err=Math.max(Math.abs((pair&4095)/1024-2-actual[0]),Math.abs((pair>>12)/1024-2-actual[1]));
++   const weights=data[at+(k*width+j)*2+1];
++   const [,,hard,gravel,stone]=actual;
++   if(hard<-.14&&gravel<-.05){
++     joins++;
++     assert.equal((weights>>16)&15,0,'Gravel on laid paving');
++   }
++   if(stone<-.1){
++     pitched++;
++     assert.ok(weights&64,'Lost a pitched face');
++   }
++   if(stone>.1&&actual[1]<-.1)assert.equal(weights&64,0,'Pitching in a planted bed');
+    samples++;peak=Math.max(peak,err);
+  }
+ }
+-console.log({pairs,divergence,samples,peak,bytes:grid.memory*4});
++console.log({pairs,divergence,samples,peak,joins,pitched,bytes:grid.memory*4});
++assert.ok(joins>0&&pitched>0);
+ assert.equal(divergence,0);
+ assert.ok(peak<=.001);
+ 
+@@ -52,7 +67,7 @@ assert.ok(peak<=.001);
+ // oblique margins and junctions. Round corners are continuous shared
+ // stones, so the largest differences should occur at acute intersections.
+ const unroll=(x,z,shift=0)=>{
+-  const chart=(x+288)/8,axis=(z+456)/8;
++  const chart=(x+tx)/cell,axis=(z+tz)/cell;
+   const at=data[base+Math.floor(chart)+Math.floor(axis)*columns];
+   if(!at)return 2;
+   const u=(chart%1)*(width-1),v=(axis%1)*(width-1);
+diff --git a/scripts/estate/strand/drainage.mjs b/scripts/estate/strand/drainage.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..12370d986cd297c92b3deae6f1ee6e03fcee51d5
+--- /dev/null
++++ b/scripts/estate/strand/drainage.mjs
+@@ -0,0 +1,119 @@
++import {strict as assert} from 'node:assert';
++import {readFileSync} from 'node:fs';
++import {measure} from '../survey.mjs';
++import {district,pathDistance} from '../../../src/land/estate/yards/strand/plan.js';
++import {drainage,drainagePlan,plateFloor} from '../../../src/land/estate/yards/strand/drainage.js';
++import {bents} from '../../../src/land/estate/yards/strand/supports.js';
++import {columns,rows,cell,tx,tz} from '../../../src/land/estate/yards/strand/page.js';
++
++const survey=measure({river:true}),plan=district(survey);
++const {plates,pipes}=drainagePlan(survey.height);
++// Inspect emitted geometry independently of the surface survey. Each
++// inclined plate contributes one footprint and one or more cast pieces.
++const posts=[],records=[],castings=[];
++const app={land:survey,quay:{m:{steelBlue:'sleeve',rail:'iron'}},
++  ward:{access:{register:(...entry)=>records.push(entry)}}};
++drainage(app,{
++  set(f){this.frame=f;return this},
++  detail(){return this},
++  post(material,u,y,v,r,h){
++    const p=this.frame.intrinsic(u,0,v);
++    posts.push({material,p,r,low:y-.5*h,high:y+.5*h});
++  },
++  box(material,u,y,v,w,h,d){
++    const index=records.length-1;
++    (castings[index]??=[]).push({u,v,w,d,top:y+.5*h});
++  }
++});
++assert.equal(records.length,plates.length);
++for(const [index,plate] of plates.entries()){
++  const {f,w,d,top}=plate;
++  const [x0,x1,z0,z1,floor]=records[index];
++  const parts=castings[index];
++  assert.ok(parts.length>0&&Math.abs(Math.max(...parts.map(g=>g.top))-top)<1e-7);
++  for(const {u,v,w:a,d:b} of parts)assert.ok(Math.abs(u)+.5*a<=.5*w+1e-6&&Math.abs(v)+.5*b<=.5*d+1e-6);
++  for(const u of [-.5,.5])for(const v of [-.5,.5]){
++    const p=f.intrinsic(u*w,top,v*d);
++    assert.ok(p.x>x0&&p.x<x1&&p.z>z0&&p.z<z1);
++    assert.ok(Math.abs(p.y-floor(p.x,p.z))<1e-8);
++  }
++}
++const stats={};
++for(const kind of ['grate','key','slot']){
++  let low=Infinity,high=-Infinity,error=0;
++  const parts=plates.filter(g=>g.kind===kind);
++  assert.ok(parts.length);
++  for(const plate of parts){
++    const {f,w,d,top}=plate,floor=plateFloor(plate);
++    for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
++      const x=i*w/12,z=j*d/12;
++      const p=f.intrinsic(x,top,z),gap=p.y-survey.height(p.x,p.z);
++      low=Math.min(low,gap);high=Math.max(high,gap);
++      error=Math.max(error,Math.abs(p.y-floor(p.x,p.z)));
++      const q=f.intrinsic(x,kind==='key'?top-.19:-.124,z);
++      assert.ok(q.y<survey.height(q.x,q.z),'Casting detached from substrate');
++    }
++    for(const side of [-1,1]){
++      const p=f.intrinsic(side*(.5*w+.01),top,0);
++      assert.equal(floor(p.x,p.z),-Infinity,'Footing extends past plate');
++    }
++  }
++  assert.ok(low>0&&high<(kind==='key'?.069:kind==='slot'?.026:.055)&&error<1e-8);
++  stats[kind]={parts:parts.length,low,high,error};
++}
++assert.equal(stats.grate.parts,bents.length);
++assert.equal(pipes.length,bents.length);
++let extensions=0;
++for(const {base,station,u,v,ground} of pipes){
++  // The sleeve overlaps the buried standard boot and the surface
++  // collar even on the downhill side of the most deeply cut pier.
++  const boot=base.intrinsic(u,ground,v);
++  const stack=posts.filter(({p})=>Math.hypot(p.x-boot.x,p.z-boot.z)<.004);
++  assert.ok(stack.every(p=>p.r<.159&&p.high>p.low));
++  const collar=stack.find(p=>p.low<ground&&p.high>ground&&p.material==='iron');
++  assert.ok(collar);
++  // The lower lip of the weatherproof stack is .42 - .552 m in
++  // tracks/structure.js. Crossing both lip and collar closes the run.
++  const lip=.42-.552;
++  const sleeve=stack.find(p=>p.material==='sleeve');
++  if(sleeve){
++    extensions++;
++    assert.ok(sleeve.low<collar.low&&sleeve.high>lip);
++    assert.ok(stack.some(p=>p.material==='iron'&&p.low<lip&&p.high>sleeve.high));
++  }else assert.ok(ground>lip);
++  assert.ok(Math.abs(boot.y-survey.height(boot.x,boot.z))<.004);
++  const {f}=plates.find(g=>g.station===station);
++  const drain=f.intrinsic(0,0,0);
++  const reach=Math.hypot(boot.x-drain.x,boot.z-drain.z);
++  assert.ok(reach>.39&&reach<.47);
++}
++assert.equal(extensions,3);
++for(const row of plan.surface){
++  if(row.kind>5)continue;
++  const half=(a,b)=>.5*(Math.abs(a)*row.w+Math.abs(b)*row.d)+2;
++  for(const sign of [-1,1]){
++    const x=tx+row.s+sign*half(row.c,row.si),z=tz+row.z+sign*half(row.si,row.c);
++    assert.ok(x>0&&x<cell*columns&&z>0&&z<cell*rows,'Surface crossed the atlas edge');
++  }
++}
++const lanes=plan.lines.filter(q=>q.name.startsWith('terrace '));
++const length=lanes.reduce((sum,{points:p})=>sum+p.slice(1).reduce((a,[x,z],i)=>
++  a+Math.hypot(x-p[i][0],z-p[i][1]),0),0);
++let plants=0;
++if(process.env.SITES){
++  const live=JSON.parse(readFileSync(process.env.SITES));
++  for(const {s,z,species} of live.plants){
++    if(s<155||z< -544||z> -275||species==='grass')continue;
++    plants++;
++    let surface=1e3,well=1e3;
++    for(const row of plan.surface){
++      if(row.kind>5)continue;
++      const touch=pathDistance(row,s,z);
++      if(row.kind<=3.5)surface=Math.min(surface,touch);
++      else well=Math.min(well,touch);
++    }
++    assert.ok(surface>.129||well<.15,'Unprotected root '+[species,s,z]);
++  }
++  assert.ok(plants>150,'Run watch.mjs --inventory on the dev build first');
++}
++console.log({lanes:lanes.length,length,plants,extensions,...stats});
+diff --git a/scripts/estate/strand/links.mjs b/scripts/estate/strand/links.mjs
+index c438e77c36546c989d24967b205232d94f488a2d..746da0a0f3de32191c291bc8b0f652a787ce68c6 100644
+--- a/scripts/estate/strand/links.mjs
++++ b/scripts/estate/strand/links.mjs
+@@ -26,6 +26,14 @@ export function itinerary(survey=measure()){
+   ['stores',run('stores')],
+   ['between courts',run('mill to cafe')]
+  ];
++ // Traverse the change of ownership at every junction in one
++ // continuous sweep from the feathered bridge joint.
++ const villas=[[82.667,-349.51],...landing.slice(4,7),...run('terrace green'),
++   ...run('yards').slice(4).reverse(),...run('elms').slice(1),
++   ...run('mews 3').slice(1),...run('entry 6863').slice(2,-1).reverse()];
++ cases.push(['bridge to villa',[...villas,...run('entry 6863').slice(0,2).reverse()]]);
++ cases.push(['bridge to steps',[...villas,...run('terrace incline').slice().reverse(),
++   ...run('terrace ramp').slice().reverse()]]);
+  const homes=[
+   ['tea',[east.at(-1),...run('yards').slice(1,5)]],
+   ['winter',[run('yards')[4]]],
+@@ -43,6 +51,7 @@ export function itinerary(survey=measure()){
+   cases.push([type,[...join,...run(tag).slice().reverse(),...(type==='grocer'?[row.spot(.65,2.332)]:[]),goal],row.id]);
+  }
+  for(const {name,points} of lines)if(name.startsWith('allotment ')||name.startsWith('entry ')||name.startsWith('mews ')||
++   name.startsWith('terrace ')||
+    ['training','avenue','slot','elms','upper','bridgeW','bridgeE'].includes(name))cases.push([name,points]);
+  const cut=run('workshop').slice();
+  cut[5]=[245.812,-323.825];cut[6]=[246.908,-324.885];
+diff --git a/scripts/estate/strand/supports.mjs b/scripts/estate/strand/supports.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3beed701a903a7237bff66ebccea44c28c3c86ac
+--- /dev/null
++++ b/scripts/estate/strand/supports.mjs
+@@ -0,0 +1,34 @@
++// The terrain register is made before the transit service is running.
++// Derive station frames from the same cant-corrected structures and
++// collision solids as the live line. Keep this subset in metres.
++import {strict as assert} from 'node:assert';
++import {readFileSync,writeFileSync} from 'node:fs';
++import {Alignment} from '../../../src/railtime/index.js';
++import {makeCourse} from '../../../src/tracks/course.js';
++import {registerPiers} from '../../../src/tracks/structure.js';
++import {Barriers} from '../../../src/controls/physics.js';
++import {measure} from '../survey.mjs';
++
++const survey=measure({river:true});
++const site=f=>new URL('../../../'+f,import.meta.url);
++const line=new Alignment('express',JSON.parse(readFileSync(site('public/network/express.json'))));
++const course=makeCourse(line,{boreAt:()=>null},survey.height);
++const result=[];
++for(const pier of course.piers){
++  if(pier.d<10100||pier.d>10400)continue;
++  const barriers=new Barriers();
++  registerPiers(barriers,{...course,piers:[pier]});
++  assert.equal(barriers.items.length,2);
++  const [{x,z,c,s},drop]=barriers.items;
++  const dx=(drop.x-x)*c-(drop.z-z)*s,dz=(drop.x-x)*s+(drop.z-z)*c;
++  assert.ok(Math.abs(dx-.786*Math.sign(dz))<.014&&Math.abs(Math.abs(dz)-1.238)<.014);
++  result.push([pier.d,x,z,Math.atan2(s,c),Math.sign(dz)].map(q=>+q.toFixed(6)));
++}
++assert.equal(result.length,9);
++const output=site('src/land/estate/yards/strand/supports.js');
++const code='// Express station, band, axis, ground yaw and drain side. Rebuild with\n'+
++  '// node scripts/estate/strand/supports.mjs --write\nexport const bents=[\n  '+
++  result.map(r=>JSON.stringify(r)).join(',\n  ')+'\n];\n';
++if(process.argv.includes('--write'))writeFileSync(output,code);
++assert.equal(readFileSync(output,'utf8'),code);
++console.log('Inspected Express footings',result.length);
+diff --git a/scripts/estate/strand/watch.mjs b/scripts/estate/strand/watch.mjs
+index 53e5d55670cee5a66d284fae0876848fca064b2c..0d37a714def06f5c4b39d9ccbc5d173bea5223ce 100644
+--- a/scripts/estate/strand/watch.mjs
++++ b/scripts/estate/strand/watch.mjs
+@@ -10,7 +10,7 @@ try{
+  if(process.argv.includes('--inventory'))await page.route(/\/src\/land\/orchards\.js(?:\?.*)?$/,async route=>{
+   const response=await route.fetch();
+   const body=(await response.text()).replace('const spec=GROVE[species];',`const spec=GROVE[species];
+-   if(s>-296&&s<366&&z>=-483&&z<=-159&&h<8)(window.auditStems??=[]).push({species,s,z,h,size,theta,r:size*spec.trunk,height:size*spec.height,solid});`);
++   if(s>-296&&s<442&&z>=-550&&z<=-159&&h<16)(window.auditStems??=[]).push({species,s,z,h,size,theta,r:size*spec.trunk,height:size*spec.height,solid});`);
+   await route.fulfill({response,body});
+  });
+  await page.goto(url,{waitUntil:'domcontentloaded'});
+@@ -100,6 +100,17 @@ try{
+   pose('glasslot',-127,-339,-130.7,-368.53,18,-.612,7.451);
+   pose('mapW',-198,-380,-198,-400,129,-1.56,9.35,50);
+   pose('mapE',226,-325,226,-352,158,-1.56,9.35,50);
++  pose('easternGate',120,-370,143,-364,0,-.196,6.30);
++  pose('spindle',82.667,-347,104,-347,.078,-.17,7.13);
++  pose('glow',168,-342,114,-345,0,-.157,16.38);
++  pose('workyard',282,-410,308,-403,0,-.172,9.23);
++  pose('express',303,-323,356,-401,31,-.218,6.301);
++  pose('throat',85,-302,77,-356,21,-.322,8.132);
++  pose('inlet',289.967,-413.48,291.314,-412.387,0,-.572,8.03);
++  pose('inlet2',340.378,-364.564,341.838,-362.957,0,-.471,9.05);
++  pose('foot',86.41,-348.785,87.412,-346.23,0,-.429,7.03);
++  pose('coating',330.572,-382.285,339.768,-379.11,0,-.274,12.44);
++  pose('backStreet',273.152,-370.645,262.675,-393.734,0,-.142,8.12);
+   if (land.city.riverFront)diagnostics.push(land.city.riverFront.stats,land.city.riverFront.plan.figures.map(({id,doorway})=>({id,doorway})));
+   const shell=scene.getObjectByName('North strand · porches and shops');
+   if(shell){
+@@ -112,8 +123,9 @@ try{
+     const z=Math.max(...bounds.map(r=>r.z));
+     diagnostics.push({north:-271,z,count:bounds.length,inner:bounds.filter(r=>r.z> -271)});
+   }
+-  const solids=barriers.items.filter(o=>o.x>-285&&o.x<353&&o.z<-188&&o.z>-465&&!o.active);
++  const solids=barriers.items.filter(o=>o.x>-285&&o.x<442&&o.z<-188&&o.z>-550&&!o.active);
+   const plants=window.auditStems??[];
++  for(const p of land.city.service?.planting?.beds??[])if(!p.tree)plants.push({...p,species:'shrub'});
+   return {shots,solids,plants,diagnostics};
+  });
+  if(process.argv.includes('--inventory')){
+diff --git a/src/land/estate/yards/strand/drainage.js b/src/land/estate/yards/strand/drainage.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..dfbabbc9ff766a6cb21f3d940118ece2d236c48d
+--- /dev/null
++++ b/src/land/estate/yards/strand/drainage.js
+@@ -0,0 +1,131 @@
++import {Vector3,Matrix4} from 'three';
++import {R,toXYZ} from '../../../../base/space.js';
++import {Frame} from '../../../../quay/works.js';
++import {apronWidth} from '../../../../fold/landing.js';
++import {S,Z} from '../../../../fold/route.js';
++import {bents} from './supports.js';
++import {pitching,cutting} from './scarp.js';
++
++// Fit each casting to the two local gradients, then bed it against
++// the highest point of its footprint. A single level plane over the
++// whole cut would put the downhill side well above the soil.
++function bedding(height,s,z,yaw,w,d){
++  const base=new Frame(s,height(s,z),z,yaw);
++  const sample=(frame,u,v)=>{
++    const p=frame.intrinsic(u,0,v);
++    return height(p.x,p.z)-p.y;
++  };
++  const a=(sample(base,.5*w,0)-sample(base,-.5*w,0))/w;
++  const b=(sample(base,0,.5*d)-sample(base,0,-.5*d))/d;
++  const x=new Vector3(1,a,0).normalize(),n=new Vector3(-a,1,-b).normalize();
++  const matrix=new Matrix4().makeBasis(x,n,new Vector3().crossVectors(x,n));
++  const fit=Frame.matrix(matrix.premultiply(base.mat),yaw);
++  let low=0,high=0;
++  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
++    const y=sample(fit,i*w*.25,j*d*.25);
++    low=Math.min(low,y);high=Math.max(high,y);
++  }
++  return {f:fit.offset(0,(high+.005)*n.y,0),w,d,warp:high-low,grade:Math.hypot(a,b)};
++}
++
++// Intersect the radial through the walker with the inclined top of a
++// grate or coping. Bounds and the contact plane share its instance.
++export function plateFloor({f,w,d,top}){
++  const v=new Vector3(),inverse=f.mat.clone().invert(),e=inverse.elements;
++  return (s,z)=>{
++    toXYZ(s,0,z,v).applyMatrix4(inverse);
++    const sn=-Math.sin(s/R),cs=Math.cos(s/R);
++    const h=(top-v.y)/(sn*e[1]+cs*e[5]);
++    const x=v.x+h*(sn*e[0]+cs*e[4]),b=v.z+h*(sn*e[2]+cs*e[6]);
++    return Math.abs(x)<=.5*w+.001&&Math.abs(b)<=.5*d+.001?h:-Infinity;
++  };
++}
++
++export function drainagePlan(height){
++  const plates=[],pipes=[];
++  for(const [station,s,z,yaw,side] of bents){
++    const base=new Frame(s,height(s,z),z,yaw);
++    const u=.786*side,v=1.238*side;
++    const drop=base.intrinsic(u,0,v);
++    const ground=height(drop.x,drop.z)-drop.y;
++    pipes.push({base,station,u,v,ground});
++    const centre=base.intrinsic(u,0,v+.425*side);
++    let grate;
++    for(const width of [.651,.534,.447,.382]){
++      grate=bedding(height,centre.x,centre.z,yaw,width,width*.735);
++      if(grate.warp<.032)break;
++    }
++    plates.push({...grate,kind:'grate',top:.018,station});
++  }
++  // Flanking slot drains return along the actual feathered joint of
++  // the bridge. Stop before the narrow tongue meets the cross street.
++  for(const side of [-1,1])for(const [start,end] of [[204.67,211.5],[211.5,216],[216,217.82]]){
++    const x0=S+side*apronWidth(start),z0=Z(start);
++    const dx=S+side*apronWidth(end)-x0,dz=Z(end)-z0;
++    const length=Math.hypot(dx,dz),count=Math.ceil(length/.937),yaw=-Math.atan2(dz,dx);
++    for(let i=0;i<count;i++){
++      const t=(i+.5)/count;
++      const x=x0+dx*t-.103*dz*side/length,z=z0+dz*t+.103*dx*side/length;
++      const lip=bedding(height,x,z,yaw,length/count-.008,.196);
++      plates.push({...lip,kind:'slot',top:.008});
++    }
++  }
++  // Short courses of keyed stone interrupt erosion along the long
++  // faces. Stop at the level berms at either end of each course.
++  // The first reach is occupied by the service approach.
++  for(const [u,v,a,b,w] of pitching.slice(1)){
++    const [s,z]=cutting(u,v),[x,y]=cutting(a,b);
++    const run=Math.hypot(x-s,y-z),yaw=-Math.atan2(y-z,x-s);
++    const count=Math.ceil(run/18),n=Math.floor((w-1.85)/.681);
++    for(let j=0;j<count;j++){
++      const t=(j+.47)/count;
++      for(let k=0;k<n;k++){
++        const along=(k+.5-.5*n)*.682;
++        const sx=s+(x-s)*t+Math.sin(yaw)*along,sz=z+(y-z)*t+Math.cos(yaw)*along;
++        const key=bedding(height,sx,sz,yaw,.313,.682);
++        if(key.warp>.039||key.grade<.182)continue;
++        plates.push({...key,kind:'key',top:.021});
++      }
++    }
++  }
++  return {plates,pipes};
++}
++
++export function drainage(app,b){
++  const {plates,pipes}=drainagePlan(app.land.height),m=app.quay.m;
++  const iron=0xc5c1b4;
++  for(const {base,u,v,ground} of pipes){
++    // The standard boot ends 132 mm below pier datum. Extend it only
++    // where the downslope has exposed its end. The coupling remains
++    // inside the 159 mm collision sleeve of the existing downpipe.
++    b.set(base).detail(3);
++    if(ground<-.094){
++      const bottom=ground-.172;
++      b.post(m.steelBlue,u,.5*(bottom-.096),v,.119,-.096-bottom,{seg:12,tone:1.657});
++      b.post(m.rail,u,-.117,v,.141,.064,{seg:12,color:iron});
++    }
++    b.post(m.rail,u,ground-.012,v,.147,.125,{seg:12,color:iron});
++  }
++  for(const plate of plates){
++    const {f,w,d,kind,top}=plate;
++    const {x,z}=f.intrinsic(0,0,0),r=.53*Math.hypot(w,d);
++    app.ward.access.register(x-r,x+r,z-r,z+r,plateFloor(plate),
++      kind==='slot'?'North landing':'Viaduct walk',kind==='key'?'concrete':'metal',1);
++    b.set(f).detail(3);
++    if(kind==='key'){
++      b.box(m.limestone,0,top-.095,0,w,.19,d,{tone:.634+.144*Math.cos(x)});
++      continue;
++    }
++    b.box(m.sable,0,-.062,0,w,.124,d,{tone:.387});
++    if(kind==='slot'){
++      for(const t of [-1,1])b.box(m.limestone,0,.003,.053*t,w,.01,.087,{tone:.335});
++      continue;
++    }
++    for(const t of [-1,1]){
++      b.box(m.rail,0,.009,(d*.5-.017)*t,w,top,.034,{color:iron});
++      b.box(m.rail,(w*.5-.017)*t,.009,0,.034,top,d-.068,{color:iron});
++    }
++    const n=Math.round((w-.068)/.048);
++    for(let i=0;i<n;i++)b.box(m.rail,(w-.068)*((i+.5)/n-.5),.009,0,.021,top,d-.069,{color:iron});
++  }
++}
+diff --git a/src/land/estate/yards/strand/field.js b/src/land/estate/yards/strand/field.js
+index 2e6c2913efbfb07fe145ca194ac24cfa08ab0aef..53aba7e840db3994166e4f48b90fb8be2328f4d8 100644
+--- a/src/land/estate/yards/strand/field.js
++++ b/src/land/estate/yards/strand/field.js
+@@ -1,5 +1,6 @@
+ import * as T from 'three';
+-import {buildGrid} from './page.js';
++import {mineral} from './mineral.js';
++import {buildGrid,width,columns,rows,tx,tz,cell} from './page.js';
+ 
+ // Metres in the cylindrical chart. The floor register is an extension
+ // of the court atlas, retaining the compact device sampler count. At a
+@@ -9,11 +10,11 @@ const lookup=/*glsl*/`
+ uniform highp ivec2 uStrand;
+ int strandChart(vec2 p,float dist,out vec2 uv){
+   uv=vec2(.0);
+-  if(uStrand.x==0||dist>993.||p.y< -456.||p.y>= -176.||p.x< -288.||p.x>=384.)return 0;
+-  vec2 q=(p+vec2(288.,456.))*.125;
++  if(uStrand.x==0||dist>993.||p.y< ${-tz}.||p.y>= ${cell*rows-tz}.||p.x< ${-tx}.||p.x>=${cell*columns-tx}.)return 0;
++  vec2 q=(p+vec2(${tx}.,${tz}.))*${1/cell};
+   ivec2 i=ivec2(q);
+-  uv=fract(q)*24.;
+-  return parcelIndex(uStrand.x+i.x+84*i.y);
++  uv=fract(q)*${width-1}.;
++  return parcelIndex(uStrand.x+i.x+${columns}*i.y);
+ }
+ float stoneMargin(int at,int j){
+   return float(parcelIndex(at+2*j)&4095)/1024.-2.;
+@@ -30,10 +31,10 @@ float strandCoverage(vec2 p,float dist,float size){
+   int at=strandChart(p,dist,uv);
+   if(at==0)return 0.;
+   ivec2 cell=ivec2(uv);
+-  int j=25*cell.y+cell.x;
++  int j=${width}*cell.y+cell.x;
+   vec2 f=fract(uv);
+   float a=mix(stoneMargin(at,j),stoneMargin(at,j+1),f.x);
+-  float b=mix(stoneMargin(at,j+25),stoneMargin(at,j+26),f.x);
++  float b=mix(stoneMargin(at,j+${width}),stoneMargin(at,j+${width+1}),f.x);
+   float px=clamp(.53*size,.0003,1.69)+.012;
+   float visible=1.-smoothstep(-px,px,mix(a,b,f.y));
+   return visible*(1.-smoothstep(727.,993.,dist));
+@@ -50,7 +51,7 @@ bool sealedGround(vec2 p,float dist,float pixel){
+   int at=strandChart(p,dist,uv);
+   if(at==0)return false;
+   ivec2 i=ivec2(uv+.5);
+-  return stoneMargin(at,i.y*25+i.x)<-.513-clamp(pixel,.0,1.69);
++  return stoneMargin(at,i.y*${width}+i.x)<-.529-clamp(pixel,.0,1.69);
+ }
+ float pavingKey(vec2 p){
+   vec3 a=fract(p.xyx*vec3(.1031,.1073,.1179));a+=dot(a,a.yzx+33.37);
+@@ -62,22 +63,23 @@ float pavingMist(vec2 p){
+   return mix(mix(pavingKey(k),pavingKey(k+vec2(1,0)),s.x),
+    mix(pavingKey(k+vec2(0,1)),pavingKey(k+1.),s.x),s.y);
+ }
++${mineral}
+ float groove(float d,float w,float pixel){
+   return (1.-smoothstep(w-pixel,w+pixel,abs(d)))*min(1.,w*1.74/pixel);
+ }
+-vec4 limestoneTile(int start,int j,out vec3 garden){
++vec4 limestoneTile(int start,int j,out vec4 garden){
+   vec4 pack=parcelAt((start>>2)+(j>>1));
+   ivec2 pair=ivec2((j&1)==0?pack.xy:pack.zw);
+   vec2 distance=vec2(pair.x&4095,pair.x>>12)/1024.-2.;
+-  garden=vec3((pair.y>>12)&15,(pair.y>>16)&15,pair.y>>20)*(1./15.);
+-  return vec4(distance,float(pair.y&127)*(1./127.),float((pair.y>>7)&31)*(1./31.));
++  garden=vec4(vec3((pair.y>>12)&15,(pair.y>>16)&15,pair.y>>20)*(1./15.),float((pair.y>>6)&1));
++  return vec4(distance,float(pair.y&63)*(1./63.),float((pair.y>>7)&31)*(1./31.));
+ }
+ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
+-                 inout vec3 soil,inout vec3 sky,inout float direct,inout vec3 normal){
+-  if(uStrand.x==0||distance>993.||p.y< -456.||p.y>= -176.||p.x< -288.||p.x>=384.)return;
+-  vec2 chart=(p+vec2(288.,456.))*.125;
++                 inout vec3 soil,inout vec3 sky,inout float direct,inout vec3 normal,inout vec3 radiance){
++  if(uStrand.x==0||distance>993.||p.y< ${-tz}.||p.y>= ${cell*rows-tz}.||p.x< ${-tx}.||p.x>=${cell*columns-tx}.)return;
++  vec2 chart=(p+vec2(${tx}.,${tz}.))*${1/cell};
+   ivec2 cell=ivec2(chart);
+-  int index=cell.x+84*cell.y;
++  int index=cell.x+${columns}*cell.y;
+   int tileHead=parcelIndex(uStrand.x+index);
+   float porch=0.;
+   float pixel=clamp(.53*max(length(dx),length(dy)),.0003,1.69);
+@@ -116,24 +118,28 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
+     }
+   }
+   if(tileHead==0)return;
+-  vec2 uv=fract(chart)*24.;
++  vec2 uv=fract(chart)*${width-1}.;
+   ivec2 ij=ivec2(uv);
+-  int j=ij.y*25+ij.x;
++  int j=ij.y*${width}+ij.x;
+   vec2 blend=fract(uv);
+-  vec3 aa,ab,ba,bb;
++  vec4 aa,ab,ba,bb;
+   vec4 p00=limestoneTile(tileHead,j,aa),p10=limestoneTile(tileHead,j+1,ab);
+-  vec4 p01=limestoneTile(tileHead,j+25,ba),p11=limestoneTile(tileHead,j+26,bb);
++  vec4 p01=limestoneTile(tileHead,j+${width},ba),p11=limestoneTile(tileHead,j+${width+1},bb);
+   vec4 smp=mix(mix(p00,p10,blend.x),mix(p01,p11,blend.x),blend.y);
+-  vec3 weights=mix(mix(aa,ab,blend.x),mix(ba,bb,blend.x),blend.y);
++  vec4 weights=mix(mix(aa,ab,blend.x),mix(ba,bb,blend.x),blend.y);
+   float edge=smp.x,soilLine=smp.y,central=smp.w;
+   float home=weights.x,turning=weights.y;
+   sky*=1.-fade*smp.z;
+   if(min(edge,soilLine)>pixel+.581)return;
+   float near=1.-smoothstep(.017,.22,pixel);
+-  float stains=pavingMist(p*.249);
+-  float sand=pavingMist(p*.914);
+-  float ripple=mix(sand,pavingMist(p*2.286),.49);
+-  float sunDry=.785+.208*stains+.218*ripple;
++  float fabric=1.-smoothstep(.094,.76,pixel);
++  float stains=pavingMist(p*.173);
++  float ripple=.5;
++  if(fabric>.001){
++    float sand=pavingMist(p*.914);
++    ripple=mix(.5,mix(sand,pavingMist(p*2.286),.49),fabric);
++  }
++  float sunDry=.715+.331*stains+.232*ripple;
+   float grain=.0,pepper=.0;
+   vec2 bump=vec2(.0);
+   if(pixel<.082){
+@@ -148,67 +154,106 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
+       #endif
+     #endif
+   }
+-  float damp=1.-smoothstep(.011,.473,abs(edge));
+   if(edge<pixel+.58){
+-    // Sawn quartzitic strips, a brushed lime court and reused basalt
+-    // loading aprons. Course widths and the frame survive in plan view.
+-    vec2 tx=(p.x<0.?mat2(.9063,.4226,-.4226,.9063):mat2(.9397,.3420,-.3420,.9397))*p;
+-    
+-
+-    vec2 pitch=vec2(.974,.448);
+-    vec2 tile=tx/pitch;
+-    tile.x+=mod(floor(tile.y),2.)*.5;
+-    float swatch=pavingKey(floor(tile))-.5;
+-    vec2 line=abs(fract(tile+.5)-.5)*pitch;
+-    float grout=max(groove(line.x,.0043,pixel),groove(line.y,.0037,pixel));
+-    float mottling=1.+near*(.209*swatch+.15*(pavingKey(floor(p*98.))-.5)-.489*grout);
+-    mottling*=1.+grain*.79+pepper;
+-    vec2 cir=sin(6.283185*tile);
+-    bump+=near*.123*sign(cir)*vec2(groove(line.x-.007,.003,pixel),groove(line.y-.006,.003,pixel));
+-    float joint=groove(edge+.283,.0063,pixel);
+-    float channel=groove(edge+.14,.037,pixel);
+-    float stain=1.-smoothstep(.038,.203+pixel,abs(edge+.14));
+-    float strip=1.-smoothstep(-.336-pixel,-.336+pixel,edge);
+-    vec3 aggregate=mix(vec3(.204,.197,.181),vec3(.351,.299,.229),home);
+-    aggregate=mix(aggregate,vec3(.467,.426,.348),central);
+-    vec3 frame=mix(vec3(.394,.373,.307),vec3(.611,.557,.472),central);
+-    aggregate=mix(frame,aggregate,strip);
+-    float leafLitter=smoothstep(.477,.696,ripple+grain*.436);
+-    float grille=1.-smoothstep(-pixel,.014+pixel,abs(fract(.041*(p.x+p.y))-.5)-.403);
+-    float lineCut=groove(edge+.044,.009,pixel);
+-    float grime=1.-.43*joint-(.419+.084*grille)*channel-.103*stain-(.084+.131*leafLitter)*damp-.232*lineCut;
+-    vec3 quartz=aggregate*sunDry*mottling*grime;
++    // Project the footprint across the kerb. In a low view the lens
++    // sees a much longer stretch along the path than across its edge.
++    vec2 slope=${width-1}./${cell}.*vec2(mix(p10.x-p00.x,p11.x-p01.x,blend.y),mix(p01.x-p00.x,p11.x-p10.x,blend.x));
++    float crossPixel=.53*max(abs(dot(dx,slope)),abs(dot(dy,slope)));
++    float edgeWidth=min(pixel,crossPixel+pixel*clamp(1.-length(slope),0.,1.))+.003;
++    float material=1.-smoothstep(-edgeWidth-.012,edgeWidth+.012,edge);
++    float damp=1.-smoothstep(.011,.473,abs(edge));
++    float dampWall=smoothstep(.54,.814,stains+.21*(ripple-.5));
++    float film=clamp(.272*damp+.143*dampWall+uWet*(.53+.3*stains),.0,1.);
++    // Courses change scale with the material. Visual wear follows the
++    // travel lines, including where they cross an older court.
++    float lime=smoothstep(.444-min(.434,.538*pixel),.556+min(.434,.538*pixel),central);
++    home=smoothstep(.469-min(.442,pixel),.531+min(.442,pixel),home);
++    turning=smoothstep(.378-min(.359,pixel),.622+min(.359,pixel),turning);
++    float clay=home*(1.-lime);
++    float mottling=1.,fired=.0;
++    if(near>.001){
++      mat2 frame=p.x<0.?mat2(.9063,.4226,-.4226,.9063):mat2(.9397,.3420,-.3420,.9397);
++      vec2 tx=frame*p;
++      bool small=clay>.49;
++      vec2 pitch=small?vec2(.294,.143):lime>.5?vec2(.974,.448):vec2(.686,.354);
++      vec2 tile=tx/pitch;
++      tile.x+=mod(floor(tile.y),2.)*.5;
++      float swatch=pavingKey(floor(tile))-.5;
++      vec2 line=abs(fract(tile+.5)-.5)*pitch;
++      vec2 size=max(.53*max(abs(frame*dx),abs(frame*dy)),vec2(.00031));
++      float seen=near*(small?1.-smoothstep(.01,.067,pixel):1.);
++      float grout=max(groove(line.x,.0043,size.x),groove(line.y,.0037,size.y));
++      float chips=(pavingKey(floor(p*98.))-.5)*(1.-smoothstep(.001,.009,pixel));
++      mottling+=seen*((small?.472:.268)*swatch+.153*chips-.533*grout);
++      fired=seen*swatch;
++      vec2 arris=sign(.5-fract(tile))*vec2(groove(line.x-.007,.003,size.x),groove(line.y-.006,.003,size.y));
++      bump-=seen*.179*(arris*frame);
++    }
++    float strip=1.-smoothstep(-.386-edgeWidth,-.386+edgeWidth,edge);
++    float joint=groove(edge+.346,.0063,edgeWidth);
++    float channel=groove(edge+.169,.052,edgeWidth);
++    float stain=1.-smoothstep(.038,.251+edgeWidth,abs(edge+.169));
++    vec3 aggregate=mix(vec3(.248,.245,.225),vec3(.398,.222,.143)+fired*vec3(.028,-.061,-.037),home);
++    aggregate=mix(aggregate,vec3(.526,.472,.391),lime);
++    vec3 surround=mix(vec3(.485,.443,.352),vec3(.315,.292,.246),lime);
++    aggregate=mix(surround,aggregate,strip);
++    // Dark laid headers separate the pale promenade from terracotta.
++    // The register encodes the surveyed main run across each apron.
++    float header=groove(central-.419,.061,.031+.631*pixel);
++    aggregate*=1.-.411*header;
++    float litter=smoothstep(.477,.696,ripple+grain*.436);
++    float lineCut=groove(edge+.044,.009,edgeWidth);
++    float grime=1.-.43*joint-.113*stain-(.083+.153*litter)*damp-.232*lineCut;
++    vec3 quartz=aggregate*sunDry*mottling*(1.+grain*.79+pepper)*grime;
++    if(channel>.003){
++      float tangent=abs(slope.x)>abs(slope.y)?p.y:p.x;
++      float bar=abs(fract(tangent/.044)-.5)*.044;
++      float opening=mix(.5,1.-smoothstep(.011-pixel,.011+pixel,bar),1.-smoothstep(.004,.019,pixel));
++      float rail=groove(abs(edge+.169)-.043,.008,edgeWidth);
++      vec3 iron=vec3(.012,.013,.014)+vec3(.125,.11,.087)*max(opening,rail);
++      quartz=mix(quartz,iron,channel);
++    }
+     if(turning>.001){
+-      // Free-draining compacted gravel runs right to the frame. The
+-      // timber stop replaces the slot drain used on hard public walks.
+-
+-      float loam=pavingKey(floor(p*56.))-.5;
+-      float earth=.828+.308*grain+.557*pepper+.154*ripple+.357*loam*near;
+-      vec3 path=mix(vec3(.232,.174,.113),vec3(.398,.349,.276),sunDry*.743);
+-      path*=1.-.174*stain-.383*groove(edge+.075,.048,pixel)-.107*damp;
++      float loam=pixel<.015?(pavingMist(p*74.)-.5)*(1.-smoothstep(.003,.015,pixel)):.0;
++      float earth=.831+1.131*grain+.579*pepper+.204*ripple+.318*loam;
++      vec3 path=mix(vec3(.241,.167,.105),vec3(.482,.392,.252),stains*.914);
++      path*=1.-.174*stain-.383*groove(edge+.075,.048,edgeWidth)-.107*damp;
+       quartz=mix(quartz,path*sunDry*earth,turning);
+     }
+-    // A passing boot removes the moss and leaves the aggregate clean.
+-    // The surveyed travel axis can cross the middle of an older court.
+     float cleared=clamp(weights.z*(.623+.694*ripple+grain*.383),0.,1.);
+-    quartz*=mix(vec3(.826,.859,.829),vec3(1.192,1.185,1.14),cleared);
++    quartz*=mix(vec3(.848,.868,.823),vec3(1.151,1.149,1.118),cleared);
+     bump*=1.-.43*cleared;
+-    // Use the signed-margin gradient to project the pixel footprint
+-    // onto the actual stone edge. A view along a path foreshortens its
+-    // length much more than its width.
+-    vec2 slope=3.*vec2(mix(p10.x-p00.x,p11.x-p01.x,blend.y),mix(p01.x-p00.x,p11.x-p10.x,blend.x));
+-    float crossPixel=.53*max(abs(dot(dx,slope)),abs(dot(dy,slope)));
+-    float edgeWidth=min(pixel,crossPixel+pixel*clamp(1.-length(slope),0.,1.));
+-    float material=1.-smoothstep(-edgeWidth-.012,edgeWidth+.012,edge);
+-    soil=mix(soil,quartz,material*fade);
+     vec3 gradient=vec3(bump.x*up.y,-bump.x*up.x,bump.y);
+-    normal=normalize(mix(normal,normalize(vN)+gradient,material*fade));
++    vec3 face=normalize(normalize(vN)+gradient);
++    float rough=mix(.773-.112*lime-.081*cleared+.055*(ripple-.5),.847,turning);
++    rough=clamp(rough-.209*film,.341,.91);
++    float reflected;
++    vec3 bounce=stoneReturn(face,up,sun,sky,direct,rough,reflected);
++    float cover=material*fade;
++    radiance+=bounce*cover;
++    soil=mix(soil,quartz*(1.-reflected)*(1.-.221*film),cover);
++    normal=normalize(mix(normal,face,cover));
+     float moss=1.-smoothstep(-.17,.67+pixel,edge);
+     soil*=1.-moss*(1.-material)*.136;
+   }
+   if(soilLine<pixel+.39){
+     float ruffle=soilLine+(ripple-.46)*.129;
+-    float bark=pavingMist(p*7.92);
++    if(weights.w>.001){
++      vec2 tilt;
++      vec3 stones=pitchedStone(p,dx,dy,pixel,stains,ripple,grain,tilt);
++      stones*=1.+.537*grain+.534*pepper;
++      float flatter=smoothstep(.875,.998,dot(normalize(vN),up));
++      float crest=ruffle+flatter*.739+(ripple-.53)*.918+(stains-.48)*1.327;
++      float fill=fade*weights.w*(1.-smoothstep(-pixel-.257,pixel+.228,crest));
++      vec3 face=normalize(normalize(vN)+vec3(tilt.x*up.y,-tilt.x*up.x,tilt.y));
++      float reflected;
++      vec3 bounce=stoneReturn(face,up,sun,sky,direct,.813-.137*uWet,reflected);
++      soil=mix(soil,stones*(1.-reflected)*(1.-.24*uWet),fill);
++      normal=normalize(mix(normal,face,fill));
++      radiance+=bounce*fill;
++      if(weights.w>.499)return;
++    }
++    float bark=near>.001?mix(.5,pavingMist(p*7.92),near):.5;
+     vec3 colour=mix(vec3(.065,.052,.029),vec3(.104,.138,.049),smoothstep(.35,.68,stains));
+     colour*=.517+.369*sunDry+.795*(bark-.5)+grain+pepper;
+     float cutJoint=groove(soilLine-.057,.027,pixel);
+@@ -247,7 +292,7 @@ export function layStones(ground,plan){
+     mesh.material.fragmentShader=mesh.material.fragmentShader.replace('if(!masonry){',
+       'float strandPixel=max(length(dFdx(loc)),length(dFdy(loc)));\n    if(!masonry&&!sealedGround(loc,dist,strandPixel)){');
+     insert(mesh.material,'courtSurface(loc,dist,fwidth(loc),orientation,incident,base,sky,light,footLamp);',
+-      'strandFloor(loc,dFdx(loc),dFdy(loc),dist,orientation,incident,base,sky,light,norm);');
++      'strandFloor(loc,dFdx(loc),dFdy(loc),dist,orientation,incident,base,sky,light,norm,footLamp);');
+   }
+   return {memory:tables.memory+3,max:tables.max,refs:tables.refs,count:tables.count,shadows:tables.shadows,pack(data,base){
+     const start=(base+3)&~3;
+diff --git a/src/land/estate/yards/strand/houses.js b/src/land/estate/yards/strand/houses.js
+index 7659e692e63334146a7c0e2b0637b50d650d53c0..86035f808706777e2ae088399b7ef80d6e0db2c2 100644
+--- a/src/land/estate/yards/strand/houses.js
++++ b/src/land/estate/yards/strand/houses.js
+@@ -1,3 +1,4 @@
++import {drainage} from './drainage.js';
+ import {currentMarker} from './sleeve.js';
+ import {displayGate} from './wicket.js';
+ import {canoes} from './wherry.js';
+@@ -208,6 +209,7 @@ export function arcades(app,plan,courts){
+   cloth(app,b,plan,courts.curtains,courts.parasols,courts.stall,courts.awning);
+   signs.install();goods.finish(courts);
+   const settle=currentMarker(app,b);
++  drainage(app,b);
+   b.commit();
+   b.lightCount=lightCounters(b.group.children);
+   const cull=details(b.parts);
+diff --git a/src/land/estate/yards/strand/mineral.js b/src/land/estate/yards/strand/mineral.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c5349d2e1aab7e5c7f87688248de27c02697cb15
+--- /dev/null
++++ b/src/land/estate/yards/strand/mineral.js
+@@ -0,0 +1,77 @@
++// Shared sky and direct radiance at the surveyed floor. The terrain
++// already applies occlusion and atmospheric transmission downstream.
++// Leases re-use the field scans and the existing weather state.
++export const mineral=/*glsl*/`
++uniform float uWet;
++vec3 stoneReturn(vec3 n,vec3 up,vec3 sun,vec3 sky,float direct,float rough,out float reflected){
++  vec3 eye=normalize(cameraPosition-vP);
++  vec3 h=eye+sun;
++  h*=inversesqrt(max(1.e-6,dot(h,h)));
++  float nv=clamp(dot(n,eye),.002,1.),nl=clamp(dot(n,sun),0.,1.);
++  float vh=clamp(dot(eye,h),0.,1.),nh=clamp(dot(n,h),0.,1.);
++  float f=1.-vh;
++  float fresnel=.039+.961*f*f*f*f*f;
++  float a=rough*rough,a2=a*a;
++  float w=1.-(1.-a2)*nh*nh;
++  float D=a2/(hPi*w*w);
++  float V=.5/max(.0001,nl*sqrt(a2+(1.-a2)*nv*nv)+nv*sqrt(a2+(1.-a2)*nl*nl));
++  // Lazarov's analytic DFG fit for a diffuse sky. Use the same sky
++  // obscuration as the direct diffuse receiver at a wall or tree.
++  vec4 fit=vec4(1.,.0425,1.04,-.04)-rough*vec4(1.,.0275,.572,-.022);
++  float m=min(fit.x*fit.x,exp2(-9.28*nv))*fit.x+fit.y;
++  vec2 coeff=vec2(-1.04,1.04)*m+fit.zw;
++  reflected=max(.0,dot(coeff,vec2(.039,1.)));
++  float open=.4+.6*smoothstep(-.52,.345,dot(reflect(-eye,n),up));
++  return sky*(reflected*open)+uFlux*(direct*nl*fresnel*D*V);
++}
++
++// The keyed stones are pitched into the cut rather than laid on the
++// surrounding shelf. The two nearest fractured faces give the width,
++// normal and occlusion of the recessed joint. Beyond angular resolution
++// only aggregated colour and broad runoff survive.
++vec3 pitchedStone(vec2 p,vec2 dx,vec2 dy,float pixel,float stain,float runoff,float grit,out vec2 tilt){
++  float detail=1.-smoothstep(.036,.234,pixel);
++  vec3 rock=mix(vec3(.121,.099,.073),vec3(.276,.259,.221),stain);
++  float shading=.777+.4*runoff+.069*stain;
++  tilt=vec2(.0);
++  if(detail>.001){
++    vec2 q=p*vec2(2.197,2.701);
++    q+=1.016*vec2(runoff,stain)+vec2(.108,-.134)*grit;
++    if(pixel<.069)q+=.281*(pavingMist(p*5.023)-.5)*(1.-smoothstep(.022,.069,pixel));
++    vec2 cell=floor(q),sub=fract(q),point=vec2(.0),second=vec2(0.);
++    float first=4.,next=4.,shade=.5;
++    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
++      vec2 id=cell+vec2(x,y);
++      vec2 seed=fieldOffset(id);
++      vec2 v=vec2(x,y)+.055+.89*seed-sub;
++      float d=dot(v,v);
++      if(d<first){
++        next=first;second=point;
++        first=d;point=v;shade=fract(23.65*seed.x+13.82*seed.y);
++      }else if(d<next){next=d;second=v;}
++    }
++    vec2 normal=second-point;
++    float reciprocal=inversesqrt(max(1.e-6,dot(normal,normal)));
++    float margin=.217*(next-first)*reciprocal;
++    float recess=1.-smoothstep(.006-pixel,.021+pixel,margin);
++    float face=1.-smoothstep(.011,.053+pixel,margin);
++    float bevel=1.-smoothstep(.0,.019+pixel,margin);
++    vec2 rake=fract(vec2(92.141,15.377)*shade)-.5;
++    tilt=detail*(-.468*point+.314*rake+normal*(.793*reciprocal*face*(1.-bevel)));
++    shading*=mix(1.,(.43+1.163*shade)*(1.-.557*recess-.164*face),detail);
++    rock*=mix(vec3(1.),mix(vec3(.714,.795,.879),vec3(1.21,1.092,.995),fract(shade*23.49)),detail);
++    #ifdef SOIL
++      vec2 t=p*.373+vec2(.182,.722);
++      vec3 scan=textureGrad(t_cliff,t,dx*.373,dy*.373).rgb;
++      rock*=1.+clamp((scan-vec3(.344,.329,.286))*1.47,vec3(-.366),vec3(.416))*detail;
++      #ifdef NORMAL_LAYERS
++        vec2 chip=textureGrad(uSoilNormals,vec3(t,1.),dx*.373,dy*.373).xy;
++      #else
++        vec2 chip=textureGrad(n_cliff,t,dx*.373,dy*.373).xy;
++      #endif
++      tilt+=(chip-.5)*(1.417*detail);
++    #endif
++  }
++  return rock*shading;
++}
++`;
+diff --git a/src/land/estate/yards/strand/page.js b/src/land/estate/yards/strand/page.js
+index 6f31739895573b6850cb8f0f0c3da9d6d3887385..ac34f8d9b3287cab9e4138c07ecbb55e4028bc56 100644
+--- a/src/land/estate/yards/strand/page.js
++++ b/src/land/estate/yards/strand/page.js
+@@ -2,9 +2,9 @@
+ // distances, three material blends, traffic wear and a sky mask. Consecutive
+ // charts include identical shared edge samples for bilinear reconstruction.
+ // Packed values are unsigned 24-bit integers exact in highp float.
+-export const columns=84,rows=35,width=25;
+-const step=3,size=width*width,words=2*size+2;
+-const tx=288,tz=456,cell=8;
++export const columns=90,rows=46,width=23;
++export const tx=288,tz=544,cell=8;
++const step=(width-1)/cell,size=width*width,words=2*size+2;
+ const ease=(a,b,v)=>{
+   const t=Math.max(0,Math.min(1,(v-a)/(b-a)));
+   return t*t*(3-2*t);
+@@ -20,8 +20,8 @@ function block(data,at,x,z,active,planes){
+   // Every channel except shade starts at the maximum representable
+   // distance. Restrict work to the measured extent of each surface.
+   planes.fill(5);
+-  const cover=6*size,tread=7*size;
+-  planes.fill(0,cover);
++  const cover=6*size,tread=7*size,quarry=8*size;
++  planes.fill(0,cover,quarry);
+   for(const p of active){
+     const spread=p.kind>7?4.72:p.kind>5?2.641:2.01;
+     const a=.5*(Math.abs(p.c)*p.w+Math.abs(p.si)*p.d)+spread;
+@@ -31,11 +31,11 @@ function block(data,at,x,z,active,planes){
+     const top=Math.max(0,Math.ceil((p.z-b-z)*step));
+     const bottom=Math.min(width-1,Math.floor((p.z+b-z)*step));
+     const layer=(p.kind<=1?0:p.kind<=2?1:p.kind<3?2:p.kind<=3?3:
+-      p.kind<=5?4:p.kind<=7?5:6)*size;
++      p.kind===3.5?8:p.kind<=5?4:p.kind<=7?5:6)*size;
+     for(let k=top;k<=bottom;k++)for(let i=left;i<=right;i++){
+       const index=layer+k*width+i;
+       const d=sdf(p,x+i/step,z+k/step);
+-      if(layer<cover){
++      if(layer<cover||layer===quarry){
+         if(d<planes[index])planes[index]=d;
+         if(p.tread){
+           const radius=Math.min(p.r*.855,1.858);
+@@ -54,15 +54,19 @@ function block(data,at,x,z,active,planes){
+   for(let i=0;i<size;i++){
+     const lane=planes[i],square=planes[size+i],garden=planes[2*size+i];
+     const edge=Math.min(lane,square,garden,planes[3*size+i]);
+-    const bed=planes[4*size+i];
++    const gardenBed=planes[4*size+i],riprap=planes[quarry+i];
++    const bed=Math.min(gardenBed,riprap);
++    const pitching=riprap<2&&riprap<gardenBed?64:0;
+     const seal=planes[5*size+i];
+     const shade=Math.max(planes[cover+i],seal<1.51?.236*Math.exp(-4.1*Math.max(0,seal)):0);
+     const w=Math.round(31*(1-ease(-.756,1.127,lane)));
+     const h=Math.round(15*(1-ease(-.213,.316,square)));
+-    const g=Math.round(15*(1-ease(-.076,.339,garden)));
++    // Gravel terminates against laid stone and brick. Older garden
++    // trails sometimes cross a newer terrace to reach a side door.
++    const g=Math.round(15*(1-ease(-.076,.339,garden))*ease(-.121,.143,Math.min(lane,square,planes[3*size+i])));
+     data[at+i*2]=fixed(edge)+(fixed(bed)<<12);
+     const wear=Math.round(15*planes[tread+i]);
+-    data[at+i*2+1]=Math.round(shade*127)+(w<<7)+(h<<12)+(g<<16)+(wear<<20);
++    data[at+i*2+1]=Math.round(shade*63)+pitching+(w<<7)+(h<<12)+(g<<16)+(wear<<20);
+   }
+ }
+ export function buildGrid(items){
+@@ -89,7 +93,7 @@ export function buildGrid(items){
+   for(const list of rays)shadows+=list.length;
+   const memory=2*n+count*words+8*shadows;
+   function pack(data,base){
+-    const planes=new Float32Array(size*8);
++    const planes=new Float32Array(size*9);
+     let at=base+2*n;
+     for(let i=0;i<n;i++)if(chart[i].length){
+       data[base+i]=at;
+diff --git a/src/land/estate/yards/strand/plan.js b/src/land/estate/yards/strand/plan.js
+index aaa9a028bbb93d59899fd23061864dacac130490..8f5a55418f964cebb9cc4547460b5359dd9e2a4c 100644
+--- a/src/land/estate/yards/strand/plan.js
++++ b/src/land/estate/yards/strand/plan.js
+@@ -1,3 +1,4 @@
++import {terraces} from './terraces.js';
+ import {gardenWay} from './wicket.js';
+ import {gardensAtTheBend} from '../bend.js';
+ import {trees,species} from '../../trees.js';
+@@ -61,7 +62,7 @@ export function district(survey,extend=true){
+       panel(kind,.5*(u+x),.5*(v+z),len+width,width,-Math.atan2(v-z,u-x),width*.5);
+       // The treated gravel and stone share a walk line. The square as a
+       // whole ages differently from the routes leading through it.
+-      surface.at(-1).tread=kind===walk?1:kind===square?.79:kind===stone?.91:.64;
++      if(kind<=3)surface.at(-1).tread=kind===walk?1:kind===square?.79:kind===stone?.91:.64;
+     }
+     return p;
+   }
+@@ -196,7 +197,8 @@ export function district(survey,extend=true){
+   // Later improvements use surveyed clearings. During reconstruction
+   // of the original planting plan their outlines must stay absent.
+   const orchard=extend&&gardenWay(survey,ribbon,panel);
+-  const cut=surface.filter(a=>a.kind<=3);
++  if(extend)terraces(survey,ribbon,panel,lines);
++  const cut=surface.filter(a=>a.kind<=3.5);
+   function pit(species,s,z,options){
+     const shrub=species==='shrub';
+     const width=(shrub?1.806:species==='willow'?1.98:2.493)*options.size+.213;
+@@ -212,7 +214,7 @@ export function district(survey,extend=true){
+   gardensAtTheBend({plant:pit},extend);
+   for(let j=0;j<trees.byteLength;j+=6){
+     const s=trees.getInt16(j,true)/3,z=trees.getInt16(j+2,true)/3;
+-    if(s< -276||s>348||z> -217||z< -444)continue;
++    if(s< -276||s>425||z> -217||z< -536)continue;
+     pit(species[trees.getUint8(j+4)],s,z,{size:trees.getUint8(j+5)/159});
+   }
+   return {surface,lines,gates,figures,panel,plots,orchard};
+diff --git a/src/land/estate/yards/strand/scarp.js b/src/land/estate/yards/strand/scarp.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..211e7405a83d6bdcf2a95627e8180dcba3f85e31
+--- /dev/null
++++ b/src/land/estate/yards/strand/scarp.js
+@@ -0,0 +1,62 @@
++import {bents} from './supports.js';
++import {alignment,openings} from '../service.js';
++
++// The old embankment falls in three distinct benches. These are the
++// battered faces between them, measured along the contour in the
++// survey frame of service.js. Keep the sloping stone out of the pear
++// beds and off the stairs. The lower edge also carries the toe courses.
++export const pitching=[
++  [-146,-5.73,-125.848,-4.71,5.36],
++  [-109.395,-1.631,-98.13,-.462,4.211],
++  [-88,-10.687,-74.713,-9.087,6.116],
++  [-79.2,-11.227,-67.113,-2.136,5.211],
++  [-48.465,8.073,-41.964,8.942,3.82],
++  [-65.771,-23.431,-44.222,-22.562,5.981],
++  [-31.874,-23.347,-2.331,-20.064,5.732],
++  // The upper shoulder steps down around two mature tree wells.
++  [-5.761,-19.872,18.472,-15.123,8.356],
++  [18.127,-10.963,48.66,-9.505,7.835],
++  [46.112,-10.935,71.096,-8.237,8.622],
++  [77.073,-8.467,107.602,-4.778,7.517],
++  [97.942,-6.448,139.191,-1.878,9.975],
++  [135.668,-2.391,162.714,.421,7.346],
++  [-19.137,-3.412,9.95,.931,4.32],
++  [4.622,.588,36.173,4.312,5.199],
++  [46.312,6.373,63.281,8.58,5.003],
++  [61.418,8.402,79.385,10.973,4.116],
++  [77.853,10.431,106.131,14.436,4.923],
++  [114.814,15.853,148.694,19.577,5.97],
++  [80.463,25.845,96.821,28.328,4.889],
++  [93.916,28.655,130.095,31.884,5.228]
++];
++export const cutting=(u,v)=>[289+(u-v)*Math.SQRT1_2,-417+(u+v)*Math.SQRT1_2];
++
++export function scarp(ribbon,panel){
++  for(const [u,v,a,b,w] of pitching){
++    const [s,z]=cutting(u,v),[x,y]=cutting(a,b);
++    panel(3.5,.5*(s+x),.5*(z+y),Math.hypot(x-s,y-z),w,-Math.atan2(y-z,x-s),.171);
++  }
++  // Two piers stand squarely on the terrace. At the others the ground
++  // falls too sharply for paving. Key the base into a stone scour apron.
++  for(const [i,[,s,z,yaw]] of bents.entries()){
++    if(i===3||i===6)panel(3,s,z,5.112,5.626,yaw,.159);
++    else panel(3.5,s,z,4.707,5.566,yaw,.449);
++    panel(6,s,z,2.902,2.398,yaw,.207);
++  }
++  const walk=alignment();
++  for(const {start,end} of openings){
++    const t=(start+end)*.5;
++    const spot=(u,q)=>{const {s,z}=walk.shz(u,q);return [s,z]};
++    const shift=t<120?.975:0;
++    const a=spot(t+shift,-3.096),b=spot(t+shift+1,-3.096);
++    panel(2,...a,t<120?4.097:5.44,3.383,-Math.atan2(b[1]-a[1],b[0]-a[0]),.197);
++    if(t<120)ribbon(3,2.46,[a,cutting(-30.631,1.28)]);
++    if(t>170)panel(3.5,...cutting(41.53,6.023),9.613,2.669,.806,.083);
++  }
++  // The service shoulders flare at the landings and taper to the
++  // drainage outfall at the first and second piers.
++  ribbon(2.5,2.971,[cutting(-134.87,-7.946),cutting(-120.322,-6.966),
++    cutting(-100.421,-5.994),cutting(-99.395,-3.913)]);
++  ribbon(2.5,2.571,[cutting(41.931,.242),cutting(45.756,-1.879),
++    cutting(49.119,-1.666),cutting(58.35,.792),cutting(65.33,1.731),cutting(74.982,.484)]);
++}
+diff --git a/src/land/estate/yards/strand/supports.js b/src/land/estate/yards/strand/supports.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fce0b45eab61d7878954b59446cb2dccef0fdc98
+--- /dev/null
++++ b/src/land/estate/yards/strand/supports.js
+@@ -0,0 +1,13 @@
++// Express station, band, axis, ground yaw and drain side. Rebuild with
++// node scripts/estate/strand/supports.mjs --write
++export const bents=[
++  [10115.596,199.339669,-517.244551,0.624027,-1],
++  [10150.798,220.867316,-489.276972,0.679637,1],
++  [10186,243.838037,-462.463605,0.728578,-1],
++  [10221.203,268.024664,-436.721484,0.77016,1],
++  [10256.405,293.055771,-411.780827,0.792557,-1],
++  [10291.608,318.400076,-387.143115,0.794917,1],
++  [10326.81,343.569721,-362.323539,0.777747,-1],
++  [10362.012,368.040034,-336.817436,0.739699,1],
++  [10396.115,390.657665,-311.117572,0.69372,-1]
++];
+diff --git a/src/land/estate/yards/strand/terraces.js b/src/land/estate/yards/strand/terraces.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..acaedb42499f17195cf4a85db181213f57c20c10
+--- /dev/null
++++ b/src/land/estate/yards/strand/terraces.js
+@@ -0,0 +1,96 @@
++import {cutting,scarp} from './scarp.js';
++import {estate} from '../../plans.js';
++
++// The land below the Express is a series of benches cut through the
++// hillside. Local chainage (u,v) runs at 45 degrees to the band axis,
++// as in service.js. Positive offset falls towards the river.
++const chalk=1,brick=2,grit=2.5,flags=3;
++export function terraces(survey,ribbon,panel,lines){
++  const lane=(name,material,width,path)=>ribbon(material,width,path,'terrace '+name);
++  function porch(id,width,depth,kind=brick,offset=0){
++    const {x,z,yaw,sw,sd,door}=estate(survey,id);
++    const a=yaw+door*Math.PI*.5;
++    const c=Math.cos(a),s=Math.sin(a),d=(door&1?sw:sd)*.5;
++    const spot=(i,j)=>[x+i*c+(j+d)*s,z-i*s+(j+d)*c];
++    panel(kind,...spot(offset,depth*.5-.351),width,depth,a,.44);
++    return spot(0,1.181);
++  }
++  // Carry the stone shoulder of the flared bridge to the cycle shelter
++  // and the quay tables. Its crown is still the independent raised apron.
++  panel(brick,80.44,-344.61,31.88,16.59,0,1.32);
++  panel(flags,62.34,-344.31,16.64,8.36,-.178,1.352);
++  panel(flags,96.359,-343.24,11.895,9.07,-.251,1.19);
++  lane('shelter',chalk,3.474,[[59.55,-347.478],[62.52,-347.433],[64.014,-344.593],[68.043,-343.37],[73.412,-343.056]]);
++  lane('jetty',chalk,3.918,[[90.365,-345.344],[93.947,-346.523],[97.667,-346]]);
++  panel(chalk,82.667,-347.456,16.668,10.68,0,.234);
++  // Two diagonals keep the public crossing clear of the plane trees.
++  const fork=[102.304,-368.178],join=[142.195,-368.995];
++  lane('green',chalk,5.016,[[92.082,-349.754],[92.87,-356.891],[93.123,-362.203],[95.969,-365.61],fork,
++    [126.16,-368.251],join]);
++  panel(brick,100.55,-367.969,15.801,8.918,.138,1.814);
++  lane('bowling',grit,3.725,[fork,[108.416,-372.446],[116.132,-381.638],[125.796,-391.767],[135.014,-396.5],[145.667,-399]]);
++  panel(brick,143.296,-369.714,10.813,14.773,.152,1.695);
++  lane('avenue',chalk,4.413,[[145.333,-340.333],[145,-355],[143,-368],[141.667,-378.33],[142,-382.333],
++    [142.667,-388.333],[143.667,-392.667],[145.667,-399],[147.667,-405]]);
++  // The river curve is a sequence of landing places. Turn the aprons
++  // along the bank, keeping the crowns of the bends on their old lines
++  // and the turf between them, including on the river side of the walk.
++  const shoulder=(name,material,width,first=0,last)=>ribbon(material,width,
++    lines.find(l=>l.name===name).points.slice(first,last));
++  panel(brick,186.69,-335.744,20.866,9.522,-.218,.614);
++  panel(flags,196.964,-330.22,10.863,8.541,-.282,.518);
++  panel(chalk,204.463,-327.319,12.841,6.562,-.298,.632);
++  shoulder('elms',chalk,4.683);
++  shoulder('slot',chalk,4.56);
++  panel(brick,174.724,-346.863,9.528,8.471,.288,.725);
++  panel(brick,204.871,-354.532,8.88,6.416,-.052,.573);
++  panel(flags,214.449,-327.198,12.25,7.819,-.289,.41);
++  // Outside the grocer and sail loft, continue the warm brickwork to
++  // the promenade and cut an unbroken stone aisle through the middle.
++  panel(brick,231.654,-319.992,19.876,9.573,-.442,.575);
++  panel(chalk,237.886,-316.677,9.821,8.775,-.442,.388);
++  panel(brick,244.431,-312.384,11.144,10.423,-.538,.916);
++  shoulder('workshop',chalk,4.654);
++  panel(flags,250.451,-325.48,8.516,8.325,.28,.571);
++  panel(brick,252.136,-355.441,10.226,8.331,.531,1.024);
++  panel(brick,278.085,-352.686,11.651,6.25,-.445,.631);
++  // A separate reading terrace below the school, turning the corner
++  // up to the entrance court. Keep the gap in the row of trees.
++  panel(brick,280.144,-288.043,12.54,9.257,-.561,.482);
++  panel(chalk,285.099,-285.996,10.478,9.865,-.511,.94);
++  shoulder('school',chalk,5.143,0,6);
++  panel(flags,298.82,-285.857,10.776,9.421,.629,.819);
++  panel(brick,308.94,-289.951,12.419,7.399,.252,.771);
++
++  // Independent deliveries to the long terrace, then the two houses
++  // around the return of the street. Leave the tarred lane continuous.
++  lane('long house',flags,4.408,[porch(28536,16.32,4.815),[176.333,-397.667]]);
++  const elbow=[204.024,-392.668];
++  lane('north gate',chalk,3.586,[porch(17758,6.135,4.145),elbow,[203.333,-398.667]]);
++  lane('behind',flags,3.025,[porch(23108,5.373,3.77),elbow]);
++
++  // Join the lower stair and the return ramp to one access lane. Doors
++  // 15277 and 6863 used to approach on separate narrow desire lines.
++  const bottom=[250.333,-431.667],foot=[271.765,-393.432],bend=[278.862,-370.892];
++  lane('incline',chalk,4.734,[bottom,[259.171,-415.405],[267.283,-400.484],[270.85,-393.793],[271.391,-391.541],[277.786,-382.364],[279.862,-375.676],bend]);
++  lane('return',flags,2.941,[foot,[271.391,-391.541]]);
++  lane('ramp',brick,3.108,[[251.001,-434.27],bottom]);
++  lane('corner house',flags,3.116,[porch(15277,10.711,5.47),[258.834,-407.131],bottom]);
++  panel(flags,260.92,-406.84,7.613,3.85,-1.182,.277);
++  lane('depot',flags,4.012,[porch(1599,10.483,5.11),[238,-448.667]]);
++  panel(brick,272.546,-392.311,9.721,7.814,-.496,1.026);
++  panel(grit,277.265,-372.151,8.425,5.747,-.638,.626);
++  // Upper shelf. Keep each entrance in its own house frame, down to
++  // the three gaps in the old wall at the head of the stairs.
++  lane('upper stair',brick,3.807,[[301.465,-477.744],cutting(-33.831,-56.93)]);
++  for(const [id,u,v,w,d] of [[6495,-47.483,-56.712,7.831,5.567],[24150,-26.386,-56.941,8.476,4.11],
++     [9166,-5.89,-57.27,6.613,6.105],[32222,27.57,-54.91,7.781,5.818]]){
++    lane(String(id),flags,3.678,[porch(id,w,d),cutting(u,v)]);
++  }
++  const end=[353,-429.667],split=cutting(42.18,-42.66),elm=cutting(45.01,-37);
++  lane('recess',chalk,4.167,[end,split,elm,porch(32067,9.54,5.615,flags)]);
++  lane('yard',flags,2.94,[porch(25453,7.953,4.727),elm]);
++  lane('villages',brick,3.647,[split,cutting(76.118,-36.652),porch(10708,9.5,5.831)]);
++  lane('ridge',chalk,4.179,[end,cutting(68.637,-49.575),cutting(92.332,-45.625),porch(25461,6.829,5.317,flags)]);
++  scarp(ribbon,panel);
++}

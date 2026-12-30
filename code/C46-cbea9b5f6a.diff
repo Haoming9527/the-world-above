@@ -1,0 +1,25 @@
+diff --git a/scripts/estate/ground-light/timer.js b/scripts/estate/ground-light/timer.js
+index 2a7c103ab303319ff231ab45afc9e0a7f785644d..a805f54a4f6788409dcc576fe02bc48bfdcb385e 100644
+--- a/scripts/estate/ground-light/timer.js
++++ b/scripts/estate/ground-light/timer.js
+@@ -20,7 +20,8 @@ export async function install(){
+       .replace(slot.responseGLSL,'')
+       .replace('groundReturn(sky,estateDay,light);','')
+       .replace('base*=mix(vec3(1.),vec3(.823,.547,.483),vBed.x);','')
+-      .replace(';\n  float estateDay=light;\n  light*=localSunVisibility(vP,','*localSunVisibility(vP,')
++      // The independent district shadow still needs unoccluded daylight.
++      // Dead local assignments in the street variant are left to GLSL.
+       .replace('groundReturn(ambient,estateDay,light);','')
+       .replace('float residual=1.-vBed.y;','')
+       .replaceAll('*residual','');
+@@ -67,7 +68,9 @@ export async function install(){
+       }
+       return raw;
+     });
+-    if(gl.getParameter(ext.GPU_DISJOINT_EXT)||gl.getError())throw Error('Disjoint GL');
++    const disjoint=gl.getParameter(ext.GPU_DISJOINT_EXT),fault=gl.getError();
++    if(fault)throw Error(`Ground draw GL 0x${fault.toString(16)}`);
++    if(disjoint)throw Error('Disjoint GPU timer');
+     if(samples.some(row=>!row[3]))throw Error('Draw was culled');
+     return samples;
+   }

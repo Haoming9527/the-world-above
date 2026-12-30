@@ -1,0 +1,648 @@
+diff --git a/docs/riparian.md b/docs/riparian.md
+index 818813a36fa457826c6d174cc91c47cbfea2b6e4..e19a1f7054e1eb8d9abd6ca20f13df263bf1f9b2 100644
+--- a/docs/riparian.md
++++ b/docs/riparian.md
+@@ -145,3 +145,20 @@ node tests/riverbed.mjs /tmp/soil-touch '{"against":{"old":"full"},"all":true,"q
+ node tests/terrain-cost.mjs '{"against":{"old":"full"},"all":true,"kinds":["base","old"],"frames":54}' /tmp/soil-time.json
+ ```
+ 
++
++## West arm of the Tamarind
++
++Look left from the rail in 17D, beyond the tip of the peninsula. A narrow gravel walk winds along the grass shelf between the housing plots and the river, with shorter footpaths down to the shingle. The path passes under the bridge. The steeper sections are informal tracks. All five paths together measure 698.87 m.
++
++[Toni Klemm’s aerial photograph of the Elbe at Dresden](https://upload.wikimedia.org/wikipedia/commons/e/e9/Waldschl%C3%B6sschenbr%C3%BCcke_Dresden_2024_Luftbild_Toni_Klemm_2500px.jpg) shows wide openings in the canopy and an intermittent fringe of grass. [The towpath at Mickten](https://so-lebt-dresden.de/wp-content/uploads/2024/07/Elpe-Pfad-Treidelpfad-1024x768.jpeg) informed the width of the gravel. [The exposed Elbe bed](https://www.meidresden.de/images/Beitragsbilder2026/260119-Elbe-Winter/Elbe-Winter.jpg) informed the changing mix of shingle and soil. The photographs served only as references.
++
++The waterline follows the terrain height. A mask selects the reach where the wet stones meet the grass. At High the mesh retains the native survey interval near this bank. In the opening view, comparison to the height grid reduced the 95th percentile horizontal difference at the waterline from 2.50 to 0.32 m. This interpolation check excludes storage quantization and curvature within a triangle.
++
++The [layout script](../scripts/estate/bank/layout.mjs) fits 51 new willows and planes into empty forest cells. The check traces all 99,429 earlier street segments at their midpoints, tests the joins and samples clearance 36,310 times. It also checks that the existing forest transforms and lamp orientations remain fixed. The added path records take 8 KiB in the street atlas.
++
++```sh
++node scripts/estate/bank/layout.mjs --check
++node scripts/estate/bank/check.mjs
++```
++
++Omit `--check` to regenerate the paths and tree positions.
+diff --git a/scripts/estate/bank/check.mjs b/scripts/estate/bank/check.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0fb9990aefcc791604db17bd6fa26a1f6744a2be
+--- /dev/null
++++ b/scripts/estate/bank/check.mjs
+@@ -0,0 +1,123 @@
++// The two pedestrian ways, the garden cut-through and the short shore
++// spurs use the live street index. Exercise that exact packing, both
++// forest densities and both sides of every trail. No graphics required.
++import {readFileSync} from 'node:fs';
++import assert from 'node:assert/strict';
++import {apronEdges,indexStreets,streetAt} from '../../../src/ways/survey.js';
++import {alignments} from '../../../src/ways/alignment.js';
++import {vergeSites} from '../../../src/ways/verges.js';
++import {supportPlan} from '../../../src/sky/anchors.js';
++import {serviceTrails} from '../../../src/sky/access.js';
++import {expand} from '../../../src/forest/plan.js';
++import {nearby} from '../../../src/forest/stream.js';
++import {reachS} from '../../../src/riparian/west-shore.js';
++import {seedBank,westernWalks} from '../../../src/riparian/west.js';
++import {reach} from './reach.mjs';
++import {trace,clearance} from './trace.mjs';
++import {recruit} from './plants.mjs';
++
++const file=p=>readFileSync(new URL('../../../public/'+p,import.meta.url));
++const raw=p=>new Uint8Array(file(p)).buffer;
++const site=reach(),paths=westernWalks();
++assert.deepEqual(paths,trace(site),'Stale path survey');
++const {roots}=recruit(site,paths);
++const seeded=site.roots.slice();
++seedBank(seeded);
++const expected=site.roots.slice();
++for(const p of roots){
++  assert.equal(expected[p.id],0,'Occupied survey cell');
++  expected[p.id]=p.code;
++}
++assert.deepEqual(seeded,expected,'Stale plant register');
++const query=nearby(seeded);
++for(const {s,z,h,name,trunk} of roots){
++  assert.equal(query(s,z,0,(id,x,y,r,height)=>{
++    assert.equal(id,name);
++    assert.equal(height,h);
++    assert.equal(r,trunk);
++    assert.equal(s,x);
++    assert.equal(z,y);
++  }),1);
++}
++const woodland=[];
++for(const compact of [false,true]){
++  const a=expand(site.roots,compact),b=expand(seeded,compact);
++  assert.equal(b.trees-a.trees,roots.length);
++  assert.equal(a.tiles.length,b.tiles.length);
++  let changed=0;
++  for(let j=0;j<a.tiles.length;j++){
++    const before=a.tiles[j].data,after=b.tiles[j].data;
++    // Every original transition, age, colour and transform survives.
++    for(let i=0,k=0;i<before.length;i+=8,k+=8){
++      while(k<after.length&&after[k]!==before[i])k+=8;
++      assert.ok(k<after.length,'Changed existing distant stand');
++      for(let l=0;l<8;l++)assert.equal(after[k+l],before[i+l]);
++    }
++  }
++  for(let i=0;i<a.density.length;i+=4){
++    if(a.density[i]===b.density[i])continue;
++    changed++;
++    assert.ok(b.density[i]>a.density[i]);
++  }
++  assert.ok(changed>0&&changed<=roots.length);
++  woodland.push({compact,stems:b.trees-a.trees,stands:b.stands-a.stands,texels:changed});
++}
++
++const network={bridges:JSON.parse(file('network/bridges.json'))};
++const aprons=apronEdges(alignments(network,site.height)).concat(serviceTrails(supportPlan(site.survey)));
++const roads=extra=>indexStreets(raw('network/streets.bin'),aprons.concat(extra),raw('estate/steps.bin'),vergeSites);
++const old=roads([]),next=roads(paths);
++const marker=(old.items-old.entrances)*4;
++assert.equal(next.items-old.items,paths.length);
++assert.deepEqual(old.xy.subarray(0,marker),next.xy.subarray(0,marker));
++assert.deepEqual(old.xy.subarray(marker,(old.items+old.marks)*4),
++  next.xy.subarray(marker+paths.length*4,(next.items+next.marks)*4));
++for(let k=0;k<old.items*4;k+=4){
++  const s=old.xy[k]+old.xy[k+2]/2,z=old.xy[k+1]+old.xy[k+3]/2;
++  assert.equal(streetAt(old,s,z),streetAt(next,s,z),'Changed existing way at '+[s,z]);
++}
++assert.ok(next.xy.buffer.byteLength/(16*512)<=2048);
++const minima={};
++function lower(label,value){
++  if(!(minima[label]<=value))minima[label]=value;
++}
++let length=0,samples=0,joins=0;
++for(const [s,z,x,y,w] of paths){
++  const d=Math.hypot(x-s,y-z),dx=(x-s)/d,dz=(y-z)/d;
++  length+=d;
++  const n=Math.ceil(d/.1);
++  for(let i=0;i<=n;i++)for(const b of [0,-.5,.5,-1,1]){
++    const X=s+dx*d*i/n+dz*b*w*.05,Z=z+dz*d*i/n-dx*b*w*.05;
++    const yard=site.parcel.clearance(X,Z),h=site.height(X,Z);
++    lower('apron',yard);
++    lower('height',h);
++    assert.ok(yard>0&&h> -1.975,'Walk obstruction');
++    if(b===0)assert.ok(streetAt(next,X,Z)>=0);
++    assert.equal(query(X,Z,.272),0);
++    for(const p of site.columns)lower('pier',Math.hypot(p.s-X,p.z-Z)-p.r);
++    for(const r of site.routes){
++      const [a,g]=r.from(X,Z);
++      if(a>=0&&a<=r.length&&Math.abs(g)<=r.radius+.25)lower('headroom',r.h(a,g)-1.5-h);
++    }
++    const grade=Math.abs(site.height(X+dx*.17,Z+dz*.17)-site.height(X-dx*.17,Z-dz*.17))/.34;
++    lower('negativeGrade',-grade);
++    samples++;
++  }
++}
++for(const [s,z,x,y,w] of paths){
++  for(const [X,Z] of [[s,z],[x,y]]){
++    if(paths.filter(p=>p[4]===w&&(p[0]===X&&p[1]===Z||p[2]===X&&p[3]===Z)).length>1)continue;
++    const other=paths.filter(p=>p[4]!==w);
++    const join=streetAt(old,X,Z)>=0||site.parcel.frontages.clearance(X,Z)<w*.05||clearance(other,X,Z)<0;
++    if(join)joins++;
++    else assert.ok(w<=11&&site.height(X,Z)<-.8,'Stranded trail end');
++  }
++}
++assert.equal(joins,8);
++assert.ok(minima.pier>1.4&&minima.headroom>2.5&&minima.negativeGrade>-.24);
++let error=0;
++for(let u=450;u<=1420;u+=.125)error=Math.max(error,Math.abs(site.edge(-u)-reachS(u)));
++assert.ok(error<4.5);
++console.log(JSON.stringify({woodland,guidanceError:error,
++  streetBytes:next.xy.buffer.byteLength-old.xy.buffer.byteLength,
++  maxCell:[old.max,next.max],oldSegments:old.items,segments:paths.length,joins,length,samples,minima},null,2));
+diff --git a/scripts/estate/bank/layout.mjs b/scripts/estate/bank/layout.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea85f279456251fe6d2c937b6e52dba91107eb0a
+--- /dev/null
++++ b/scripts/estate/bank/layout.mjs
+@@ -0,0 +1,51 @@
++// Run from the project root. The register is deliberately separate from
++// the public forest and street surveys, preserving all occupied records.
++import {writeFileSync,readFileSync} from 'node:fs';
++import assert from 'node:assert/strict';
++import {reach} from './reach.mjs';
++import {trace} from './trace.mjs';
++import {recruit} from './plants.mjs';
++
++export function layout(site){
++  const paths=trace(site),{roots}=recruit(site,paths);
++  const walks=[];
++  for(const [s,z,x,y,width] of paths){
++    if(width!==walks.at(-1)?.[0])walks.push([width,Math.round(-50*s),Math.round(-50*z)]);
++    walks.at(-1).push(Math.round(-50*x),Math.round(-50*y));
++  }
++  const lines=(list,n)=>{
++    const out=[];
++    for(let i=0;i<list.length;i+=n)out.push(list.slice(i,i+n).join(','));
++    return out.join(',\n    ');
++  };
++  const file=`// Western reach. Survey ©swisstopo. Generated by scripts/estate/bank/layout.mjs.
++// New tree entries are cell index and riparian class with age. They go
++// through the same density, shadow, reflection, collision and LOD paths.
++const roots=[
++    ${lines(roots.flatMap(p=>[p.id,p.code]),16)}
++];
++export function seedBank(plots){
++  for(let i=0;i<roots.length;i+=2){
++    if(!plots[roots[i]])plots[roots[i]]=roots[i+1];
++  }
++}
++
++// Width in decimetres followed by pairs of -s and -z in units of 2 cm.
++const walks=[
++  ${walks.map(w=>'['+lines(w,18)+']').join(',\n  ')}
++];
++export function westernWalks(){
++  const out=[];
++  for(const w of walks){
++    for(let i=3;i<w.length;i+=2)out.push([-w[i-2]/50,-w[i-1]/50,-w[i]/50,-w[i+1]/50,w[0],0]);
++  }
++  return out;
++}
++`;
++  return {file,paths,roots};
++}
++const {file,paths,roots}=layout(reach());
++const path='src/riparian/west.js';
++if(process.argv.includes('--check'))assert.equal(file,readFileSync(path,'utf8'),'Outdated west bank register');
++else writeFileSync(path,file);
++console.log({path,bytes:Buffer.byteLength(file),stems:roots.length,segments:paths.length});
+diff --git a/scripts/estate/bank/plants.mjs b/scripts/estate/bank/plants.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..40eb47df13534e02ca96eda0e91fd80674e8df8f
+--- /dev/null
++++ b/scripts/estate/bank/plants.mjs
+@@ -0,0 +1,83 @@
++import {GROVE} from '../../../src/grove/index.js';
++import {plot,species,hash32,NX,NZ} from '../../../src/forest/plan.js';
++import {clearance} from './trace.mjs';
++
++function deckClearance({routes},s,z){
++  let d=Infinity;
++  for(const r of routes){
++    const [u,v]=r.from(s,z);
++    const t=Math.max(-u,u-r.length,0);
++    d=Math.min(d,Math.hypot(t,Math.max(Math.abs(v)-r.radius,0)));
++  }
++  return d;
++}
++const ring=Array.from({length:32},(_,i)=>[Math.cos(2*Math.PI*i/32),Math.sin(2*Math.PI*i/32)]);
++function test(site,paths,p){
++  const {s,z,kind,w,height,radius:r}=p;
++  const speciesName=species[kind];
++  const trunk=GROVE[speciesName].trunk*w;
++  const grade=site.height(s,z);
++  if(grade<-.64||grade>2.77)return 'grade';
++  const foot=trunk*3.21;
++  const sink=.018+.448*GROVE[speciesName].trunk*p.h;
++  if(ring.some(([u,v])=>site.height(s+u*foot,z+v*foot)<grade-sink+.01))return 'slope';
++  if(deckClearance(site,s,z)<r+.87)return 'bridge';
++  const margin=Math.max(4.12,kind===0?r*.55:r);
++  if(clearance(paths,s,z)<margin)return 'walk';
++  if(site.fixed.some(q=>Math.hypot(q.s-s,q.z-z)<r+q.r))return 'lamp';
++  if(site.stems.some(q=>Math.hypot(q.s-s,q.z-z)<Math.max(2.44,.63*(q.r+r))))return 'tree';
++  if(site.parcel.clearance(s,z)<3.18)return 'parcel';
++  // Probe a second ring around large canopies outside the lot directory's
++  // minimum apron width. A trunk may not overhang any surveyed frontage.
++  for(const [u,v] of ring){
++    if(site.parcel.clearance(s+u*.74*r,z+v*.74*r)<r*.26+.3)return 'edge';
++    for(let f=1;f<=Math.ceil(margin/1.5);f++){
++      const d=margin*f/Math.ceil(margin/1.5);
++      if(site.street(s+u*d,z+v*d,.77)>=0)return 'lane';
++    }
++  }
++  if(site.street(s,z,.78)>=0)return 'road';
++  return {s,z,name:speciesName,h:height,r,trunk};
++}
++// Open lawns, bridge approaches and the sight lines to the two pebble
++// beaches remain unplanted. These are along-bank station intervals in m.
++const open=[[525,565],[664,707],[747,771],[855,887],[908,939],[954,973],[1075,1097],[1166,1202],[1220,1258],[1325,1362]];
++
++export function recruit(site,paths){
++  const roots=[],reject={};
++  for(let row=NZ/2-141;row<NZ/2-46;row++)for(let col=NX/2-57;col<NX/2-11;col++){
++    const id=row*NX+col;
++    if(site.roots[id])continue;
++    const p=plot(id,90),d=site.edge(p.z)-p.s;
++    if(d<3.9||d>35||p.kind===1)continue;
++    if(open.some(([a,b])=>-p.z>a&&-p.z<b))continue;
++    let trial;
++    const vigor=hash32(id+793811);
++    for(let stage=15-(vigor%5);stage>=0;stage-=2){
++      const code=80+stage;
++      trial=test(site,paths,plot(id,code));
++      if(typeof trial==='object'){
++        roots.push({...trial,id,code,d});
++        break;
++      }
++    }
++    if(typeof trial==='string')reject[trial]=(reject[trial]||0)+1;
++  }
++  roots.sort((a,b)=>b.h-a.h);
++  const kept=[],capacity=new Map();
++  for(const p of roots){
++    if(kept.some(q=>Math.hypot(q.s-p.s,q.z-p.z)<.626*(q.r+p.r)))continue;
++    // The distant renderer aggregates four or more trees in a 4 × 4
++    // compartment. Never fold a pre-existing tree into a new silhouette.
++    const block=(p.id%NX&~3)+(Math.floor(p.id/NX)&~3)*NX;
++    if(!capacity.has(block)){
++      let count=0;
++      for(let i=0;i<4;i++)for(let j=0;j<4;j++)if(site.roots[block+i+j*NX])count++;
++      capacity.set(block,count?Math.max(0,3-count):16);
++    }
++    if(!capacity.get(block))continue;
++    capacity.set(block,capacity.get(block)-1);
++    kept.push(p);
++  }
++  return {roots:kept.sort((a,b)=>a.id-b.id),reject};
++}
+diff --git a/scripts/estate/bank/reach.mjs b/scripts/estate/bank/reach.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea25583400d00c3f4ef99ef34bfadd9cc85760f2
+--- /dev/null
++++ b/scripts/estate/bank/reach.mjs
+@@ -0,0 +1,70 @@
++// Read the same surveyed bank, parcels, courtyards, shoulders, trees and
++// bridge approach lines used by the public walk. Only this side of the
++// Library and Garden bridges is relevant to the planting reservation.
++import {readFileSync} from 'node:fs';
++import {gunzipSync} from 'node:zlib';
++import {measure} from '../survey.mjs';
++import {lots} from '../../../src/land/estate/lots.js';
++import {readSites} from '../../../src/land/estate/yards/grid.js';
++import {estate} from '../../../src/land/estate/plans.js';
++import {trees,species} from '../../../src/land/estate/trees.js';
++import {indexStreets,streetAt} from '../../../src/ways/survey.js';
++import {vergeSites} from '../../../src/ways/verges.js';
++import {GROVE} from '../../../src/grove/index.js';
++import {readPlan,plot,NX,DX,DZ,NZ} from '../../../src/forest/plan.js';
++import {alignments,bearings} from '../../../src/ways/alignment.js';
++import {WATER} from '../../../src/base/space.js';
++
++const file=p=>readFileSync(new URL('../../../public/'+p,import.meta.url));
++const raw=p=>new Uint8Array(file(p)).buffer;
++export const clip=(s,z)=>s>=-640&&s< -80&&z>=-1530&&z<=-401;
++export function reach(){
++  const survey=measure({river:true});
++  const lotsTable=lots(survey.homeCount);
++  for(let i=0;i<survey.homeCount;i++)if(!survey.excludes.has(i))lotsTable.add(estate(survey,i));
++  const parcel=lotsTable.finish();
++  const courts=readSites(raw('estate/plots.bin'),survey,parcel,null,[]);
++  const stems=[],fixed=[];
++  for(let j=0;j<trees.byteLength;j+=6){
++    const s=trees.getInt16(j,true)/3,z=trees.getInt16(j+2,true)/3;
++    if(!clip(s,z)||parcel.clearance(s,z)<.19)continue;
++    const name=species[trees.getUint8(j+4)],size=trees.getUint8(j+5)/159;
++    const g=GROVE[name];
++    stems.push({s,z,name,r:g.radius*size,trunk:g.trunk*size});
++  }
++  const roots=readPlan(gunzipSync(file('forest/plots.bin')));
++  for(let x=(NX*.5-650/DX)|0;x<NX*.5;x++){
++    for(let y=(NZ*.5-1560/DZ)|0;y<NZ*.5-392/DZ;y++){
++      const i=x+NX*y;
++      if(!roots[i])continue;
++      const p=plot(i,roots[i]);
++      if(clip(p.s,p.z))stems.push({s:p.s,z:p.z,name:'wood',r:p.radius,trunk:.5});
++    }
++  }
++  for(let j=0;j<vergeSites.length;j+=4){
++    const s=vergeSites[j]*.25,z=vergeSites[j+1]*.25,id=vergeSites[j+3];
++    if(!clip(s,z))continue;
++    const tree=id>=3;
++    (tree?stems:fixed).push({s,z,r:tree?6.25:.38,trunk:tree?.4:.38,name:tree?'avenue':'lamp'});
++  }
++  const streets=raw('network/streets.bin'),steps=raw('estate/steps.bin');
++  const roads=indexStreets(streets,[],steps);
++  const bridges=JSON.parse(file('network/bridges.json')).filter(b=>b.id==='library'||b.id==='gardens');
++  const routes=alignments({bridges},survey.height);
++  const columns=routes.flatMap(r=>bearings(r).map(u=>({s:r.S(u),z:r.Z(u),r:r.radius})));
++  const {height}=survey;
++  function edge(z,level=WATER){
++    let a=-604,b=-34;
++    // The channel turns back on itself. Find the first wet sample
++    // to stay on the west face as the reach narrows under the bridge.
++    for(let s=a;s<b;s+=24)if(height(s,z)<level){b=s;break;}
++    if(b===-34)throw Error('Missing waterline at '+z);
++    a=b-24;
++    for(let i=0;i<22;i++){
++      const m=(a+b)*.5;
++      if(height(m,z)>level)a=m;else b=m;
++    }
++    return (a+b)*.5;
++  }
++  return {survey,parcel,courts,roots,stems,fixed,roads,routes,columns,height,edge,street:(s,z,r)=>streetAt(roads,s,z,r)};
++}
+diff --git a/scripts/estate/bank/trace.mjs b/scripts/estate/bank/trace.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..776389333d186c1bd7b901f3a93554e2706cdfbb
+--- /dev/null
++++ b/scripts/estate/bank/trace.mjs
+@@ -0,0 +1,48 @@
++import {CatmullRomCurve3,Vector3} from 'three';
++
++// Marks on the grass bench. Each pair gives -z then distance inland
++// along decreasing s, or an absolute s for an existing path junction.
++const alignments=[
++  [15,[
++    [625.93,-479.7],[625.93,58.1],[630.1,54.4],[631.2,51.77],[627.3,49.2],
++    [616.9,46.8],[612.4,43.2],[613.7,40.1],[625.5,34.5],[633.1,30.4],[636.8,24.7],
++    [641.4,18.2],[644.2,14.3],[649.5,11.6],
++    [671.2,9.5],[685.4,9.9],[701.2,10.6],[727,15.1],[742.2,13.7],
++    [757,12.6],[774.7,14.5],[786.5,21.8],[791.8,28.2],[797.91,-365.73],[799.84,-368.99]
++  ]],
++  [12,[
++    [674.5,-424.1],[668.2,30.8],[657.8,27.8],[649.1,24.7],[639,22.24]
++  ]],
++  [19,[
++    [1056.6667,-280],[1067,18.2],[1081.1,15.5],[1104,15.6],[1118.4,12.7],
++    [1134,11.8],[1147.4,11.7],[1163.7,13.6],[1188.5,14.4],[1208.7,13.1],
++    [1218.8,9.35],[1227,8.1],[1237.7,11.36],[1252,15.6],[1279.4,15.2],
++    [1303.9,17.8],[1318.4,15.4],[1337,11.4],[1357.2,13.7],[1366.5,17.4],
++    [1369.27,24.8],[1366.6667,-205.3333]
++  ]],
++  // Foot-worn spurs to the exposed shingle. Leave the last wet metre
++  // unpaved so the strand line carries right through the approaches.
++  [9,[[754,12.76],[758.4,10.65],[763.4,8.75],[767.1,6.9],[770.4,5.3],[774,3.83]]],
++  [11,[[1190.4,14.42],[1189,10.2],[1185.3,7.67],[1180.3,5.91],[1176.6,3.82],[1174.1,2.24]]]
++];
++export function trace(site){
++  const paths=[];
++  for(let [width,list] of alignments){
++    const curve=new CatmullRomCurve3(list.map(([at,run])=>new Vector3(run<0?run:site.edge(-at)-run,0,-at)));
++    const count=Math.ceil(curve.getLength()/3.8),points=curve.getSpacedPoints(count);
++    const cut=x=>Math.round(x*50)/50;
++    const pos=p=>[cut(p.x),cut(p.z)];
++    for(let i=1;i<points.length;i++)paths.push([...pos(points[i-1]),...pos(points[i]),width,0]);
++  }
++  return paths;
++}
++
++export function clearance(paths,s,z){
++  let clear=Infinity;
++  for(const [x,y,a,b,w] of paths){
++    const dx=a-x,dy=b-y;
++    const f=Math.max(0,Math.min(1,((s-x)*dx+(z-y)*dy)/(dx*dx+dy*dy)));
++    clear=Math.min(clear,Math.hypot(s-x-f*dx,z-y-f*dy)-w*.05);
++  }
++  return clear;
++}
+diff --git a/src/forest/index.js b/src/forest/index.js
+index e30e16a19b17d99ec5f82eceb63b9f7577d0e0b4..34b597c037229aea6159e3c6af1e9c3296f21a18 100644
+--- a/src/forest/index.js
++++ b/src/forest/index.js
+@@ -1,3 +1,4 @@
++import {seedBank} from '../riparian/west.js'
+ import {loadBinary} from '../base/binary.js';
+ import * as T from 'three'
+ import {gunzipSync} from 'three/addons/libs/fflate.module.js'
+@@ -20,6 +21,7 @@ async function occupancy(loader,compact){
+     plots=new Uint8Array(await new Response(pipe).arrayBuffer())
+   }else plots=gunzipSync(new Uint8Array(bytes))
+   plots=readPlan(plots)
++  seedBank(plots)
+   if(typeof Worker!=='undefined'){
+     let worker
+     try{
+diff --git a/src/land/estate/frontages/surface.js b/src/land/estate/frontages/surface.js
+index 297c2665898081c364a7aed7876d1ecc9d3d15f4..16d495c238e02d47df7e1d3533c7c9001cdac0d7 100644
+--- a/src/land/estate/frontages/surface.js
++++ b/src/land/estate/frontages/surface.js
+@@ -1,3 +1,4 @@
++import {floodplain} from '../../../riparian/west-shore.js';
+ import {columns,rows,x0,z0,step,albedo} from './index.js';
+ 
+ // Two civic material schedules. The old works, the long shed, the
+@@ -23,6 +24,7 @@ float groundAge(vec2 p){
+   return mix(mix(r21(id),r21(id+vec2(1.,.0)),f.x),
+              mix(r21(id+vec2(.0,1.)),r21(id+vec2(1.)),f.x),f.y);
+ }
++${floodplain}
+ // The old works has been cut back into the hill. At its retaining
+ // banks use the *actual* four metre rise. The distant terrain triangles
+ // can span both the bank and a neighbouring level loading floor.
+@@ -30,13 +32,14 @@ float yardHeight(vec2 p){
+   return textureLod(uDEM,vec3((p+768.5)/2049.,1.),.0).r;
+ }
+ void plantedSlopes(vec2 p,vec2 dx,vec2 dy,float dist,vec3 up,inout vec3 base,inout vec3 n){
++  float size=max(length(dx),length(dy));
++  float alluvial=westSoil(p,vHeight,dist,size,base);
+   float reach=max(abs(p.x),-p.y);
+   if(dist>1410.||p.y> -358.||reach>757.)return;
+   float site=worksWard(p);
+   if(site<=0.)return;
+   float fade=(1.-smoothstep(1050.,1410.,dist))*site*smoothstep(358.,381.,-p.y)
+-           *(1.-smoothstep(682.,757.,reach));
+-  float size=max(length(dx),length(dy));
++           *(1.-smoothstep(682.,757.,reach))*(1.-alluvial);
+   if(p.x>326.&&p.x<496.&&p.y< -597.){
+     // The long shed looks out over a common. The return passes of a
+     // mower follow the straight boundary and turn short of the avenue.
+diff --git a/src/land/foreshore.js b/src/land/foreshore.js
+index 9cf1070a91c59b29a1756496927d938e426a6daf..946e0b04235cfbf07c5277e3fc3a4ee9c90df4c1 100644
+--- a/src/land/foreshore.js
++++ b/src/land/foreshore.js
+@@ -1,10 +1,20 @@
++import {reachS} from '../riparian/west-shore.js';
+ import {deposits} from '../riparian/deposits.js';
+ 
+ // Error on a diagonal metre-wide quay is governed by sampling the lip,
+ // not the projected size of a whole flat pasture behind it.
+ export function refineBank(s,z,size,eye,level){
+-  if(size<=1/512||size>1/32)return false;
++  if(size<=1/512||size>1/16)return false;
+   const bound=13021*size;
++  // A 16 m triangle can bridge the entire shallow shelf, placing
++  // surveyed trees in the water. Preserve at least the 8 × 10 m DEM
++  // interval, halving it over the port inset and at walking range.
++  const halfZ=10240*size;
++  if(size>1/256&&z<-450+halfZ&&z>-1420-halfZ&&Math.abs(s+7-reachS(-z))<=bound+11){
++    const reach=size>1/128||z> -810-halfZ?1550:430;
++    if((s-eye.x)**2+(z-eye.z)**2+eye.y**2<(reach+bound)**2)return true;
++  }
++  if(size>1/32)return false;
+   if(z>bound-85||z<-476-bound||s<-274-bound||s>402+bound)return false;
+   let d;
+   if(s< -215)d=z< -385?s+268:53-Math.hypot(s+215,z+385);
+diff --git a/src/riparian/west-shore.js b/src/riparian/west-shore.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..06a07d37736441fca2bb2625d10a32c6ff5efab1
+--- /dev/null
++++ b/src/riparian/west-shore.js
+@@ -0,0 +1,55 @@
++// A broad search corridor along the west arm. This guide never supplies
++// a height or a contour. The true waterline comes from the combined DEM.
++const stations=[[450,-463],[580,-432],[868,-299],[971,-267],[1140,-243],[1260,-210],[1420,-146]];
++const spans=stations.slice(1).map(([b,y],j)=>{
++  const [a,x]=stations[j];
++  return {a,b,x,rate:(y-x)/(b-a)};
++});
++export function reachS(u){
++  const t=spans.find(t=>u<t.b)??spans.at(-1);
++  return t.x+t.rate*(u-t.a);
++}
++
++export const floodplain=/*glsl*/`
++float westArm(float u){
++  ${spans.map(({a,b,x,rate},i)=>(i<spans.length-1?'if(u<'+b+'.)':'')+'return '+x+'.+'+rate.toFixed(8)+'*(u-'+a+'.);').join('\n  ')}
++}
++// Beyond the wooded spit the soil is alluvial right up to the lawns.
++// Keep the wet toe at river level on every terrain tier. Finer sediment
++// settles around root mats, pale shingle remains on exposed runs.
++float westSoil(vec2 p,float h,float d,float pixel,inout vec3 base){
++  if(p.x> -112.||p.x< -518.||p.y> -450.||p.y< -1420.||h>2.1||h< -3.75||d>2470.)return 0.;
++  float inland=westArm(-p.y)-p.x;
++  float reach=smoothstep(-11.,-5.,inland)*(1.-smoothstep(15.,38.,inland));
++  reach*=smoothstep(450.,493.,-p.y)*(1.-smoothstep(1360.,1420.,-p.y));
++  reach*=(1.-smoothstep(.42,2.1,h))*smoothstep(-3.75,-2.69,h)*(1.-smoothstep(1580.,2470.,d));
++  if(reach<.001)return 0.;
++  // The length of a gravel bar varies on a wider scale than the
++  // scalloped line left by receding water around grass clumps.
++  float segment=groundAge(p*vec2(.042,.051)+15.34);
++  float clump=groundAge(p*.327+9.1);
++  float fringe=.0;
++  if(pixel<1.4)fringe=(groundAge(p*1.73)-.5)*(1.-smoothstep(.28,1.4,pixel));
++  float bench=clamp(.5+1.81*(segment-.5)+.68*(clump-.5)+.17*fringe,0.,1.);
++  float level=h+2.5-.214*(clump-.5)-.078*fringe;
++  float wet=1.-smoothstep(.17,.56,level);
++  float cap=.53+1.05*bench+.44*(clump-.5)+.22*fringe;
++  float bare=1.-smoothstep(cap-.37,cap+.224,level);
++  float life=smoothstep(.23,1.27,level)*(1.-smoothstep(1.77,2.57,level))*(1.-smoothstep(.22,.86,bench));
++  vec3 mud=mix(vec3(.048,.04,.029),vec3(.074,.07,.055),bench);
++  vec3 dry=mix(vec3(.118,.093,.064),vec3(.275,.243,.195),bench);
++  vec3 grit=mix(dry,mud,wet);
++  vec3 rush=mix(vec3(.039,.065,.029),vec3(.128,.153,.064),.27+.67*clump);
++  vec3 bed=mix(rush,grit,bare*(1.-life));
++  // Keep the resolved scan's luminance, soil normals and wet return
++  // at foot distance. Retain only the broad contrasts beyond the scan.
++  float closeUp=1.-smoothstep(76.,294.,d);
++  float detail=clamp(dot(base,vec3(.2126,.7152,.0722))/.113,.39,1.86);
++  vec3 grass=base*mix(vec3(.48,.68,.603),vec3(1.103,1.034,.967),bench);
++  vec3 bank=mix(grass,bed,max(bare,life));
++  bank*=mix(1.,detail,closeUp*.71*max(bare,life))*(.899+.202*clump+.092*fringe);
++  float toe=1.-smoothstep(1.53,2.56,level+.31*bench);
++  base=mix(base,bank,reach*max(max(bare,life),.41+.53*toe));
++  return reach;
++}
++`;
+diff --git a/src/riparian/west.js b/src/riparian/west.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6750a9abc4c301f9589d86ae104192305486af71
+--- /dev/null
++++ b/src/riparian/west.js
+@@ -0,0 +1,53 @@
++// Western reach. Survey ©swisstopo. Generated by scripts/estate/bank/layout.mjs.
++// New tree entries are cell index and riparian class with age. They go
++// through the same density, shadow, reflection, collision and LOD paths.
++const roots=[
++    1583213,93,1586796,82,1586797,94,1590378,81,1597544,93,1599335,93,1599337,91,1601129,85,
++    1606501,84,1606502,93,1608293,80,1617252,86,1626210,93,1628004,87,1631586,83,1644130,94,
++    1647714,92,1649505,95,1653089,95,1654881,93,1658465,91,1660256,91,1672796,95,1672798,94,
++    1674590,94,1683548,95,1688921,88,1692504,87,1692505,83,1694294,92,1694295,84,1694297,95,
++    1696087,92,1701461,92,1703253,84,1703254,88,1705044,94,1717584,91,1719377,81,1722959,91,
++    1722960,95,1726542,85,1726543,95,1730126,90,1731917,92,1731918,82,1742669,89,1744460,92,
++    1746251,84,1749836,87,1751627,94
++];
++export function seedBank(plots){
++  for(let i=0;i<roots.length;i+=2){
++    if(!plots[roots[i]])plots[roots[i]]=roots[i+1];
++  }
++}
++
++// Width in decimetres followed by pairs of -s and -z in units of 2 cm.
++const walks=[
++  [15,23985,31296,23797,31283,23610,31295,23457,31402,23311,31518,23152,31526,23133,31341,23170,31155,23215,
++    30971,23217,30785,23139,30620,22968,30680,22830,30805,22707,30949,22588,31096,22466,31241,22341,31380,22216,
++    31520,22078,31648,21916,31743,21745,31820,21579,31908,21413,31998,21247,32087,21079,32171,20931,32286,20807,
++    32427,20700,32579,20602,32741,20509,32906,20420,33072,20332,33239,20246,33408,20161,33577,20082,33745,20006,
++    33916,19932,34089,19858,34262,19781,34434,19704,34605,19628,34777,19556,34951,19489,35124,19430,35306,19375,
++    35486,19323,35667,19269,35847,19213,36027,19150,36205,19076,36378,18991,36545,18894,36706,18792,36864,18690,
++    37022,18592,37183,18493,37342,18394,37502,18298,37664,18210,37830,18129,38000,18049,38171,17976,38344,17912,
++    38522,17867,38707,17851,38891,17861,39079,17898,39263,17985,39428,18113,39566,18198,39733,18289,39898,18449,
++    39992],
++  [12,21205,33725,21262,33553,21311,33379,21346,33202,21375,33023,21399,32844,21413,32663,21430,32483,21459,
++    32304,21495,32127,21532,31950],
++  [19,14000,52833,13885,52985,13770,53135,13664,53292,13576,53461,13503,53635,13440,53814,13385,53996,13339,
++    54180,13305,54366,13277,54554,13251,54743,13223,54931,13189,55117,13143,55301,13085,55482,13021,55660,12959,
++    55839,12903,56021,12849,56203,12797,56385,12749,56569,12706,56754,12668,56939,12636,57126,12610,57314,12592,
++    57503,12586,57693,12580,57882,12568,58072,12543,58259,12511,58447,12474,58633,12433,58818,12389,59003,12341,
++    59187,12291,59370,12238,59552,12181,59733,12121,59913,12056,60092,11988,60268,11912,60445,11825,60611,11728,
++    60773,11636,60941,11559,61113,11496,61292,11465,61479,11459,61668,11458,61858,11459,62048,11468,62237,11465,
++    62427,11439,62612,11386,62796,11318,62973,11242,63148,11162,63320,11082,63492,11004,63666,10932,63842,10870,
++    64021,10820,64203,10778,64388,10739,64574,10701,64760,10658,64945,10605,65128,10537,65304,10456,65476,10366,
++    65642,10270,65806,10174,65969,10069,66127,9959,66282,9848,66437,9742,66594,9646,66758,9564,66928,9494,
++    67105,9433,67285,9379,67467,9334,67652,9298,67842,9272,68026,9265,68215,9350,68377,9525,68449,9713,
++    68463,9899,68429,10083,68379,10267,68333],
++  [9,18299,37700,18172,37818,18052,37943,17952,38084,17843,38219,17718,38339,17586,38452,17460,38570,17346,
++    38700],
++  [11,12256,59520,12096,59473,11998,59345,11956,59183,11934,59018,11879,58861,11818,58705]
++];
++export function westernWalks(){
++  const out=[];
++  for(const w of walks){
++    for(let i=3;i<w.length;i+=2)out.push([-w[i-2]/50,-w[i-1]/50,-w[i]/50,-w[i+1]/50,w[0],0]);
++  }
++  return out;
++}
+diff --git a/src/ways/streets.js b/src/ways/streets.js
+index ad2df1c5734d10523a4c40df5d2ebdca45e8321f..70c660a3c550ad7c90d892acafa60130c08665cd 100644
+--- a/src/ways/streets.js
++++ b/src/ways/streets.js
+@@ -12,6 +12,7 @@ import {shadowGLSL} from '../light/blocks.js';
+ import {localSunGLSL,forestShadeGLSL} from '../forest/ground.js';
+ import {cloudShadowGLSL} from '../clouds/index.js';
+ import {fieldGLSL} from '../fieldmats/index.js';
++import {westernWalks} from '../riparian/west.js';
+ import {cols,indexStreets,apronEdges,streetAt,touches} from './survey.js';
+ import {serviceTrails} from '../sky/access.js';
+ import {vergeSites as sites} from './verges.js';
+@@ -22,7 +23,7 @@ async function readSurvey(routes,plan){
+     assetBytes('/network/streets.bin'),
+     assetBytes('/estate/steps.bin').catch(()=>null)
+   ]);
+-  const aprons=apronEdges(routes).concat(serviceTrails(plan));
++  const aprons=apronEdges(routes).concat(serviceTrails(plan),westernWalks());
+   if(typeof Worker!=='undefined'){
+     let worker;
+     try{

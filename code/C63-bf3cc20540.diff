@@ -1,0 +1,675 @@
+diff --git a/docs/frontcourt.md b/docs/frontcourt.md
+index 309f4a9bad4ffef9789f7462a34fe5dd38720d47..7aab200cd9bbbce36e7be2b8a744d8ae991ee761 100644
+--- a/docs/frontcourt.md
++++ b/docs/frontcourt.md
+@@ -56,7 +56,21 @@ node scripts/estate/strand/gate-light.mjs public/estate/basin.bin --profile --ch
+ VIEWS=gardenGateE,gateFloor OUT="$OUT/portal" node scripts/estate/strand/watch.mjs
+ ```
+ 
+-The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. With the rebuilt bank light the median is 1.003 and the minimum is 0.950. At the same position the three readings are 0.631 at the centre and 0.561 and 0.646 on either side. The gate and paving views show the joints between the flags continuing across the former wall without a line of dark marks. The `--check` flag tests for a median below half the adjacent values.
++The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. With the painted gate and rebuilt bank light the median is 1.003 and the minimum is 0.949. At the same position the three readings are 0.631 at the centre and 0.562 and 0.646 on either side. The gate and paving views show the joints between the flags continuing across the former wall without a line of dark marks. The `--check` flag tests for a median below half the adjacent values.
++
++### Checking the ironwork and timber
++
++The [painted gates on page 37 of Lost Art’s survey](https://www.lostart.co.uk/pdf/fencing-gates-and-railings.pdf#page=37) show broad green faces and much brighter highlights on the folded rims. The garden gate retains the small-scale steel texture under a dielectric coat. The bronze pins and hanging rings have their own material. Look at the upper anchor in the brick, the lower anchor in the projecting stone plinth and the opening through each key plate.
++
++[Bespoke Green Oak’s photographs](https://bespokegreenoak.wordpress.com/2012/11/28/green-oak-pergola-installation/) show where the pegs emerge on a knee brace. [Barnwood’s examples](https://barnwoodcarpentry.co.uk/portfolio/oak-pergola/) show how the rafters bear on a header. Follow the grain along each beam, up the brace and across the exposed ends. The bookcase, its shelves and the lining of the shelter use the same directional mapping.
++
++```sh
++export VIEWS=gardenGateE,gardenGlance,gardenFootPin,gardenEscutcheon,gardenRafter,gardenTenon,gardenShoe,winders,books,soffit
++OUT="$OUT/fittings" node scripts/estate/strand/watch.mjs --inventory --links --doors --tables
++OUT="$OUT/portrait-fittings" node scripts/estate/strand/watch.mjs --touch --device --inventory --links --doors --tables
++```
++
++Only the boxes requesting a grain axis or an eased edge need the additional finish data. The surface normal turns near the edge and the turn is filtered to the projected pixel footprint. The outlines, contact surfaces, collision boxes and light solver positions stay fixed. The small hardware is separate geometry that receives exterior light and drops out with distance. The transport solver uses the corrected diffuse reflectance of the full-sized painted steel members. A material change there requires a new bank solve.
+ 
+ ## Same-camera measurements
+ 
+diff --git a/docs/waterworks.md b/docs/waterworks.md
+index b014a0233b81e10be8b4cc20d6852e0019ce3adc..dab8fe790b30ec6dd7842da0bf119d88c548e97c 100644
+--- a/docs/waterworks.md
++++ b/docs/waterworks.md
+@@ -31,7 +31,7 @@ The [same solver as the peninsula](peninsula.md) traces a diffuse sky, local lam
+ 
+ The [housing charts](housing-light.md) add the actual front and return faces of each wedge stone, its soffit and its spandrel. A sample on a tapered face follows the indexed triangle under its texture coordinates. The integration weights follow the area on each side of that diagonal. Clamping the filter to each chart keeps adjacent blocks separate. The signed sun coordinate weights the small reflected sunrise signal to keep it visible in the shadow of the railway. Each lighting basis has its own shader program cache key.
+ 
+-| Quantity | Measurement with the gallery houses and front courts |
++| Quantity | Measurement with gallery houses, front courts and the painted garden gate |
+ | --- | ---: |
+ | Exported triangles including 187 degenerate faces skipped by the solver | 10,109,342 |
+ | Lamp triangles | 1,480 |
+@@ -42,7 +42,7 @@ The [housing charts](housing-light.md) add the actual front and return faces of
+ | Largest area-weighted discrepancy over six building signals | 0.49% |
+ | Quantized ground sky RMS error | 0.00196 |
+ | Clipped ground coefficients | 0 |
+-| Ground and building payload together | 1,900,897 bytes |
++| Ground and building payload together | 1,900,921 bytes |
+ 
+ Two exports matched for all geometry, metadata and sample coordinates. The reconstructed building bytes agreed between Python and JavaScript at every receiver. The GPU check read back 1,536 bank locations at each of seven conditions including distance transitions and the four solar anchors. The maximum linear RGB or coverage error was less than 0.00001951. With the WebGL texture limits set to 16 per stage on the touch run, the busiest checked shader used 15 slots. The waterworks used at most nine in its building pass.
+ 
+diff --git a/scripts/estate/strand/watch.mjs b/scripts/estate/strand/watch.mjs
+index a81d3c7ae6c926e788857231c7e00fdd9ea1f69b..4300ba730254df324fb42f4850f3337ab2b62a8f 100644
+--- a/scripts/estate/strand/watch.mjs
++++ b/scripts/estate/strand/watch.mjs
+@@ -180,6 +180,27 @@ try{
+   pose('winders',356.116,-385.78,352.639,-384.473,0,.068,8.963);
+   pose('serviceGate',184.779,-371.319,169.882,-376.111,0,-.039,8.527);
+   pose('gardenGateE',170.474,-374.094,169.61,-382.031,0,.027,9.117);
++  const arch=land.city.riverFront.plan.works.shade;
++  function archway(name,u,v,x,z,pitch,hour=9.117,dy=0){
++    const eye=arch.intrinsic(u,0,v),target=arch.intrinsic(x,0,z);
++    pose(name,eye.x,eye.z,target.x,target.z,dy,pitch,hour);
++  }
++  archway('gardenPin',1.13,.29,1.919,-.221,.012);
++  archway('gardenLatch',1.246,-2.548,1.919,-1.925,-.579);
++  archway('gardenBack',.321,-3.892,1.919,-.823,-.126,15.629);
++  archway('gardenBlade',.46,-1.354,1.919,-1.299,-.334,11.972);
++  archway('gardenGlance',-1.42,.604,-1.919,-1.263,-.077,16.052);
++  archway('gardenDusk',.361,2.376,1.919,-.85,-.098,19.14);
++  archway('gardenCap',1.328,.678,2.251,0,.384,8.334);
++  archway('gardenRun',4.135,-1.773,11,-1.93,.147,8.53);
++  archway('gardenPost',4.225,-1.964,3.216,-.675,.455,8.924);
++  archway('gardenRafter',6.766,.978,7.365,-.932,.457,9.571);
++  archway('gardenEnd',1.46,-1.395,3.295,-.609,.534,10.515);
++  archway('gardenShoe',4.021,-1.776,3.074,-.639,-.649,12.19);
++  archway('gardenFootPin',1.036,-.214,1.919,-.224,-.934,8.59);
++  archway('gardenEscutcheon',1.334,-2.049,1.919,-1.948,-.792,10.245);
++  archway('gardenTenon',7.943,-1.663,7.423,-.639,.709,9.27);
++  archway('gardenFold',2.721,1.01,2.251,0,.394,12.34);
+   pose('gateFloor',170.474,-374.094,169.61,-382.031,0,-.564,9.117);
+   pose('lowerBend',318.637,-345.198,337.631,-352.73,0,.075,7.671);
+   pose('workyard',282,-410,308,-403,0,-.172,9.23);
+diff --git a/src/land/estate/yards/strand/cable.js b/src/land/estate/yards/strand/cable.js
+index d6e98cf19cad1e976d8bf24699f2be15dbce82b6..7f5d6a30a5baf432261afe3422a335612caac758 100644
+--- a/src/land/estate/yards/strand/cable.js
++++ b/src/land/estate/yards/strand/cable.js
+@@ -189,16 +189,18 @@ export function winders(app,b,list){
+         b.post(m.rail,x+.119*i*Math.sin(phi),h-.119*i*Math.cos(phi),zTag+.009*sign,.01,.012,
+           {seg:8,rot:[Math.PI*.5,0,0],level:3});
+       }
+-      const iron=0x47524d;
+-      b.box(m.rail,0,.099,z,1.809*r,.208,.166,{color:iron});
+-      b.box(m.steel,0,y,z,.298,.29,.177,{color:0x343e38});
++      // Coating continues down the bearing cradles and the jacks.
++      // The axle, clamp and mechanical fasteners remain bare.
++      const iron=0x52615d;
++      b.box(paint,0,.099,z,1.809*r,.208,.166,{color:iron});
++      b.box(paint,0,y,z,.298,.29,.177,{color:0x43504a});
+       b.box(m.rail,0,y+.157,z,.346,.052,.209,{color:0xafa389,level:2});
+       axis(z+.109*sign,.109,.039,0xa79c86,2);
+       for(const k of [-1,1]){
+         const dx=r*.773*k,angle=Math.atan2(dx,y-.142);
+-        b.box(m.rail,dx*.5,(y+.142)*.5,z,.115,Math.hypot(dx,y-.142),.114,{color:iron,rot:[0,0,angle]});
+-        if(sign>0)b.box(m.rail,dx,.039,0,.163,.076,w+.497,{color:iron,level:2});
+-        b.box(m.steel,dx,.229,z,.203,.091,.189,{color:0xb68639,level:2});
++        b.box(paint,dx*.5,(y+.142)*.5,z,.115,Math.hypot(dx,y-.142),.114,{color:iron,rot:[0,0,angle]});
++        if(sign>0)b.box(paint,dx,.039,0,.163,.076,w+.497,{color:iron,level:2});
++        b.box(paint,dx,.229,z,.203,.091,.189,{color:0xb68639,level:2});
+         b.post(m.guard,dx,.298,z,.028,.053,{seg:12,level:3});
+       }
+     }
+diff --git a/src/land/estate/yards/strand/exchange.js b/src/land/estate/yards/strand/exchange.js
+index 776bd76ede9a05dec203f7a1e31330f8d1027f65..a67971f7daf2a7cd01242e3d6e7e2bb6b63750d2 100644
+--- a/src/land/estate/yards/strand/exchange.js
++++ b/src/land/estate/yards/strand/exchange.js
+@@ -43,7 +43,7 @@ function butterfly(b,m,paint){
+     const dx=Math.abs(x-centre),dy=height(x)-low;
+     const length=Math.hypot(dx,dy),angle=Math.atan(dy/(x-centre));
+     const rot=[0,0,angle],u=(x+centre)*.5,y=low+.5*dy;
+-    b.box(m.oak,u,y,0,length,.182,3.02,{rot,tone:.87});
++    b.box(m.oak,u,y,0,length,.182,3.02,{rot,tone:.87,grain:'x'});
+     b.box(paint,u,y+.116,0,length,.077,3.094,{rot,color:verdigris});
+     for(const k of sides){
+       b.box(paint,u,y+.056,k*1.54,length+.035,.242,.057,{rot,color:verdigris});
+@@ -54,7 +54,7 @@ function butterfly(b,m,paint){
+     for(let i=0;i<19;i++){
+       const t=(i-9)*.156;
+       b.box(m.oak,u,y-.099,t,length-.021,.031,.15,
+-        {rot,tone:.617+.207*Math.cos(i*2.34),level:2,u:.789*i});
++        {rot,tone:.617+.207*Math.cos(i*2.34),level:2,u:.789*i,v:.614*i,grain:'x'});
+     }
+     b.box(paint,x,height(x)+.019,0,.081,.347,3.144,{color:verdigris});
+   }
+@@ -73,19 +73,19 @@ function casework(b,m,paint,signs){
+   const x=centre,z=-.641;
+   b.box(m.limestone,x,.173,z,1.556,.492,.763,{tone:.75});
+   b.box(m.walnut,x,1.406,-.478,1.348,2.039,.419);
+-  b.box(m.oak,x,2.249,z,1.366,.412,.714,{tone:.518});
++  b.box(m.oak,x,2.249,z,1.366,.412,.714,{tone:.518,grain:'x'});
+   b.box(paint,x,2.48,z,1.475,.114,.88,{color:verdigris});
+   b.box(paint,x,2.295,-1.007,1.324,.361,.064,{color:0x26544c});
+   signs?.books(b.at(x,2.295,-1.042,Math.PI),1.254,.303);
+-  b.box(m.oak,x,.559,z,1.357,.286,.723,{tone:.795});
++  b.box(m.oak,x,.559,z,1.357,.286,.723,{tone:.795,grain:'x'});
+   for(const s of sides){
+     b.box(m.oak,x+s*.651,1.389,z,.078,2.116,.754,{tone:.821});
+     b.box(m.brass,x+s*.651,1.498,-1.028,.052,1.788,.029,{level:2});
+   }
+   for(let j=0;j<5;j++){
+     const y=.713+j*.342;
+-    b.box(m.oak,x,y,z,1.297,.042,.798,{tone:.846});
+-    b.box(m.walnut,x,y-.008,-1.04,1.255,.033,.019,{level:3});
++    b.box(m.oak,x,y,z,1.297,.042,.798,{tone:.846,grain:'x',u:.574*j,v:.763*j});
++    b.box(m.walnut,x,y-.008,-1.04,1.255,.033,.019,{level:3,grain:'x'});
+     if(j===4)continue;
+     let u=-.591;
+     while(u<.514){
+@@ -123,7 +123,7 @@ export function exchange(app,b,site,signs){
+     b.box(m.limestone,x,.103,back,.426,.47,.592,{tone:.768});
+     b.box(paint,x,.454,back,.252,.367,.344,{color:verdigris});
+     b.box(m.oak,x,.5*h,back,.184,h,.293,{tone:.712});
+-    b.box(m.rail,x,h-.04,0,.147,.142,2.956,{color:0x525f50});
++    b.box(paint,x,h-.04,0,.147,.142,2.956,{color:0x496860});
+     for(const k of sides){
+       const u=x-k*.054;
+       b.peg(paint,[u,h-.897,back],[u,h-.111,k*1.322],.046,{color:verdigris});
+@@ -131,12 +131,12 @@ export function exchange(app,b,site,signs){
+     }
+     const a=centre+.722*Math.sign(x),length=Math.abs(x-a),mid=(x+a)*.5;
+     const span=length-.11;
+-    b.box(m.walnut,mid,.406,back,span,.931,.094);
++    b.box(m.walnut,mid,.406,back,span,.931,.094,{grain:'x'});
+     const count=Math.ceil(span/.138),w=span/count;
+     for(let i=0;i<count;i++){
+       const p=mid+w*(i+.5-count*.5);
+       for(const k of sides)b.box(m.oak,p,.44,back+k*.062,w-.008,.891,.034,
+-        {tone:.654+.176*Math.cos(i*3.17+k),level:2,swap:true});
++        {tone:.654+.176*Math.cos(i*3.17+k),level:2});
+     }
+     for(const y of [.927,2.518]){
+       b.box(paint,mid,y,back,span,.093,.203,{color:verdigris});
+diff --git a/src/land/estate/yards/strand/fittings.js b/src/land/estate/yards/strand/fittings.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c897629645e483a01fda6b0dfb4e482f1a856e95
+--- /dev/null
++++ b/src/land/estate/yards/strand/fittings.js
+@@ -0,0 +1,204 @@
++import * as T from 'three';
++import {boxGeo,roundShape,scaleUV} from '../../../../base/form.js';
++import {rng} from '../../../../base/space.js';
++
++const sides=[-1,1],quarter=Math.PI*.5;
++
++// The faces on a 375 mm paving cell cannot resolve a washer or a folded
++// drip. Keep the registered piers, gate leaves, footings and timber in
++// the transport mesh. These additions receive the same incident field.
++function assembly(b){
++  const small=new T.Group();
++  small.name='Garden · fittings';
++  small.userData.peninsulaIgnore=true;
++  b.group.add(small);
++  const cache=new Map(),pt=new T.Vector3(),n=new T.Vector3(),pose=new T.Matrix4();
++  function batch(mat,name,limit){
++    const position=[],normal=[],color=[],uv=[],indices=[];
++    function fit(shape,x,y,z,gain=1,axis='y'){
++      if(axis==='x')pose.makeRotationZ(-quarter);
++      else if(axis==='z')pose.makeRotationX(quarter);
++      else if(axis==='side')pose.makeRotationY(quarter);
++      else pose.identity();
++      pose.setPosition(x,y,z).premultiply(b.frame.mat);
++      const {position:p,normal:a,uv:t}=shape.attributes;
++      const start=position.length/3;
++      const reflectance=Math.round(170*gain);
++      for(let i=0;i<p.count;i++){
++        pt.fromBufferAttribute(p,i).applyMatrix4(pose);
++        n.fromBufferAttribute(a,i).transformDirection(pose);
++        position.push(pt.x,pt.y,pt.z);normal.push(Math.round(32767*n.x),Math.round(32767*n.y),Math.round(32767*n.z));
++        color.push(reflectance,reflectance,reflectance);
++        uv.push(t.getX(i)+.3*z,t.getY(i)+.34*x);
++      }
++      if(shape.index)for(const j of shape.index.array)indices.push(start+j);
++      else for(let i=0;i<p.count;i++)indices.push(start+i);
++    }
++    function box(x,y,z,w,h,d,r=0,tone=1){
++      const key=[w,h,d,r].join('/');
++      if(!cache.has(key))cache.set(key,boxGeo([w,h,d],r));
++      fit(cache.get(key),x,y,z,tone);
++    }
++    function pin(axis,x,y,z,r,h,count=12,tone=1){
++      const key=[r,h,count].join('/');
++      if(!cache.has(key)){
++        const g=new T.CylinderGeometry(r,r,h,count);
++        cache.set(key,scaleUV(g,Math.PI*2*r,h));
++      }
++      fit(cache.get(key),x,y,z,tone,axis);
++    }
++    function commit(){
++      const g=new T.BufferGeometry();
++      g.setAttribute('position',new T.Float32BufferAttribute(position,3));
++      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
++      g.setAttribute('normal',new T.Int16BufferAttribute(normal,3,true));
++      g.setAttribute('color',new T.Uint8BufferAttribute(color,3,true));
++      mat.color.multiplyScalar(255/170);
++      g.setIndex(indices);g.computeBoundingBox();g.computeBoundingSphere();
++      mat.vertexColors=true;
++      const mesh=new T.Mesh(g,mat);
++      mesh.name='Garden · '+name;mesh.boundingBox=g.boundingBox;
++      mesh.castShadow=mesh.receiveShadow=true;
++      small.add(mesh);b.parts.push({mesh,level:4,limit});
++    }
++    return {box,pin,fit,commit};
++  }
++  return batch;
++}
++
++function perforatedPlate(w,h,holes){
++  const shape=roundShape(w,h,.016);
++  for(const [x,y,r] of holes){
++    const path=new T.Path();
++    path.absarc(x,y,r,0,Math.PI*2,true);
++    shape.holes.push(path);
++  }
++  const g=new T.ExtrudeGeometry(shape,{depth:.011,bevelEnabled:true,
++    bevelThickness:.0015,bevelSize:.0015,bevelSegments:1,curveSegments:5});
++  return g.translate(0,0,-.0055);
++}
++
++// The lower knuckle is on the limestone plinth. Its larger shoulder
++// sets the inner face 53.5 mm nearer the pin than the brick above.
++function anchors(){
++  function at(h,face,height,z,offset,span){
++    const holes=[];
++    for(const a of sides)for(const c of sides)holes.push([a*span,c*offset,.013]);
++    return {h,face,z,holes,shape:perforatedPlate(.216,height,holes)};
++  }
++  return [at(.444,1.9465,.164,-.079,.055,.056),at(1.684,2,.244,-.139,.089,.069)];
++}
++
++// Recess the keyway into the lock face. Light through the keyhole
++// reaches the cylinder beneath the bronze cover.
++function escutcheon(){
++  const plate=new T.Shape();
++  plate.absarc(0,0,.022,0,2*Math.PI);
++  const hole=new T.Path();
++  hole.moveTo(-.004,-.012);
++  hole.lineTo(-.0022,.001);hole.bezierCurveTo(-.011,.003,-.008,.012,0,.012);
++  hole.bezierCurveTo(.008,.012,.011,.003,.0022,.001);
++  hole.lineTo(.004,-.012);hole.closePath();
++  plate.holes.push(hole);
++  const g=new T.ExtrudeGeometry(plate,{depth:.004,bevelEnabled:true,
++    bevelSize:.00058,bevelThickness:.00058,bevelSegments:1,curveSegments:8});
++  return g.translate(0,0,-.002);
++}
++
++function ironwork(iron,bronze,gate){
++  // Four anchors hold each plate to its pier. Both bosses turn
++  // about the registered pin. The centre knuckle is forked by two
++  // bronze thrust collars, with a separate end to the hinge pin.
++  const hinges=anchors(),cover=escutcheon();
++  const lock=perforatedPlate(.254,.137,[[.068,0,.017],[-.059,.028,.021]]);
++  const drop=new T.TorusGeometry(.055,.0068,8,28).scale(.85,1,1);
++  const eye=new T.TorusGeometry(.0135,.005,6,16);
++  for(const t of sides){
++    const jamb=t*(gate-.332),inner=offset=>jamb-t*offset;
++    // Hem the edges of the folded coping over the cap and return
++    // its drip a little below the lip of the original flashing.
++    iron.box(t*gate,2.216,0,.625,.015,.681,.0045);
++    iron.box(t*gate,2.17,0,.616,.012,.672,.003,.864);
++    for(const {h,face,z,holes,shape} of hinges){
++      iron.fit(shape,t*(face-.006),h,z,.94,'side');
++      for(const [u,v] of holes){
++        iron.pin('x',t*(face-.014),h+v,z-u,.019,.005,14,.59);
++        iron.pin('x',t*(face-.022),h+v,z-u,.013,.014,6,1.33);
++      }
++      iron.pin('y',jamb,h,-.221,.061,.104,24);
++      bronze.pin('y',jamb,h+.12,-.221,.027,.02,20,.884);
++      for(const k of sides){
++        bronze.pin('y',jamb,h+k*.061,-.221,.055,.011,24,.76);
++        bronze.pin('y',jamb,h+k*.107,-.221,.053,.012,24,.843);
++        iron.pin('y',jamb,h+k*.054,-.221,.053,.004,24,.44);
++        // Half-round arris on the side of the horizontal rail.
++        iron.pin('z',inner(k*.034),h+.028,-1.179,.0044,1.751,8);
++        iron.pin('x',inner(k*.036),h,-2.037,.014,.009,14,.823);
++        iron.pin('x',inner(k*.041),h,-2.037,.009,.005,6,1.14);
++      }
++    }
++    for(const z of [-.257,-2.037]){
++      iron.box(jamb,1.871,z,.073,.024,.084,.004);
++      iron.box(jamb,.267,z,.067,.022,.077,.003,.822);
++      for(const k of sides)iron.pin('y',jamb,1.066,z+.034*k,.0048,1.599,8);
++    }
++    for(let i=0;i<12;i++){
++      const z=-.396-i*.138;
++      iron.box(jamb,1.73,z,.034,.014,.055);
++      iron.box(jamb,.401,z,.034,.011,.055,0,.783);
++      iron.box(jamb,1.798,z,.025,.013,.047,.003);
++    }
++    // Drop ring through a bronze eye. The backplate has two real
++    // openings, one over the spindle, one over the recessed lock.
++    iron.fit(lock,inner(.059),1.076,-1.952,1.238,'side');
++    for(const s of sides)for(const k of sides)
++      bronze.pin('x',inner(.067),1.076+s*.044,-1.952+k*.102,.006,.005,10,.628);
++    bronze.pin('x',inner(.073),1.105,-1.893,.032,.017,24,.862);
++    bronze.pin('x',inner(.119),1.105,-1.893,.025,.017,20);
++    bronze.pin('x',inner(.128),1.105,-1.893,.012,.005,6,.702);
++    bronze.fit(eye,inner(.108),1.075,-1.893,.823);
++    bronze.fit(drop,inner(.108),1.02,-1.893,.946,'side');
++    iron.pin('x',inner(.059),1.076,-2.02,.014,.012,16,.225);
++    bronze.fit(cover,inner(.068),1.076,-2.02,.875,'side');
++  }
++}
++
++function joinery(iron,oak,posts){
++  const split=rng(15297);
++  for(const z of [-.639,-3.186])for(const x of posts){
++    // Hold-down shoe under the post, with a socket and four anchors
++    // on the plinth. The through bolts clamp the upright above grade.
++    iron.box(x,.343,z,.322,.016,.329,.002);
++    for(const s of sides){
++      for(const k of sides){
++        iron.pin('y',x+s*.136,.356,z+k*.139,.014,.015,6,1.27);
++      }
++      iron.pin('z',x,.411,z+s*.13,.022,.009,12,.709);
++      iron.pin('z',x,.411,z+s*.139,.015,.013,6,1.264);
++    }
++    // Peg the header tenon, then the shorter tenons at both ends of
++    // each knee brace. Leave a few millimetres proud of the shoulder.
++    const peg=(u,y,d)=>{
++      oak.pin('z',u,y,z,.0143,d+.002,12,.413);
++      oak.pin('z',u,y,z,.0127,d+split(.009,.016),10,split(.562,.742));
++    };
++    peg(x,2.671,.138);
++    for(const k of sides){
++      if((x===posts.at(-1)&&k>0)||(x===posts[0]&&k<0))continue;
++      peg(x+.041*k,2.066,.177);
++      peg(x+.697*k,2.612,.143);
++    }
++  }
++}
++
++export function gardenFittings(b,m,paint,patina,gate,posts){
++  const batch=assembly(b);
++  const enamel=paint.clone();
++  enamel.color.setHex(patina);enamel.normalScale.setScalar(.61);
++  const metal=batch(enamel,'enamel and sockets',29);
++  const bronze=batch(m.brass.clone(),'pins and rings',26);
++  const oak=batch(m.oak.clone(),'drawbores',17);
++  ironwork(metal,bronze,gate);
++  joinery(metal,oak,posts);
++  metal.commit();bronze.commit();oak.commit();
++}
+diff --git a/src/land/estate/yards/strand/pergola.js b/src/land/estate/yards/strand/pergola.js
+index cdcc23ca74fac8ad7dfd458e28449f982ccce433..fff35a069f0431083fd122f95321121b97da665e 100644
+--- a/src/land/estate/yards/strand/pergola.js
++++ b/src/land/estate/yards/strand/pergola.js
+@@ -1,3 +1,4 @@
++import {gardenFittings} from './fittings.js';
+ import {Frame} from '../../../../quay/works.js';
+ import {rng} from '../../../../base/space.js';
+ 
+@@ -22,45 +23,51 @@ export function shadeWalk(survey,panel){
+ 
+ export function pergola(app,b,frame){
+   const m=app.quay.m,rand=rng(790343);
+-  const patina=0x536152;
++  // The coating receives diffuse light even on the inward face.
++  // Reuse the steel maps for microstructure, with a dielectric binder
++  // over the dark green pigment. Only the bronze pins are bare.
++  const patina=0x4c6c60,paint=m.steel.clone();
++  paint.metalness=0;paint.roughness=1.071;
++  const cut=rng(438223);
+   b.set(frame).detail(1);
++  gardenFittings(b,m,paint,patina,gate,posts);
+   for(const t of [-1,1]){
+     const x=t*gate,jamb=t*(gate-.332);
+     b.box(m.limestone,x,.146,0,.609,.784,.689,{tone:.747});
+     b.box(m.brick,x,1.291,0,.502,1.563,.543);
+     b.box(m.limestone,x,2.118,0,.599,.114,.647);
+-    b.box(m.rail,x,2.191,0,.608,.051,.664,{color:patina});
++    b.box(paint,x,2.191,0,.608,.051,.664,{color:patina,roundover:.0029});
+     b.block(x,.981,0,.597,2.482,.69);
+     // The two leaves are folded into the garden. Each rotates about
+     // the axis of the two bronze pins on the inside of its jamb.
+     for(const h of [.444,1.684]){
+-      b.box(m.rail,t*(gate-.257),h,-.22,.212,.105,.102,{color:patina});
++      b.box(paint,t*(gate-.257),h,-.22,.212,.105,.102,{color:patina,roundover:.0029});
+       b.post(m.brass,jamb,h,-.221,.048,.224,{seg:12,level:2});
+-      b.box(m.rail,jamb,h,-1.154,.069,.081,1.883,{color:patina});
++      b.box(paint,jamb,h,-1.154,.069,.081,1.883,{color:patina,roundover:.0029});
+     }
+-    for(const z of [-.257,-2.037])b.box(m.rail,jamb,1.066,z,.058,1.612,.069,{color:patina});
+-    for(let i=0;i<12;i++)b.box(m.steel,jamb,1.051,-.396-i*.138,.022,1.493,.044,{color:patina,level:2});
++    for(const z of [-.257,-2.037])b.box(paint,jamb,1.066,z,.058,1.612,.069,{color:patina,roundover:.0029});
++    for(let i=0;i<12;i++)b.box(paint,jamb,1.051,-.396-i*.138,.022,1.493,.044,{color:patina,roundover:.0021,level:2});
+     b.block(jamb,1.042,-1.154,.131,1.563,1.867);
+-    b.box(m.rail,jamb,1.076,-1.952,.106,.149,.281,{color:patina,level:2});
++    b.box(paint,jamb,1.076,-1.952,.106,.149,.281,{color:patina,roundover:.0021,level:2});
+     b.peg(m.brass,[jamb,1.105,-1.893],[jamb-t*.126,1.105,-1.893],.019,{level:3,seg:10});
+   }
+   const centre=(posts[0]+posts.at(-1))*.5,width=posts.at(-1)-posts[0]+.644;
+   for(const z of [-.639,-3.186]){
+-    b.box(m.oak,centre,2.691,z,width,.209,.138,{tone:.831});
++    b.box(m.oak,centre,2.691,z,width,.209,.138,{tone:.831,grain:'x',roundover:.0039});
+     for(const x of posts){
+       b.box(m.limestone,x,.042,z,.372,.588,.416,{tone:.752});
+-      b.box(m.rail,x,.378,z,.219,.168,.253,{color:patina,level:2});
+-      b.box(m.oak,x,1.468,z,.171,2.271,.177,{tone:rand(.687,.931)});
++      b.box(paint,x,.378,z,.219,.168,.253,{color:patina,roundover:.0021,level:2});
++      b.box(m.oak,x,1.468,z,.171,2.271,.177,{tone:rand(.687,.931),roundover:.0042});
+       b.block(x,1.052,z,.232,3.177,.262);
+       for(const k of [-1,1]){
+         if((x===posts.at(-1)&&k>0)||(x===posts[0]&&k<0))continue;
+-        b.box(m.oak,x+.357*k,2.332,z,.105,.945,.143,{rot:[0,0,-k*.886],tone:.763,level:2});
++        b.box(m.oak,x+.357*k,2.332,z,.105,.945,.143,{rot:[0,0,-k*.886],tone:.763,roundover:.0036,level:2});
+       }
+     }
+   }
+   for(let i=0;i<32;i++){
+     const x=centre+(i-15.5)*(width-.173)/31;
+-    b.box(m.oak,x,2.838,-1.91,.089,.125,3.458,{tone:rand(.759,.936)});
++    b.box(m.oak,x,2.838,-1.91,.089,.125,3.458,{tone:rand(.759,.936),grain:'z',roundover:.0032,u:cut(0,1.83),v:cut(0,1.83)});
+     if(i>5&&i<15)continue;
+     for(const t of [-1,1]){
+       const z=-1.901+t*rand(.394,1.378);
+diff --git a/src/quay/works.js b/src/quay/works.js
+index 323d98c7881191dd2d0f7bb38a5ce1430c713f4e..8d70f133276eaeb02031e0036d6c95cfb0ebd150 100644
+--- a/src/quay/works.js
++++ b/src/quay/works.js
+@@ -35,7 +35,7 @@ export class Frame {
+ }
+ 
+ const shapeID=new Map();
+-function surface(g,type,source){
++function surface(g,type,source,profile){
+   const mat=source.clone();
+   mat.color.set(0xffffff);
+   mat.roughness=1;mat.metalness=1;
+@@ -44,7 +44,7 @@ function surface(g,type,source){
+   mat.name='Masonry · '+(source.userData?.surface||source.name||'paint');
+   const key=type==='box'||type==='soil'?'box':type.startsWith('t')?'lathe':'face';
+   mat.userData.inhabited=key==='face'&&!!source.userData.privateGlass;
+-  mat.customProgramCacheKey=()=> 'works-surface-3-'+key;
++  mat.customProgramCacheKey=()=> 'works-surface-3-'+key+(profile?'-stock':'');
+   const uv=T.ShaderChunk.uv_vertex
+     .replace('vec3( MAP_UV, 1 )','vec3( placeUV, 1 )')
+     .replace('vec3( NORMALMAP_UV, 1 )','vec3( placeUV, 1 )')
+@@ -55,7 +55,23 @@ function surface(g,type,source){
+         vec3 extents=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+         vec2 metres=${key==='box'?'abs(normal.x)>.51?extents.zy:abs(normal.y)>.51?extents.xz:extents.xy':key==='lathe'?'vec2(3.141593*extents.x,extents.y)':'extents.xy'};
+         vec2 placeUV=uv*metres;
+-        if(panelFinish.w<0.)placeUV=placeUV.yx;
++        ${profile?`
++          // On a Z rafter the grain follows U on the cheek, V on
++          // the soffit. On an X header it follows U on both faces.
++          bool exchange=panelFinish.w<0.;
++          if(panelProfile.x>0.){
++            bool alongZ=panelProfile.x>1.;
++            float end=alongZ?normal.z:normal.x;
++            if(abs(end)>.51)placeUV.x+=placeUV.y*end*(.24+.43*fract(panelFinish.x));
++            exchange=alongZ==(abs(normal.x)>.51);
++          }
++          vec2 local=(uv-.5)*metres;
++          workEdge=panelProfile.y>0.?vec4(local,.5*metres)/panelProfile.y:vec4(0.,0.,2.,2.);
++          if(exchange){
++            placeUV=placeUV.yx;
++            workEdge=workEdge.yxwz;
++          }
++        `:'if(panelFinish.w<0.)placeUV=placeUV.yx;'}
+         placeUV+=panelFinish.xy;
+         layerFinish=vec2(panelFinish.z,abs(panelFinish.w));
+         ${uv}
+@@ -63,6 +79,24 @@ function surface(g,type,source){
+     program.fragmentShader='varying vec2 layerFinish;\n'+program.fragmentShader
+       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor*=layerFinish.x;')
+       .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=layerFinish.y;');
++    if(profile){
++      const edge='varying vec4 workEdge;\n';
++      program.vertexShader='attribute vec2 panelProfile;'+edge+program.vertexShader;
++      program.fragmentShader=edge+program.fragmentShader.replace('#include <normal_fragment_maps>',`
++        #include <normal_fragment_maps>
++        #ifdef USE_NORMALMAP_TANGENTSPACE
++          // Ease a few millimetres of each arris in the existing
++          // normal-map basis. Filter the turn as it falls below a pixel.
++          vec2 distanceToEdge=workEdge.zw-abs(workEdge.xy);
++          vec2 footprint=fwidth(workEdge.xy);
++          if(min(distanceToEdge.x,distanceToEdge.y)<1.){
++            vec2 slope=sign(workEdge.xy)*(1.-smoothstep(vec2(.0),vec2(1.),distanceToEdge));
++            slope/=max(footprint,vec2(1.));
++            normal=normalize(normal+tbn[0]*slope.x+tbn[1]*slope.y);
++          }
++        #endif
++      `);
++    }
+   };
+   return mat;
+ }
+@@ -115,7 +149,7 @@ export function works(app,{parent=app.scene,light=app.quay.light,name='Quayside'
+     get frame(){return frame},
+     detail(l){band=l;return a},
+     patch(i){sub=i;return a},
+-    item(type,mat,place,{level=band,tone=1,color=null,u=null,v=null,swap=false}={}){
++    item(type,mat,place,{level=band,tone=1,color=null,u=null,v=null,swap=false,grain=null,roundover=0}={}){
+       const store=bucket(type,mat,level),m=place.elements;
+       const i=store.color.length/3;
+       if(!(store.subsets.has(sub)))store.subsets.set(sub,[]);
+@@ -125,6 +159,11 @@ export function works(app,{parent=app.scene,light=app.quay.light,name='Quayside'
+       if(color!==null)tint.multiply(dark.set(color));
+       store.color.push(tint.r*tone,tint.g*tone,tint.b*tone);
+       const x=m[12],y=m[13],z=m[14];
++      // Only the batches using a shaped finish receive the additional
++      // stream. The profile belongs to the instance, like its stain.
++      const axis=grain==='x'?1:grain==='z'?2:0;
++      if((axis||roundover)&&!store.profile)store.profile=new Array(i*2).fill(0);
++      store.profile?.push(axis,roundover);
+       store.paint.push(u??(x*.713+y*.216)%4.83,v??(z*.268+y*.412)%3.79,mat.roughness,(swap?-1:1)*Math.max(.00001,mat.metalness));
+       nParts++;
+       return a;
+@@ -172,7 +211,8 @@ export function works(app,{parent=app.scene,light=app.quay.light,name='Quayside'
+       const {type,mat,level}=kit;
+       const n=kit.color.length/3;
+       const geometry=shell(type);
+-      const material=surface(geometry,type,mat);
++      const material=surface(geometry,type,mat,!!kit.profile);
++      if(kit.profile)geometry.setAttribute('panelProfile',new T.InstancedBufferAttribute(new Float32Array(kit.profile),2));
+       const mesh=new T.InstancedMesh(geometry,material,n);
+       mesh.name=name+' · '+type+' × '+n;
+       mesh.castShadow=!mat.transparent&&depth&&level<4;
+diff --git a/tests/frontcourt.test.mjs b/tests/frontcourt.test.mjs
+index e2cb5509506afb0723b263b7c24fdeb853aaccdc..4b912898db5e6987a1324d3451f335cf9599f6f9 100644
+--- a/tests/frontcourt.test.mjs
++++ b/tests/frontcourt.test.mjs
+@@ -523,3 +523,104 @@ test('Each cloth spine matches its book, with inset labels and two closed headba
+     }
+   }
+ });
++
++test('Coated garden iron receives diffuse light. Sawn oak presents its long grain on all four sides',()=>{
++  const gate=new T.Matrix4(),back=plan.works.shade.mat.clone().invert();
++  let iron=0,headers=0;
++  const rafters=new Set();
++  const beams=[];
++  for(const mesh of site.stock){
++    const finish=mesh.geometry.attributes.panelFinish;
++    if(!finish)continue;
++    for(let i=0;i<mesh.count;i++){
++      mesh.getMatrixAt(i,gate);gate.premultiply(back);
++      const [x,y,z]=gate.elements.slice(12,15);
++      if(x< -2.6||x>20.2||z< -3.37||z>.38)continue;
++      const key=mesh.material.userData.surface;
++      if(key==='steel'&&mesh.geometry.index.count===36){
++        const tint=new T.Color();mesh.getColorAt(i,tint);
++        const a=tint.toArray().map((c,j)=>c*m.steel.userData.albedo[j]);
++        assert.ok(Math.abs(finish.getW(i))<.02,'Bare metal in painted gate');
++        assert.ok(finish.getZ(i)>.8&&finish.getZ(i)<1.5,'Glassy or matte enamel');
++        assert.ok(a[1]>.042&&a[1]<.124&&a[1]>a[0]&&a[1]>a[2]);
++        iron++;
++      }
++      if(key!=='oak'||y<2.58)continue;
++      const size=new T.Vector3().setFromMatrixScale(gate);
++      const alongZ=size.z>size.x;
++      const profile=mesh.geometry.attributes.panelProfile;
++      assert.equal(profile.getX(i),alongZ?2:1);
++      assert.ok(profile.getY(i)>.002&&profile.getY(i)<.005);
++      if(alongZ)rafters.add(finish.getY(i));
++      else headers++;
++      beams.push([x,y,z]);
++    }
++  }
++  assert.equal(iron,50);
++  assert.equal(rafters.size,32);
++  assert.equal(headers,2);
++  assert.equal(beams.length,34);
++});
++
++test('Folded gate hardware remains clear of pedestrians and fixed to its own frame',()=>{
++  const gate=plan.works.shade.mat.clone().invert(),p=new T.Vector3();
++  for(const key of ['enamel and sockets','pins and rings','drawbores']){
++    const part=site.parts.find(({mesh})=>mesh.name==='Garden · '+key);
++    assert.ok(part&&part.limit<36);
++    const {mesh}=part;
++    assert.ok(mesh.receiveShadow&&mesh.castShadow);
++    assert.equal(mesh.parent.userData.peninsulaIgnore,true);
++    for(const [name,v] of Object.entries(mesh.geometry.attributes)){
++      assert.ok(v.array.every(Number.isFinite),name);
++    }
++    const pos=mesh.geometry.attributes.position;
++    for(let i=0;i<pos.count;i++){
++      p.fromBufferAttribute(pos,i).applyMatrix4(gate);
++      if(p.x<2.75){
++        assert.ok(Math.abs(p.x)>1.78,'Hardware projects into the centre opening');
++        assert.ok(p.z> -2.12&&p.z<.35,'Hardware clear of the leaf or pier');
++      }else assert.ok(p.y>.329,'Anchor below plinth');
++    }
++  }
++});
++
++test('Both lock covers are pierced. The rings hang free and the lower plates land on stone',()=>{
++  const shade=plan.works.shade;
++  function tree(label){
++    return new MeshBVH(site.parts.find(({mesh})=>mesh.name==='Garden · '+label).mesh.geometry);
++  }
++  const bronze=tree('pins and rings'),iron=tree('enamel and sockets');
++  for(const s of [-1,1]){
++    const ray=new T.Ray(undefined,new T.Vector3(s,0,0).applyQuaternion(shade.q));
++    function at(part,y,z){
++      shade.point(s*1.5,y,z,ray.origin);
++      const hit=part.raycastFirst(ray,T.DoubleSide);
++      return hit?1.5+hit.distance:Infinity;
++    }
++    assert.equal(at(bronze,1.076,-2.020),Infinity,'Key opening blocked by metal');
++    assert.ok(at(bronze,1.076,-2.036)<1.852,'Bronze cover missing');
++    assert.ok(at(iron,1.076,-2.020)>1.852&&at(iron,1.076,-2.020)<1.856,'Cylinder behind opening');
++    assert.equal(at(bronze,1.02,-1.893),Infinity,'Closed ring');
++    assert.ok(at(bronze,.965,-1.893)<1.82,'Open lower arc');
++    assert.ok(Math.abs(at(iron,.444,-.060)-1.9335)<.001,'Lower anchor');
++    assert.ok(Math.abs(at(iron,1.684,-.060)-1.987)<.001,'Upper anchor');
++  }
++});
++
++test('A finish can share its instance stream with unmodified stock without changing the old UV convention',()=>{
++  const group=works(app);
++  group.box(m.oak,0,0,0,1,.12,.15);
++  group.box(m.oak,2,0,0,1,.12,.15,{swap:'z'});
++  group.box(m.oak,4,0,0,1,.12,.15,{grain:'x',roundover:.003});
++  group.box(m.oak,6,0,0,1,.12,.15);
++  group.box(m.steel,8,0,0,1,.12,.15,{swap:true});
++  group.commit();
++  const [wood,steel]=group.stock;
++  const profile=wood.geometry.attributes.panelProfile;
++  assert.equal(profile.count,4);
++  assert.deepEqual([...profile.array],[0,0,0,0,1,Math.fround(.003),0,0]);
++  const finish=wood.geometry.attributes.panelFinish;
++  assert.ok(finish.getW(1)<0&&finish.getW(2)>0);
++  assert.equal(steel.geometry.attributes.panelProfile,undefined);
++  assert.ok(steel.geometry.attributes.panelFinish.getW(0)<0);
++});

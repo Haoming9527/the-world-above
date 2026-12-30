@@ -1,0 +1,923 @@
+diff --git a/docs/chaircast.md b/docs/chaircast.md
+index 8803afabd100166a9d980add32a7ea75eddd5bd0..66906f53f1b3e01c1cee8895362dedcdc8b59561 100644
+--- a/docs/chaircast.md
++++ b/docs/chaircast.md
+@@ -1,12 +1,14 @@
+ # Lian’s boatneck
+ 
+-The elbow on the right sleeve caught on a branch. Look round the outside of the chair for a few rows of flax and sage darning thread. The undyed cuff has come to rest just past the palm rest. The other sleeve hangs behind the bow.
++The elbow on the right sleeve caught on a branch. Look down across the palm rest for a few rows of flax and sage darning thread. The sleeve flattens against the ash before the pale stripe at the cuff turns toward the floor. The other sleeve hangs behind the bow.
+ 
+ ## Source and references
+ 
+ The pullover pattern, drape, linked edges, darn and both yarn plates were made for The World Above. No reference photographs or third-party knitting patterns are distributed. These photographs informed specific construction choices.
+ 
+ * [Morecaknit, Carlotta](https://morecaknit.com/products/carlotta-sweater-no) showed how a sleeve collapses over the end of a wooden chair and how a pale cuff can remain legible in deep shade.
++* [CaMaRose, Anitas Sweater](https://www.camarose.dk/shop/226-anitas-sweater-3732p.html) shows the fabric narrowing at the top of a chair back. The shoulder falls in against the support while the free sleeve hangs close to vertical.
++* The photographs of [Lene Rix’s Branch Sweater Light for Odd Row](https://www.ravelry.com/patterns/library/branch-sweater-light) and [Julia Piro’s Mellow Mood](https://juliapiro.com/products/mellow-mood-sweater-knitting-pattern) informed the flat wrist opening, rounded lip and transition from a loose lengthwise fold into tighter ribbing.
+ * [Rauma Garn, Haraboji](https://www.raumagarn.no/oppskrifter/440-1-haraboji-cardigan) informed the double edge at the top of a fold, where the outer face catches broad light and the undercut goes dark.
+ * [Howlin’ knit detail at Blue Owl](https://www.blueowl.us/products/birth-of-the-cool-wool-sweater-in-diesel) and [Amaroso rib detail](https://amaroso.com.au/products/up-town-girl-top-2) showed the spacing of the purl hollows, loose fibres and a denser cuff.
+ * [TOAST Repair](https://www.toa.st/pages/toast-repair) and [Second Cashmere](https://secondcashmere.com/blogs/our-journal/6-things-to-know-about-mending-cashmere-knitwear) showed why a hand darn becomes more open toward the sound fabric around the thin spot.
+@@ -18,20 +20,33 @@ From the project root, install the project dependencies. The offline tools also
+ ```sh
+ python3 scripts/chaircast/build.py --simulate --work /tmp/boatneck-work --destination /tmp/boatneck-preview
+ node scripts/breakfast/check.mjs
++node scripts/joinery/check.mjs
+ ```
+ 
+-Omit `--destination` to regenerate `public/chaircast/`. The build validates the cooked triangles before copying the results. Keep the supplied room lightmaps when the files are identical. A different drape, chair or change in vertex order needs a new room bake.
++Omit `--destination` to regenerate `public/chaircast/`. The build validates the cooked triangles before copying the results. Keep the supplied room lightmaps when the files are identical. A change in drape, chair, normals or vertex order needs a new room bake. The two Node checks use the installed assets.
+ 
+ * `chair.mjs` extracts rigid contacts directly from the ash and wool geometry. In chair space +Y is up, +Z faces the table and all lengths are in metres.
+-* `pattern.py` drafts two pieces, opens the cuffs, neck and waist and joins the side and shoulder seams. `build.py` records the selected release, including its initial tucked hem.
+-* `drape.cpp` integrates a cloth approximation with extension, bias shear, bending, gravity, air damping and dry friction. Each time step rebuilds nearby cloth pairs and triangle contacts. The release has 6,780 particles at a nominal 12 mm pitch and an areal mass of 315 g/m². The solve takes 812 steps of 3.6 ms with ten constraint iterations per step. It runs offline. The garment stays still when someone sits down.
++* `pattern.py` drafts two pieces, opens the cuffs, neck and waist and joins the side and shoulder seams. The body measures 504 mm across. Each sleeve uses 39 intervals over a 540 mm draft. `build.py` records the starting fold. Turning the tucked hem under on a bias leaves more sleeve available to settle across the arm.
++* `drape.cpp` integrates a cloth approximation with extension, bias shear, bending, gravity, air damping and dry friction. Each time step rebuilds nearby cloth pairs and triangle contacts. The release has 6,780 particles with a uniform mass per point based on a 12 mm grid and a nominal 315 g/m² fabric. The solve takes 812 steps of 3.6 ms with ten constraint iterations per step. It runs offline. The garment stays still when someone sits down.
+ * `settled.npz` preserves the particle positions selected from the simulation. Friction can make the result sensitive to compiler and processor differences. Use `--pose /tmp/boatneck-work/candidate.npz` to recook a local replay. The comparison on the build host returned zero RMS position error and all three cooked assets matched the supplied files byte for byte.
+-* `press.py` relaxes creases between samples while preserving contact. It carries the folded layers over the small end of the post together. `slack.py` then relaxes the hanging front against the original spring rest lengths. It fixes all points within 12 mm of a chair surface. `trim.py` rolls the open edges and seats 95 short coloured stitches on the exact triangles at the elbow. `yarn.py` makes a repeatable 96 mm rib-knit tile with separate colour and tangent-space relief. The body and sleeves follow their own grain. `pack.py` writes the indexed, quantised, compressed geometry.
+-* `src/breakfast/worn.js` creates a single static mesh with 10,150 vertices and 16,558 triangles. The colour and relief plates are 384 × 384. The three garment assets total 293,015 bytes in either quality profile. The [upholstery atlas](joinery.md) is shared with the chair and window seat. The garment adds one material batch. The light solver uses the measured linear texture mean before applying vertex dyes.
++* `press.py` releases the extra collision margin after smoothing. It samples vertices, edge midpoints and both diagonals against the actual chair. Positive contact pressures displace the two layers together using a compact, smooth field. A separate fit carries them over the cut end of the post.
++* `slack.py` lays the collar around a 51 mm radius, starts one diagonal tuck and minimises spring and gravitational energy over 29,981 links. All points within 6 mm of the support stay fixed. A second solve lets the last ten courses of the right wrist bend and settle under gravity, with a weak memory of the two panels folded flat. This is a constrained cloth approximation. The spring values do not measure the stiffness of a specific wool.
++* `trim.py` tapers the rolled edge at the two corners of each cuff and seats 95 short coloured stitches on the elbow triangles. `yarn.py` makes a repeatable 96 mm rib-knit tile with separate colour and tangent-space relief. Body and sleeves follow their own grain. `pack.py` writes quantised, indexed geometry. At a sharp turn it constrains the shading normal to face out of every incident triangle, accounting for the 20 μm position grid and 8-bit normal components.
++* `src/breakfast/worn.js` creates one static mesh with 10,150 vertices and 16,558 triangles. Both profiles use the same 384 × 384 colour and relief plates, roughness 0.91 and one material batch. The three garment assets total 292,191 bytes. The [upholstery atlas](joinery.md) is shared with the chair and window seat. The light solver uses the measured linear texture mean before applying vertex dyes.
++
++## What carries the sleeve
++
++`balance.py` measures the decoded garment in chair coordinates and writes `balance.json` under `--work`. A support sample lies within 3 mm of the chair with a unit vector from the closest chair point toward the cloth whose upward component exceeds 0.4. This geometric test finds 147 points on the palm rest, 37 on the lumbar pad, 10 on the piping and 5 on the bow. It indicates likely bearing surfaces without inferring measured forces.
++
++Compare the centres of the last supported sleeve course and the open wrist. In the earlier, shorter draft the sleeve ran forward 196 mm while dropping 115 mm, at 59.9° from vertical. It now runs forward 16 mm, shifts inward 28 mm and drops 155 mm, at 11.6° from vertical. Across the last ten courses, the median absolute vertical component of the unit shading normal falls from 0.394 to 0.071. A hanging vertical panel has a horizontal normal.
++
++On the last supported course, one panel has a rest length of 149.5 mm and a loaded arc of 141.0 mm. Folds reduce its projected width across the chair to 123.2 mm. At the free end, corresponding points on the two panels are 11.9 to 18.9 mm apart, keeping the hollow wrist open.
+ 
+ ## Physical and browser checks
+ 
+-`clearance.mjs` runs as part of the build. It compares the decoded mesh with the chair and checks all non-adjacent garment faces against one another. The selected pose has no intersecting pairs. The narrowest garment-to-chair gap is 0.146 mm. The low cuff clears the rug by 177 mm. The seat pan is clear to 0.502 m above the floor within the test box. A loose part of the hem overlaps the lumbar cushion. The smaller distance from the cloth to either seated eye is 521 mm. The armchair action centre has 171 mm clearance. The closest approach during the three action transitions measures 516 mm. At 1920 × 1080, the unoccluded pullover projects into a 101 × 126 pixel box at wake-up. A ray test from the initial eye checks that the teapot, tea and book remain in front of it.
++`clearance.mjs` tests the decoded triangles against the chair and one another, then checks the orientation of every shading normal against each incident face. The selected pose has zero chair collisions and zero intersections between non-adjacent garment faces. The smallest gap to the chair is 0.380 mm. The lower rear cuff clears the rug by 115 mm. The seat pan is clear to 0.502 m above the floor within the test box.
++
++The smaller distance from the cloth to either seated eye is 531 mm. The armchair action centre has 202 mm clearance. A conservative lower bound on clearance during the three transitions is 526 mm. At 1920 × 1080, the unoccluded pullover projects into a 92 × 137 pixel box at wake-up. A ray test checks that the garment does not obstruct the teapot, tea or book from that eye.
+ 
+ The separate breakfast check still validates 53 original contacts, uniform normals, winding, triangle areas, geometry parity across both quality settings and the original furniture budgets. The bare chair and table have 73,437 triangles in 11 draws before room batching. With the pullover the same check counts 89,995 triangles in 12 draws.
+ 
+@@ -44,6 +59,6 @@ node scripts/chaircast/views.mjs http://127.0.0.1:5178/ /tmp/boatneck-touch --to
+ 
+ The desktop test uses 1920 × 1080 and the emulated touch viewport is 390 × 844 at 2× pixel ratio. The tests aim from an unblocked point between chair and table, use the live gaze selection for the armchair, tea and book, check each camera arrival and return, and fail on WebGL or loading errors. Detail frames use a longer focal length to inspect the knit and the darn.
+ 
+-The original integrated room (geometry hash `c61e10ef`) passed both viewport runs. The [upholstery study](joinery.md) covers the revised garment. The gaze targets, return positions and clearance checks passed, with zero loading and WebGL errors. The light solve traced 8,192 paths for each sweater vertex. Occlusion on the chair was strongest along the fold on the right post.
++The drape preview passed both viewport runs with zero WebGL and loading errors. All three gaze targets and return positions passed. The portrait opening crops out the garment, so inspect the approached chair in that profile. The preview preceded a local shading correction to 11 normals on the rolled edges. Positions, colours, UVs and triangles stayed identical. The final mesh passed the offline tests above.
+ 
+-Run `node scripts/breakfast/browser.mjs` with and without `--compact` to check the isolated chair and table in WebGL. In a 1200 × 900 run on a shared NVIDIA GB10, moving a direct light shifted the glazed teapot highlight by 151.5 px in standard and 151.6 px in compact. Across 56 GPU timer queries per profile the whole isolated set took a median 0.604 ms and p90 1.147 ms in standard, median 0.684 ms and p90 2.231 ms in compact. Other rendering jobs shared the device during the test. These are diagnostics for that setup, unsuitable for estimating whole-world frame rate or mobile performance.
++Run `node scripts/breakfast/browser.mjs` with and without `--compact` to check the isolated chair and table in WebGL. In an earlier 1200 × 900 run on a shared NVIDIA GB10, moving a direct light shifted the glazed teapot highlight by 151.5 px in standard and 151.6 px in compact. Across 56 GPU timer queries per profile the whole isolated set took a median 0.604 ms and p90 1.147 ms in standard, median 0.684 ms and p90 2.231 ms in compact. Other rendering jobs shared the device during the test. These are diagnostics for that setup, unsuitable for estimating whole-world frame rate or mobile performance.
+diff --git a/scripts/chaircast/balance.py b/scripts/chaircast/balance.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a870a6c106ca925770028ded22c3baa58c24ff79
+--- /dev/null
++++ b/scripts/chaircast/balance.py
+@@ -0,0 +1,80 @@
++"""Measure the decoded pullover in the same chair coordinates as the solver."""
++
++import gzip
++import json
++import struct
++
++import numpy as np
++from pattern import EXTENT, chair_shell, nearest, solver
++
++
++def survey(path, work, source, data):
++    raw = gzip.decompress(path.read_bytes())
++    count, _ = struct.unpack_from("<II", raw)
++    if source.min() < 0 or source.max() >= count:
++        raise ValueError("Incomplete correspondence between knit and cooked surface")
++    xyz = np.frombuffer(raw, "<i2", count * 3, offset=8).reshape(3, count).T
++    p = xyz[source] / 50000 + [0, 0.5, 0]
++    shade = (
++        np.frombuffer(raw, "i1", count * 3, offset=8 + count * 6).reshape(3, count).T
++    )
++    n = shade[source].astype(float)
++    n /= np.linalg.norm(n, axis=1, keepdims=True)
++
++    chair, labels = chair_shell(work)
++    d, face, normal = nearest(solver(work), p, chair)
++    seen = np.array(labels)[face]
++    # The outer fibres can carry load on an upward-facing support.
++    # A close vertical wall, a reverse-facing lip or the facing panel alone
++    # cannot account for the hang. Full triangle tests run separately.
++    support = (d <= 0.003) & (normal[:, 1] > 0.4)
++    palm = support & (seen == "Palm rest")
++    back = support & np.isin(
++        seen, ["Bow-backed lumbar pad", "Turned piping", "Bow support"]
++    )
++    if not back.any() or not palm.any():
++        raise ValueError("Missing support on the chair back or arm")
++
++    u, v, layer = data["uv"].T
++    stop = int(u[palm].max())
++    if stop >= EXTENT:
++        raise ValueError("No free cuff below the arm")
++    end = u == EXTENT
++    vector = p[end].mean(0) - p[u == stop].mean(0)
++    drop = -vector[1]
++    if drop <= 0:
++        raise ValueError("Unsupported cuff does not descend")
++    # Measure a fixed length at the end for comparisons with other releases.
++    tip = u > EXTENT - 10
++    side = [p[end & (layer == k)] for k in (0, 1)]
++    # The pattern emits each panel in increasing v at the opening.
++    for k in (0, 1):
++        if not np.all(np.diff(v[end & (layer == k)]) > 0):
++            raise ValueError("Wrist point order changed")
++    gap = np.linalg.norm(side[1] - side[0], axis=1)
++    # Distinguish a narrow folded footprint from actual shortening. Compare
++    # the projected width to the loaded course and that to its rest length.
++    i, j, rest = data["edges"].T
++    i, j = i.astype(int), j.astype(int)
++    span = (u[i] == stop) & (u[j] == stop) & (layer[i] == 0) & (layer[j] == 0)
++    along = span & (np.abs(v[i] - v[j]) == 1)
++    length = np.linalg.norm(p[i[along]] - p[j[along]], axis=1).sum()
++    width = np.ptp(p[(u == stop) & (layer == 0), 0])
++    report = {
++        "bearingVertices": {
++            name: int((support & (seen == name)).sum())
++            for name in np.unique(seen[support])
++        },
++        "lastPalmRow": stop,
++        "dropMm": float(drop * 1000),
++        "driftXZmm": (vector[::2] * 1000).tolist(),
++        "tiltDegrees": float(np.degrees(np.arctan2(np.linalg.norm(vector[::2]), drop))),
++        "tipAbsNormalYMedianP90": np.percentile(np.abs(n[tip, 1]), [50, 90]).tolist(),
++        "rimSeparationMm": np.percentile(gap * 1000, [0, 50, 100]).tolist(),
++        "loadedWidthMm": float(width * 1000),
++        "loadedArcMm": float(length * 1000),
++        "restArcMm": float(rest[along].sum() * 1000),
++    }
++    (work / "balance.json").write_text(json.dumps(report, indent=2) + "\n")
++    print("Pullover balance", json.dumps(report))
++    return report
+diff --git a/scripts/chaircast/build.py b/scripts/chaircast/build.py
+index b2a695e6dce1f5d92baceb3e65f9084ac9da79a8..84a792a521e51b75a81e1c38cf1ec147c6b1abf5 100644
+--- a/scripts/chaircast/build.py
++++ b/scripts/chaircast/build.py
+@@ -1,4 +1,4 @@
+-"""Cook the accepted cloth into its runtime geometry and maps.
++"""Cook the selected cloth into its runtime geometry and maps.
+ 
+ Run this file with --help for source and output options. The original particle
+ positions accompany the source because cloth friction accumulates very small
+@@ -15,16 +15,17 @@ import numpy as np
+ from pattern import pattern, chair_shell, HERE, SMOCK
+ from pack import make,write
+ from yarn import bake
++from balance import survey
+ 
+-PARAMETERS=['--slouch','.174','--pliancy','.235','--twist','.122','--x','.359',
+-    '--offset','-.094','--z','-.327','--front','.38','--fold','.293','--wave','1.45',
+-    '--gather','.153','--compress','.30','--standoff','.0084','--thickness','.01133',
+-    '--steps','812','--over','-1']
++PARAMETERS=['--slouch','.174','--pliancy','.222','--twist','.093','--x','.342',
++    '--offset','-.105','--z','-.336','--front','.38','--fold','.299','--wave','1.4',
++    '--gather','.153','--compress','.384','--standoff','.0084','--thickness','.01133',
++    '--steps','812','--over','1','--length','.54','--bias','.23','--skew','.24']
+ 
+ def build(args, work):
+     chair_shell(work)
+     cloth=dict(zip(PARAMETERS[::2],PARAMETERS[1::2]))
+-    data=pattern(*(float(cloth[key]) for key in ('--pliancy','--gather','--slouch')))
++    data=pattern(*(float(cloth[key]) for key in ('--pliancy','--gather','--slouch','--length')))
+     pose=np.ascontiguousarray(np.load(args.pose)['mesh'],dtype=np.float64)
+     if pose.shape!=data['norm'].shape or not np.isfinite(pose).all():
+         raise ValueError('Pose must contain one finite XYZ position for each garment point')
+@@ -34,10 +35,12 @@ def build(args, work):
+                         *PARAMETERS],check=True)
+         test=np.load(work/'candidate.npz')['mesh']
+         delta=np.linalg.norm(test-data['mesh'],axis=1)
+-        print('Replayed release. RMS distance from approved pose in mm',float(np.mean(delta**2)**.5*1e3))
++        print('Replayed release. RMS distance from stored pose in mm',float(np.mean(delta**2)**.5*1e3))
+     shape=SimpleNamespace(smooth=8,support=True,slack=True,work=work)
+     target=work/'boatneck.bin'
+-    write(target,make(data,shape))
++    particles=np.full(len(pose),-1,dtype=int)
++    write(target,make(data,shape,particles=particles))
++    survey(target,work,particles,data)
+     subprocess.run(['node',str(HERE/'clearance.mjs'),str(work/'chair.json'),str(target)],check=True)
+     bake(work)
+     args.destination.mkdir(exist_ok=True,parents=True)
+diff --git a/scripts/chaircast/clearance.mjs b/scripts/chaircast/clearance.mjs
+index 0163d8dc69c7f625be03adedd1e3e125af34c1cf..1f2ce02d990a566715cf0aae2cb5487096df96d6 100644
+--- a/scripts/chaircast/clearance.mjs
++++ b/scripts/chaircast/clearance.mjs
+@@ -85,23 +85,31 @@ const run=(path)=>{
+     const position=gar.getAttribute('position'),uv=gar.getAttribute('uv');
+     const point=new T.Vector3(),hull=new T.Box3();
+     for(let i=0;i<position.count;i++)hull.expandByPoint(point.fromBufferAttribute(position,i).applyMatrix4(chairFrame).project(camera));
+-    const screen=hull.getSize(point).multiply(new T.Vector3(960,540,1));
++    const screen=hull.getSize(new T.Vector3()).multiply(new T.Vector3(960,540,1));
+     assert(hull.max.x<1&&hull.min.x>0&&screen.x>40&&screen.x<200,'Opening silhouette cropped or too large');
+     for(const attribute of [position,uv,gar.getAttribute('normal'),gar.getAttribute('color')]){
+         assert(attribute.array.every(Number.isFinite),'Nonfinite garment attribute');
+     }
+     const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+-    let minArea=Infinity,totalArea=0;
++    const normal=gar.getAttribute('normal');
++    let minArea=Infinity,totalArea=0,minNormal=Infinity;
+     const indices=gar.index.array;
+     for(let i=0;i<indices.length;i+=3){
+         a.fromBufferAttribute(position,indices[i]);
+         b.fromBufferAttribute(position,indices[i+1]);
+         c.fromBufferAttribute(position,indices[i+2]);
+-        const area=b.sub(a).cross(c.sub(a)).length()*.5;
++        const face=b.sub(a).cross(c.sub(a));
++        const area=face.length()*.5;
++        face.normalize();
++        for(let j=i;j<i+3;j++){
++            const n=point.fromBufferAttribute(normal,indices[j]).normalize();
++            minNormal=Math.min(minNormal,face.dot(n));
++        }
+         minArea=Math.min(minArea,area);totalArea+=area;
+     }
+     assert(minArea>0,'Collapsed triangle');
++    assert(minNormal>0,'Shading normal faces away from the incident triangle');
+     console.log(JSON.stringify({triangles:indices.length/3,vertices:position.count,minEye,trigger,passage,openingPixels:[screen.x,screen.y],
+-        totalArea,minArea,clearance:nearest.distance,rugDistance:gar.boundingBox.min.y}));
++        totalArea,minArea,minNormal,clearance:nearest.distance,rugDistance:gar.boundingBox.min.y}));
+ };
+ for(const n of process.argv.slice(3))run(n);
+diff --git a/scripts/chaircast/pack.py b/scripts/chaircast/pack.py
+index 592209751e2a8eaa9532890415099b192b4359b3..52eb437f1e55dae77d5cf92d7d36c1855ea6edf2 100644
+--- a/scripts/chaircast/pack.py
++++ b/scripts/chaircast/pack.py
+@@ -18,7 +18,7 @@ def smooth(p,faces,rounds):
+     W=sparse.diags(1/W.sum(1).A1)@W
+     for _ in range(rounds):p=p*.62+.38*(W@p)
+     return p
+-def make(data,args):
++def make(data,args,*,particles=None):
+     f=data['faces'];p=data['mesh']
+     norm=data['norm'];where=data['uv'];panels=data['surface']
+     if getattr(args,'support',False):
+@@ -61,6 +61,9 @@ def make(data,args):
+         color=np.array([.467,.651,.724])*base
+         if band==1:color=np.array([.901,.837,.708])*base
+         if band:st=(st[0]*1.336,st[1]*1.03)
++        # Keep the longer sleeve links in signed 16-bit UV range. Shift the
++        # whole chart by two repeats to preserve phase at the wrist seam.
++        if band and section and panel==2 and axis!=0:st=(st[0]-.192*section,st[1])
+         coords.append(st);points.append(p[i]);vectors.append(n[i]);tints.append(color)
+         return idx
+     for q,(section,panel) in zip(f,panels):
+@@ -73,13 +76,58 @@ def make(data,args):
+         if np.linalg.norm(p[q[0]]-p[q[2]])<np.linalg.norm(p[q[1]]-p[q[3]]):
+             faces.extend([[a,b,c],[a,c,d]])
+         else:faces.extend([[b,c,d],[b,d,a]])
++    if particles is not None:
++        # Use the first knitted face per particle, before rolled edges and
++        # the repair introduce extra vertices with separate shading normals.
++        for (i,*_),index in mapped.items():
++            if particles[i]<0: particles[i]=index
+     from trim import rolled,darning
+     builder=(points,vectors,coords,tints,faces)
+     rolled(builder,p,n,f,where)
+     darning(builder,p,n,where,f)
+     return [np.array(x) for x in builder]
++def corner_normals(p, normals, triangles):
++    """Keep shading normals on the visible side of every incident triangle.
++
++    At a linked corner a diagonal may change after smoothing. Work in
++    the actual 20 micron lattice and respect the snorm8 direction grid.
++    Project only the affected corner into the common normal cone.
++    """
++    from scipy.optimize import LinearConstraint, minimize
++    points=np.rint((p-[0,.5,0])*50000)/50000
++    a,b,c=points[triangles].transpose(1,0,2)
++    sides=np.cross(b-a,c-a)
++    sides/=np.linalg.norm(sides,axis=1,keepdims=True)
++    encoded=np.rint(normals*127)/127
++    agreement=np.einsum('ij,ikj->ik',sides,encoded[triangles])
++    result=normals.copy()
++    for index in np.unique(triangles[agreement<.01]):
++        faces=sides[(triangles==index).any(1)]
++        base=normals[index]
++        def loss(x):
++            shift=x-base
++            return .5*shift@shift, shift
++        fit=minimize(loss,base,method='SLSQP',jac=True,
++                     constraints=LinearConstraint(faces,.05,np.inf))
++        if not fit.success:
++            raise ValueError(f'Folded corner has no admissible normal at {index}')
++        direction=fit.x/np.linalg.norm(fit.x)
++        # Choose the closest representable direction. A very narrow crease
++        # can require a neighbouring code after rounding.
++        code=np.rint(127*direction)
++        if np.min(faces@code)<=0:
++            step=np.indices((5,5,5)).reshape(3,-1).T-2
++            choices=np.clip(code+step,-127,127)
++            valid=choices[np.min(choices@faces.T,axis=1)>0]
++            if not len(valid):
++                raise ValueError(f'Corner {index} requires a wider roll')
++            code=valid[np.argmin(np.linalg.norm(valid-127*direction,axis=1))]
++        result[index]=code/127
++    return result
++
+ def write(name,sets):
+     p,n,uv,c,t=sets
++    n=corner_normals(p,n,t)
+     raw=bytearray(struct.pack('<II',len(p),t.size))
+     for a,scale,fmt in [(p-[0,.5,0],50000,'<i2'),(n,127,'<i1'),(uv,32000,'<i2'),(c,255,'|u1'),(t,1,'<u2')]:
+         channel=np.rint(a*scale)
+diff --git a/scripts/chaircast/pattern.py b/scripts/chaircast/pattern.py
+index c7507d474906caf892e56353e1f46b1b0bdfeacf..4c8f699744c5ced0875a09be4c6db13dc2322aa5 100644
+--- a/scripts/chaircast/pattern.py
++++ b/scripts/chaircast/pattern.py
+@@ -7,7 +7,7 @@ from collections import defaultdict
+ from pathlib import Path
+ import numpy as np
+ from numpy.ctypeslib import ndpointer as nd
+-from math import sin,cos,pi,exp
++from math import sin,cos,pi
+ 
+ HERE=Path(__file__).resolve().parent
+ SMOCK=HERE.parents[1]
+@@ -45,8 +45,8 @@ def nearest(kernel,p,tris):
+     kernel.closest(len(p),np.ascontiguousarray(p,dtype=np.float64),len(tris),tris,d,ids,n)
+     return d,ids,n
+ 
+-def cut(i,j,k):
+-    # Long drop-shoulder sleeves taper to a 206 mm wrist. The straight
++def cut(i,j,k,length=.468):
++    # Sleeves taper over 39 courses to a narrow ribbed wrist. The straight
+     # neckline is raised on the back side with denser short rows.
+     diameter=max(0,(abs(i)-BODY)/(EXTENT-BODY))
+     h=max(0,1-(i/LIP)**2)
+@@ -55,9 +55,11 @@ def cut(i,j,k):
+     width=1-.346*diameter**.92-.082*cuff
+     v=H*(.5*ARM+(j-.5*ARM)*width)+throat+.024*diameter
+     u=H*i*(1-.044*max(0,min(1,(j-TORSO+5)/2)))
++    # Lengthen only the sleeves, keeping panel indices and the waist fixed.
++    u+=math.copysign(diameter,i)*(length-H*(EXTENT-BODY))
+     return np.array([u,v,H*(k-.5)])
+ 
+-def pattern(pliancy=1.,gather=0,slouch=0):
++def pattern(pliancy=1.,gather=0,slouch=0,length=.468):
+     lookup={};norm=[];panels=[];where=[];surface=[]
+     pairs={};skip=defaultdict(set)
+     def tie(a,b,k):
+@@ -71,7 +73,7 @@ def pattern(pliancy=1.,gather=0,slouch=0):
+             bound=EXTENT if j<=ARM else BODY
+             for i in range(-bound,bound+1):
+                 a=lookup[i,j,k]=len(norm)
+-                norm.append(cut(i,j,k)); where.append((i,j,k))
++                norm.append(cut(i,j,k,length)); where.append((i,j,k))
+     for k in (0,1):
+         for j in range(TORSO):
+             bound=EXTENT if j<ARM else BODY
+@@ -131,17 +133,18 @@ def drape(p,opt):
+     for u,v,r in p:
+         # Lay the hem loosely underneath the front with a single fold.
+         # Hand placement is asymmetric. All supports are removed at t=0.
+-        s=u-opt.offset
+-        forward=s>0
+-        arc=opt.front if forward else opt.back
+         radius=.263
+-        a=min(abs(s)/radius,arc)
+-        extra=max(abs(s)-radius*a,0.)
+         curl=.030
+-        fold=opt.fold+.021*sin(3+12*u)
++        fold=opt.fold+.021*sin(3+12*u)+opt.skew*u
+         r=r*opt.over
+         t=max(0,min(pi,(v-fold)/curl))
+         lateral=min(fold,v)+(curl+r)*sin(t)-max(0,v-fold-pi*curl)
++        # The bias of the folded hem determines how much material the
++        # shoulder can feed onto the palm rest before the post takes load.
++        s=u-opt.offset+opt.bias*(.172-lateral)
++        arc=opt.front if s>0 else opt.back
++        a=min(abs(s)/radius,arc)
++        extra=max(abs(s)-radius*a,0.)
+         warp=lateral
+         h=opt.over*((curl+r)*cos(t)-curl)+opt.wave*(.026*sin(48*warp+.4+10*u)+.009*sin(81*warp+3*u)+.016*sin(18*warp-17*u))
+         # Let the outer cuff twist slightly as the fingers release it.
+@@ -156,10 +159,10 @@ def drape(p,opt):
+ def run(opt):
+     out=Path(opt.out)
+     out.mkdir(parents=True,exist_ok=True)
+-    if min(opt.steps,opt.passes,opt.report,opt.pliancy,opt.thickness,opt.standoff,opt.dt)<=0:
++    if min(opt.steps,opt.passes,opt.report,opt.pliancy,opt.thickness,opt.standoff,opt.dt,opt.length)<=0:
+         raise ValueError('Time, solve counts, spacing and stiffness must be positive')
+     kernel=solver(out); tris,labels=chair_shell(out)
+-    data=pattern(opt.pliancy,opt.gather,opt.slouch); p=drape(data['norm'],opt)
++    data=pattern(opt.pliancy,opt.gather,opt.slouch,opt.length); p=drape(data['norm'],opt)
+     d,ids,n=nearest(kernel,p,tris)
+     print('release',p.shape,'bounds',p.min(0),p.max(0),'minimum clearance',d.min(),flush=True)
+     steps,passes=opt.steps,opt.passes
+@@ -180,6 +183,6 @@ if __name__=='__main__':
+     ap=argparse.ArgumentParser()
+     ap.add_argument('--out',default='art');ap.add_argument('--name',default='study')
+     for k,v in dict(steps=580,passes=10,report=58,dt=.0036,thickness=.0101,standoff=.0065,air=2.3,friction=.645,
+-                      offset=-.012,front=.447,back=1.135,fold=.266,x=.349,y=1.016,z=-.336,twist=.050,wave=1.,compress=.19,pliancy=.45,gather=.093,over=1.,slouch=0.).items():
++                      offset=-.012,front=.447,back=1.135,fold=.266,x=.349,y=1.016,z=-.336,twist=.050,wave=1.,compress=.19,pliancy=.45,gather=.093,over=1.,slouch=0.,length=.468,bias=0.,skew=0.).items():
+         ap.add_argument('--'+k,default=v,type=type(v))
+     run(ap.parse_args())
+diff --git a/scripts/chaircast/press.py b/scripts/chaircast/press.py
+index f070ace6bec597e7dcc27ad4ab7c7045c4231325..abbc4e1175b6fc7feeed4d0167814040d44facd2 100644
+--- a/scripts/chaircast/press.py
++++ b/scripts/chaircast/press.py
+@@ -1,55 +1,114 @@
+-"""Relax the render surface while preserving support on sawn end grain, welt and pad."""
++"""Smooth both wool layers while preserving support on the chair."""
++
+ from pathlib import Path
++
+ import numpy as np
++from pack import smooth
++from pattern import chair_shell, nearest, solver
+ from scipy import sparse
+-from pattern import nearest,solver,chair_shell
+-
+-def laplacian(faces,count):
+-    a,b=faces.ravel(),np.roll(faces,-1,1).ravel()
+-    i,j=np.r_[a,b],np.r_[b,a]
+-    W=sparse.csr_matrix((np.ones(len(i)),(i,j)),shape=(count,count))
+-    return sparse.diags(1/W.sum(1).A1)@W
+-def support(p,f,rounds=6,*,out=Path('art')):
+-    raw=p.copy(); W=laplacian(f,len(p))
+-    kernel=solver(out);tris,labels=chair_shell(out)
+-    dist,indices,n=nearest(kernel,p,tris)
+-    dots=np.sum(n*(W@n),axis=1).clip(0,1)
+-    # Chair-space normals establish oriented supporting planes. On convex
+-    # corners the triangles bridging samples must clear the feature too.
+-    d=np.clip(.00075+.024*(1-dots),.00075,.0054)
+-    d=np.where(dist>.019,-.03,d)
+-    drift=.006*np.exp(-np.maximum(0,dist-.009)/.016)*np.power(dots,3.5)
+-    delta=-n*drift[:,None]
+-    for _ in range(3):delta=.37*delta+.63*(W@delta)
+-    p=p+delta
+-    for k in range(rounds):
+-        p=.62*p+.38*(W@p)
+-        signed=dist+np.sum(n*(p-raw),axis=1)
+-        clearance=np.maximum(0,d-signed)
+-        p=p+clearance[:,None]*n
+-    # A dished pair of panels can contract across the small end-grain cap
+-    # under Laplacian fairing. Carry all layers together through a monotone
+-    # deformation of space so that an outer fold cannot be driven through
+-    # the inner one. Its radius and height are taken from furniture.js.
+-    sm=raw.copy()
+-    for k in range(rounds):sm=.62*sm+.38*(W@sm)
+-    x,y,z=sm.T
+-    r=np.hypot(x-.304,z+.346)
+-    def cut(x):q=np.clip(x,0.,1.);return q*q*(3-2*q)
+-    upper=cut((y-.762)/.038)*cut((.076-r)/.039)
+-    crown=cut((.049-r)/.028)
+-    top=.824+.0032+.53*(y-.808)
+-    lift=(top-y).clip(0,.03)*crown
+-    sm[:,1]+=lift
+-    p=p+(sm-p)*upper[:,None]
+-    clearance,faces,N=nearest(kernel,p,tris)
+-    # Compress the spun pile towards broad supporting patches without
+-    # departing from the shape of smaller details such as the welt.
+-    bend=np.sum(N*(W@N),axis=1).clip(0,1)
+-    pressure=.5+.5*cut((.774-p[:,1])/.066)
+-    pad=.00068+.007*(1-bend)
+-    load=np.minimum(.0048,np.maximum(0,clearance-pad))
+-    reach=1-cut((clearance-.005)/.022)
+-    correction=-(load*pressure*reach*bend**2*(1-upper))[:,None]*N
+-    correction=.57*correction+.43*(W@correction)
+-    return p+correction
++from scipy.optimize import minimize
++from scipy.spatial import cKDTree
++
++
++def influence(x, y, scale):
++    """Compact Wendland C2 field shared by the face and folded lining."""
++    radius = scale * 2.5
++    weights = cKDTree(x).sparse_distance_matrix(
++        cKDTree(y), radius, output_type="coo_matrix"
++    )
++    t = np.minimum(1, weights.data / radius)
++    weights.data = (1 - t) ** 4 * (1 + 4 * t)
++    return weights.tocsr()
++
++
++def press(raw, p, faces, dist, kernel, tris):
++    # Test vertices, edge midpoints and both diagonals. Packing chooses
++    # the shorter diagonal after the final relaxation.
++    a, b = faces.ravel(), np.roll(faces, -1, axis=1).ravel()
++    edge = a < b
++    a, b = a[edge], b[edge]
++    keep = np.flatnonzero(dist < 0.023)
++    a = np.r_[keep, a, faces[:, 0], faces[:, 1]]
++    b = np.r_[keep, b, faces[:, 2], faces[:, 3]]
++    close = np.minimum(dist[a], dist[b]) < 0.022
++    a, b = a[close], b[close]
++    probes = 0.5 * (raw[a] + raw[b])
++    d, _, normal = nearest(kernel, probes, tris)
++    gap = d + np.einsum("ij,ij->i", 0.5 * (p[a] + p[b]) - probes, normal)
++    active = (gap < 0.009) & (d > 0.001)
++    a, b, gap, normal = a[active], b[active], gap[active], normal[active]
++
++    # Preserve a thin layer of pile and allow extra clearance around the
++    # tight turn at the end of the palm rest. Dimensions are chair-local.
++    target = 0.00086 - gap + 0.00115 * np.clip((probes[active, 2] - 0.29) / 0.04, 0, 1)
++    count = len(a)
++    sample = sparse.csr_matrix(
++        (np.full(count * 2, 0.5), (np.tile(np.arange(count), 2), np.r_[a, b])),
++        shape=(count, len(p)),
++    )
++
++    # In the dual problem each variable is a nonnegative normal pressure.
++    # Spread its motion over the fabric, then sample at the contacts again.
++    # The diagonal term models compliance of the compressed pile.
++    spread = influence(p, p, 0.028) @ sample.T
++    response = (sample @ spread).tocoo()
++    response.data *= np.einsum("ij,ij->i", normal[response.row], normal[response.col])
++    response = response.tocsr() + sparse.eye(count) * 0.015
++
++    def potential(load):
++        displacement = response @ load
++        return 0.5 * load @ displacement - target @ load, displacement - target
++
++    fit = minimize(
++        potential,
++        np.zeros(count),
++        method="L-BFGS-B",
++        jac=True,
++        bounds=[(0, None)] * count,
++        options={"gtol": 1e-5, "ftol": 1e-13, "maxiter": 300},
++    )
++    if not fit.success:
++        raise ValueError(f"Unsettled contact pressure, {fit.message}")
++    return p + spread @ (fit.x[:, None] * normal)
++
++
++def crown(p, prior):
++    # The sawn end is only a few samples wide. Its side and top normals
++    # diverge sharply. Carry the layers together around that corner.
++    # Centre, radius and elevation come from the post in furniture.js.
++    x, y, z = prior.T
++    radius = np.hypot(x - 0.304, z + 0.346)
++
++    def cut(x):
++        q = np.clip(x, 0.0, 1.0)
++        return q * q * (3 - 2 * q)
++
++    upper = cut((y - 0.762) / 0.038) * cut((0.076 - radius) / 0.039)
++    cap = cut((0.049 - radius) / 0.028)
++    top = 0.824 + 0.0039 + 0.48 * (y - 0.808)
++    lift = (top - y).clip(0, 0.030) * cap
++    widen = (
++        0.0021
++        * np.exp(-(((radius - 0.017) / 0.017) ** 2))
++        * cut((0.827 - y) / 0.019)
++        * cut((y - 0.754) / 0.032)
++    )
++    turn = prior.copy()
++    turn[:, 0] += widen * (x - 0.304) / np.maximum(radius, 0.014)
++    turn[:, 2] += widen * (z + 0.346) / np.maximum(radius, 0.014)
++    turn[:, 1] += lift
++    return p + (turn - p) * upper[:, None]
++
++
++def support(raw, faces, rounds=8, *, out=Path("art")):
++    kernel = solver(out)
++    tris, _ = chair_shell(out)
++    dist, _, normal = nearest(kernel, raw, tris)
++    prior = smooth(raw, faces, rounds)
++    # The dynamics use a generous margin for collision detection. Release
++    # the excess only where the nearest chair surface carried the garment.
++    touched = dist < 0.0096
++    reach = influence(prior, prior[touched], 0.026)
++    motion = -reach @ (normal[touched] * np.minimum(0.0079, dist[touched])[:, None])
++    trial = prior + motion / np.maximum(2.9, np.asarray(reach.sum(1)))
++    return crown(press(raw, trial, faces, dist, kernel, tris), prior)
+diff --git a/scripts/chaircast/slack.py b/scripts/chaircast/slack.py
+index d097bd2ca2d8f7358955ddd239939a74ef2b04e6..46668c1875e8327afc20dcbc5e2cb3531be921fe 100644
+--- a/scripts/chaircast/slack.py
++++ b/scripts/chaircast/slack.py
+@@ -1,65 +1,250 @@
+-"""Recover spare knit length in the suspended fold after surface fairing."""
++"""Static finish for the suspended knit after the particle drape."""
++
+ import numpy as np
++from pattern import ARM, EXTENT, H, chair_shell, nearest, solver
++from scipy import sparse
+ from scipy.optimize import minimize
+-from pattern import nearest, solver, chair_shell
++from scipy.spatial import cKDTree
++from scipy.special import erf
++
++WEIGHT = 9.807 * H**2 * 0.315
+ 
+ 
+ def smooth(t):
+-    t = np.clip(t, 0., 1.)
+-    return t*t*(3-2*t)
++    t = np.clip(t, 0.0, 1.0)
++    return t * t * (3 - 2 * t)
+ 
+ 
+-def release(p, data, work):
+-    # Use one displacement field in chair space. The turn-under and face
+-    # of the cloth move together. No vertical motion or change to gravity.
+-    x, y, z = p.T
+-    tris, _ = chair_shell(work)
+-    d, _, _ = nearest(solver(work), p, tris)
+-    # The front hangs over the sloping lumbar pad. Fix the linked shoulder,
+-    # sleeve, post and any vertex within a centimetre of the actual chair.
+-    q = z + .65*(y-.69) + .20
+-    free = smooth((d-.012)/.028)*smooth((q+.082)/.088)*smooth((.114-q)/.068)
+-    free *= smooth((.343-x)/.063)*smooth((y-.483)/.064)*smooth((.843-y)/.047)
+-    # A smooth basis prevents isolated points from buckling at mesh pitch.
+-    # The longer scale is down the hang. Both dimensions are in metres.
+-    width, height = .019, .045
+-    rows = np.arange(.539, .828, height*2)
+-    cols = np.arange(.07, .34, width*1.45)
+-    basis = np.array([np.exp(-((x-c)/width)**2-((y-r)/height)**2)*free
+-                      for r in rows for c in cols]).T
+-    # Use every spring with a movable endpoint, including shear, bend and
+-    # seam links. Rest lengths already include washing and sleeve growth.
+-    i, j, rest = data['edges'].T
++def links(data, free):
++    i, j, rest = data["edges"].T
+     i, j = i.astype(int), j.astype(int)
+-    keep = free[i]+free[j] > 0
+-    i, j, rest, stiffness = i[keep], j[keep], rest[keep], data['K'][keep]
+-    change = basis[i]-basis[j]
+-    edge = p[i]-p[j]
+-    squared = (edge*edge).sum(1)
+-    axial = edge[:, 2]
+-    # Weak restoring force on each coefficient regularises the solution.
+-    tether = .48
++    keep = free[i] + free[j] > 0
++    return i[keep], j[keep], rest[keep], data["K"][keep]
++
++
++def assemble(i, j, gradient, count):
++    """Scatter equal and opposite spring gradients to particles."""
++    return np.array(
++        [
++            np.bincount(i, weights=g, minlength=count)
++            - np.bincount(j, weights=g, minlength=count)
++            for g in gradient.T
++        ]
++    ).T
++
++
++def arrange(p, dist):
++    # Feed the collar around the outside corner of the chair. Across the
++    # top of this arc each horizontal path retains its material length.
++    x, y, z = p.T
++    front = (
++        smooth((dist - 0.010) / 0.028)
++        * smooth((y - 0.475) / 0.045)
++        * smooth((0.843 - y) / 0.035)
++    )
++    front *= smooth((z + 0.336) / 0.074) * smooth((0.366 - z) / 0.128)
++    wrist = (
++        smooth((dist - 0.010) / 0.032)
++        * smooth((z - 0.238) / 0.064)
++        * smooth((0.643 - y) / 0.044)
++    )
++    free = np.maximum(front, 0.52 * wrist)
++    turn = 0.051
++    outer = (
++        smooth((y - 0.571) / 0.211)
++        * smooth((-0.11 - z) / 0.110)
++        * smooth((dist - 0.006) / 0.031)
++    )
++    u = np.maximum(x - 0.318, 0)
++    theta = np.minimum(u / turn, 1.23)
++    dx = turn * np.sin(theta) + (u - turn * theta) * np.cos(theta) - u
++    dy = turn * (np.cos(theta) - 1) - (u - turn * theta) * np.sin(theta)
++    moved = p + outer[:, None] * np.array([dx, dy, 0 * z]).T
++    free = np.maximum(free, outer * 0.94 * smooth((x - 0.335) / 0.068))
++
++    # Set one loose diagonal tuck as an initial condition for the solve.
++    # The in-plane draw-in approximates the arc length used by this fold.
++    reach = (
++        smooth((dist - 0.010) / 0.025)
++        * smooth((y - 0.475) / 0.13)
++        * smooth((0.84 - y) / 0.07)
++    )
++    reach *= (
++        smooth((z + 0.313) / 0.071)
++        * smooth((-0.012 - z) / 0.084)
++        * smooth((0.378 - x) / 0.105)
++    )
++    radius, amount = 0.044, 0.029
++    u = (x - 0.246 + 0.395 * (y - 0.680)) / radius
++    height = amount * np.exp(-u * u)
++    draw = amount**2 / radius * (0.31 * erf(1.414 * u) - 0.50 * u * np.exp(-2 * u * u))
++    moved += reach[:, None] * np.array([0.006 - draw, 0.18 * height, height]).T
++    return moved, free
++
++
++def hang(raw, data, dist):
++    p, free = arrange(raw, dist)
++    # A shared field for all layers keeps the folds coherent. Use a longer
++    # scale along the hang to suppress buckling at the particle pitch.
++    q = p / (np.array([0.032, 0.061, 0.061]) * 0.99)
++    centers = np.unique(np.rint(q[free > 0.4]), axis=0)
++    basis = cKDTree(q).sparse_distance_matrix(
++        cKDTree(centers), 2.1, output_type="coo_matrix"
++    )
++    basis.data = np.exp(-1.7 * basis.data**2) * free[basis.row]
++    basis = basis.tocsr()
++    i, j, rest, stiffness = links(data, free)
++    edge = p[i] - p[j]
++    force = np.zeros_like(p)
++    force[:, 1] = WEIGHT
++    tether = 2.0
+ 
+     def potential(a):
+-        delta = change @ a
+-        length = np.sqrt(squared + (2*axial+delta)*delta)
+-        stretch = length-rest
+-        energy = .5*(stiffness*stretch**2).sum()
+-        grad = (stiffness*stretch*(axial+delta)/length) @ change
+-        return energy + .5*tether*(a @ a), grad + tether*a
+-
+-    # A small initial perturbation breaks the symmetry of compressed links.
+-    initial = np.random.default_rng(14).uniform(-.005, .005, basis.shape[1])
+-    result = minimize(potential, initial, method='L-BFGS-B', jac=True,
+-                      bounds=[(-.014, .014)]*len(initial),
+-                      options={'maxiter': 150, 'ftol': 1e-13})
+-    a = result.x
+-    before = potential(0*initial)[0]
+-    after = result.fun - .5*tether*(a @ a)
+-    if not result.success or not 0 <= after < before:
+-        raise ValueError(f'Unsettled knit, {result.message}')
+-    print('Suspended links', len(i), 'spring energy', before, 'to', after)
+-    # clearance.mjs verifies both chair and self-contact after quantisation.
+-    positions = p.copy()
+-    positions[:, 2] += basis @ a
+-    return positions
++        delta = basis @ a.reshape(-1, 3)
++        vectors = edge + delta[i] - delta[j]
++        length = np.linalg.norm(vectors, axis=1)
++        stretch = length - rest
++        elastic = 0.5 * (stiffness * stretch**2).sum()
++        gravity = WEIGHT * delta[:, 1].sum()
++        total = elastic + gravity + 0.5 * tether * a @ a
++        grad = vectors * (stiffness * stretch / np.maximum(1e-8, length))[:, None]
++        adjoint = assemble(i, j, grad, len(p))
++        return total, (basis.T @ (adjoint + force)).flatten() + tether * a
++
++    initial = np.random.default_rng(13).uniform(-0.006, 0.006, 3 * basis.shape[1])
++    fit = minimize(
++        potential,
++        initial,
++        method="L-BFGS-B",
++        jac=True,
++        bounds=[(-0.014, 0.014)] * len(initial),
++        options={"gtol": 1.0e-5, "ftol": 1e-9, "maxiter": 300},
++    )
++    result = p + basis @ fit.x.reshape(-1, 3)
++
++    def energy(pos):
++        stretch = np.linalg.norm(pos[i] - pos[j], axis=1) - rest
++        return (
++            0.5 * (stiffness * stretch**2).sum()
++            + WEIGHT * (pos[:, 1] - raw[:, 1]).sum()
++        )
++
++    before, after = energy(raw), energy(result)
++    if not fit.success or not after < before:
++        raise ValueError(f"Unsettled hanger fold, {fit.message}")
++    print(
++        "Free links",
++        len(i),
++        "elastic and relative gravitational energy",
++        before,
++        "to",
++        after,
++    )
++    return result
++
++
++def curvature(uv, ids, free, count):
++    # Second differences follow the course and wale. The linked side seams
++    # bend more easily than the body and round off the two cuff corners.
++    rows = []
++    for a in free:
++        u, v, face = uv[a]
++        for du, dv in [(1, 0), (0, 1)]:
++            lo = ids.get((u - du, v - dv, face))
++            hi = ids.get((u + du, v + dv, face))
++            if lo is not None and hi is not None:
++                rows.append([lo, a, hi])
++    linked = len(rows)
++    for a in free:
++        u, v, face = uv[a]
++        if v in (0, ARM):
++            rows.append(
++                [ids[u, 1 if v == 0 else ARM - 1, face], a, ids[u, v, 1 - face]]
++            )
++    n = len(rows)
++    gain = np.ones(n)
++    gain[linked:] = np.sqrt(0.27)
++    operator = sparse.csr_matrix(
++        (np.tile([1, -2, 1], n), (np.repeat(np.arange(n), 3), np.array(rows).ravel())),
++        shape=(n, count),
++    )
++    return sparse.diags(gain) @ operator
++
++
++def cuff(p, data, dist):
++    # Solve the final ten rings independently of the support. The front
++    # and back were folded together before the jumper was laid down.
++    uv = data["uv"]
++    u, v, face = uv.T
++    start = EXTENT - 10
++    use = (u > start) & (dist > 0.014)
++    free = np.flatnonzero(use)
++    i, j, rest, stiffness = links(data, use)
++    ids = {tuple(key): a for a, key in enumerate(uv)}
++    bend = curvature(uv, ids, free, len(p))
++    paired = np.flatnonzero((u > start) & (face == 0))
++    other = np.array([ids[u[a], v[a], 1] for a in paired])
++    first, last = np.r_[i, paired], np.r_[j, other]
++
++    # The minor principal axis of the open end gives the fold direction.
++    # A weak crease memory permits sliding and preserves the hollow wrist.
++    end = p[u == EXTENT][:, ::2]
++    end -= end.mean(0)
++    axis = np.linalg.eigh(end.T @ end)[1][:, 0]
++    axis *= np.sign(axis[-1])
++    normal = np.array([axis[0], 0, axis[1]])
++    gap = 0.012 + (0.018 - 0.012) * np.sin(np.pi * v[paired] / ARM) ** 0.6
++    memory = 2.3 * smooth((u[paired] - start) / 6)
++    tether = 0.42
++    rigidity = 3.0
++
++    def potential(position):
++        q = p.copy()
++        q[free] = position.reshape(-1, 3)
++        edge = q[i] - q[j]
++        length = np.linalg.norm(edge, axis=1)
++        stretch = length - rest
++        tension = stiffness * stretch
++        slip = (q[other] - q[paired]) - gap[:, None] * normal
++        strain = 0.5 * tension @ stretch
++        recover = 0.5 * np.sum(memory[:, None] * slip * slip)
++        delta = q[free] - p[free]
++        drift = 0.5 * tether * (delta**2).sum()
++        curvature_vector = bend @ q
++        bending = 0.5 * rigidity * (curvature_vector * curvature_vector).sum()
++        gravity = WEIGHT * delta[:, 1].sum()
++        terms = np.concatenate(
++            [edge * (tension / length)[:, None], -memory[:, None] * slip]
++        )
++        jac = assemble(first, last, terms, len(p))
++        grad = (jac + rigidity * bend.T @ curvature_vector)[free]
++        grad[:, 1] += WEIGHT
++        grad += tether * delta
++        return strain + gravity + recover + bending + drift, grad.flatten()
++
++    initial = p[free].flatten()
++    fit = minimize(
++        potential,
++        initial,
++        jac=True,
++        method="L-BFGS-B",
++        options={"ftol": 1e-12, "maxiter": 900, "gtol": 2e-5},
++    )
++    before = potential(initial)[0]
++    if not fit.success or not fit.fun < before:
++        raise ValueError(f"Unsettled cuff, {fit.message}")
++    print("Wrist points", len(free), "total energy", before, "to", fit.fun)
++    result = p.copy()
++    result[free] = fit.x.reshape(-1, 3)
++    return result
++
++
++def release(p, data, work):
++    tris, _ = chair_shell(work)
++    kernel = solver(work)
++    dist = nearest(kernel, p, tris)[0]
++    moving = hang(p, data, dist)
++    result = cuff(moving, data, nearest(kernel, moving, tris)[0])
++    if not np.array_equal(p[dist < 0.006], result[dist < 0.006]):
++        raise ValueError("Support moved after pressing")
++    return result
+diff --git a/scripts/chaircast/trim.py b/scripts/chaircast/trim.py
+index 5e6ebebcf81ce891b85277e719fe672d700273ff..35d028e2af315165ec89768448d55c4b26f0563f 100644
+--- a/scripts/chaircast/trim.py
++++ b/scripts/chaircast/trim.py
+@@ -29,6 +29,11 @@ def rolled(builder,p,n,f,where):
+             shade=np.array([.381,.529,.584]) if not wrist else np.array([.359,.414,.432])
+             normal=n[item];t=unit(p[after]-p[before]);out=unit(np.cross(t,normal))
+             radius=min(.00133,.285*np.linalg.norm(p[after]-p[item]),.285*np.linalg.norm(p[before]-p[item]))
++            if wrist:
++                # The two sides meet more tightly at the linked seam.
++                # Taper the roll as the edge turns, keeping the inside clear.
++                cosine=unit(p[item]-p[before]) @ unit(p[after]-p[item])
++                radius*=max(.32,.5+.5*cosine)
+             if j==0 and not wrist and abs(i)==8:radius=0.
+             for l in range(5):
+                 theta=l*pi*.237
+@@ -68,7 +73,7 @@ def darning(builder,p,n,where,f):
+             P=point(u0+.01*long,v0+.01*(1-long))[0]
+             across=unit(np.cross(normal,P-wp))
+             bend=1-ratio*ratio*3.7
+-            lift=.000146+bend*.00048
++            lift=.000245+bend*.00043
+             for j in range(4):
+                 offset=(j/3-.5)*2.
+                 q=len(pts)

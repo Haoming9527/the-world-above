@@ -1,0 +1,963 @@
+diff --git a/docs/field.md b/docs/field.md
+index 10fb4c6a0e7c6530a03c7af07d02066f57e31fc9..09705155642cb882838c3436dd1e5e98bc9d6eaf 100644
+--- a/docs/field.md
++++ b/docs/field.md
+@@ -60,7 +60,7 @@ These comparisons isolate the change to the camera on the same geometry and ligh
+ | Head | 4.49 → 3.94 | 12.17 → 10.33 | 1.035 | −0.41% |
+ | Tail | 4.18 → 3.46 | 11.43 → 9.96 | 1.092 | +0.58% |
+ 
+-The landing roof crop includes the sun track on water. The peak rose from 32.66 to 38.73 in linear light, close to the reference’s 38.87, but adjacent very bright ripples remain undersampled. The lower lip alone averaged 0.2214 compared with 0.2201 in the reference. A separate gangway crop held one of the most persistent errors. Its contour value improved from 24.32 to 23.11, while luma RMS rose from 11.11 to 11.29. This motivated local checks on the projected width of the wirework.
++The landing roof crop includes the sun track on water. The peak rose from 32.66 to 38.73 in linear light, close to the reference’s 38.87, but adjacent very bright ripples remain undersampled. The lower lip alone averaged 0.2214 compared with 0.2201 in the reference. A separate gangway crop held one of the most persistent errors. Its contour value improved from 24.32 to 23.11, while luma RMS rose from 11.11 to 11.29. See the [subsequent gangway measurements](rail-footprint.md) for the projected width of the glass seat and the folded steel beneath it.
+ 
+ The impulse test used five chart positions, three channels, nine phases including a centred start and four framebuffer profiles. The fractional energy error in all 540 measurements stayed below 0.00091, including half-float conversion. The largest residual centroid distance dropped from 0.24831 to 0.00032 pixel. All measured weights were nonnegative. The displaced profiles broaden at some phases to satisfy that constraint.
+ 
+diff --git a/docs/grove.md b/docs/grove.md
+index 7c33b88ffc5da600222a393303b1c7503b5ccb23..937711779050108771c046e7bb81b1db7ea81106 100644
+--- a/docs/grove.md
++++ b/docs/grove.md
+@@ -222,6 +222,36 @@ Run `node --test tests/ferry-walk.test.mjs` to check the grade, traffic marks an
+ 
+ In Chrome at 499 × 1080, the two trees flanking the ferry entrance changed 2,709 and 754 pixels by more than four levels of 8-bit luma in the morning approach. Previously those counts were 1,547 and 1,663. At 11:48 the two crowns contributed 58.5 and 3.1 m² of shade on the 96 × 34 m receiver through the paving, previously 22.8 and 17.0 m². The full row's contribution rose from 99.4 to 142.4 m² at that hour. At sunrise it fell from 87.7 to 74.1 m² on the same patch as the taller tree cast its shadow farther inland. This local measure excludes parts already shaded by the surrounding geometry. Individual contributions overlap.
+ 
++### The ferry approach in motion
++
++Aligning the two trees at their stems lets us compare what the walker sees at the scale of the promenade. On the balcony approach, the intersection of the two morning silhouettes occupied 14.6% of their union, down from 36.0%. For the shadows by the landing in daylight, that fraction fell from 28.3% to 4.4%. The contrast comes largely from the difference in maturity. Enlarging the younger tree to the same span and allowing a mirror image brings silhouette overlap back to about half.
++
++In the same view, switching the docked Gannet off and on changed 794 pixels by more than four levels of 8-bit luma with the avenue hidden. With the avenue visible the count went from 594 before the planting changes to 724 afterwards. Both trees now clear the top of the shelter. Part of the lower hull remains hidden by foliage beneath it.
++
++Two browser walks approached the ferry from opposite directions. The keyboard walk went down the stairs and returned up the ramp. The touch walk followed the ramp and came back by the stairs. Both reached the boarding action and returned to the upper promenade. Straight lines between recorded stops cover at least 140 m and 153 m respectively. The tests also checked the original apartment walks. Camera position, orientation, timing and door movement matched the original samples. The largest exposure change was .0020 EV on desktop and .0052 EV in the smaller viewport.
++
++The moving camera then receded from 15.74 to 410 m over the water, taking 169 samples of each tree at each of two quality settings. Both trees remained visible at every sample. Across the transition to the coarsest level, the mature plane's mean displayed luma changed by +3.2% on desktop and +1.3% in the smaller viewport. The nearer transition on desktop reduced it by 11.1% over 15 positions. These measurements include the atmosphere and perspective changes along the flight. The fixed-size test above isolates the mesh response.
++
++A separate check cycled through all four quality levels five times in each viewport, alternating the wide view and a close view of the younger tree. No WebGL errors occurred in those 180 observations. The final detail weights matched the starting weights when the camera and quality returned to their original settings.
++
++### Rendering cost at Pier 2
++
++These measurements compare the earlier planting with the isolated promenade changes in the full district. Chrome used ANGLE on one NVIDIA GB10. Desktop ran at 1920 × 1080 and quality 2. Touch used a 390 × 844 emulated viewport, a 499 × 1080 drawing buffer and quality 0 on the same machine. The two builds shared the earlier indirect light maps.
++
++Each pass warmed the view, then measured 31 moving frames with WebGL 2 timer queries and a fresh street shadow map on every frame. The smaller group covers the trees, understory, their shadow draws and quay paving. Separate passes measured this group and the whole frame. Times below are GPU milliseconds, shown before and after. They exclude simulation, display refresh and input latency.
++
++| View | Frame median | Frame p95 | Planting and paving median |
++|---|---:|---:|---:|
++| Desktop · Loggia | 18.32 → 18.62 | 19.21 → 19.98 | 2.03 → 2.08 |
++| Desktop · Above the plaza | 17.14 → 17.49 | 18.52 → 18.51 | 2.10 → 2.36 |
++| Desktop · Cycle rack | 16.68 → 17.16 | 17.77 → 18.16 | 2.24 → 2.54 |
++| Desktop · Tree base | 14.72 → 15.77 | 16.27 → 16.83 | 2.54 → 2.73 |
++| Touch · Balcony approach | 8.28 → 11.36 | 11.10 → 12.88 | 0.71 → 0.75 |
++| Touch · Above the plaza | 8.55 → 8.84 | 11.04 → 10.52 | 0.66 → 0.90 |
++| Touch · Cycle rack | 7.35 → 8.92 | 9.76 → 10.52 | 0.88 → 0.94 |
++
++The change in median time for the selected draws ranged from +0.045 to +0.302 ms across these seven views. The largest frame difference was on the emulated touch approach, where the whole frame rose by 3.08 ms and the measured group by 0.045 ms. Those separate passes do not establish the cause of the larger change. With a forced shadow refresh, three of the four updated desktop medians exceeded the 16.67 ms budget for 60 frames per second. Physical phone performance requires separate testing.
++
+ ## Scan credits
+ 
+ The source materials are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The original geometry, arrangements and procedural flower drawings were created for this scene. The tree names describe their growth habits. Some leaves and bark use close visual analogues.
+diff --git a/docs/harbour.md b/docs/harbour.md
+index d037c01461fb11cb5ea17f91b127adb05952c3e3..6106ad34e19f8c3c23e1b092b972d957d1a2c10c 100644
+--- a/docs/harbour.md
++++ b/docs/harbour.md
+@@ -2,6 +2,8 @@
+ 
+ Stand on the balcony just as the early ferry noses out of its berth. At oblique incidence a standing seam on the shelter flashes silver. The narrower line underneath is a gutter in shadow. On the walk down, the reflected colour of the roof changes to that of the timber soffit. A separate light calculation supplies the reflected light under this canopy. See [the peninsula bake](peninsula.md).
+ 
++[The rail coverage calculation](rail-footprint.md) follows the same morning light across the garden timber and the gangway steel.
++
+ ## Observations
+ 
+ The [Brisbane terminal photographs](https://www.coxarchitecture.com.au/project/brisbane-flood-resistant-terminals/) show the weight of the pontoon above the water, the line of the diagonal members and the change in level between the float and its access. The long shadows in [Drehbrückenplatz](https://landezine.com/the-drehbruckenplatz-by-tgp/) help judge the difference between hard paving at a crossing and the open centre of a waterfront. [Gripsure's Heritage boards](https://www.gripsure.co.uk/products/boardwalk-heritage-non-slip-decking/) show a textured aggregate inset, slightly proud of the surrounding wood. The grip here uses a different width for the loaded ramp and for the boarding deck. No photographic pixels from these references are in the world.
+diff --git a/docs/rail-footprint.md b/docs/rail-footprint.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b9617738bcb42939a4f85fadddb6e417117ea2d
+--- /dev/null
++++ b/docs/rail-footprint.md
+@@ -0,0 +1,41 @@
++# The two bright lines below the balcony
++
++The sun catches the timber that runs along the Old Seed Garden and a folded steel channel on the [ferry gangway](harbour.md). On the morning walk to the balcony the top face of each can subtend just a fifth of a pixel. A hardware sample can miss the face, then land squarely on it as the visitor takes another step. This is why a straight rail can look like a row of bright beads.
++
++## Measuring the light
++
++[The wall](../src/seedgarden/wall.js) and [the gangway](../src/harbour/ramp.js) register the centres of selected members in their actual construction frames. [The shared projection code](../src/quay/footprint.js) finds them in the finished instance buffers. It uses the two visible sides of each rectangular section. Each keeps its own normal, surface finish, texture coordinates, shading and shadows.
++
++Project one edge of the member onto the sensor. Take a unit normal to that projected edge. The distance along this normal of a point chosen uniformly inside a square pixel has a trapezoidal density. Along a row or column the density is uniform. The difference of two values of its cumulative distribution gives the area between the two parallel edges of a face inside the pixel.
++
++The shader expands the raster footprint across the member so even a sample between faces can receive their contributions. It keeps the ends at their original positions. The visible area of the later face is reserved when calculating opacity for the earlier face, so the two contributions add in linear light. The surface still behaves like solid metal or timber. A final colourless draw writes the original box intersections to depth for the glass, river and [camera](optics.md). The extra meshes neither cast shadows nor enter the indirect lighting bake.
++
++The integral is exact for a long parallel strip. The implementation evaluates the widths at midspan and lets ordinary rasterization handle the ends. Across the 29.644 m gangway the projected width of the channel at either end differs from its centre value by less than 0.007 pixel in the measured balcony view. At shallow angles, within six metres of camera depth, or when a section resolves across enough samples, the renderer returns to ordinary geometry. The transition blends the estimated area with the raster coverage. Intersections between several members in a pixel remain an approximation.
++
++## Construction details
++
++- The garden's 35 × 65 mm timber sits 6.5 mm into a painted 44 × 52 mm bearer. The timber overhang hides part of the paint. Its contribution is reserved before the steel is blended. At the next detail level the exposed steel can stand alone. The three stone blocks in each bay keep their individual joints.
++- On each side of the gangway a 51 × 87 mm steel channel seats the safety glass. The 55 mm folded plate ends at the channel centre. Its top is buried by 25.5 mm, with 16 mm beneath each projecting edge. The exposed vertical plate uses conventional shading and depth. Suppressing the buried lid prevents it shining through the optically narrow seat.
++- The two upper flanges face in opposite directions. A ray through a flange centre drops 1.116 m to the deck. It can cross 2.780 m before it clears the opposite timber edge. The calculation uses these distances in the local inclined frame and keeps ordinary coverage on the silhouette over open water. The diagonal braces, round brass grips, glass and boarding plate retain their original sampling.
++
++## Measured checks
++
++The controlled comparison used a 390 × 844 CSS viewport at device pixel ratio 2 and an active 499 × 1080 scene. The visitor walked for 128 frames at 30 Hz. An independent 8 × 8 grid of subpixel rays under the same camera and light supplied an approximate optical reference. The comparison applies one common exposure and display response with grain disabled. The extra rays were used only for measurement.
++
++With two hardware samples the visible timber top measured 0.206 pixel and a training wire top measured 0.026 pixel. The garden wall's 140 × 15 pixel region fell from 14.68 to 11.16 levels of root mean square luma error. The clear timber section fell from 25.79 to 7.94. Very narrow wire highlights remain difficult to measure even on the finer reference grid.
++
++On the gangway the seats' sunlit faces measured 0.202 and 0.211 pixel. The table covers the same 101 × 38 pixel area in every comparison. Values are in display levels from 0 to 255. The contour measurement takes the second difference of the error along the strongest fifth of reference edges.
++
++| Hardware coverage | Luma RMS before | Luma RMS after | Contour RMS before | Contour RMS after |
++| --- | ---: | ---: | ---: | ---: |
++| One sample | 17.35 | 13.61 | 29.30 | 24.32 |
++| Two samples | 11.29 | 9.81 | 23.11 | 18.43 |
++| Four samples | 9.61 | 9.28 | 21.03 | 18.34 |
++
++The comparison preserved every measured depth across 18 moving frames in each mode, with 2,448,468 readings per mode. Two walking approaches, a quay view, a view just outside the structure, a shallow view across the water and an evening view from the deck all returned identical scene colours with the gangway calculation enabled or disabled. The two elevated views changed the sampled rail surfaces. In the measured touch frame the gangway adds two draws and 144 triangles, sharing the garden's compiled programs. These counts describe work submitted to the renderer. Device speed depends on the GPU.
++
++Run the following checks from the project root. They compare the fitted members with the original instance buffers, exercise the level changes, verify the plate overlaps and deck intersections, and check walking and flight landings.
++
++```sh
++node --test tests/footprint.test.mjs tests/gangway*.test.mjs
++```
+diff --git a/docs/visitor.md b/docs/visitor.md
+index 8518f46062ec0a15e02d056ed225bfa5cc04e57a..b89f5a9bd16b554cda16289c4021cf8e714ca8dd 100644
+--- a/docs/visitor.md
++++ b/docs/visitor.md
+@@ -60,7 +60,7 @@ Run these checks against a local development server. The visit exercises an appr
+ The optics check uses the project's shared Chrome launcher, which accepts `CHROME` for an alternate executable. It follows keyboard or touch input through eight sample offsets at each stop and checks every HDR channel around the bird before the river pass. The compact reproduction preserves the two-sample offset that exposed a negative blue value on a flight feather at frame 128, pixel (226, 713) from the top left of a 499 × 1080 target.
+ 
+ ```sh
+-export WORLD_URL=http://127.0.0.1:5173/
++export WORLD_URL=http://127.0.0.1:5178/
+ node scripts/visitor/visit.mjs "$WORLD_URL"
+ node scripts/visitor/optics.mjs
+ node scripts/visitor/optics.mjs --compact
+diff --git a/scripts/visitor/optics.mjs b/scripts/visitor/optics.mjs
+index 8d83d17148e2ccf4cec4bdf9d590d0925efc902e..e4454d92a0c725af356631507e10586ded8f4052 100644
+--- a/scripts/visitor/optics.mjs
++++ b/scripts/visitor/optics.mjs
+@@ -6,7 +6,7 @@ import {launch} from '../../tests/browser.mjs';
+ const argv=process.argv.slice(2);
+ const compact=argv.includes('--compact'),wide=argv.includes('--4k');
+ const exact=compact&&argv.includes('--original-phase');
+-const url=new URL(argv.find(a=>!a.startsWith('--'))||process.env.WORLD_URL||'http://127.0.0.1:5173/');
++const url=new URL(argv.find(a=>!a.startsWith('--'))||process.env.WORLD_URL||'http://127.0.0.1:5178/');
+ url.searchParams.set('freeze','1');
+ url.searchParams.set('q',compact?'0':wide?'3':'2');
+ const width=compact?390:wide?3840:1920,height=compact?844:wide?2160:1080;
+diff --git a/scripts/visitor/visit.mjs b/scripts/visitor/visit.mjs
+index a420cd3122e395ab44f45fb60b16f58d52c40e5c..37506190969e8d05b0427b052d8cc651bce73636 100644
+--- a/scripts/visitor/visit.mjs
++++ b/scripts/visitor/visit.mjs
+@@ -3,7 +3,7 @@
+ import assert from 'node:assert/strict';
+ import {chromium} from 'playwright-core';
+ 
+-const url=new URL(process.argv[2]||'http://127.0.0.1:5173/');
++const url=new URL(process.argv[2]||process.env.WORLD_URL||'http://127.0.0.1:5178/');
+ url.searchParams.set('freeze','1');
+ url.searchParams.set('q','0');
+ const browser=await chromium.launch({
+diff --git a/src/harbour/index.js b/src/harbour/index.js
+index 892567aabd8b10c7d575396f1ba44f0a089f6fd8..f995c5c9e7446cdf748a3d0d143461f005127175 100644
+--- a/src/harbour/index.js
++++ b/src/harbour/index.js
+@@ -1,3 +1,4 @@
++import {boxFootprint} from '../quay/footprint.js';
+ import {group} from '../base/form.js';
+ import {toXYZ} from '../base/space.js';
+ import {works} from '../quay/works.js';
+@@ -21,11 +22,13 @@ export function harbour(app){
+   parapet(K,outer);
+   seaMarks(app,K,words);
+   pontoons(K,wet);
+-  walkways(K,wet,app.ward.access);
++  const plates=boxFootprint(app.camera,'Gangway');
++  walkways(K,wet,app.ward.access,plates.note);
+   const visitors=shelter(app,K,outer);
+   const gate=safetyGate(app,K);
+   const display=wayfinding(app,K,words);
+   K.commit();
++  const coverage=plates.build(K);
+   join(words);
+   light.decorate(words);
+   visitors.forEach(({frame,pose,seated},i)=>app.crowd.settle(610+i,frame,pose,seated));
+@@ -34,7 +37,7 @@ export function harbour(app){
+     const d=camera.position.distanceToSquared(origin);
+     K.group.visible=d<1650**2;
+     words.visible=d<212**2;
+-    if(K.group.visible)K.update(camera);
++    if(K.group.visible){K.update(camera);coverage()}
+     gate.update(camera);
+     if(words.visible)display();
+   }
+diff --git a/src/harbour/ramp.js b/src/harbour/ramp.js
+index bdce03fb28fbd860a853359f4c4e4c43c710700e..2cec6a3327045fc8c29711c567e0009836f16578 100644
+--- a/src/harbour/ramp.js
++++ b/src/harbour/ramp.js
+@@ -96,7 +96,7 @@ export function brow(){
+   };
+   return {f,length:l,rise:angle,cross,mid:j.y};
+ }
+-export function walkways(K,m,access){
++export function walkways(K,m,access,note){
+   stairs(K,m);
+   approach(K,m);
+   const {a,b,c,d}=ramp;
+@@ -142,6 +142,11 @@ export function walkways(K,m,access){
+     // The outer truss takes the load. A folded inner upstand protects
+     // the safety glass and stops luggage rolling off at the floating end.
+     // Its rolled lower edge shares the bolt line with the toe channel.
++    // Keep the two facing flanges distinct. Their receiving surfaces
++    // change as the observer crosses the gangway.
++    note?.(K.frame,1.116,z,s>0?5:6);
++    note?.(K.frame,.268,z-s*.089,8);
++    note?.(K.frame,.462,z-s*.089,7);
+     K.box(m.powder,0,1.116,z,L,.154,.172);
+     K.box(m.powder,0,.268,z-s*.089,L-.02,.388,.055);
+     K.box(m.steelBlue,0,.462,z-s*.089,L-.013,.051,.087);
+diff --git a/src/quay/footprint.js b/src/quay/footprint.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..35969ac599a182856b21cf8775f2b8f4a28673b9
+--- /dev/null
++++ b/src/quay/footprint.js
+@@ -0,0 +1,286 @@
++import {BufferGeometry,InstancedMesh,InstancedBufferAttribute,MeshBasicMaterial,Vector2,Vector4} from 'three';
++
++// Thin longitudinal boxes use their true projected face areas on the
++// sensor. The works meshes keep every caster, material and bake input.
++// Convention for the two fitted sections is local X along the extrusion,
++// Y toward its upper face and Z across the walkway.
++const common=/*glsl*/`
++  attribute float courseStock;
++  uniform vec2 uCourseCell;
++  uniform bool uCourseTimber;
++  uniform float uCourseSamples;
++`;
++const edge=/*glsl*/`
++  flat varying vec3 courseEdge;
++  flat varying vec4 courseSection;
++`;
++
++const project=/*glsl*/`
++  float width=-1.;
++  mat4 beam=modelViewMatrix*instanceMatrix;
++  if(courseStock>.5&&uCourseCell.y>0.){
++    vec3 axis=beam[3].xyz;
++    vec2 section=vec2(length(beam[1].xyz),length(beam[2].xyz));
++    if(courseStock==3.){
++      // Adopt the timber frame so both parts change representation together.
++      axis+=.033*normalize(beam[1].xyz);
++      section=vec2(.035,.065);
++    }
++    // The folded upstand terminates inside a projecting 51 × 87 mm
++    // channel. Its buried lid follows the same transition as the seat.
++    if(courseStock==8.){
++      axis+=.194*normalize(beam[1].xyz);
++      section=vec2(.051,.087);
++    }
++    float radial=length(section);
++    float pixels=radial*abs(projectionMatrix[1][1])*length(axis)
++      /max(1.e-7,uCourseCell.y*axis.z*axis.z);
++    if(axis.z< -6.0){
++      vec4 mid=projectionMatrix*vec4(axis,1.),run=projectionMatrix*beam[0];
++      float span=length((run.xy-mid.xy*(run.w/mid.w))/uCourseCell)/mid.w;
++      // The final river pass needs an unambiguous foreground depth. At
++      // shallow angles the continuation of the ray can reach open water,
++      // so use the ordinary raster coverage there as well as up close.
++      float incidence=-dot(normalize(axis),normalize(beam[1].xyz));
++      float distant=courseStock==4.?smoothstep(3.,4.3,pixels):smoothstep(.83,1.76,pixels);
++      float backing=1.;
++      if(courseStock>=5.){
++        distant=smoothstep(.83,1.76,pixels*max(.5,uCourseSamples*.5));
++        if(courseStock<7.){
++          // Test whether a ray through this upper flange reaches the
++          // deck before its far edge. The opposite silhouette borders
++          // open water and keeps its native sample coverage.
++          float side=courseStock==5.?1.:-1.;
++          float approach=-side*dot(normalize(axis),normalize(beam[2].xyz));
++          float drop=2.78*incidence-1.116*approach;
++          backing=smoothstep(.02,.12,approach)*smoothstep(-.12,.04,drop);
++        }
++      }
++      width=smoothstep(.2,.3,incidence)*smoothstep(.85,2.1,span)*(1.-distant)*backing;
++    }
++  }
++  const vec4 skipBeam=vec4(2.,2.,2.,1.);
++  #ifndef COURSE_APERTURE
++    // The lower steel bar is embedded in the wood. Do not let the
++    // geometrically hidden face show through a fractional silhouette.
++    if(width>0.&&(courseStock!=3.||uCourseTimber)&&(courseStock!=8.||normal.y>.5))gl_Position=skipBeam;
++  #else
++    courseSection=vec4(0.);
++    courseEdge=vec3(0.);
++    if(width<=0.||courseStock==8.||(courseStock==3.&&(!uCourseTimber||normal.y>.5)))gl_Position=skipBeam;
++    else if(abs(normal.x)<.5){
++      vec3 yAxis=beam[1].xyz,zAxis=beam[2].xyz;
++      float sideY=sign(-dot(yAxis,beam[3].xyz));
++      float sideZ=sign(-dot(zAxis,beam[3].xyz));
++      vec4 nearCorner=projectionMatrix*(beam[3]+.5*(sideY*beam[1]+sideZ*beam[2]));
++      vec4 farY=nearCorner-projectionMatrix*beam[1]*sideY;
++      vec4 farZ=nearCorner-projectionMatrix*beam[2]*sideZ;
++      vec4 along=projectionMatrix*beam[0];
++      vec2 tangent=(along.xy-nearCorner.xy*(along.w/nearCorner.w))/uCourseCell;
++      float extent=length(tangent);
++      if(extent>.001){
++        vec2 n=vec2(-tangent.y,tangent.x)/extent;
++        vec2 origin=nearCorner.xy/nearCorner.w;
++        float top=dot(n,(farZ.xy/farZ.w-origin)/uCourseCell);
++        float side=dot(n,(farY.xy/farY.w-origin)/uCourseCell);
++        bool lid=abs(normal.y)>.5;
++        if((lid?normal.y*sideY:normal.z*sideZ)<.5)gl_Position=skipBeam;
++        else{
++          n*=side<=0.?1.:-1.;
++          courseEdge=vec3(n,dot(n,(origin+1.)/uCourseCell));
++          courseSection=vec4(abs(top),abs(side),max(.001,width)*sideY,lid?courseStock:-courseStock);
++          // Expand only the raster footprint for all hardware sample
++          // locations. The shading point, UV, normal and caster remain
++          // on the true material. The end planes keep the actual length.
++          float direction=lid?-2.*position.z*sideZ:2.*position.y*sideY;
++          float dilation=width*(abs(n.x)+abs(n.y)+.01);
++          gl_Position.xy+=gl_Position.w*uCourseCell*n*(direction*dilation);
++        }
++      }
++    }
++  #endif
++`;
++
++// Integral of a half-plane across a unit square. The marginal along its
++// normal is a trapezoid, including the limiting axis-aligned rectangle.
++const integral=/*glsl*/`
++  float insideCourse(float x,float a,float b){
++    float cap=max(0.,.5*(a+b)-abs(x));
++    float low=abs(x)<=.5*(a-b)?.5-abs(x)/a:.5*cap*cap/(a*max(b,1.e-7));
++    return x<0.?low:1.-low;
++  }
++  float stockArea(){
++    if(courseSection.w==0.)return 1.;
++    vec2 kernel=abs(courseEdge.xy);
++    float a=max(kernel.x,kernel.y),b=min(kernel.x,kernel.y);
++    float q=dot(gl_FragCoord.xy,courseEdge.xy)-courseEdge.z;
++    float centre=insideCourse(q,a,b);
++    float t=courseSection.x,s=courseSection.y;
++    float top=centre-insideCourse(q-t,a,b);
++    float side=insideCourse(q+s,a,b)-centre;
++    float later=0.;
++    // The 65 × 35 timber sits 6.5 mm down into the 52 × 44 steel.
++    // Subtract the overhang from the visible paint and reserve the
++    // subsequent timber footprint. All dimensions here are millimetres.
++    if(abs(courseSection.w)==3.){
++      float lip=t*(6.5/52.)+s*(6.5/44.);
++      float stem=insideCourse(q+lip,a,b);
++      side=max(0.,insideCourse(q+s,a,b)-stem);
++      float cover=35./44.*s+65./52.*t;
++      later=stem-insideCourse(q+lip-cover,a,b);
++    }
++    // Indexed boxes draw Y before Z, and steel draws before timber.
++    // The disjoint faces contribute their area times their own PBR light.
++    float total=1.-later;
++    float lidMask=1.,sideMask=1.,sharedMask=1.;
++    if(abs(courseSection.z)<1.){
++      // During the hand-off the rasterizer still supplies some edge
++      // coverage. Condition opacity on the enlarged support it owns so
++      // resolving detail returns smoothly as the aperture contracts.
++      float d=abs(courseSection.z)*(a+b+.01);
++      float hi=insideCourse(q+d,a,b),lo=insideCourse(q-d,a,b);
++      lidMask=hi-insideCourse(q-t-d,a,b);
++      sideMask=insideCourse(q+s+d,a,b)-lo;
++      sharedMask=hi-lo;
++    }
++    float sideAlpha=clamp(side/max(total*sideMask,.00001),0.,1.);
++    if(courseSection.w<0.)return sideAlpha;
++    return clamp(top/max(total*(lidMask-sharedMask*sideAlpha),.00001),0.,1.);
++  }
++`;
++
++function markSource(mesh,flags,cell,timber,samples){
++  mesh.geometry.setAttribute('courseStock',new InstancedBufferAttribute(flags,1));
++  const mat=mesh.material;
++  const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey();
++  mat.customProgramCacheKey=()=>key+'-course-surface';
++  mat.onBeforeCompile=function(program,renderer){
++    prior.call(this,program,renderer);
++    program.uniforms.uCourseCell=cell;
++    program.uniforms.uCourseTimber=timber;
++    program.uniforms.uCourseSamples=samples;
++    program.vertexShader=common+program.vertexShader
++      .replace('#include <project_vertex>','#include <project_vertex>\n'+project);
++  };
++  mat.onBeforeCompile.beforeCivic=prior.beforeCivic;
++}
++
++function aperture(mesh,ids,name){
++  const geometry=new BufferGeometry(),source=mesh.geometry;
++  geometry.setIndex(source.index);
++  const subset=attr=>{
++    const n=attr.itemSize,data=new attr.array.constructor(ids.length*n);
++    for(let j=0;j<ids.length;j++)data.set(attr.array.subarray(ids[j]*n,ids[j]*n+n),j*n);
++    return new InstancedBufferAttribute(data,n,attr.normalized);
++  };
++  for(const [name,attr] of Object.entries(source.attributes))
++    geometry.setAttribute(name,attr.isInstancedBufferAttribute?subset(attr):attr);
++  const base=mesh.material;
++  const mat=base.clone();
++  mat.transparent=true;
++  mat.depthWrite=false;
++  mat.customProgramCacheKey=()=>base.customProgramCacheKey()+'-aperture';
++  mat.onBeforeCompile=function(program,renderer){
++    base.onBeforeCompile.call(this,program,renderer);
++    program.vertexShader='#define COURSE_APERTURE\n'+edge+program.vertexShader;
++    program.fragmentShader=edge+integral+program.fragmentShader
++      .replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.a*=stockArea();');
++  };
++  const part=new InstancedMesh(geometry,mat,ids.length);
++  part.name=name+' · '+base.name;
++  part.instanceColor=subset(mesh.instanceColor);
++  part.instanceMatrix=subset(mesh.instanceMatrix);
++  part.computeBoundingSphere();
++  part.matrixAutoUpdate=false;
++  part.receiveShadow=mesh.receiveShadow;
++  part.renderOrder=-50;
++  part.userData.peninsulaIgnore=true;
++  return part;
++}
++
++// Restore the original sample depths only after blending the visible
++// solid angles. Later glass, water, contact and optics read the actual
++// box intersections. The colour footprints never enter this draw.
++function closeDepth(parent,layers,name){
++  const source=layers[0][1].geometry;
++  const shape=new BufferGeometry();
++  shape.setIndex(source.index);
++  shape.setAttribute('position',source.getAttribute('position'));
++  const material=new MeshBasicMaterial({transparent:true,colorWrite:false,depthWrite:true});
++  const count=layers.reduce((n,[,m])=>n+m.count,0);
++  const depth=new InstancedMesh(shape,material,count);
++  depth.name=name+' · exact depth';
++  depth.matrixAutoUpdate=false;
++  depth.renderOrder=-49;
++  depth.userData.peninsulaIgnore=true;
++  parent.add(depth);
++  let last=-1;
++  return ()=>{
++    let mask=0;
++    for(let j=0;j<layers.length;j++)if(layers[j][1].visible)mask|=1<<j;
++    if(last===mask)return;
++    last=mask;
++    depth.visible=!!mask;
++    let n=0;
++    for(const [,part] of layers)if(part.visible){
++      depth.instanceMatrix.array.set(part.instanceMatrix.array,n*16);
++      n+=part.count;
++    }
++    depth.count=n;
++    depth.instanceMatrix.needsUpdate=true;
++    if(n)depth.computeBoundingSphere();
++  };
++}
++
++// Address the exact fitted centre of each course member. A works batch
++// can contain other, unrelated hardware made from the same stock.
++export function boxFootprint(camera,name){
++  const catalogue=new Map(),f=Math.fround;
++  const cell={value:new Vector2()},view=new Vector4(),timber={value:false},samples={value:0};
++  function note(frame,y,z,kind,x=0){
++    const p=frame.point(x,y,z);
++    if(!catalogue.has(f(p.x)))catalogue.set(f(p.x),[]);
++    catalogue.get(f(p.x)).push([f(p.y),f(p.z),kind]);
++  }
++  function viewport(renderer,scene,eye){
++    const c=renderer.getCurrentViewport(view);
++    samples.value=renderer.getRenderTarget()?.samples??0;
++    if(eye===camera&&eye.position.y>1.8)cell.value.set(2/c.z,2/c.w);
++    else cell.value.set(0,0);
++  }
++  function build(K){
++    const layers=[];
++    let cap;
++    for(const {mesh,level} of K.parts){
++      if(level>2)continue;
++      const matrix=mesh.instanceMatrix.array,ids=[],kinds=new Uint8Array(mesh.count);
++      for(let j=0,i=12;j<mesh.count;j++,i+=16){
++        const line=catalogue.get(matrix[i]);
++        if(!line)continue;
++        const hit=line.find(([y,z])=>y===matrix[i+1]&&z===matrix[i+2]);
++        if(!hit)continue;
++        kinds[j]=hit[2];
++        ids.push(j);
++        if(kinds[j]===2)cap=mesh;
++      }
++      if(!ids.length)continue;
++      markSource(mesh,kinds,cell,timber,samples);
++      mesh.onBeforeRender=viewport;
++      const part=aperture(mesh,ids,name);
++      K.group.add(part);
++      part.onBeforeRender=viewport;
++      if(kinds[ids[0]]===3)part.renderOrder=-51;
++      if(kinds[ids[0]]===4)part.renderOrder=-52;
++      layers.push([mesh,part]);
++    }
++    catalogue.clear();
++    if(!layers.length)return ()=>{};
++    const restore=closeDepth(K.group,layers,name);
++    return ()=>{
++      timber.value=cap?.visible??false;
++      for(const [base,layer] of layers)layer.visible=base.visible&&camera.position.y>1.8;
++      restore();
++    };
++  }
++  return {build,note};
++}
+diff --git a/src/seedgarden/coverage.js b/src/seedgarden/coverage.js
+index c9e7867350a8fc13d6c82340573fb73299c94f71..cb4ebbc0af67bc2f2b8a5111a1aabbee714ac4b3 100644
+--- a/src/seedgarden/coverage.js
++++ b/src/seedgarden/coverage.js
+@@ -1,267 +1,9 @@
+-import {BufferGeometry,InstancedMesh,InstancedBufferAttribute,MeshBasicMaterial,Vector2,Vector4} from 'three';
++import {boxFootprint} from '../quay/footprint.js';
+ 
+-// From above, the training wires, timber and coping project into only
+-// a handful of pixels. Keep the original boxes for resolved
+-// surfaces, all shadow passes and transport. At a distance the illuminated
+-// faces contribute in proportion to the sensor area that they subtend.
+-const common=/*glsl*/`
+-  attribute float courseStock;
+-  uniform vec2 uCourseCell;
+-  uniform bool uCourseTimber;
+-`;
+-const edge=/*glsl*/`
+-  flat varying vec3 courseEdge;
+-  flat varying vec4 courseSection;
+-`;
+-
+-const project=/*glsl*/`
+-  float width=-1.;
+-  mat4 beam=modelViewMatrix*instanceMatrix;
+-  if(courseStock>.5&&uCourseCell.y>0.){
+-    vec3 axis=beam[3].xyz;
+-    vec2 section=vec2(length(beam[1].xyz),length(beam[2].xyz));
+-    if(courseStock==3.){
+-      // Adopt the timber frame so both parts change representation together.
+-      axis+=.033*normalize(beam[1].xyz);
+-      section=vec2(.035,.065);
+-    }
+-    float radial=length(section);
+-    float pixels=radial*abs(projectionMatrix[1][1])*length(axis)
+-      /max(1.e-7,uCourseCell.y*axis.z*axis.z);
+-    if(axis.z< -6.0){
+-      vec4 mid=projectionMatrix*vec4(axis,1.),run=projectionMatrix*beam[0];
+-      float span=length((run.xy-mid.xy*(run.w/mid.w))/uCourseCell)/mid.w;
+-      // The final river pass needs an unambiguous foreground depth. At
+-      // shallow angles the continuation of the ray can reach open water,
+-      // so use the ordinary raster coverage there as well as up close.
+-      float incidence=-dot(normalize(axis),normalize(beam[1].xyz));
+-      float distant=courseStock==4.?smoothstep(3.,4.3,pixels):smoothstep(.83,1.76,pixels);
+-      width=smoothstep(.2,.3,incidence)*smoothstep(.85,2.1,span)*(1.-distant);
+-    }
+-  }
+-  const vec4 skipBeam=vec4(2.,2.,2.,1.);
+-  #ifndef COURSE_APERTURE
+-    // The lower steel bar is embedded in the wood. Do not let the
+-    // geometrically hidden face show through a fractional silhouette.
+-    if(width>0.&&(courseStock!=3.||uCourseTimber))gl_Position=skipBeam;
+-  #else
+-    courseSection=vec4(0.);
+-    courseEdge=vec3(0.);
+-    if(width<=0.||(courseStock==3.&&(!uCourseTimber||normal.y>.5)))gl_Position=skipBeam;
+-    else if(abs(normal.x)<.5){
+-      vec3 yAxis=beam[1].xyz,zAxis=beam[2].xyz;
+-      float sideY=sign(-dot(yAxis,beam[3].xyz));
+-      float sideZ=sign(-dot(zAxis,beam[3].xyz));
+-      vec4 nearCorner=projectionMatrix*(beam[3]+.5*(sideY*beam[1]+sideZ*beam[2]));
+-      vec4 farY=nearCorner-projectionMatrix*beam[1]*sideY;
+-      vec4 farZ=nearCorner-projectionMatrix*beam[2]*sideZ;
+-      vec4 along=projectionMatrix*beam[0];
+-      vec2 tangent=(along.xy-nearCorner.xy*(along.w/nearCorner.w))/uCourseCell;
+-      float extent=length(tangent);
+-      if(extent>.001){
+-        vec2 n=vec2(-tangent.y,tangent.x)/extent;
+-        vec2 origin=nearCorner.xy/nearCorner.w;
+-        float top=dot(n,(farZ.xy/farZ.w-origin)/uCourseCell);
+-        float side=dot(n,(farY.xy/farY.w-origin)/uCourseCell);
+-        bool lid=abs(normal.y)>.5;
+-        if((lid?normal.y*sideY:normal.z*sideZ)<.5)gl_Position=skipBeam;
+-        else{
+-          n*=side<=0.?1.:-1.;
+-          courseEdge=vec3(n,dot(n,(origin+1.)/uCourseCell));
+-          courseSection=vec4(abs(top),abs(side),max(.001,width)*sideY,lid?courseStock:-courseStock);
+-          // Expand only the raster footprint for all hardware sample
+-          // locations. The shading point, UV, normal and caster remain
+-          // on the true material. The end planes keep the actual length.
+-          float direction=lid?-2.*position.z*sideZ:2.*position.y*sideY;
+-          float dilation=width*(abs(n.x)+abs(n.y)+.01);
+-          gl_Position.xy+=gl_Position.w*uCourseCell*n*(direction*dilation);
+-        }
+-      }
+-    }
+-  #endif
+-`;
+-
+-// Integral of a half-plane across a unit square. The marginal along its
+-// normal is a trapezoid, including the limiting axis-aligned rectangle.
+-const integral=/*glsl*/`
+-  float insideCourse(float x,float a,float b){
+-    float cap=max(0.,.5*(a+b)-abs(x));
+-    float low=abs(x)<=.5*(a-b)?.5-abs(x)/a:.5*cap*cap/(a*max(b,1.e-7));
+-    return x<0.?low:1.-low;
+-  }
+-  float stockArea(){
+-    if(courseSection.w==0.)return 1.;
+-    vec2 kernel=abs(courseEdge.xy);
+-    float a=max(kernel.x,kernel.y),b=min(kernel.x,kernel.y);
+-    float q=dot(gl_FragCoord.xy,courseEdge.xy)-courseEdge.z;
+-    float centre=insideCourse(q,a,b);
+-    float t=courseSection.x,s=courseSection.y;
+-    float top=centre-insideCourse(q-t,a,b);
+-    float side=insideCourse(q+s,a,b)-centre;
+-    float later=0.;
+-    // The 65 × 35 timber sits 6.5 mm down into the 52 × 44 steel.
+-    // Subtract the overhang from the visible paint and reserve the
+-    // subsequent timber footprint. All dimensions here are millimetres.
+-    if(abs(courseSection.w)==3.){
+-      float lip=t*(6.5/52.)+s*(6.5/44.);
+-      float stem=insideCourse(q+lip,a,b);
+-      side=max(0.,insideCourse(q+s,a,b)-stem);
+-      float cover=35./44.*s+65./52.*t;
+-      later=stem-insideCourse(q+lip-cover,a,b);
+-    }
+-    // Indexed boxes draw Y before Z, and steel draws before timber.
+-    // The disjoint faces contribute their area times their own PBR light.
+-    float total=1.-later;
+-    float lidMask=1.,sideMask=1.,sharedMask=1.;
+-    if(abs(courseSection.z)<1.){
+-      // During the hand-off the rasterizer still supplies some edge
+-      // coverage. Condition opacity on the enlarged support it owns so
+-      // resolving detail returns smoothly as the aperture contracts.
+-      float d=abs(courseSection.z)*(a+b+.01);
+-      float hi=insideCourse(q+d,a,b),lo=insideCourse(q-d,a,b);
+-      lidMask=hi-insideCourse(q-t-d,a,b);
+-      sideMask=insideCourse(q+s+d,a,b)-lo;
+-      sharedMask=hi-lo;
+-    }
+-    float sideAlpha=clamp(side/max(total*sideMask,.00001),0.,1.);
+-    if(courseSection.w<0.)return sideAlpha;
+-    return clamp(top/max(total*(lidMask-sharedMask*sideAlpha),.00001),0.,1.);
+-  }
+-`;
+-
+-function markSource(mesh,flags,cell,timber){
+-  mesh.geometry.setAttribute('courseStock',new InstancedBufferAttribute(flags,1));
+-  const mat=mesh.material;
+-  const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+-  mat.customProgramCacheKey=()=>key+'-course-surface';
+-  mat.onBeforeCompile=function(program,renderer){
+-    prior.call(this,program,renderer);
+-    program.uniforms.uCourseCell=cell;
+-    program.uniforms.uCourseTimber=timber;
+-    program.vertexShader=common+program.vertexShader
+-      .replace('#include <project_vertex>','#include <project_vertex>\n'+project);
+-  };
+-  mat.onBeforeCompile.beforeCivic=prior.beforeCivic;
+-}
+-
+-function aperture(mesh,ids){
+-  const geometry=new BufferGeometry(),source=mesh.geometry;
+-  geometry.setIndex(source.index);
+-  const subset=attr=>{
+-    const n=attr.itemSize,data=new attr.array.constructor(ids.length*n);
+-    for(let j=0;j<ids.length;j++)data.set(attr.array.subarray(ids[j]*n,ids[j]*n+n),j*n);
+-    return new InstancedBufferAttribute(data,n,attr.normalized);
+-  };
+-  for(const [name,attr] of Object.entries(source.attributes))
+-    geometry.setAttribute(name,attr.isInstancedBufferAttribute?subset(attr):attr);
+-  const base=mesh.material;
+-  const mat=base.clone();
+-  mat.transparent=true;
+-  mat.depthWrite=false;
+-  mat.customProgramCacheKey=()=>base.customProgramCacheKey()+'-aperture';
+-  mat.onBeforeCompile=function(program,renderer){
+-    base.onBeforeCompile.call(this,program,renderer);
+-    program.vertexShader='#define COURSE_APERTURE\n'+edge+program.vertexShader;
+-    program.fragmentShader=edge+integral+program.fragmentShader
+-      .replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.a*=stockArea();');
+-  };
+-  const part=new InstancedMesh(geometry,mat,ids.length);
+-  part.name='Espalier · '+base.name;
+-  part.instanceColor=subset(mesh.instanceColor);
+-  part.instanceMatrix=subset(mesh.instanceMatrix);
+-  part.computeBoundingSphere();
+-  part.matrixAutoUpdate=false;
+-  part.receiveShadow=mesh.receiveShadow;
+-  part.renderOrder=-50;
+-  part.userData.peninsulaIgnore=true;
+-  return part;
+-}
+-
+-// Restore the original sample depths only after blending the visible
+-// solid angles. Later glass, water, contact and optics read the actual
+-// box intersections. The colour footprints never enter this draw.
+-function closeDepth(parent,layers){
+-  const source=layers[0][1].geometry;
+-  const shape=new BufferGeometry();
+-  shape.setIndex(source.index);
+-  shape.setAttribute('position',source.getAttribute('position'));
+-  const material=new MeshBasicMaterial({transparent:true,colorWrite:false,depthWrite:true});
+-  const count=layers.reduce((n,[,m])=>n+m.count,0);
+-  const depth=new InstancedMesh(shape,material,count);
+-  depth.name='Espalier · exact depth';
+-  depth.matrixAutoUpdate=false;
+-  depth.renderOrder=-49;
+-  depth.userData.peninsulaIgnore=true;
+-  parent.add(depth);
+-  let last=-1;
+-  return ()=>{
+-    let mask=0;
+-    for(let j=0;j<layers.length;j++)if(layers[j][1].visible)mask|=1<<j;
+-    if(last===mask)return;
+-    last=mask;
+-    depth.visible=!!mask;
+-    let n=0;
+-    for(const [,part] of layers)if(part.visible){
+-      depth.instanceMatrix.array.set(part.instanceMatrix.array,n*16);
+-      n+=part.count;
+-    }
+-    depth.count=n;
+-    depth.instanceMatrix.needsUpdate=true;
+-    if(n)depth.computeBoundingSphere();
+-  };
+-}
+-
+-// Address the exact fitted centre of each course member. A works batch
+-// can contain other, unrelated hardware made from the same stock.
++// Register the fitted centre of each stay, timber, steel backing and
++// coping block. Their original geometry continues to cast every shadow.
+ export function projectedCourse(camera){
+-  const catalogue=new Map(),f=Math.fround;
+-  const cell={value:new Vector2()},view=new Vector4(),timber={value:false};
+-  function note(frame,y,z,kind,x=0){
+-    const p=frame.point(x,y,z);
+-    if(!catalogue.has(f(p.x)))catalogue.set(f(p.x),[]);
+-    catalogue.get(f(p.x)).push([f(p.y),f(p.z),kind]);
+-  }
+-  function viewport(renderer,scene,eye){
+-    const c=renderer.getCurrentViewport(view);
+-    if(eye===camera&&eye.position.y>1.8)cell.value.set(2/c.z,2/c.w);
+-    else cell.value.set(0,0);
+-  }
+-  function build(K){
+-    const layers=[];
+-    let cap;
+-    for(const {mesh,level} of K.parts){
+-      if(level!==1&&level!==2)continue;
+-      const matrix=mesh.instanceMatrix.array,ids=[],kinds=new Uint8Array(mesh.count);
+-      let count=0;
+-      for(let j=0,i=12;j<mesh.count;j++,i+=16){
+-        const line=catalogue.get(matrix[i]);
+-        if(!line)continue;
+-        const hit=line.find(([y,z])=>y===matrix[i+1]&&z===matrix[i+2]);
+-        if(!hit)continue;
+-        count++;
+-        kinds[j]=hit[2];
+-        ids.push(j);
+-        if(kinds[j]===2)cap=mesh;
+-      }
+-      if(!count)continue;
+-      markSource(mesh,kinds,cell,timber);
+-      mesh.onBeforeRender=viewport;
+-      if(!ids.length)continue;
+-      const part=aperture(mesh,ids);
+-      K.group.add(part);
+-      part.onBeforeRender=viewport;
+-      if(kinds[ids[0]]===3)part.renderOrder=-51;
+-      if(kinds[ids[0]]===4)part.renderOrder=-52;
+-      layers.push([mesh,part]);
+-    }
+-    catalogue.clear();
+-    const restore=closeDepth(K.group,layers);
+-    return ()=>{
+-      timber.value=cap.visible;
+-      for(const [base,layer] of layers)layer.visible=base.visible&&camera.position.y>1.8;
+-      restore();
+-    };
+-  }
++  const {build,note}=boxFootprint(camera,'Espalier');
+   return {build,stay:(f,y)=>note(f,y,-.051,1),stone:(f,x,y)=>note(f,y,.002,4,x),bar(f,y){
+     note(f,y+.033,0,2);note(f,y,0,3);
+   }};
+diff --git a/tests/footprint.test.mjs b/tests/footprint.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..42933885af69839b798bb77a2de0f935112be069
+--- /dev/null
++++ b/tests/footprint.test.mjs
+@@ -0,0 +1,145 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {Matrix4,MeshStandardMaterial,PerspectiveCamera,Scene,Texture,Vector3} from 'three';
++import {works} from '../src/quay/works.js';
++import {boxFootprint} from '../src/quay/footprint.js';
++import {projectedCourse} from '../src/seedgarden/coverage.js';
++import {walkways,brow} from '../src/harbour/ramp.js';
++import {ramp} from '../src/harbour/plan.js';
++
++const blank=()=>works({scene:new Scene(),settings:{tier:0}},{light:null});
++const near=(a,b,e=1e-5)=>assert.ok(Math.abs(a-b)<e,`${a} differs from ${b}`);
++const row=(a,j)=>a.array.slice(j*a.itemSize,(j+1)*a.itemSize);
++const extra=K=>K.group.children.filter(m=>!K.stock.includes(m));
++function contents(mesh){
++  const {index,attributes:a}=mesh.geometry;
++  return [index,a.position,a.normal,a.uv,a.panelFinish,mesh.instanceMatrix,mesh.instanceColor]
++    .map(attribute=>attribute.array);
++}
++function compile(mesh){
++  const program={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <opaque_fragment>'};
++  mesh.material.onBeforeCompile(program);
++  return program;
++}
++const viewport={getCurrentViewport:v=>v.set(0,0,499,1080),getRenderTarget:()=>({samples:2})};
++
++test('Water Gate keeps disjoint course layers in construction order as detail changes',()=>{
++  const eye=new PerspectiveCamera(),K=blank(),c=projectedCourse(eye);
++  const paint=new MeshStandardMaterial(),wood=new MeshStandardMaterial({map:new Texture()});
++  const stone=new MeshStandardMaterial({map:new Texture()});
++  const f=K.origin(17,0,-75,.37).frame;
++  c.bar(f,1.472);
++  c.stay(f,1.25);
++  c.stone(f,.804,.897);
++  K.box(paint,0,1.472,0,2.8,.044,.052,{level:1});
++  K.box(wood,0,1.472+.033,0,2.782,.035,.065,{level:2});
++  K.box(paint,0,1.25,-.051,2.8,.009,.008,{level:2});
++  K.box(stone,.804,.897,.002,.9,.113,.382,{level:1});
++  K.box(paint,0,1.25,.095,2.8,.009,.008,{level:2});
++  K.commit();
++  const update=c.build(K),layers=extra(K).sort((a,b)=>a.renderOrder-b.renderOrder);
++  const depth=layers.pop();
++  assert.deepEqual(layers.map(l=>[l.renderOrder,l.geometry.attributes.courseStock.getX(0)]),
++    [[-52,4],[-51,3],[-50,2],[-50,1]]);
++  assert.ok(layers.every(l=>l.count===1));
++  const {uCourseTimber}=compile(layers[0]).uniforms;
++  for(const [z,n,timber] of [[0,4,true],[150,2,false],[670,0,false],[0,4,true]]){
++    eye.position.set(17,55,z);
++    K.update(eye);update();
++    assert.equal(uCourseTimber.value,timber);
++    assert.equal(depth.count,n);
++    assert.equal(depth.visible,n>0);
++    assert.equal(layers.filter(l=>l.visible).length,n);
++  }
++});
++
++function rails(note){
++  const K=blank(),metal=new MeshStandardMaterial(),glass=new MeshStandardMaterial({transparent:true});
++  const m=new Proxy({},{get:(o,key)=>key==='glass'?glass:metal});
++  walkways(K,m,{rect(){}},note);
++  return K.commit();
++}
++
++test('Gangway extraction keeps all public works and exact depth on the six registered boxes',()=>{
++  const eye=new PerspectiveCamera(),p=boxFootprint(eye,'Gangway');
++  const K=rails(p.note),original=rails(),update=p.build(K);
++  eye.position.set(0,55,-3);K.update(eye);update();
++  assert.deepEqual(K.stock.map(contents),original.stock.map(contents));
++  const [layer,depth]=extra(K);
++  assert.equal(extra(K).length,2);
++  for(const l of [layer,depth]){
++    assert.equal(l.castShadow,false);
++    assert.equal(l.userData.peninsulaIgnore,true);
++    assert.equal(l.count,6);
++    assert.equal(l.material.transparent,true);
++  }
++  assert.equal(layer.material.depthWrite,false);
++  assert.ok(depth.material.depthWrite&&!depth.material.colorWrite);
++  assert.ok(layer.renderOrder<depth.renderOrder);
++  assert.deepEqual(layer.instanceMatrix.array,depth.instanceMatrix.array);
++  const tagged=K.stock.filter(m=>m.geometry.attributes.courseStock);
++  assert.equal(tagged.length,1);
++  const base=tagged[0],attr=base.geometry.attributes;
++  let j=0;
++  for(let i=0;i<base.count;i++)if(attr.courseStock.getX(i)){
++    for(const [a,b] of [[layer.instanceMatrix,base.instanceMatrix],[layer.instanceColor,base.instanceColor],
++      [layer.geometry.attributes.panelFinish,attr.panelFinish]])assert.deepEqual(row(a,j),row(b,i));
++    j++;
++  }
++  assert.equal(j,6);
++  const {uCourseCell,uCourseSamples}=compile(layer).uniforms;
++  base.onBeforeRender(viewport,null,eye);
++  assert.deepEqual(uCourseCell.value.toArray(),[2/499,2/1080]);
++  assert.equal(uCourseSamples.value,2);
++  layer.onBeforeRender(viewport,null,new PerspectiveCamera());
++  assert.deepEqual(uCourseCell.value.toArray(),[0,0]);
++  const revision=depth.instanceMatrix.version;
++  update();assert.equal(depth.instanceMatrix.version,revision);
++  for(const [h,visible,expected] of [[1.61,true,false],[6,false,false],[55,true,true]]){
++    eye.position.y=h;base.visible=visible;update();
++    assert.equal(layer.visible,expected);assert.equal(depth.visible,expected);
++    assert.equal(depth.count,expected?6:0);
++  }
++});
++
++test('Both folded plate lids lie within their seats and the flange ray uses the fitted deck width',()=>{
++  const p=boxFootprint(new PerspectiveCamera(),'Gangway'),K=rails(p.note);
++  p.build(K);
++  const layer=extra(K)[0],flags=layer.geometry.attributes.courseStock;
++  const {length,rise,f}=brow(),inverse=f.mat.clone().multiply(new Matrix4().makeRotationZ(rise)).invert();
++  const w=ramp.d-ramp.c,across=w-.074-.254/2;
++  near(across,2.78);
++  const stock=[];
++  for(let i=0;i<layer.count;i++){
++    const m=new Matrix4();
++    layer.getMatrixAt(i,m);
++    m.premultiply(inverse);
++    const c=new Vector3().setFromMatrixPosition(m),s=new Vector3().setFromMatrixScale(m);
++    near(c.x,0);
++    stock.push({kind:flags.getX(i),c,s});
++  }
++  for(const side of [-1,1]){
++    const get=kind=>stock.find(o=>o.kind===kind&&Math.sign(o.c.z)===side);
++    const lip=get(8),seat=get(7),flange=get(side>0?5:6);
++    near(flange.c.z,side*(w/2-.074));
++    near(flange.c.y,1.116);near(flange.s.x,length);
++    near(flange.s.y,.154);near(flange.s.z,.172);
++    // Two independent float32 Z positions at 134 m may differ by one ULP.
++    near(seat.c.z,flange.c.z-side*.089,2**-16);
++    near(seat.c.y,.462);near(seat.s.y,.051);near(seat.s.z,.087);
++    near(lip.c.z,seat.c.z);
++    near(lip.c.y+.194,seat.c.y);
++    near(lip.c.y+lip.s.y/2,seat.c.y);
++    near((seat.s.z-lip.s.z)/2,.016);
++    near((seat.s.x-lip.s.x)/2,.0035);
++    for(let degrees=1;degrees<90;degrees++){
++      const theta=degrees*Math.PI/180;
++      const landing=flange.c.z-side*flange.c.y/Math.tan(theta);
++      const reaches=2.78*Math.sin(theta)-1.116*Math.cos(theta)>0;
++      // The outer 53 mm of the near toe is backed by the channel.
++      // Test the far edge of the planks on the opposite bank.
++      assert.equal(reaches,landing*side>-(w-.254)/2);
++      if(landing*side>(w-.254)/2)assert.ok(Math.abs(landing-flange.c.z)<.127/2);
++    }
++  }
++});
+diff --git a/tests/visit.mjs b/tests/visit.mjs
+index cf4c72694b4fea373430efe76cef16b86d75d43b..acb5e3cafd1b712ef76118890397f8874f4d46a7 100644
+--- a/tests/visit.mjs
++++ b/tests/visit.mjs
+@@ -6,7 +6,7 @@ import {mkdir,open,writeFile} from 'node:fs/promises';
+ import {resolve} from 'node:path';
+ import {preview} from 'vite';
+ 
+-const routes=['interface','objects','gallery','markets','garden','reply','rail','ferry','wayfinder','bank','compat','portable','stops','recovery','exposure','gl'];
++const routes=['interface','objects','gallery','markets','garden','reply','rail','ferry','wayfinder','bank','compat','rgba8','argon','portable','stops','recovery','exposure','gl'];
+ const out=resolve(process.argv[2]||'../scratch/visits');
+ const want=process.argv.length>3?process.argv.slice(3):routes;
+ const device=(process.env.DEVICES||'desktop,touch').split(',');
+@@ -16,7 +16,8 @@ for(const id of want)if(!routes.includes(id))throw Error('Unknown journey '+id);
+ for(const key of device)if(!['desktop','touch'].includes(key))throw Error('Unknown device '+key);
+ function args(id,key,folder){
+   const touch=key==='touch';
+-  if(id==='compat')return touch?[]:['--desktop'];
++  if(id==='compat'||id==='rgba8')return [...touch?[]:['--desktop'],...id==='rgba8'?['--rgba8']:[]];
++  if(id==='argon')return touch?[]:null;
+   if(id==='wayfinder')return [folder,...touch?['--touch']:[]];
+   if(id==='portable')return touch?['off',folder]:null;
+   if(id==='recovery')return touch?[]:null;
+@@ -35,7 +36,8 @@ async function run(id,key){
+     const env={...process.env,OUT:folder,WORLD_URL:url};
+     delete env.DIST;
+     const code=await new Promise((resolve,reject)=>{
+-      const child=spawn(process.execPath,['tests/'+id+'.mjs',...opts],{env,stdio:['ignore',file.fd,file.fd]});
++      const script=id==='rgba8'?'compat':id;
++      const child=spawn(process.execPath,['tests/'+script+'.mjs',...opts],{env,stdio:['ignore',file.fd,file.fd]});
+       child.once('error',reject);
+       child.once('exit',(n,sig)=>resolve(sig||n));
+     });

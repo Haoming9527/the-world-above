@@ -1,0 +1,1479 @@
+diff --git a/docs/grove.md b/docs/grove.md
+index 937711779050108771c046e7bb81b1db7ea81106..1b84778a2c870009fd211e1eb2cb0ba46cbbf973 100644
+--- a/docs/grove.md
++++ b/docs/grove.md
+@@ -34,7 +34,9 @@ shadows.update(camera)
+ 
+ Use world metres for the position and a quaternion that maps local +Y to the local up direction. Keep `grove.group` at identity. The optional scale can be a positive number or a positive `Vector3`. A fifth argument selects variant 0 or 1. Omit it or pass −1 to choose deterministically from position. The optional sixth argument scales the incident light, useful in sheltered bays. Input transforms are copied.
+ 
+-For a `shrub` or `ivy` seen across open water, an optional seventh argument increases the distance to the final fade by that factor. The default is 1. This changes only the last layer with 72 triangles per shrub or 96 per ivy. The high detail, shadow and frustum limits are unchanged.
++For a `shrub` or `ivy` seen across open water, an optional numeric seventh argument increases the distance to the final fade by that factor. The default is 1. This changes only the last layer with 72 triangles per shrub or 96 per ivy. The high detail, shadow and frustum limits are unchanged.
++
++The [Express and North Strand beds](terrace-shrubs.md) use `'border'` in that seventh slot. These green shrubs share one more closed mesh level at range and keep leaf casters through 82, 98, 122 or 138 m by quality.
+ 
+ An eighth argument, `retain`, sets a minimum distance in world metres to the centre of the final fade for low plants or the end of the middle branch level for trees. The default is zero. On the promenade, 190 m keeps the companion plants and middle branches visible through 165 m on all quality settings, then fades them through 215 m. The ordinary frustum test remains active.
+ 
+diff --git a/docs/terrace-shrubs.md b/docs/terrace-shrubs.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..cc1a8d37ab0edb556bb38104c8d920325c5dbf64
+--- /dev/null
++++ b/docs/terrace-shrubs.md
+@@ -0,0 +1,53 @@
++# Shrubs below the Express and along North Strand
++
++A 1.8 m shrub spans about four pixels from 400 m at 1080p and a 58° vertical field of view. At that distance the eye can still follow the line of the bed, the shadow below the pear trees and the openings for access to the cutting.
++
++The [Komagome rail cutting in 白土晴一’s walking account](https://slowinternet.jp/article/tokyowalk02/) shows planted shelves separated by exposed masonry. The [dwarf Japanese pittosporum photographed by Forest and Kim Starr](https://jardin-secrets.com/pittospore-du-japon-nain.html) shows the dark skirt and lighter, uneven tips of a clipped border. Both were visual references only. All colour, shape and directional samples come from the project's existing [grove meshes and materials](grove.md#scan-credits).
++
++## Where it runs
++
++[Service planting](../src/land/estate/yards/planting.js) and [North Strand](../src/land/estate/yards/bend.js) mark their green shrubs with `reach: 'border'`. This selects their last level of detail in [the grove](../src/grove/index.js). The current survey contains 521 and 556 of these shrubs respectively. The same scheduled stem, orientation, size, variant, age and shade feed every level. The ordinary vegetation, copper shrubs and tree lines retain their existing ranges. The planting and barrier tests still run before the distance treatment.
++
++Each shrub retains its 8,784, 828 and 72 triangle levels. The last of those crosses into a closed 42 triangle crown over a ±13% interval centred on about 63 m for full size at quality 2 and 58°. The two surfaces use complementary sample masks. The last fade is centred on approximately 1,025 m times the square root of plant scale at this setting. This keeps small neighbours in a bed long enough to read as a group. The widest lenses and low quality tiers have a floor on the final range. A 31% plant at the floor reaches its fade centre at about 359 m. Sphere and cell culling remain active.
++
++The ordinary leaf caster serves the two beds out to 82, 98, 122 or 138 m by quality. As with neighbouring plants, the caster list refreshes after 32 m of camera travel or an explicit invalidation. The distance crown receives the live street and cloud shadow maps. Its own shade comes from directional measurements and a small offset along the light ray limits double shadowing. The direct cast onto the ground ends with the caster range.
++
++## How the crown is built
++
++[The offline fit](../scripts/grove/border.py) decodes the shipped high detail geometry and rasterises each shrub from 50 directions. It uses the existing opacity cutouts, sRGB to linear conversion, vertex sky access and the grove rasteriser's five self-shadowed sun directions. The fit integrates the occupied area in each angular wedge and fits a 23 vertex mesh to the projected outlines. Area-weighted least squares assign linear pigment and five direct responses to the vertices.
++
++Each variant also has a 32 × 32 octahedral map of radial reach, local pigment contrast and residual side and overhead light. [The shader](../src/grove/border.js) compares each local ray with the measured reach and keeps the profile attached to the moving plant. It interpolates the sun projections in plant coordinates, approximates view dependence and passes the result through the same weather and air as the branches. The small-scale contrast and view gains are empirical approximations. At a few pixels individual gaps merge and the smallest leaf tips can still shimmer.
++
++A single instanced draw covers both variants per camera without a coverage prepass. The new data occupies 2,460 bytes of geometry, 8,192 bytes of texture before mipmaps and 76 bytes per allocated instance. The [generated table](../src/grove/border-stock.js) ships with the module and adds no asset request.
++
++## Reproduction
++
++Run the following from the project root with the locked Node dependencies installed. The optional offline rebuild uses the [grove Python environment](grove.md#rebuilding-and-checking). Dropping `--check` rewrites the table from local runtime assets.
++
++```sh
++node --test tests/grove-border.test.mjs
++OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B scripts/grove/border.py --check
++```
++
++Run the browser checks against a Vite development server. Set `WORLD_URL` to its origin including the final slash. The timer option requires the WebGL 2 disjoint timer extension. Use `VIEWS=loggia,approach,express,noon` for a smaller sample of the site captures.
++
++```sh
++node scripts/grove/terrace-light.mjs /tmp/terrace-light.json
++node scripts/grove/terrace-site.mjs /tmp/terrace-desktop --check --gpu
++node scripts/grove/terrace-site.mjs /tmp/terrace-touch --touch --check
++```
++
++The light test holds perspective and angular size constant across levels. A black and a white clear recover sample coverage independently of radiance. It compares the two close meshes, an extended ordinary 72 triangle control and the closed distance crowns in half-float linear colour. It also follows the transition with moving wind and camera azimuth.
++
++On the reference GB10 run, two variants, six bearings and five solar times gave the following ratios at five pixels against the 60 pixel close reference. Coverage is normalised for projected size. RGB values are means per covered sample. Individual bearings vary more than the mean.
++
++| Profile | Distance surface | Area | Linear R | Linear G | Linear B |
++|---|---|---:|---:|---:|---:|
++| Quality 2, 4 samples | Extended control | 1.064 | 1.898 | 1.672 | 1.874 |
++| Quality 2, 4 samples | Border | 1.004 | 1.019 | 1.002 | .972 |
++| Quality 0, single sample | Extended control | 1.126 | 2.026 | 1.767 | 2.008 |
++| Quality 0, single sample | Border | 1.049 | .952 | .960 | .917 |
++
++The site test locks time and exposure and removes only one bed's colour instances at a time. It records the difference in display pixels, leaves the casters in place and restores the original buffers for a control. A separate pass removes only the two beds’ live solar casters to measure the effect of their shadows on all visible surfaces. The `strong` count uses a change of more than ten levels in at least one 8-bit channel. The `--check` pass replays all scheduled roots up close and at range. Use `--inventory` alone with the same script against an earlier build to compare the close matrices and plant attributes in `roots.json`.
++
++The optional GPU test records 24 frames per view after eight warm-up frames. It forces a street map update every frame and includes all shrub draws, including unrelated woodland and extra camera passes. The `border` entry isolates the new main camera draw. The `street` entry counts each submitted caster in each refreshed map. These are draw measurements, so they do not predict whole-frame time.
+diff --git a/scripts/grove/border-source.mjs b/scripts/grove/border-source.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2da801f9b6cf19983b16237a713f5f1635de8340
+--- /dev/null
++++ b/scripts/grove/border-source.mjs
+@@ -0,0 +1,18 @@
++// Feed proxies.raster from the shipped, quantized leaf surfaces. No
++// upstream model or texture downloads are needed for the border meshes.
++import {readFileSync,writeFileSync} from 'node:fs'
++import {join} from 'node:path'
++import {decodeGrove} from '../../src/grove/decode.js'
++const meshes=await decodeGrove(readFileSync(new URL('../../public/grove/grove.bin',import.meta.url)))
++for(const variant of [0,1]){
++  const shape=meshes.get('shrub'+variant+'-0')
++  const {position:p,normal:n,uv,twig}=shape.attributes
++  const data=new Float32Array(p.count*11)
++  for(let i=0;i<p.count;i++){
++    const code=twig.array[4*i+2]
++    data.set([p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),
++      uv.getX(i),uv.getY(i),code&7,.48+(code>>3)*1.12/31,twig.getW(i)],i*11)
++  }
++  writeFileSync(join(process.argv[2],variant+'.v'),data)
++  writeFileSync(join(process.argv[2],variant+'.i'),shape.index.array)
++}
+diff --git a/scripts/grove/border.py b/scripts/grove/border.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea036ff74b40dceb92c11d85fb7279897b9290f4
+--- /dev/null
++++ b/scripts/grove/border.py
+@@ -0,0 +1,200 @@
++"""Fit two closed shrub meshes to cutout coverage and directed irradiance."""
++from base64 import b64encode
++from pathlib import Path
++from tempfile import TemporaryDirectory
++import subprocess
++import sys
++import numpy as np
++from scipy.optimize import least_squares
++from scipy.ndimage import gaussian_filter1d, gaussian_filter
++from PIL import Image
++
++from proxies import raster, shadow_fields
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[1]
++RINGS = 7
++SAMPLES = 192
++SPAN = 2.89
++HEIGHT = 1.8
++WEIGHTS = np.array([.2126, .7152, .0722])
++
++
++def plate(name):
++    pixels = np.asarray(Image.open(ROOT / 'public/grove' / name).convert('RGBA'), dtype=np.float32)
++    v = pixels[:, :, :3]/255
++    linear = np.where(v < .04045, v/12.92, ((v+.055)/1.055)**2.4)
++    # The common nursery rasterizer squares its RGB input.
++    pixels[:, :, :3] = np.sqrt(linear)
++    return pixels
++
++
++def topology():
++    count = 2+3*RINGS
++    p = np.zeros((count, 3))
++    p[0, 1], p[-1, 1] = -.048, 1.67
++    for j, (y, radius) in enumerate([(.324, .72), (.862, .985), (1.424, .674)]):
++        a = (np.arange(RINGS)+.5*(j % 2))*2*np.pi/RINGS
++        p[1+j*RINGS:1+(j+1)*RINGS] = np.stack([np.cos(a)*radius, np.full(RINGS, y), np.sin(a)*radius], axis=1)
++    faces = []
++    for i in range(RINGS):
++        a = i+1
++        b = (i+1) % RINGS+1
++        faces.extend([[0, a, b], [count-1, b+2*RINGS, a+2*RINGS]])
++        c, d = a+RINGS, b+RINGS
++        faces.extend([[b, a, c], [b, c, d], [a+2*RINGS, b+2*RINGS, c], [d, c, b+2*RINGS]])
++    return p, np.array(faces)
++
++
++def views(v, indices, leaf, wood):
++    shadow, rotations = shadow_fields(v, indices, HEIGHT, leaf, wood)
++    for k, elevation in enumerate([-.11, .215, .578, 1.045, 1.467]):
++        y = np.sin(elevation)
++        r = np.cos(elevation)
++        for angle in (np.arange(10)+.23*k)*np.pi/5:
++            c, s = np.cos(angle), np.sin(angle)
++            frame = np.array([[c, 0., -s], [-s*y, r, -c*y], [s*r, y, c*r]])
++            projected = np.hstack([v, v[:, :6]])
++            projected[:, :3] = (v[:, :3]-[0, .86, 0])@frame.T
++            projected[:, 3:6] = v[:, 3:6]@frame.T
++            projected[:, :2] = .5+projected[:, :2]/SPAN
++            out, _ = raster(projected, indices, leaf, wood, SAMPLES, HEIGHT, shadow, rotations, False)
++            yield frame, out
++
++
++def profile(source, seed, triangles):
++    """Preserve total visible area in each angular wedge, including gaps."""
++    norm, support, mask_areas, eyes = [], [], [], []
++    n = 40
++    arcs = (np.arange(n)+.5)*(2*np.pi/n)
++    rays = np.stack([np.cos(arcs), np.sin(arcs)], axis=1)
++    for frame, pixels in source:
++        j, i = np.nonzero(pixels[:, :, 6])
++        xy = (np.stack([i, j], axis=1)+.5-SAMPLES/2)*SPAN/SAMPLES
++        centre = xy.mean(axis=0)
++        phase = np.arctan2(*(xy-centre).T[::-1]) % (2*np.pi)
++        area = np.bincount((phase*n/(2*np.pi)).astype(int), minlength=n)*(SPAN/SAMPLES)**2
++        radius = np.sqrt(gaussian_filter1d(area, .83, mode='wrap')*n/np.pi)
++        hull = rays*radius[:, None]+centre
++        axes = rays@frame[:2]
++        norm.append(axes)
++        support.append((hull@rays.T).max(axis=0)+.86*axes[:, 1])
++        mask_areas.append(area.sum())
++        eyes.append(frame[2])
++    norm, support = np.vstack(norm), np.concatenate(support)
++    pivot = np.array([0, .86, 0])
++    basis = seed-pivot
++    dot = norm@basis.T
++    dot[:, 0] = -1e6
++    def loss(scale):
++        return np.hstack([(dot*scale).max(axis=1)+norm@pivot-support, .9*(scale-1)])
++    scale = least_squares(loss, np.ones(len(seed)), bounds=(.74, 1.18)).x
++    p = pivot+basis*scale[:, None]
++    a, b, c = p[triangles].transpose(1, 0, 2)
++    areas = np.maximum(0, np.cross(b-a, c-a)@np.array(eyes).T).sum(axis=0)*.5
++    p = pivot+(p-pivot)*np.sqrt(np.mean(mask_areas)/areas.mean())
++    # The outer envelope must allow for material removed by the relief
++    # texture. These margins match aggregate coverage at 18 px.
++    p[:, [0, 2]] *= 1.079
++    p[:, 1] = .86+1.014*(p[:, 1]-.86)
++    p[0] = seed[0]
++    return np.round(p, 3)
++
++
++def response(source, p, triangles):
++    """Area-weighted projection of the measured light onto the shell."""
++    lhs = np.zeros((len(p), len(p)))
++    rhs = np.zeros((len(p), 8))
++    for frame, image in source:
++        v = (p-[0, .86, 0])@frame.T
++        v = SAMPLES*(.5+v[:, :2]/SPAN)
++        j, i = np.nonzero(image[:, :, 6])
++        xy = np.stack([i+.5, j+.5], axis=1)
++        pic = image[j, i]
++        channels = np.hstack([pic[:, :3], pic[:, 7:12]*(pic[:, :3]@WEIGHTS)[:, None]])
++        for tri in triangles:
++            a, b, c = v[tri]
++            basis = np.stack([b-a, c-a])
++            if np.linalg.det(basis) < 1e-6:
++                continue
++            uv = (xy-a)@np.linalg.inv(basis)
++            weights = np.column_stack([1.-uv[:, 0]-uv[:, 1], uv])
++            valid = np.all(weights >= 0., axis=1)
++            weights = weights[valid]
++            lhs[np.ix_(tri, tri)] += weights.T@weights
++            rhs[tri] += weights.T@channels[valid]
++    # A small ridge damps the unobserved light below the stem.
++    reg = .013*lhs.trace()/len(p)
++    value = np.linalg.solve(lhs+np.eye(len(p))*reg, rhs)
++    rgb = np.maximum(.001, value[:, :3])
++    projection = np.clip(value[:, 3:]/(rgb@WEIGHTS)[:, None], 0., 1.)
++    return np.hstack([p*1000, rgb*4096, projection*255]).round().astype(int)
++
++
++def detail(source, variant):
++    """Project visible tissue onto the upper and lower octahedron."""
++    n = 32
++    sums = np.zeros((n*n, 5))
++    for frame, image in source:
++        j, i = np.nonzero(image[:, :, 6])
++        pic = image[j, i]
++        xy = (np.stack([i, j], axis=1)+.5-SAMPLES/2)*SPAN/SAMPLES
++        local = np.column_stack([xy, pic[:, 5]])@frame
++        local[:, 0] -= .11*variant
++        local[:, 1] *= 1.14
++        r = np.linalg.norm(local, axis=1)
++        direction = local/np.maximum(.01, r[:, None])
++        w = np.maximum(0., direction@frame[2])**2
++        uv = local[:, [0, 2]]/np.maximum(.01, np.abs(local).sum(axis=1)[:, None])
++        uv = np.where(local[:, 1:2] >= 0., uv, np.sign(uv)*(1.-np.abs(uv[:, ::-1])))
++        cell = np.clip(np.floor((uv*.5+.5)*n), 0, n-1).astype(int)
++        at = cell[:, 0]+n*cell[:, 1]
++        energy = pic[:, :3]@WEIGHTS
++        across = pic[:, 7:11].sum(axis=1)
++        for j, v in enumerate([1., r, energy, across, pic[:, 11]]):
++            sums[:, j] += np.bincount(at, weights=w*v, minlength=n*n)
++    table = sums.reshape(n, n, 5)
++    values = table[:, :, 1:]/np.maximum(.01, table[:, :, :1])
++    low = gaussian_filter(values, (1.42, 1.42, 0))
++    ratio = (values+.031)/(low+.031)
++    # Preserve radial reach in metres and store contrast around the
++    # local mean for the smaller, unresolved pigment and sun structure.
++    ratio[:, :, 0] = values[:, :, 0]-.42
++    return np.clip(np.rint(ratio*[255., 127., 110., 110.]), 0, 255).astype(np.uint8)
++
++
++def build():
++    leaf, wood = plate('sprigs.webp'), plate('wood.webp')
++    seed, triangles = topology()
++    rows, sheets = [], []
++    with TemporaryDirectory() as folder:
++        subprocess.run(['node', HERE/'border-source.mjs', folder], check=True)
++        for variant in (0, 1):
++            v = np.fromfile(Path(folder)/f'{variant}.v', '<f4').reshape(-1, 11)
++            indices = np.fromfile(Path(folder)/f'{variant}.i', '<u2').reshape(-1, 3)
++            source = list(views(v, indices, leaf, wood))
++            template = seed.copy()
++            template[1:, 0] += .11*variant
++            p = profile(source, template, triangles)
++            rows.append(response(source, p, triangles))
++            sheets.append(detail(source, variant))
++    def data(row):
++        return ','.join(map(str, row))
++    output = ('// Generated by scripts/grove/border.py from the two close shrub meshes.\n'
++              '// Millimetres, linear pigment ×4096 and five visibility samples ×255.\n'
++              'export const facets=['+data(triangles.ravel())+']\nexport const crowns=[\n')
++    for row in rows:
++        output += '  [\n'+''.join('    '+data(entry)+',\n' for entry in row)+'  ],\n'
++    output += ']\n'
++    sheet = b64encode(np.hstack(sheets).tobytes()).decode('ascii')
++    output += '// Radial reach, pigment and directional transfer residuals.\n'
++    output += 'export const tissue=\n'+ ' +\n'.join("  '"+sheet[j:j+104]+"'" for j in range(0, len(sheet), 104))+'\n'
++    path = ROOT / 'src/grove/border-stock.js'
++    if '--check' in sys.argv:
++        assert output == path.read_text()
++    else:
++        path.write_text(output)
++
++
++if __name__ == '__main__':
++    build()
+diff --git a/scripts/grove/terrace-light.mjs b/scripts/grove/terrace-light.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b8d26437179ccd8c1ae1f7d8af32c0f6507ef4b7
+--- /dev/null
++++ b/scripts/grove/terrace-light.mjs
+@@ -0,0 +1,71 @@
++// Compare the direct, diffuse and silhouette response of both source
++// plants, the numeric reach control and the garden crowns in linear HDR.
++import {launch} from '../../tests/browser.mjs'
++import {writeFile} from 'node:fs/promises'
++import assert from 'node:assert/strict'
++const origin=process.env.WORLD_URL||'http://127.0.0.1:5178/'
++const {page,browser,errors}=await launch({url:null,width:320,height:240})
++try{
++  await page.route('**/terrace-probe',route=>route.fulfill({contentType:'text/html',body:'<canvas></canvas>'}))
++  await page.goto(origin+'terrace-probe')
++  const result=await page.evaluate(async()=>{
++    const {measureShrubs}=await import('/scripts/grove/terrace-probe.js')
++    return measureShrubs()
++  })
++  if(process.argv[2])await writeFile(process.argv[2],JSON.stringify(result)+'\n')
++  assert.deepEqual(errors,[])
++  assert.equal(result.error,0)
++  const {rows,passes}=result
++  assert(rows.every(r=>r.area>0&&r.area<15500&&r.green>0))
++  assert(rows.every(r=>r.level===(r.comparison?2:[2,9,27,268].indexOf(r.d))))
++  const fields=['area','red','green','blue','top','shade']
++  const mean=(list,key)=>list.reduce((s,r)=>s+(key==='area'?r.area/(r.span*r.span):r[key]/r.area),0)/list.length
++  const table=[]
++  let angularMin=Infinity,angularMax=0
++  for(const quality of [2,0]){
++    const active=rows.filter(r=>r.quality===quality)
++    const source=active.filter(r=>r.d===2&&r.span===60)
++    for(const span of [18,5,2.7])for(const comparison of [false,true]){
++      const samples=active.filter(r=>r.d===268&&r.span===span&&r.comparison===comparison)
++      assert.equal(samples.length,source.length)
++      const ratio=key=>mean(samples,key)/mean(source,key)
++      const entry={quality,span,level:samples[0].level}
++      for(const key of fields)entry[key]=+ratio(key).toFixed(3)
++      table.push(entry)
++      if(comparison)continue
++      // Guard large area loss, atlas contamination or a missing direct term.
++      for(const key of ['area','red','green','blue'])
++        assert(Math.abs(ratio(key)-1)<.18,JSON.stringify(entry))
++      for(const hour of new Set(samples.map(r=>r.hour))){
++        const time=r=>r.hour===hour
++        const green=mean(samples.filter(time),'green')/mean(source.filter(time),'green')
++        assert(Math.abs(green-1)<.22,'Green transfer at hour '+hour+' is '+green)
++        // A swapped side coefficient can disappear in the bearing average.
++        for(const axis of new Set(samples.map(r=>r.axis.join(',')))){
++          const pose=r=>time(r)&&r.axis.join(',')===axis
++          const g=mean(samples.filter(pose),'green')/mean(source.filter(pose),'green')
++          angularMin=Math.min(angularMin,g)
++          angularMax=Math.max(angularMax,g)
++        }
++      }
++    }
++  }
++  console.log(result.gpu,rows.length,'angular measurements relative to the 60 px close mesh')
++  console.table(table)
++  console.log('Per bearing and hour, ratio of average covered green',angularMin,angularMax)
++  assert(angularMin>.65&&angularMax<1.35)
++  assert.equal(passes.length,8)
++  let worstArea=0,worstLight=0
++  for(const {frames} of passes){
++    assert.equal(frames[0].lod[2],1)
++    assert.equal(frames.at(-1).lod[3],1)
++    assert(frames.some(f=>f.lod[2]&&f.lod[3]))
++    for(let i=1;i<frames.length;i++){
++      const current=frames[i],last=frames[i-1]
++      worstArea=Math.max(worstArea,Math.abs(current.area/last.area-1))
++      worstLight=Math.max(worstLight,Math.abs(current.green/last.green-1))
++    }
++  }
++  console.log(passes.length,'moving handovers, largest adjacent area and integrated green change',worstArea,worstLight)
++  assert(worstArea<.08&&worstLight<.15,'The handover loses its silhouette or flashes')
++}finally{await browser.close()}
+diff --git a/scripts/grove/terrace-probe.js b/scripts/grove/terrace-probe.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..61ecc556dacfd678f471f853dcf814a87039a211
+--- /dev/null
++++ b/scripts/grove/terrace-probe.js
+@@ -0,0 +1,109 @@
++import * as T from 'three'
++import {getRenderer,hdrTarget} from '../../src/view/film.js'
++import {lightRig} from '../../src/base/day.js'
++import {createGrove} from '../../src/grove/index.js'
++import {streetShadow} from '../../src/light/blocks.js'
++
++const bearings=[[.08,.15,1],[.93,.27,.34],[-.4,.38,-1],[.36,1,.04],[-.8,.02,.17],[.3,.66,-.58]]
++const hours=[6.31,9.437,12,16.52,21.1]
++const phases=[[-.375,-.125],[.125,-.375],[.375,.125],[-.125,.375]]
++
++export async function measureShrubs(){
++  const r=getRenderer(document.querySelector('canvas')),gl=r.getContext()
++  const rig=lightRig(),scene=new T.Scene(),centre=new T.Vector3(0,.9,0)
++  const camera=new T.PerspectiveCamera(58,1,.03,26000)
++  const film=new T.PerspectiveCamera(58,1,.03,26000)
++  const size=152
++  const black=new Uint16Array(size*size*4),white=new Uint16Array(black.length)
++  const val=T.DataUtils.fromHalfFloat
++  // Move the culling camera and real shadow receiver. Hold the measuring
++  // camera at a fixed distance so perspective is identical across levels.
++  function point(aim,d){
++    camera.position.copy(centre).addScaledVector(aim,d)
++    camera.lookAt(centre)
++    film.position.copy(centre).addScaledVector(aim,12)
++    film.lookAt(centre)
++  }
++  function measure(target,span,x=0,y=0){
++    film.fov=360/Math.PI*Math.atan(.5*size*1.8/(span*12))
++    film.setViewOffset(size,size,x,y,size,size)
++    r.setRenderTarget(target)
++    for(const image of [black,white]){
++      r.setClearColor(image===black?0:0xffffff,1)
++      r.render(scene,film)
++      r.readRenderTargetPixels(target,0,0,size,size,image)
++    }
++    r.setRenderTarget(null)
++    let area=0,red=0,green=0,blue=0,top=0,shade=0
++    for(let i=0;i<black.length;i+=4){
++      if(white[i]===0x3c00&&black[i]===0)continue
++      const a=val(black[i]),b=val(black[i+1]),c=val(black[i+2])
++      // The difference between the clears is the uncovered fraction.
++      const f=Math.min(1,Math.max(0,1+a-val(white[i])))
++      area+=f;red+=a;green+=b;blue+=c
++      const e=b*.7152+a*.2126+c*.0722
++      if(i>=black.length/2)top+=e;else shade+=e
++    }
++    return {area,red,green,blue,top,shade}
++  }
++  const rows=[],passes=[]
++  for(const quality of [2,0]){
++    const compact=!quality
++    const target=hdrTarget(r,size,size,compact?0:4)
++    if(target.texture.type!==T.HalfFloatType)throw Error('Need an HDR rendering target')
++    const shadows=streetShadow(r,rig,quality)
++    const grove=await createGrove({compact},rig,{quality,shadows})
++    scene.add(grove.group)
++    for(const variant of [0,1])for(const comparison of [false,true]){
++      grove.reset()
++      // The comparison is the stock 72-triangle sprig with its ordinary
++      // numeric reach extended just to keep it available in the same shot.
++      const yaw=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),variant ? .742 : 0)
++      grove.add('shrub',new T.Vector3(),yaw,1,variant,1,comparison?15:'border',0,null,0)
++      grove.commit()
++      const setup={quality,variant,samples:target.samples}
++      for(const axis of bearings){
++        const aim=new T.Vector3(...axis).normalize()
++        for(const d of comparison?[268]:[2,9,27,268]){
++          point(aim,d)
++          grove.setQuality(quality)
++          grove.update(camera)
++          const level=grove.stats.lod.findIndex(n=>n===1)
++          if(grove.stats.submitted!==1)throw Error('Expected one shrub at distance '+d)
++          for(const hour of hours){
++            rig.set(hour,6.74167);rig.uniforms.uExtinction.value=0
++            shadows.update(camera,true)
++            for(const span of d===2?[106,60]:d===268?[60,18,5,2.7]:[60]){
++              const record={...setup,comparison,axis,d,level,hour,span,casters:grove.stats.street}
++              const offsets=span<6?phases:[[0,0]]
++              for(const [x,y] of offsets){
++                const m=measure(target,span,x,y)
++                for(const [k,v] of Object.entries(m))record[k]=(record[k]??0)+v/offsets.length
++              }
++              rows.push(record)
++            }
++          }
++        }
++      }
++      if(comparison)continue
++      // Let the wind and azimuth advance as the two surfaces exchange
++      // samples. The film holds 26 pixels per shrub to remove size change.
++      for(const hour of [6.31,12]){
++        const frames=[]
++        for(let i=0;i<=48;i++){
++          const t=i/48,d=compact?24+23*t:44+44*t
++          const angle=t*.48-.24
++          point(new T.Vector3(Math.sin(angle),.24,Math.cos(angle)).normalize(),d)
++          rig.set(hour,6.74167+i/60);rig.uniforms.uExtinction.value=0
++          const stats=grove.update(camera)
++          shadows.update(camera,true)
++          frames.push({d,lod:[...stats.lod],...measure(target,26)})
++        }
++        passes.push({...setup,hour,frames})
++      }
++    }
++    scene.remove(grove.group);grove.dispose();target.dispose();shadows.target.dispose()
++  }
++  const ext=gl.getExtension('WEBGL_debug_renderer_info')
++  return {gpu:gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),error:gl.getError(),rows,passes}
++}
+diff --git a/scripts/grove/terrace-site.mjs b/scripts/grove/terrace-site.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6aa8f542ebc747953c6025146962ec1268bb8f58
+--- /dev/null
++++ b/scripts/grove/terrace-site.mjs
+@@ -0,0 +1,186 @@
++// Measure only leaves that survive the normal camera, depth and display path.
++// Removing the colour geometry must leave casting, time and exposure intact.
++import {launch} from '../../tests/browser.mjs'
++import {mkdir,writeFile} from 'node:fs/promises'
++import assert from 'node:assert/strict'
++import {gardensAtTheBend} from '../../src/land/estate/yards/bend.js'
++import {toXYZ} from '../../src/base/space.js'
++
++const output=process.argv.slice(2).find(s=>!s.startsWith('--'))||'../scratch/terrace-site'
++const check=process.argv.includes('--check')
++const touch=process.argv.includes('--touch')
++const url=(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q='+(touch?0:2)
++const views={
++  loggia:[-.19952,53.9905,-4.72858,-.07403146,.17561771,6.30142],
++  west:[-122,35,-213,-208,-399,-.173,6.30142],
++  east:[132,32,-196,215,-338,-.18,6.30142],
++  bay:[190.451,13.5,-224.452,230.46,-334.82,-.127,6.302],
++  express:[303,31,-323,356,-401,-.218,6.301],
++  noon:[303,31,-323,356,-401,-.218,12.3],
++  approach:[140,43,-220,297,-404,-.148,9.4],
++  sunset:[140,43,-220,297,-404,-.148,16.52],
++  workyard:[282,3.7,-410,308,-403,-.172,9.23],
++  backStreet:[273.152,.1152,-370.645,262.675,-393.734,-.142,8.12],
++  inlet2:[340.378,6.6,-364.564,341.838,-362.957,-.471,9.05],
++  orchard:[-127,18,-339,-130.7,-368.53,-.612,7.451]
++}
++const {page,browser,errors}=await launch({width:touch?390:1920,height:touch?844:1080,dpr:touch?2:1,touch,url,wait:false})
++try{
++  await page.waitForFunction(()=>window.app,null,{timeout:150000})
++  await mkdir(output,{recursive:true})
++  const plots=[]
++  gardensAtTheBend({plant:(kind,s,z,{size})=>{if(kind==='shrub')plots.push({s,z,size})}})
++  const roots=await page.evaluate(plots=>[
++    ...plots.map(r=>({...r,band:'strand',h:app.land.height(r.s,r.z)})),
++    ...app.land.city.service.planting.beds.filter(p=>!p.tree).map(r=>({...r,band:'express',h:r.h-.041*r.size}))
++  ],plots)
++  const plants=roots.map(({s,z,h,size,band})=>{
++    const {x,y}=toXYZ(s,h,z)
++    return {x:Math.fround(x),y:Math.fround(y),z:Math.fround(z),size,band}
++  })
++  const info=await page.evaluate(()=>{
++    const {renderer:r,view,settings,home}=app
++    settings.adaptive=false;home.state.slide=1
++    const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
++    return {gpu:gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
++      buffer:[r.domElement.width,r.domElement.height],samples:view.target.samples}
++  })
++  const results={info,plots:plots.length,service:roots.length-plots.length,views:{}}
++  for(const [name,view] of Object.entries(views)){
++    if(process.env.VIEWS&&!process.env.VIEWS.split(',').includes(name))continue
++    const result=await page.evaluate(({view,plants,touch})=>{
++      const {renderer:r,woods:{grove},camera,user,time,draw,shadows,view:display}=app
++      const [x,h,z]=view
++      const [yaw,pitch,hour]=view.length===6?view.slice(3):[Math.atan2(x-view[3],z-view[4]),...view.slice(5)]
++      if(!touch)camera.fov=57.79119
++      camera.updateProjectionMatrix()
++      time.freeze=true;time.meter=true;time.snap=true
++      time.hour=hour;time.elapsed=6.74167
++      user.pose([x,h,z],yaw,pitch);user.align(0,true)
++      shadows.dirty()
++      for(let i=0;i<5;i++)draw(0)
++      const meter=new Uint8Array(4)
++      r.readRenderTargetPixels(display.transport.meter,0,0,1,1,meter)
++      const gain=2**((meter[0]+meter[1]/255)*8/255-3)
++      time.meter=false;display.u.uGain.value=gain
++      const canvas=r.domElement,{width:w,height:H}=canvas
++      const ctx=new OffscreenCanvas(w,H).getContext('2d',{willReadFrequently:true})
++      const read=()=>{draw(0);ctx.drawImage(canvas,0,0);return ctx.getImageData(0,0,w,H).data}
++      const metric=(a,b)=>{
++        let total=0,peak=0,pixels=0,strong=0,red=0,green=0,blue=0
++        for(let i=0;i<a.length;i+=4){
++          const dr=a[i]-b[i],dg=a[i+1]-b[i+1],db=a[i+2]-b[i+2]
++          const m=Math.max(Math.abs(dr),Math.abs(dg),Math.abs(db))
++          red+=dr;green+=dg;blue+=db
++          total+=m;peak=Math.max(peak,m);pixels+=+(m>1);strong+=+(m>10)
++        }
++        return {total,peak,pixels,strong,red,green,blue}
++      }
++      const first=read(),before=read()
++      const photo=canvas.toDataURL()
++      const counts={calls:r.info.render.calls,triangles:r.info.render.triangles,grove:{...grove.stats}}
++      const key=(x,y,z)=>x+','+y+','+z
++      const targets=new Map(plants.map(p=>[key(p.x,p.y,p.z),p]))
++      const drops={express:[],strand:[],casters:[]}
++      for(const group of [grove.group,shadows.scene])for(const mesh of group.children){
++        if(!mesh.visible||!mesh.instanceMatrix||!mesh.geometry.name.startsWith('shrub')||!mesh.material.colorWrite)continue
++        const buffer=mesh.instanceMatrix,cast=group===shadows.scene
++        for(let i=0;i<mesh.count;i++){
++          const off=i*16+12,a=buffer.array,point=targets.get(key(a[off],a[off+1],a[off+2]))
++          if(!point&&mesh.geometry.name==='shrub-border')throw Error('A distance shell escaped the surveyed beds')
++          if(!point)continue
++          const keep=cast?1:Math.abs(mesh.instanceColor.array[3*i])
++          drops[cast?'casters':point.band].push({buffer,off,x:a[off],kind:mesh.geometry.name,keep})
++        }
++      }
++      function difference(items,cast=false){
++        const updates=new Set()
++        const lod={}
++        for(const {buffer,off,kind,keep} of items){
++          buffer.array[off]=1e6;updates.add(buffer)
++          lod[kind]=(lod[kind]??0)+keep
++        }
++        for(const attr of updates)attr.needsUpdate=true
++        if(cast&&items.length)shadows.dirty()
++        const image=read()
++        for(const {buffer,off,x} of items){
++          if(buffer.array[off]!==1e6)throw Error('Instance update during measurement')
++          buffer.array[off]=x
++        }
++        for(const attr of updates)attr.needsUpdate=true
++        if(cast&&items.length)shadows.dirty()
++        return {submitted:items.length,lod,signal:metric(before,image)}
++      }
++      const bands={express:difference(drops.express),strand:difference(drops.strand)}
++      const casters=difference(drops.casters,true)
++      const control=metric(before,read())
++      const error=r.getContext().getError()
++      return {photo,yaw,pitch,hour,gain,fov:camera.fov,counts,bands,casters,repeat:metric(first,before),control,error}
++    },{view,plants,touch})
++    const {photo,...stats}=result
++    if(process.argv.includes('--gpu')){
++      stats.timing=await page.evaluate(async()=>{
++        const {meterShrubs}=await import('/scripts/grove/terrace-timer.js')
++        return meterShrubs()
++      })
++      console.table(stats.timing.summary)
++    }
++    results.views[name]=stats
++    console.log(name,stats.counts.grove.draws,stats.counts.grove.triangles,
++      ...[...Object.values(stats.bands),stats.casters].map(b=>b.submitted+'/'+b.signal.pixels+'/'+b.signal.strong),
++      stats.control.total)
++    await writeFile(output+'/'+name+'.png',Buffer.from(photo.split(',')[1],'base64'))
++    assert.equal(result.error,0)
++    if(check)assert(stats.control.strong<10&&stats.repeat.strong<10,'Unstable control at '+name)
++    if(check&&name==='noon')assert(stats.casters.signal.strong>1000,'Expected a cast shadow at noon')
++    if(check&&(name==='approach'||(!touch&&name==='loggia'))){
++      for(const {lod,signal} of Object.values(stats.bands)){
++        assert(lod['shrub-border']>(touch?100:250),'Incomplete bed at '+name)
++        assert(signal.strong>Math.max(100,10*stats.control.strong),'Bed is hidden at '+name)
++      }
++    }
++  }
++  if(check||process.argv.includes('--inventory')){
++    // Replay culling after the photos. The control edition can emit its
++    // same close inventory using --inventory without the distance shell.
++    const inventory=await page.evaluate(({plants,check})=>{
++      const {camera,woods:{grove}}=app
++      const probe=camera.clone(false)
++      probe.fov=10;probe.aspect=1;probe.updateProjectionMatrix()
++      const batches=grove.group.children.filter(m=>m.material.colorWrite&&m.geometry.name.startsWith('shrub'))
++      function read({x,y,z,size},far){
++        const aim=y+.88*size
++        probe.position.set(x,aim,z+(far?187:.85*size))
++        probe.lookAt(x,aim,z)
++        grove.update(probe)
++        for(const mesh of batches){
++          if(!mesh.visible)continue
++          const a=mesh.instanceMatrix.array,c=mesh.instanceColor.array
++          for(let j=0;j<mesh.count;j++){
++            const k=j*16
++            if(a[k+12]!==x||a[k+13]!==y||a[k+14]!==z)continue
++            const shape=mesh.geometry.name,t=c[3*j+1]
++            if(c[3*j]!==1||(far?shape!=='shrub-border':!/^shrub[01]-0$/.test(shape)))
++              throw Error('Unexpected layer '+shape+' at '+[x,y,z])
++            const variant=far?+(t>1.5):+shape[5]
++            return {matrix:Array.from(a.subarray(k,k+16)),variant,age:far?t-variant*3:t+2,shade:c[3*j+2]}
++          }
++        }
++        throw Error('Lost a scheduled root at '+[x,y,z])
++      }
++      return plants.map(p=>{
++        const close=read(p,false)
++        if(check){
++          const far=read(p,true)
++          if(far.variant!==close.variant||far.shade!==close.shade||Math.abs(far.age-close.age)>5e-7||
++             far.matrix.some((v,j)=>v!==close.matrix[j]))throw Error('Root changed at '+JSON.stringify(p))
++        }
++        return {band:p.band,...close}
++      })
++    },{plants,check})
++    console.log(inventory.length,'physical roots',check?'verified against distance shells':'recorded')
++    await writeFile(output+'/roots.json',JSON.stringify(inventory)+'\n')
++  }
++  await writeFile(output+'/report.json',JSON.stringify(results,null,2)+'\n')
++  assert.deepEqual(errors,[])
++}finally{await browser.close()}
+diff --git a/scripts/grove/terrace-timer.js b/scripts/grove/terrace-timer.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..331f9e374149d3ab58cf033d532c172af7aee30b
+--- /dev/null
++++ b/scripts/grove/terrace-timer.js
+@@ -0,0 +1,62 @@
++// Query only the shrub draws, including their coverage pass and the
++// separate shadow buffers. Force a street map refresh on every frame so
++// the extra casters are charged even when the player's position is fixed.
++export async function meterShrubs(samples=24){
++  const {renderer,draw,shadows,time,camera}=window.app
++  const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
++  if(!ext)throw Error('No WebGL 2 GPU timer')
++  const tick=()=>new Promise(requestAnimationFrame)
++  const start=time.elapsed,snap=time.snap
++  const original=renderer.renderBufferDirect
++  const queue=[],frames=[]
++  let frame
++  function probe(view,scene,geometry,material,object){
++    if(!geometry.name.startsWith('shrub'))return original.apply(this,arguments)
++    const key=material.name==='Grove • street depth'?'street':
++      view!==camera?'other':geometry.name==='shrub-border'?'border':material.colorWrite?'lit':'cover'
++    const job=frame[key]
++    job.calls++
++    job.triangles+=object.count*geometry.index.count/3
++    const query=gl.createQuery()
++    queue.push({job,query})
++    gl.beginQuery(ext.TIME_ELAPSED_EXT,query)
++    try{return original.apply(this,arguments)}
++    finally{gl.endQuery(ext.TIME_ELAPSED_EXT)}
++  }
++  function collect(){
++    if(gl.getParameter(ext.GPU_DISJOINT_EXT))throw Error('Disjoint GPU timer')
++    while(queue.length&&gl.getQueryParameter(queue[0].query,gl.QUERY_RESULT_AVAILABLE)){
++      const {job,query}=queue.shift()
++      job.ms+=1e-6*gl.getQueryParameter(query,gl.QUERY_RESULT)
++      gl.deleteQuery(query)
++    }
++  }
++  const keys=['lit','cover','border','street','other']
++  try{
++    time.snap=false
++    gl.getParameter(ext.GPU_DISJOINT_EXT)
++    renderer.renderBufferDirect=probe
++    for(let i=-8;i<samples;i++){
++      frame=Object.fromEntries(keys.map(k=>[k,{calls:0,triangles:0,ms:0}]))
++      if(i>=0)frames.push(frame)
++      time.elapsed=start+.016*i
++      shadows.dirty()
++      draw(0)
++      if((i+8)%4===3){await tick();collect()}
++    }
++    gl.finish()
++    for(let i=0;queue.length&&i<150;i++){await tick();collect()}
++    if(queue.length||gl.getError())throw Error('GPU queries did not resolve cleanly')
++    const summary={}
++    for(const key of [...keys,'all']){
++      const jobs=frames.map(row=>key==='all'?Object.values(row):[row[key]])
++      const p=(field,f=.5)=>jobs.map(list=>list.reduce((s,x)=>s+x[field],0)).sort((a,b)=>a-b)[Math.floor(f*samples)]
++      summary[key]={calls:p('calls'),triangles:p('triangles'),ms:p('ms'),p90:p('ms',.9)}
++    }
++    return {summary,frames}
++  }finally{
++    renderer.renderBufferDirect=original
++    time.elapsed=start;time.snap=snap
++    for(const {query} of queue)gl.deleteQuery(query)
++  }
++}
+diff --git a/src/grove/border-stock.js b/src/grove/border-stock.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..936ffc37bd06d0652df828225ad132509a8193d5
+--- /dev/null
++++ b/src/grove/border-stock.js
+@@ -0,0 +1,163 @@
++// Generated by scripts/grove/border.py from the two close shrub meshes.
++// Millimetres, linear pigment ×4096 and five visibility samples ×255.
++export const facets=[0,1,2,22,16,15,2,1,8,2,8,9,15,16,8,9,8,16,0,2,3,22,17,16,3,2,9,3,9,10,16,17,9,10,9,17,0,3,4,22,18,17,4,3,10,4,10,11,17,18,10,11,10,18,0,4,5,22,19,18,5,4,11,5,11,12,18,19,11,12,11,19,0,5,6,22,20,19,6,5,12,6,12,13,19,20,12,13,12,20,0,6,7,22,21,20,7,6,13,7,13,14,20,21,13,14,13,21,0,7,1,22,15,21,1,7,14,1,14,8,21,15,14,8,14,15]
++export const crowns=[
++  [
++    0,-48,0,639,421,283,52,35,51,31,23,
++    854,263,0,187,300,104,125,2,4,3,0,
++    539,256,676,162,281,92,50,0,108,0,0,
++    -193,252,847,240,333,126,0,44,122,2,0,
++    -811,231,390,214,340,117,5,111,58,0,0,
++    -782,253,-377,225,337,121,0,106,0,58,0,
++    -198,236,-869,199,318,110,0,7,0,125,0,
++    521,275,-653,184,271,100,39,7,1,34,0,
++    1057,862,509,220,435,131,181,9,89,8,105,
++    254,862,1112,213,405,126,81,13,174,5,83,
++    -713,862,894,202,407,122,0,122,157,4,56,
++    -1142,862,0,202,387,119,6,198,23,18,79,
++    -734,862,-920,218,421,129,7,143,13,159,70,
++    262,862,-1149,210,410,125,66,4,3,190,94,
++    1062,862,-512,203,379,118,172,2,9,100,72,
++    803,1492,0,245,479,145,139,0,62,49,156,
++    475,1459,595,248,463,143,105,6,114,0,144,
++    -173,1473,760,249,480,146,50,64,137,0,172,
++    -695,1467,335,230,449,137,4,108,87,18,159,
++    -733,1500,-353,263,505,154,0,111,28,80,176,
++    -177,1485,-775,259,493,150,39,73,0,132,172,
++    488,1475,-611,261,490,152,61,13,6,105,161,
++    0,1781,0,275,546,165,34,62,50,49,203,
++  ],
++  [
++    0,-48,0,630,413,274,34,39,49,34,12,
++    940,290,0,202,389,119,171,1,20,30,0,
++    661,264,666,211,347,117,95,6,107,5,0,
++    -57,290,795,241,337,128,0,0,118,4,0,
++    -649,253,376,248,368,133,3,128,90,5,0,
++    -606,293,-352,189,309,105,4,126,0,54,0,
++    -60,257,-841,172,357,105,38,26,2,160,15,
++    603,316,-608,299,313,148,23,0,1,11,0,
++    1056,862,452,199,398,120,171,6,94,0,44,
++    349,862,1018,217,408,127,71,0,177,7,68,
++    -557,862,850,215,439,130,12,126,156,0,62,
++    -953,862,0,238,442,139,5,178,15,45,66,
++    -510,862,-779,213,395,125,2,119,0,150,19,
++    354,862,-1034,252,463,146,48,26,11,189,94,
++    1086,862,-465,242,436,139,157,1,5,81,60,
++    874,1451,0,267,520,157,157,0,57,59,174,
++    558,1418,554,258,503,153,100,8,115,0,158,
++    -45,1455,738,276,514,160,35,62,124,0,128,
++    -582,1480,342,264,510,155,7,135,72,34,175,
++    -563,1460,-331,263,514,155,0,111,32,68,161,
++    -43,1434,-711,277,542,163,50,51,0,143,170,
++    554,1414,-550,264,504,155,84,6,0,119,157,
++    132,1773,0,295,575,174,51,37,36,62,200,
++  ],
++]
++// Radial reach, pigment and directional transfer residuals.
++export const tissue=
++  'iGUzb5R3sG54e2ttYXtWa1ehe25bkpRzUIUyYnaOgmp1gYpgZWBDZGZjL2J3emxwdIRuT3R5ZoRpaVs8a5FlQHWAaER2fW9OcX5dUmxy' +
++  'UlOHkYZfdnQ3W3ltZ2JlfkVkco2Xc1OOf2xcpHxvVYWOaGSGU2Z6i7Fpi36NbIlnIW6JdF9ug4SQbFiGUmpKnjloP5aOaGp5gXN0dI9w' +
++  'c4u1ZWdzbE1lZFM2c3tgjHF6gn5kb4otVZmH/zyXZHxEiX4/M4JWQUKsc71Yoof/Z2OgLWxqdXGAhH/bZGtKKFF6LjZsdZpPaIN+ZWSQ' +
++  'm3E6hxtpQ3Y5Z1OBNm9ricFtZHmcbYKMr25+gshudY2/bF6bbWpMkCBoACQJYYRhlWmHiJ9jfnOpW32ienh2e3NccoFaUHiVhkhwemk0' +
++  'bZJyNWpyXSdxeHgrcXZnM3N5ezdxcXU4fH5wQIiHfkiCdmZQd2lvV3F5Z19udIJoaW6HcGCEWm5ViSNiXHZNZXyB7ml+ertslXK+bHqA' +
++  'qGtWfkBpRH0Xbk16GHNPdCBsbHlha2+LXFxpgmxHYoJUMnmOdoVwd3x7YnyBkUGDalI/gnE2P4FfQjhvTj4yalg2PIdkPDKAaVNajG1x' +
++  'eoSS2oOOhP9Rajw0Wn5sS0WgeVt9pvV3FpJQhQAkEmdLrXRtQYQ7bUGKTW1ojK9tUaEjawAhDWhSojVlQ58hYDmWDVpkciJfgYhcj3mA' +
++  'a3p2iYOsaHlTTG+DZURpcWg1ZYRiJXeFgL1wc2M6b3BvGXZ5iBx0eHghhKOFkXd7ZiR3fUgqfnl7OHt/jz9lhkZJa4FdWGJ8L11RjQ5V' +
++  'UHQTVlCEFF5giphkU4Vna4iJ2Wtkej5qXXdEbmOGWHZadi5xYXAabF9hM2Nth39ZWX9XPlR3TzVgg2ZZYn6C/1RxfydMg3osPahYNy9o' +
++  'STA8dFkuO2ZkMTiGZDg6am44Pm9uMl99hzVfmZWxYJGgsypklkQswENUACgLXwAoDmQ7qTFtQK0raRKXhmk8hxhrR4Y6a0OVGGs/lBdn' +
++  'ACILXn6NiZt/a2hoc31UXG96W4htg2xgZ397O2dteDxieHQ6VHdlI3GEe9Jxc3lvh5l6yIySbrNmalYVYmRdEoSKkZ9vdV9OaHRYHXp+' +
++  'ejZ+gZoyWotWN2+NbElqYThhaWxtX2Rofv9OoR5VRYQ8YUaOaGpsjmlpW6cdaF5xIXRkfi5xd4lUdHeDZ25rcXRfYH2MTU92XTNhkXX/' +
++  'YI6X/0htai5CelMqRIZkOUWAaChQZIojUnRwTUBqYiBDbWcsRnlqMEWDbzEljT0uSoxaOz9qTDctuFFELNJcSAAqC1IAKQ1YN46hXgA+' +
++  'DmAAcZNmMneGaDF/aWgphjplOI8UYWSMr26EipKjh4G0YHR7dVtkf309Z3RgMGl2aidgbl0oX4h2M2J1dR5qbnYRcYh0gniXieyCknXL' +
++  'hoVYil9mXg1qcohLfYd48Gp9aTt0g35WjISvrgArBR5rlmJZZYE1b4N/nF9whIqjR5YaWhCKF2BJkBhmUYVEZkyGLWhfZhpwdGk2bX6J' +
++  'n2llh3NoYICLW1R3cElYomNzXZKJ/z5dXic3WEQpSItjK06YeVlLZF45XHObSWOEdcJWiGipUXh1H1R5dx1YfJchRmxxMTpnaStHbJZD' +
++  'MqhWMAApBzAAKQk3HamuPjCankpHg6ZnRYVWcTR4X2dKhIZzFJgYaA55F3dSlDJueV5hYHt6hFd8ip5UbnKAN4uErjKJmXmyaKB1yVl2' +
++  'gxtbcGcVaoFzNGuUaYhgg3J+WWRRJIOIcaiBkGuab5WIcY+TiP9zlV7bf4GTTYuNocUAKwQWhoDcMICFsFiAfqVjdXCEX1hsP2M2YRpq' +
++  'Ro4dZE+MT2xgeBZyWXpCaGxvdHxuh59nYXuJZlqCgVhQdIpKRXNvPjxjWSpSenp5SnZwLEyFVB5HelQ2Yolw/2GRgI5ahmebT25LMExz' +
++  'XyRdjHUia4WKxVNihxhLe3UpT4x6L1Flj6UAJwUbA6MKIA6OJiYtoXwzNodgTyWHS189fimKXHKMb0pqOG5ThUpwWqEea32Jo2iAeI1Q' +
++  'd3tvOGtlRy97gW+5g5h3/1J7eh9WdGoaRmVCEFiBPSdhmWyHYXGQj2WGc6pjhnE4Z4xykGmLfVYmUQ8MUJZbu2qxWv9+j6W5ACkEE4Z9' +
++  '1ChvkYtNbIFwYXF2V2tkaUVoaXOidVeHWGtsmDN5dW+KcGyCcGtnfoKGU4GTYk2GmldMe49LSHBfQkuFcixVe3QlVYSBJE93Wxdah4YW' +
++  'V3ljMVdzaGJXbWRAX3dvb2+ihchemmF7R4hnPmV9cmxkclRbVnZ0Hl52cylidYdMeGfufACKCBR0lcH/Spx6fDiCMz5qgaNWdITFYlV6' +
++  'aWxjcUlvY3I5bHqBgXBxdXxcd2l6RXqOYklibkhzf6SA/0Z7ZUdtfJlWgX2vZ2B/SnR5jXrDboWLsl97iGhXd1lTaouHbluGilpelIm/' +
++  'NWFCDEZ7fhd0h3tAbHuAZViGWDJJp2MjUnc6Q3F3nlFvgmRjaYB0b2CHpG5dhYhxg4ShbGt4g21ZcYFkMZE+VAAnBD9NlqQ5Sot0NEpx' +
++  'YSdVgYEcVXOKFVd/ZGFfgXh5X36eGW2hdMdTcliVVnlnQmKGdF5hfGB8Zn92mWisa8JOj3yPb4xxrW59YZ9tqo3IdZ+KtXCIoiMikydv' +
++  'eHnGjXWNpj1gdHg4Zn6KWGV7mWRuf3due2ydbIWCgGtye21ihIGtUXqHfUVvjmI1X296OkhuZD9aYE1Dc3qJa3WDeJ1mgVOmU3Rcj1Vy' +
++  'fEBee3MOV3BXNWqKX6Fke1+GKWBGDEVveRtQgIMifX2TVJackOlZZ0AuV3ptUWxxfTxycmpWdIFwVmp6bV9ogI9sR303Y314mG1dhnBs' +
++  'Wn6eXyyFSksYlBM3coGz/1aFYyZWdZEYXYuCL1mha+xQiVXCTX1/WGaZip9ej2OgRX5RYWSNdJxniX+BXXptZF2PZn9RenJvTI18cjx6' +
++  'fGF4kH3TPnRWzmyMsbpfoYi9UIFi/2F7i0hkdYUkYWZLOVhmQk9jeVVhXmogYXiCb2uFf4hdeXtmVIOCq19tml1id36ZJGeBfRxhcX0n' +
++  'ZG0wYIN+eK1LsFivRnlYoEt0kVdhimJvcI9ak3F4boRgd3RfZIFail+QY4AuW1YKaYytpGd2h4l+dGiVi4SId15wcTRqd5IzhIeOjHaE' +
++  'UE9obklQU25oWV9+fWVhimtzZH+MaT+XZVwydFFIWW+ONGSCjyVnbWyDXY1cjVOKXIhCfi2fLmc2F01/hZ5NdGpwVJptjVCClntTeHB4' +
++  'VWpZhl5yc4VYkGZ2VXVaZkZvqR4vaI4NE1suCi+iXr8tnWusAH4HDFJwgSlXgF6UYHdYOHONh0prbzNLZXBMUnh5YF1wh2xedoGTRWSD' +
++  'STdmcGs4ZXxbMXB0fR5tgX1rkZGKwoaLfpqGk5K8SZh4GT1nYA1ReFRhWX9Klm6GgXqDiadxY2lkWlRpOXZzm2uoVYFmdFuYoSNXfXWM' +
++  'iIN1q11tT0BYjk8qZH1iPX93nmN6jW5Xcok/UlJvIUx1eZpTTXdIcFd4gWhQflteSmJuR1l5ijBvjH3/aIJ1hGB/d3ped5VyUIB+pzl5' +
++  'P3BFilmqPn1YZUZ/ZGVdgaCEUXhxTU9mUD5VdF12S3VSUk+ITYhSmn6+PHCsISNWLBQAcAoKI4NSQhFZRCo6cHYkUn+FOWqGe1tyineb' +
++  'dJJucm14TkaIoIk4e4mJMlxdYCpbeiIqaYNGt2F9YlpVcWEbZXNaKIWVcKpmeW+BSWtxNlJriB5lmYpoaY50gmeEeHVeaR5agIiVdnN/' +
++  'knBQeHNWXYploXGbhLBCgoqjT4JSmnCIbKN6inNMXYuHLEWXVChnhmszbHRTQoOWpv9lgTp8en2FSGaNaWdffYRlWYR7V01lQEBYZ1Iv' +
++  'ZXhVOGaUZy9Ga1gRU2x4L3WmqrlBhlVLN3RpShZdLAlQiGVzV31dOHCWk3lwgZKEYXd7YVmKf4Fdk4mMRnZMUEZ/WI1Gj1p7XHu5RER2' +
++  'hE85bYkdRX2KHkN7iiZjkIZta3WBW3uPcMNuiIE8kJSHMoSBhihmXTsdcIhaqW6IiORKW0YUUm1CD2pwSE2Bl4GoU3uNjD1nUyZQfEGU' +
++  'ZYtspGmde4RvhZp+bnyGf3qacoZ8joWDbYKGUzZ1FitFcitBVHQ+kF1xjkR7i1KxhoGAP2xydhpfi3tCNWJVKXx5k0tqdmcsd311XXZ4' +
++  'ez53fo1gaIWGW11oXElibWY1a5NnK3KKe3tZbFoUYYZ6OXqRerRblH+rLWdUWjBhVzJRf1+cW35eYHiEgYx2iX93cIOJdmd7kGlRbkdx' +
++  'XI15kViBiXJJg2GVS42GeFyVjaFpeH1SZ4NonkBhVxQ7fGQfSXRmSmF6aYFvg3n/b39kUI2DfXSFg3GIhYR3/3B/eJJbeIoSZXSGVGh6' +
++  'YRJ9kGW3Xn9rdlZ/gnNTe0B7Tm09VmdrW1h3gXZfeoObfnN9kHhtbltqdXtLe4WOoINnfoBpSHE5N1GALodwkodtb391cIuKdbRtbW8m' +
++  'XWlgUYGaiIp3dYsccnhqOGmBSSxwfWYudXmUbGx0fVBfeVNIYn1TNWl6ZlpgeFwnYmN9Em6MZZJpiFCoPXt6bEdpkRxZgoJnYphrfV9v' +
++  'UnVcdD1yc4aQeWVrSWdnhkx4WoxtWVCFV4BQe2xgSWZgSUl3aXJUnX6cao1opGR1bTpneFp8VH5WHE5zZyVFaVAyW2JlOHOJe4mJhnOD' +
++  'i5OA/3OAcUVjcGYUXHhSNXaYiZ1ymWOaapJ9lGGSoXhggmxsV3o9c2ZzeWx0g2+BfqWkemp6THJbaQ5cXnIpVHCAaH2GiqWBcI9mdWqS' +
++  'eXNRdzBza4tjonCPfmdxcmqEcXVidYaamf9GcksVZGtiJWZzayZ4ioCnc4lKJl16ZotrnXpiYH1fRWOUZz9aYFsydpN/q2N3eGhhi3et' +
++  'S3qPnz5qhw9YiVZ/dI6WhW2MZYJseqRwZ31hcGlyTnFnezaEZnaJdFR5f2RNc3F0Un1iYFZ9XHFkvHykUGp8TFF2UWdqgWSdZH5dYWmL' +
++  'aVhci06XXG9nO2WBal1ke2lHfnGAQHF7bCBrh2UtX2RlE3OmX+ZcZVNFbZCWs16KhnFljqZ0a51skmR9WWdve22BcImKdGt6cXZabh1f' +
++  'WWMgVmt8VHl5mKWEgYiAe35+e3Z5h3WePWIpDGdvlUBifWmNbpang2h6Y290g3CZZn93hWqJc6JqjWewaXF2aoKNjYRci19oTHw+Rmqd' +
++  'gT1cdF8lepRrzmuMbYVZooSnTqCKpTx0dWlrmG66WItQaXGVh5pnj1p1cIB9fnB/YXlockVncJWddWRzbGM5YRlRUo1Jgld9Wm1TelNn' +
++  'XoNgimR9h2hegpWNWo6Qh4OadeRnfVdNc4h9P25/hC5seoM+Znt1SnV4h2JheFgsZH19KVxsehhti2GYaWtax05waklReGyCRXFMM2iL' +
++  'ZGR6i3Z3c3RZfoKIrXBxgIxzbnc7bmpvKWZ3k3V/goiRe4SCWnGHi4x3fY5UqElzPRNmd6U2WXZSgWuRkaVegmBvX39kOVtsUVh2kIjG' +
++  'eZOAu1tiTCJ8g3QqYGSCWUqHO0ZUeU88ZW5dIn+Dc8plkHCTS5J6ojhqaGMoaWgbVIZck1x9XmdcfkZ7ZnRkZGl3R29ycUxtb39ganee' +
++  'l3xviHpoTFgbUGGOd4RtjIiJZnZxbWSXcIJbiIs+WnZ/h1lsbmyAlXzIY3tUQGx9fCppgIItcYeBUW+LdVGClYH/YXxhJ2F7ey9Sd3Ea' +
++  'XXp6DnKDcbRNd0k2VH1ZlEh6VXVaeHpccIZvbXB6VHV7hZNub35mb3iKbHlziUF3dXVJb4qJk3CEioF7a3lRUXSJbKxmdpoyV31kjWeL' +
++  'fe1UgH4gWnZ0N2qHZZRmd2JaboNuek9mQwyBk4qhjZGIu2WGfl9xcJpLXotpMmZncBtweWRsd4xfvTh1X5knZEhfF1g7CiNacgdkh3aE' +
++  'YXFVc4CXgXdzdlR4gnN/YYuEiXaLh6d0eoiQbmWGam9lcYSFXm1/bFhrcWNgi4GDXISWf16Mf41aamEubYN4nl6JWzheeHVxbY57v2Vw' +
++  'UzdeZDZCi4iPnm15ao5OYz9PDl0eES55TA5vs6rrWZprXWZ7j4FihG6oXoK2ilpugUprfUCDbXtVb2l/UHZnelNdcIl+cn15lHh6fYJn' +
++  'bGlVaoKEoaBugWGATn5DI0h0bHNHdHZPPW9TGmGEaopheWxFZ5RueX+KjuB/eYWyi4mM9HFsPRRognljdHmMU1lrSz1kjH8wZ3+EJ3mB' +
++  'kl1hlXW/LHA1R0iVpIZQicKDYH+EbHGDXpyFmH5+fZthhYeFcnCMkHh9gIBmbHWAWmhpc1lsb5axhl2SfWxEZTthRopIbFWKgY5bh4l8' +
++  'VXZiaFp7U3pScWVtX4iR/1x7cbVYfWIudpyaW3aYoR9lbUZPcoxs9XeEj/NTfGaZOF9WPFV3Xl5cd20Wa4ZfiGh8b6VUcog4Z4NneHOL' +
++  'c4Z8gpuObXhfcW2ElYF5iKGHb4uLdlx8S4Bngmh4VIlDSTRlUBksanQTI2xTKTp+ZI5pm2zEd4SGv3l4b89qd04ocHhlLHJ7Qx50cWsd' +
++  'bnp/d3aAg2KBf5tUTZRlWVSFX0ZWbkMaXn5VZ2GbbKlTm4ujQIKAZjx1ghhfcHlPcXlcaISViYx9hmhue4Z6b3ByVG9seTuGXXBVcmWb' +
++  'bYthkmNtU4padTxmXDtag5ODYo+BcmOAb45NcFcTQWY1F0ByRyBQb2UocI6mlXWWfWprm3UnTWYuKWKEO4lxfGShdYZ5wmuFdbFkeGWF' +
++  'WntREHGSiXZngl6aTm5NM1KCWUpkm2WKZ39oaFBpVFVeZ3FiaIN7dVp7XWxPd0V0R3xNTUFveCs1gH06VqOqvleUdbxnlHzWc4x3qm9v' +
++  'ei9xe2BDdXl4K3yXdld2elkrf4R0SV58X2R3hIRjfnSYaQCBBzxVa44rU21oGlt4XUl1l5rJXnpYr1NwVJE2d2F3OHBpFD5naBp2hl6o' +
++  'f413ooGNf5l4hlaXeZ2Rnz99OV5UmGZ/WoeAi0J0dmUjaB8NSnhTj0BuVFlRhmgpXKiFZzZzXSxLdowrSX14O1R+Zn1VZyxKfn1/PWaB' +
++  'bC1oYGoffXOFGYiPiJl6fn5ycY1sr2l2WSx/kpKbY3JgdWVyjD1ndrY/cpJyXniZf6VYbVR+SYJWclWZdYxSioKCSnKOR0d8jz00a4oS' +
++  'Om5agmeUcsl3nm26YGtUUXZwdiZ2dn8kaoNEMX19cUmDimkreXBgOol8m0hgfWNrcp15ZWiLjVsAkC1NLXw5O0dqXydTaGAWbHp2a2yA' +
++  'aEBshFypbZudulaFiqxHeopTOGtrD2d4XYl3j4aLcI18gkd3YiRFc346RYV/YjllcGBGlIyrSYJziUV6WZFNemWRYZqIpmWUmv87cE0d' +
++  'TnGBNFl6hlBefGRcbZeNYHx+feOGkY+Af3yWMoaClyqRgJ4rZ3t4HGuCZJxibU0Yeox5L3eCW7ZibE5wZH1ggVhtoDpUfXZQU4FweUaF' +
++  'T24tbx8oRIJZigB3EQcubm9Ve6yqvGaQha1vjV/CZGxoN255bR9yiWcuent6LHZ2gyqVmqf/dnQ9Nntpn0d9ipxYYnZpb16NZ21bmm50' +
++  'RoGGlRqTMUo5XzM5VndpI2iCaEhzeYNKaW50GV56akNVkYWkNW9zPy5wbQs/bGs2SHl+Fi9eMBUAdDoKI2Z3DR9gRg01inx3U451tUlz' +
++  'XTxEblYjW3p5uF5+e3ZheZsYSnh7KDx4LDtRbVZSbI+NdFxwMF9gbiRMgHV7VYmAlUh3gX9Ek4egc19xfzJTZzkpZIFbJW11WUWBjG+6' +
++  'fZR7nXWVgrxpgnWiN2lGFliQdnpbj3WZRYJUjgBsDgYkj5ibMoyXqk6AgXNVc2NFWmtVKmiHb2hqfX4hZ2ddJWt3YjGBippvhXx2/15w' +
++  'Pjp1d6FQcZVnYXdtx2hmaGFtR3BAYmZ3nItie6ZwX2OkSmqAjztqfYMkc4lfvGhzVyljiVl3ZZZ00zB9PGYxaTCEPnCRRDB3ahA5e3Ae' +
++  'LYODsTyDmr8+dpCYVpmHrVFzRW1UhHVIVn1lh2CUiWtmiYRdYYJlf1J+eDFJfVNFXIKKhW2LgIpslnpqZmcsWX9wbFuAdpVdR4EpV1uF' +
++  'KVpcfFpQX36AQGqOhzxse2QlgX2NHH+FdoFwcnstb4Frs3mCarVSfo1LVo2WWGuQo4xGgJ2NP4CHmGaQdLhjeF+wX39vQWeghmFsfJyA' +
++  'dIWdQmt9iTtrgX5DaodnRkx1FERmioFRYXNAWV+BWmQpiwlfZVp2ZnF9m59yfouKboGKa1uLe1xqimtHcoV5M2p7bIVte2OWbnl/MneR' +
++  'bKRkgVHhY6N+3HGnrP8cZngOF1ptDUiXm/JDlnmwUn9fpGGDYIVhiXRNZI1ysFFoOylZeGIuZoCDQmJ+Y21og5BAXX98VXOQm2tvh3pq' +
++  'XGphZ2eKf2tjdGtveJ1pb15xWWdbfmBkYHhrZGpzgVhcemhCYXtJNHuGjCZodlUhY3tYF2F/Xo9wj1nCcYh4p2OTo3twhqeMPnJzf1p7' +
++  'Zo9ecVSNVnBWT0+Ga0xBajspY4dSTW6HiptYa25LbH9zWWJvIlVbeUhaXIlwZltjNmRWh3NlcHvLdyOVGGNmb2Flh4zbdHN1km5Ze2Vj' +
++  'aXxmUXGAeDtibG1BYHVSInmdj3JsfXkfZmZzMHScoJaEt8r5AH45DARaWwsyhJB2TIR9l1d4Uj1jeVM0aIJrU2eCfz1hb3ghYm9pflxt' +
++  'Sk5jfkk7Z4NrTVpmRl5pbnBoWG0naFttomlYg1RyZHxZd3vIl3R2g35ugIG6bnd2h2t5eXVqdIV0XWd3aotpeYczYn1tJmGGYVVTbUop' +
++  'XHtmMldwSmRefW1iP3RLQWaLY6R3iWqwYoNrUFyDUzBff3InaHZwMldxKzpGa0hBZoCZUnyDp112cLVjY2mtZlSFPGk6azpqRZAfbkmI' +
++  'O240gA5kUXUScFJ+S2VbjhNoXnZHZXJ6bWBqgHWKWnBoO0l1Ti1VX0k4d52D3m2Jk5NfXnYQAJhDDACoXwoAHwUJEndcckmIWHxsh4KS' +
++  'anl+TWVughh2epfBcoOVYX+dnP9ZcFwybH5tW19qclhlgE5qYpVgbW+SpXNEhDltNocVZzaCMG8AcxFiX3NBbWdhSWiDd3tnhYF5YniF' +
++  'XId0hnvAZXF/Q1RoVzNJZk4nTXBTIWeGgSprkXytYINjYWaVfY1wjGa7cn+DNHCGbVdkeJUcaX2bLGuJXVNgajxPZIWnW32FkatUfDVd' +
++  'YYAgaW2PdHJTa0hvPnFIcEuPIWxOiXFqSoI3aU+JjGo0ihNnGocRZE+OLWltbYdjeJN+hW6JdUhhcno7WWx9Kk96WB1YhGx8WWuBFwCB' +
++  'QqYAlFlXJ6lP00uMgLFmmI28a4GRV2h2jDVgdl8zTnI3Jmevf/9De2xedneVPXt9n1JsaqhgY39rbGeRwXM5bUd2MoA+Zz2Ha2oeii1n' +
++  'RXwgbUl9Q29rcWBwgX5jb4GLmmh2gGdednx1T3iAnX54f5rQV35gYklkUx9Vdm4Wb4Z6mXKMbZZacVs4YWdVOH5+fT9jd2MZWHZuKGKB' +
++  'i0dRdUZTbqONX3qEi4J7c1JyTHUpX2FwR2hvmX5yX3+lckKYI3NPj1VucIWmbWKCrG1PgjVsL4sbayRnHGYfgxxlYHeQbGtsTVl3dnVJ' +
++  'd4OPYGeEmHJFcmcrTXhUHk97exQ/gnWkJ5RY5TSYX75GfWmXSGVSH2eNijdcgHQ8QGE4KlBmcjxQcWdDX4xvP22EZU9cb0BbVXMtaUN6' +
++  'Q3AtzD55ACkRZjRxL2ZJfU1sSIJTa06HZGhCd3ZxUoR/h4KAmHZeiWRmZ4FyYGuSflZxl4RSdIqFqmeXbIhuk3u/T2RfGl54eSx8hmrs' +
++  'gqOA/39/k4iAi6ZMVnIZI05hWTpOdGNZUoNOdnd7rWN/eadibmt/YE12UHZme2hqZnzmb0d5S21IehVuWoJWaZB9kG15jMRtSoIjbDB6' +
++  'EmsAIA1mXZfBcGCBZWR3bKlZeH2CSWN/TXddj3KmQYB5K0l2diNHfHYfTnmRKz20Xv9OkYPlTHV9iF+NiklSiUFNSntNIkiFbjRKe2ZI' +
++  'eonFTn+IyFV+frZgWXxIakKFVnAqc09wGn50ehiRQ3U/jcdoeHqKbWWIe21Id1hsRotjbUSTd2o5qmdmNbo3ZF6qbWqQsOJrNWovX3qR' +
++  'fEmGhYY8eI52cXKVbapmcXUkaH9sHHyIeGeDjZHsVV0cIEprNjBBjTVKMqQid2SIh2htgYFnboZ8azioFXwokj6wSJl7Y0ibJmVTkD1q' +
++  'X3Vra32Az2qbZzpuf4aZbVR+iW8/mYRwNZQVZmOr2XNkmGOMbl69bWdoTUJrdHBFWXpMcFyFdudOd3xMUXqES0uKj0QAJgULACUFClh8' +
++  'k2xOjF+MU2eFIFyPdVROl2xCQHUvT0B4WWl4hN17FWkRWyqHJWk2hHByI28majSUUmYwkCNqSYd6bZxyg22FgqZtZJCAbE6Oh2tCj3tr' +
++  'ACkKaQAvC2gAMwllADUHXwAyBVZ2e6FWcYiNSHB6gjxscXI2anFhLnSFYGR8hWg6YXBAHV95eihca34/WWB0WISDqWyIfJ5rk4eeZ1GQ' +
++  'XYZIgGxqACsKWAAoC19Pon5nbZutaoeJqWyNbWlth3FNb4CEq21YkoluQnWZazCEEmokexZgH3woX06WUnhgo2lDX3MpLmd1fJtkfWyn' +
++  'ZnZ6aGSWjaZfqJGrACgFDWasp35ZmoBkW42EdV5ygzlokYvDX3hxfENdHkxJjXFYKJJcXxx0CV5Hc0mILYtwZECRzWdMfqBpXYSya1p5' +
++  'Q2w='
+diff --git a/src/grove/border.js b/src/grove/border.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1804558b33597f769de689be11e031570bf7d214
+--- /dev/null
++++ b/src/grove/border.js
+@@ -0,0 +1,143 @@
++import * as T from 'three'
++import {cloudsFor,streetGLSL,coverage,motion,sampleLeaves} from './material.js'
++import {airGLSL} from '../land/haze.js'
++import {crowns,facets,tissue} from './border-stock.js'
++
++// The two shrubs differ in shape and leaf colour but share one set of
++// faces. Their sites retain the original stem, scale, yaw and variation.
++export function borderShell(){
++  const shape=new T.BufferGeometry()
++  // Per form store XYZ, RGB and transfer from +X, −X, +Z, −Z and
++  // overhead. Homologous tips share two coefficients for the breeze.
++  const data=new Float32Array(crowns[0].length/11*24)
++  for(const [variant,stock] of crowns.entries()){
++    for(let offset=0;offset<stock.length;offset+=11){
++      const at=offset/11*24+variant*11
++      for(let j=0;j<11;j++)data[at+j]=stock[offset+j]/(j<3?1000:j<6?4096:255)
++      if(!variant){
++        const height=Math.max(0,data[at+1])/1.8
++        data[at+22]=.3*Math.pow(height,1.52)*(.82+.23*Math.hypot(data[at],data[at+2])/1.2)
++        data[at+23]=height*.16
++      }
++    }
++  }
++  const attributes=new T.InterleavedBuffer(data,24)
++  const use=(key,size,i)=>shape.setAttribute(key,new T.InterleavedBufferAttribute(attributes,size,i))
++  use('position',3,0);use('firstLeaf',4,3);use('firstSide',4,7)
++  use('secondForm',3,11);use('secondLeaf',4,14);use('secondSide',4,18)
++  use('twig',2,22)
++  shape.setIndex(facets)
++  shape.name='shrub-border'
++  return shape
++}
++
++export function borderMaterial(rig,clouds,shadows){
++  const map=new T.DataTexture(Uint8Array.from(atob(tissue),c=>c.charCodeAt(0)),64,32)
++  map.name='Grove • shrub sections'
++  map.minFilter=T.LinearMipmapLinearFilter
++  map.magFilter=T.LinearFilter
++  map.generateMipmaps=true;map.needsUpdate=true
++  const material=sampleLeaves(new T.ShaderMaterial({
++    name:'Grove • clipped garden crowns',
++    uniforms:{uTissue:{value:map},...rig.uniforms,...clouds?.shadowUniforms,...shadows?.uniforms},
++    defines:{SURVEY_TREE:1},
++    vertexShader:cloudsFor(clouds)+/*glsl*/`
++      #include <common>
++      #include <logdepthbuf_pars_vertex>
++      ${motion}
++      uniform vec3 uAperture;
++      attribute vec3 secondForm;
++      attribute vec4 firstLeaf,secondLeaf,firstSide,secondSide;
++      varying vec3 vWorld,vProbe,vNormalG,vRay;
++      varying vec4 vLeaves,vSection;
++      varying vec3 vDirect;
++      void main(){
++        float form=step(1.5,instanceColor.y);
++        float age=instanceColor.y-3.*form;
++        vec3 p=mix(position,secondForm,form);
++        vec4 leaf=mix(firstLeaf,secondLeaf,form);
++        vec4 side=mix(firstSide,secondSide,form);
++        vec4 wp=instanceMatrix*vec4(swayGrove(p),1.);
++        vWorld=wp.xyz;
++        mat3 basis=mat3(instanceMatrix);
++        vec3 light=normalize(uAperture-wp.xyz);
++        vec3 scales=vec3(length(basis[0]),length(basis[1]),length(basis[2]));
++        vec3 axis=(light*basis)/scales;
++        vec2 cos2=axis.xz*axis.xz;
++        vec2 horizontal=mix(side.xz,vec2(leaf.w,side.y),step(vec2(0.),axis.xz));
++        float lateral=dot(horizontal,cos2)/max(.0001,cos2.x+cos2.y);
++        float sun=mix(lateral,side.w,smoothstep(.265,1.,axis.y));
++        vec3 relative=p-vec3(form*.11,.86,0.);
++        vNormalG=normalize(basis*(relative*vec3(1.,1.31,1.)/(scales*scales)));
++        vec3 metric=vec3(1.,1.14,1.);
++        vSection=vec4(relative*metric,form);
++        vRay=((cameraPosition-wp.xyz)*basis)*metric/(scales*scales);
++        // The fit includes internal shade. A small bias toward the sun
++        // reduces double shadowing while retaining neighbouring blockers.
++        vProbe=wp.xyz+light*scales.y*(.22+max(.0,-dot(relative,axis)));
++        vec3 colour=leaf.rgb*vec3(1.+.18*age,1.+.039*age,1.-.16*age);
++        vLeaves=vec4(colour,instanceColor.x);
++        vDirect=vec3(sun,cloudVisibility(wp.xyz,uAperture,uTime)*smoothstep(-.05,.04,axis.y),instanceColor.z);
++        gl_Position=projectionMatrix*viewMatrix*wp;
++        #include <logdepthbuf_vertex>
++      }
++    `,
++    fragmentShader:/*glsl*/`
++      #include <common>
++      #include <logdepthbuf_pars_fragment>
++      ${airGLSL}
++      ${streetGLSL(shadows)}
++      ${coverage}
++      varying vec3 vWorld,vProbe,vNormalG,vRay;
++      varying vec4 vLeaves,vSection;
++      varying vec3 vDirect;
++      uniform sampler2D uTissue;
++      uniform bool uLeafAA;
++      void main(){
++        #include <logdepthbuf_fragment>
++        vec3 p=vSection.xyz;
++        float footprint=min(length(dFdx(p)),length(dFdy(p)));
++        transition(vLeaves.w);
++        vec3 light=dirLight(vWorld),n=normalize(vNormalG);
++        vec3 eye=normalize(cameraPosition-vWorld);
++        vec3 up=groundUp(vWorld);
++        // Octahedral coordinates keep both scans on the moving crown.
++        vec2 uv=p.xz/max(.001,dot(abs(p),vec3(1.)));
++        if(p.y<0.)uv=(1.-abs(uv.yx))*sign(uv);
++        float lod=clamp(log2(max(1.,footprint*8.)),0.,3.);
++        // Stay inside one 32² tile across both levels of a trilinear
++        // sample. The guard grows continuously across integer LODs.
++        float margin=exp2(min(lod+1.,3.))*(.5/32.);
++        uv=clamp(.5+.5*uv,margin,1.-margin);
++        uv.x=.5*(uv.x+vSection.w);
++        vec4 tips=textureLod(uTissue,uv,lod);
++        // Compare the ray's distance from the core with measured local
++        // reach. Once several tips share a pixel, preserve aggregate area.
++        float impact=length(cross(p,normalize(vRay)));
++        float unresolved=smoothstep(.08,.42,footprint);
++        float rim=1.005+1.63*(tips.r-.38)+.45*(tips.g-.5);
++        float extent=mix(max(.58,rim),tips.r+.665,unresolved);
++        float alpha=smoothstep(-.054,.054,extent-impact);
++        if(alpha<(uLeafAA?.08:.5))discard;
++        float shadow=shadowVisibility(vProbe,dot(n,light)<0.?-n:n);
++        float phase=dot(eye,light),elevation=max(.0,dot(eye,up));
++        float incline=dot(up,light),upper=smoothstep(.265,1.,incline);
++        // The five projections encode an average over view directions.
++        // Recover the brighter face at high sun and low backlit glints.
++        float viewGain=1.+.49*upper*pow(max(.0,phase),2.)+
++          (1.-upper)*(.27*elevation*elevation+.20*(1.-abs(phase)));
++        float glint=pow(max(.0,-phase),3.)*(1.-upper)*(.0029+.0065*smoothstep(.0,.75,dot(n,up)));
++        vec3 pigment=vLeaves.rgb*clamp(1.+4.11*(tips.g-.5),.39,1.82);
++        float solar=mix(tips.b,tips.a,upper)*(255./106.);
++        vec3 sky=uSkylight*((.744+.138*elevation*elevation)*pigment+.0019);
++        vec3 beam=(pigment*vec3(1.186,1.084,1.094)+.0071)*(solar*viewGain*vDirect.x/hPi);
++        vec3 colour=(sky+uFlux*(beam+glint)*vDirect.y*shadow)*vDirect.z;
++        gl_FragColor=vec4(lightThroughAir(colour,vWorld),uLeafAA?alpha:1.);
++        #include <tonemapping_fragment>
++        #include <colorspace_fragment>
++      }
++    `
++  }))
++  material.addEventListener('dispose',()=>map.dispose())
++  return material
++}
+diff --git a/src/grove/index.js b/src/grove/index.js
+index eda8e2e16030f14745c8569a9e084df2c72f5a2b..52704a0ec1e54379c6678cb01c8d85a44728642e 100644
+--- a/src/grove/index.js
++++ b/src/grove/index.js
+@@ -4,6 +4,7 @@ import {woodlands,sampleLeaves,groveMask} from './material.js'
+ import {crownMaterial,crownShell} from './canopy.js'
+ import {streetDepth,crownDepth} from './shade.js'
+ import {gardenTreatment} from './avenue.js'
++import {borderShell,borderMaterial} from './border.js'
+ 
+ const species=(height,radius,trunk,row=-1)=>Object.freeze({height,radius,trunk,variants:2,row})
+ export const GROVE=Object.freeze({
+@@ -34,6 +35,11 @@ const steps=[.54,.76,1,1.23]
+ const clearRange=[154,176,218,265]
+ const smooth=t=>t*t*(3-2*t)
+ const visibleReach=22
++// Handover near 28 px of plant height at 1080p, quality 2 and 58°.
++// The smallest tier retains the ensemble across the canal at wide FOV.
++const borderHandover=380
++const borderLensFloor=.628
++const borderCasters=[82,98,122,138]
+ 
+ function batch(parent,geometry,material,count,level,shadowDepth){
+   const mesh=new T.InstancedMesh(geometry,material,count)
+@@ -90,10 +96,9 @@ function place(item,lod,fade){
+   const n=draw.mesh.count++
+   draw.matrices.set(matrix,16*n)
+   draw.colours[3*n]=fade
+-  // The surface can then distinguish a weeping willow from the
+-  // silver willow without another draw or vertex attribute. Understorey keeps its
+-  // unmodified tint, offset into the negative range.
+-  draw.colours[3*n+1]=item.horizon?item.row:item.tint-2
++  // Each shared shell material decodes its species and tint from one
++  // value. The closer understorey takes a signed tint as before.
++  draw.colours[3*n+1]=item.horizon||lod===3?item.row:item.tint-2
+   draw.colours[3*n+2]=item.shade
+ }
+ 
+@@ -101,13 +106,16 @@ function place(item,lod,fade){
+ // ordinary depth test, so opaque objects can still sit between the leaves.
+ function select(item,d,near,keep,lens,focal,clear){
+   const hold=Math.max(item.retain,Math.min(clear,item.height*focal))
+-  for(let layer=0;layer<3;layer++){
++  const last=item.border?3:2
++  for(let layer=0;layer<=last;layer++){
+     let limit=layer===0?near:layer===1?129:item.outer
++    if(layer>=2&&item.border)
++      limit=layer===2?borderHandover:item.outer*Math.max(1,borderLensFloor/lens)
+     if(hold){
+       const reach=hold/(item.measure*lens)
+       if(layer===1&&item.horizon)limit=Math.max(limit,reach)
+-      if(layer<2&&!item.horizon)limit=Math.max(limit,(layer===0?3.85:17.3)/(item.measure*lens))
+-      if(layer===2)limit=Math.max(limit,reach*(item.horizon?1.45:1))
++      if(layer<2&&!item.horizon&&!item.border)limit=Math.max(limit,(layer===0?3.85:17.3)/(item.measure*lens))
++      if(layer===last)limit=Math.max(limit,reach*(item.horizon?1.45:1))
+     }
+     if(d>limit*1.13)continue
+     if(d<limit*.87){
+@@ -116,8 +124,11 @@ function select(item,d,near,keep,lens,focal,clear){
+     }
+     const mix=smooth((d/limit-.87)/.26)
+     if(mix<.9999)place(item,layer,(1-mix)*keep)
+-    if(mix>.0001)place(item,layer+1,-mix*keep)
+-    return layer<2||mix<.9999||!!item.horizon
++    // Numeric-reach shrubs can share their family with a border. The
++    // presence of a fourth batch must not extend their terminal fade.
++    const next=layer<last||!!item.horizon
++    if(mix>.0001&&next)place(item,layer+1,-mix*keep)
++    return next||mix<.9999
+   }
+   if(!item.horizon)return false
+   place(item,3,keep)
+@@ -147,7 +158,7 @@ export async function createGrove(assets,rig,{
+   // Survey woodland already uses the same caster in its streaming pool.
+   const remote=street&&!source?crownDepth(maps):null
+   if(remote)remote.uniforms.uShadowBand.value.set(0,1e6)
+-  let extension=null
++  let extension=null,borderStock=null
+   const group=new T.Group()
+   group.name='Tamarind • planted canopy'
+   const families=new Map(),cells=new Map()
+@@ -185,7 +196,7 @@ export async function createGrove(assets,rig,{
+         if(!g.boundingBox)g.computeBoundingBox()
+         box.union(g.boundingBox)
+       }
+-      family={shapes,tree,trained,count:0,local:box.getBoundingSphere(new T.Sphere()),layers:[],shadow:null}
++      family={shapes,tree,trained,count:0,borderCount:0,local:box.getBoundingSphere(new T.Sphere()),layers:[],shadow:null}
+       families.set(key,family)
+     }
+     const frame=typeof scale==='number'?new T.Vector3().setScalar(scale):scale
+@@ -210,12 +221,17 @@ export async function createGrove(assets,rig,{
+       cells.set(folder,cell)
+     }
+     const tint=flush??(trimmed?trimmed[2]:((h>>>7)/33554432)*2-1-(bronze?3:0))
+-    // Carry low bank vegetation farther across open water, retaining the
+-    // same close geometry thresholds, fade width, frustum and shadow culling.
+-    const outer=trained?Infinity:(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?517*Math.max(1,reach):517
++    // A border reads as a group. Let the smallest shrubs fade a little
++    // earlier than the large ones (distance proportional to √size)
++    // without cutting regular holes through neighbouring beds.
++    const border=id==='shrub'&&reach==='border'&&!bronze
++    if(border)family.borderCount++
++    const stretch=(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?Math.max(1,reach):1
++    const outer=trained?Infinity:517*(border?11.9/Math.sqrt(span):stretch)
+     const hold=Number.isFinite(retain)?Math.max(0,retain):0
+     const height=!source&&tree?spec.height*size.y:0
+-    cell.rows.push({matrix,horizon,bounds,family,outer,retain:hold,shade,tint,height,stand,row:spec.row+(local??TRAINED[key]??variant)+.5+.46*tint,
++    const row=border?tint+3*variant:spec.row+(local??TRAINED[key]??variant)+.5+.46*tint
++    cell.rows.push({matrix,horizon,bounds,family,outer,border,retain:hold,shade,tint,height,stand,row,
+       measure:Math.pow(spec.height/16,.82)*span})
+     cell.sphere.union(bounds)
+     if(trained&&(remote||plantings))cell.trained=true
+@@ -245,8 +261,14 @@ export async function createGrove(assets,rig,{
+   function commit(){
+     if(!dirty)return
+     clear()
+-    let count=0
+-    for(const family of families.values())if(family.tree&&!family.trained)count+=family.count
++    let count=0,shrubs=0
++    for(const family of families.values()){
++      if(family.tree&&!family.trained)count+=family.count
++      shrubs+=family.borderCount
++    }
++    if(shrubs)borderStock??={geometry:borderShell(),material:borderMaterial(rig,clouds,shadows)}
++    const beds=shrubs?batch(group,borderStock.geometry,borderStock.material,shrubs,3):null
++    if(beds)batches.push(beds)
+     const common=count?crowns.map(({geometry,material},i)=>batch(group,geometry,material,count,2+i)):[]
+     if(remote&&count){
+       extension=batch(shadows.scene,crowns[1].geometry,remote,count,-1)
+@@ -262,6 +284,7 @@ export async function createGrove(assets,rig,{
+       if(mask)for(const draw of family.layers)addCoverage(draw,mask)
+       batches.push(...family.layers)
+       if(family.tree&&!family.trained)family.layers.push(...common)
++      if(family.borderCount)family.layers.push(beds)
+       if(street){
+         family.shadow=batch(shadows.scene,family.shapes[family.tree?1:2],street,family.count,-1)
+         // Allow the full wind excursion of a displaced twig in metres.
+@@ -287,6 +310,7 @@ export async function createGrove(assets,rig,{
+     shadowsDirty=false
+     shadowCentre.copy(eye)
+     const reach=[84,108,146,166][quality]
++    const borders=borderCasters[quality]
+     const range=extension?[312,353,436,519][quality]:reach
+     for(const {mesh} of casters)mesh.count=0
+     // On the wide solar tile the exposed waterfront stays in view from
+@@ -297,7 +321,7 @@ export async function createGrove(assets,rig,{
+       for(const row of rows){
+         const radius=row.bounds.distanceToPoint(eye)
+         const hold=trained&&row.family.trained?plantings?.castRange??Infinity:row.retain?row.retain+24:0
+-        if(radius>Math.max(row.horizon?reach:reach*.34,hold)){
++        if(radius>Math.max(row.horizon?reach:row.border?borders:reach*.34,hold)){
+           if(extension&&row.horizon&&radius<=range){
+             const n=extension.mesh.count++
+             extension.matrices.set(row.horizon,n*16)
+@@ -402,6 +426,8 @@ export async function createGrove(assets,rig,{
+     if(!libraries.delete(layer))return
+     reset()
+     for(const {geometry,material} of crowns){geometry.dispose();material.dispose()}
++    borderStock?.geometry.dispose()
++    borderStock?.material.dispose()
+     mask?.dispose()
+     surface.dispose()
+     depth.dispose()
+diff --git a/src/land/estate/yards/bend.js b/src/land/estate/yards/bend.js
+index 6f5995340865a37768ae2c921809ca19f8e6b2cd..9c965b75ebd4cf824b630a7ad11865abc215b42b 100644
+--- a/src/land/estate/yards/bend.js
++++ b/src/land/estate/yards/bend.js
+@@ -60,13 +60,14 @@ const points=new Int16Array([
+ 
+ export function gardensAtTheBend(woods,extend=true){
+   const random=rng(83418);
++  const plant=(kind,s,z,options)=>woods.plant(kind,s,z,kind==='shrub'?{...options,reach:'border'}:options);
+   for(let i=0;i<points.length;i+=4){
+     const species=stock[points[i+2]];
+     const size=points[i+3]*.01;
+     const s=points[i]/3,z=points[i+1]/3;
+-    woods.plant(species,s,z,{
++    plant(species,s,z,{
+       size,theta:random(-Math.PI,Math.PI),shade:random(.723,1.05),variant:trainedStock(species,s,z,size)
+     });
+   }
+-  return points.length/4+(extend?frontage(woods):0);
++  return points.length/4+(extend?frontage({plant}):0);
+ }
+diff --git a/src/land/estate/yards/planting.js b/src/land/estate/yards/planting.js
+index 27df7f767b65c40fd86c8ceb5ee0e79215213d52..dca97d5c92356c5d31f19bd4a8aeec28329eeeef 100644
+--- a/src/land/estate/yards/planting.js
++++ b/src/land/estate/yards/planting.js
+@@ -75,8 +75,7 @@ export function servicePlanting(app,r){
+       toXYZ(s,h-.041*size,z,root);
+       groundQuat(s,tilt);
+       tilt.multiply(spin.setFromAxisAngle(Y,random(-3.14,3.14)));
+-      const reach=(size>.733?11.9:size>.517?8.42:4.16)/size;
+-      woods.grove.add('shrub',root,tilt,size,-1,random(.698,1.014),reach);
++      woods.grove.add('shrub',root,tilt,size,-1,random(.698,1.014),'border');
+       short++;
+     }
+     beds.push({tree,s,z,h,size});
+diff --git a/src/land/orchards.js b/src/land/orchards.js
+index f8e60f33a47456c08abb605de4c3f64f44b6c6d8..0478deae9084f23e35f88c58956ca8b205d50137 100644
+--- a/src/land/orchards.js
++++ b/src/land/orchards.js
+@@ -9,11 +9,11 @@ export async function roots(scene,assets,land,rig,clouds,shadows,quality,barrier
+   const spin=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3();
+   const rand=rng(274626);
+   const plant=(species,s,z,{
+-    h=land.height(s,z),size=rand(.83,1.08),theta=rand(-Math.PI,Math.PI),variant=-1,shade=1,solid=true
++    h=land.height(s,z),size=rand(.83,1.08),theta=rand(-Math.PI,Math.PI),variant=-1,shade=1,solid=true,reach=1
+   }={})=>{
+     toXYZ(s,h,z,v);
+     groundQuat(s,q);spin.setFromAxisAngle(Y,theta);q.multiply(spin);
+-    grove.add(species,v,q,size,variant,shade);
++    grove.add(species,v,q,size,variant,shade,reach);
+     const spec=GROVE[species];
+     if(solid&&spec.trunk>.1)barriers.post(s,z,size*spec.trunk,h-.306,h+spec.height*size*.651);
+   };
+diff --git a/tests/grove-border.test.mjs b/tests/grove-border.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3de25a4d3fc7a7b5ff9c15895dfebef458dc997a
+--- /dev/null
++++ b/tests/grove-border.test.mjs
+@@ -0,0 +1,183 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {readFile} from 'node:fs/promises'
++import * as T from 'three'
++import {lightRig} from '../src/base/day.js'
++import {toXYZ} from '../src/base/space.js'
++import {GROVE,createGrove} from '../src/grove/index.js'
++import {borderShell} from '../src/grove/border.js'
++import {gardensAtTheBend} from '../src/land/estate/yards/bend.js'
++import {servicePlanting} from '../src/land/estate/yards/planting.js'
++
++test('Both garden shrubs have a closed, upright mesh inside the nursery reservation',()=>{
++  const mesh=borderShell(),ids=mesh.index.array
++  const {position,secondForm,twig}=mesh.attributes
++  assert.equal(ids.length/3,42)
++  for(const shape of [position,secondForm]){
++    const points=Array.from({length:shape.count},(_,i)=>new T.Vector3().fromBufferAttribute(shape,i))
++    assert.equal(points.length,23)
++    const {height,radius}=GROVE.shrub
++    for(const {x,y,z} of points)assert(y<=height&&Math.hypot(x,z)<=radius)
++    assert(points[0].y<0&&points.at(-1).y>1.7)
++    assert.equal(twig.getX(0)+twig.getY(0),0)
++    assert(twig.getX(points.length-1)>.2)
++    const edges=new Set()
++    const centre=new T.Vector3(0,.85,0)
++    for(let j=0;j<ids.length;j+=3){
++      const [a,b,c]=ids.subarray(j,j+3)
++      const normal=points[b].clone().sub(points[a]).cross(points[c].clone().sub(points[a]))
++      assert(normal.dot(points[a].clone().sub(centre))>.01,'A face is degenerate or inverted')
++      for(const [from,to] of [[a,b],[b,c],[c,a]]){
++        const k=from+','+to
++        assert(!edges.has(k))
++        edges.add(k)
++      }
++    }
++    for(const edge of edges)assert(edges.has(edge.split(',').reverse().join(',')))
++    assert.equal(points.length-edges.size/2+ids.length/3,2)
++  }
++  mesh.dispose()
++})
++
++test('The two planting schedules tag only their existing shrubs',()=>{
++  const strand=[]
++  gardensAtTheBend({plant:(id,s,z,o)=>strand.push({id,s,z,...o})})
++  assert.equal(strand.filter(p=>p.reach==='border').length,556)
++  assert.equal(strand.length,617)
++  for(const {id,reach} of strand)assert.equal(reach,id==='shrub'?'border':undefined)
++  const stems=[],trees=[]
++  // An open, level survey retains every candidate. The browser measurement
++  // counts only those that survive the real forest, paths and walls.
++  const planted=servicePlanting({
++    land:{height:()=>0},ways:{roads:{map:{addresses:[]}}},barriers:{grid:new Map()},
++    woods:{
++      plant:(id,s,z,o)=>trees.push({id,s,z,...o}),
++      grove:{add:(id,p,q,size,variant,shade,reach)=>stems.push({id,p:p.clone(),size,reach})},
++      forest:{query:()=>false}
++    }
++  },{shz:(s,z)=>({s,z})})
++  assert.equal(planted.short,527)
++  assert.equal(planted.tall,36)
++  assert.equal(stems.length,planted.short)
++  assert(trees.every(p=>p.id==='pear'&&p.reach===undefined))
++  const beds=planted.beds.filter(b=>!b.tree)
++  for(const [i,{s,h,z,size}] of beds.entries()){
++    const stem=stems[i]
++    assert.equal(stem.id,'shrub')
++    assert.equal(stem.reach,'border')
++    assert.equal(stem.size,size)
++    assert(stem.p.distanceTo(toXYZ(s,h-.041*size,z))<1e-8)
++  }
++})
++
++async function fixture(t){
++  t.mock.method(globalThis,'fetch',async url=>new Response(await readFile('public'+url)))
++  const shadows={scene:new T.Scene(),dirty(){}}
++  const assets={loader:{loadAsync:async()=>new T.Texture()}}
++  const grove=await createGrove(assets,lightRig(),{shadows})
++  t.after(()=>grove.dispose())
++  const camera=new T.PerspectiveCamera(58,1,.03,26000)
++  function at(distance,y=.9){
++    camera.position.set(0,y,distance)
++    camera.lookAt(0,y,0)
++    return grove.update(camera)
++  }
++  return {grove,at,shadows}
++}
++
++test('An ordinary shrub cannot borrow a neighbouring border fade or caster range',async t=>{
++  const {grove,at,shadows}=await fixture(t)
++  const identity=new T.Quaternion(),pos=new T.Vector3()
++  grove.add('shrub',pos,identity,1,0)
++  grove.add('shrub',pos.setX(1),identity,1,0,1,'border')
++  grove.add('shrub',pos.setX(2),identity,1,1,1,'border')
++  grove.add('shrub',pos.setX(3),identity,1,1,1,4.5)
++  grove.add('shrub',pos.setX(4),identity,1,2,1,'border')
++  grove.commit()
++  const live=grove.group.children
++  const shell=live.find(m=>m.geometry.name==='shrub-border')
++  assert.equal(shell.instanceMatrix.count,2)
++  for(const [i,shape] of [shell.geometry.attributes.position,shell.geometry.attributes.secondForm].entries()){
++    const bounds=new T.Box3()
++    for(const mesh of live)if(mesh.geometry.name.startsWith('shrub'+i+'-'))bounds.union(mesh.geometry.boundingBox)
++    const sphere=bounds.getBoundingSphere(new T.Sphere())
++    for(let j=0;j<shape.count;j++){
++      const p=new T.Vector3().fromBufferAttribute(shape,j)
++      const twig=shell.geometry.attributes.twig
++      const wind=.081*1.69*twig.getX(j)+(.036+.021)*twig.getY(j)
++      for(const size of [.31,1.1]){
++        assert(sphere.distanceToPoint(p)*size+wind<.22,'Wind crosses culling margin')
++        assert(Math.hypot(p.x,p.z)*size+wind<1.218*size+.118,'Wind crosses lane reservation')
++      }
++    }
++  }
++  const roots=mesh=>Array.from({length:mesh.count},(_,j)=>mesh.instanceMatrix.array[16*j+12])
++  for(const [quality,d] of [[0,61],[2,86]]){
++    grove.setQuality(quality)
++    const stats=at(d)
++    assert.equal(stats.street,2)
++    assert.deepEqual(shadows.scene.children.flatMap(roots).sort(),[1,2])
++    assert.deepEqual(roots(shell).sort(),[1,2])
++    assert.equal(shell.count,2)
++    for(let j=0;j<shell.count;j++)
++      assert.equal(+(shell.instanceColor.getY(j)>1.5),roots(shell)[j]-1)
++  }
++  grove.setQuality(2)
++  assert.equal(at(180).street,0)
++  assert.equal(grove.stats.visible,3)
++  const far=at(550)
++  assert.equal(far.draws,1)
++  assert.equal(far.triangles,84)
++  assert.equal(far.submitted,2)
++  assert.equal(at(1600).submitted,0)
++  grove.reset()
++  grove.setQuality(0)
++  grove.add('shrub',pos.setX(0),identity,.31,0,1,'border',900)
++  assert.equal(at(600,.28).lod[3],1)
++  assert.equal(at(1100,.28).visible,0)
++  let disposed=0
++  const map=shell.material.uniforms.uTissue.value
++  assert.equal(map.image.data.byteLength,8192)
++  map.addEventListener('dispose',()=>disposed++)
++  grove.reset()
++  grove.add('shrub',pos.setX(0),identity,1,0)
++  assert.equal(at(180).submitted,0)
++  assert(!live.some(m=>m.geometry.name==='shrub-border'))
++  grove.dispose()
++  assert.equal(disposed,1)
++})
++
++test('Each scheduled root retains one complementary pair or one level through the approach',async t=>{
++  const {grove,at}=await fixture(t)
++  const root=new T.Vector3(),spin=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),.73)
++  for(const variant of [0,1])for(const size of [.31,1.1])for(let quality=0;quality<4;quality++){
++    grove.reset()
++    grove.add('shrub',root,spin,size,variant,.85,'border')
++    grove.setQuality(quality)
++    const expected=new Float32Array(new T.Matrix4().compose(root,spin,new T.Vector3().setScalar(size)).elements)
++    const seen=new Set()
++    let last=1
++    for(let d=.6;d<2000;d*=1.014){
++      const {submitted}=at(d,.9*size)
++      assert(submitted<=2)
++      let sum=0,signed=0
++      for(const mesh of grove.group.children){
++        if(!mesh.visible||!mesh.material.colorWrite)continue
++        assert.equal(mesh.count,1)
++        assert.deepEqual(mesh.instanceMatrix.array,expected)
++        assert(Math.abs(mesh.instanceColor.getZ(0)-.85)<1e-6)
++        const weight=mesh.instanceColor.getX(0)
++        sum+=Math.abs(weight)
++        signed+=Math.sign(weight)
++        seen.add(mesh.geometry.name)
++      }
++      if(submitted===2)assert.equal(signed,0)
++      if(d<300)assert(Math.abs(sum-1)<.0002)
++      assert(sum<=last+.0002)
++      assert(last-sum<.09)
++      last=sum
++    }
++    assert.equal(last,0)
++    assert.deepEqual([...seen],[0,1,2].map(i=>'shrub'+variant+'-'+i).concat('shrub-border'))
++  }
++})

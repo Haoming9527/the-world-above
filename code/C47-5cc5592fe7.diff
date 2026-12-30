@@ -1,0 +1,3123 @@
+diff --git a/docs/botany.md b/docs/botany.md
+index 63c75b22fb55b34de88f29bb30fb7c88fad15500..d3ce685eb774346721affdff6163650811792deb 100644
+--- a/docs/botany.md
++++ b/docs/botany.md
+@@ -4,7 +4,7 @@ From the bed, the money tree breaks the bright window into layers. A smaller pla
+ 
+ ## Build and test
+ 
+-Each visit requests five local files from `public/botany`. Compact devices request two smaller outdoor maps from its `compact` folder. No plant assets load from third parties during a visit. To run the checks or regenerate the files, start in the project root. The JavaScript tools use the project's locked dependencies. Regeneration also needs Python, curl and network access. The versions below match the production run.
++A visit requests one local mesh file and two pairs of maps. Compact devices use smaller outdoor maps. The [texture loader](../src/base/loader.js) can substitute an ASTC block file for the compact outdoor normal and roughness map. No plant assets load from third parties during a visit. To run the checks or regenerate the files, start in the project root. The JavaScript tools use the project's locked dependencies. Regeneration also needs Python, curl and network access. The versions below match the production run.
+ 
+ ```sh
+ npm ci
+@@ -27,30 +27,49 @@ Call `createBotany()` once, add the object returned by `plant(id)` to a scene an
+ 
+ | ID | Height in m | Triangles | Construction |
+ |---|---:|---:|---|
+-| `pachira` | 1.896 | 18,962 | Braided money tree with 90 curved leaflets, pale slip urn and saucer |
+-| `heart` | 0.841 | 12,065 | Variegated leaves, patterned terracotta, fresh soil |
++| `pachira` | 1.902 | 19,551 | Braided money tree with 95 curved leaflets, exposed roots, speckled stoneware and saucer |
++| `heart` | 0.841 | 11,486 | Variegated leaves, turned red earthenware, recessed compost |
+ | `calathea` | 0.767 | 10,348 | Two clumps of different ages in a celadon pot |
+ | `succulent` | 0.269 | 7,575 | Zebra rosette, gravel and white pot |
+ | `herbs` | 0.650 | 14,315 | Basil, rosemary, chives, fern and wood sorrel |
+ | `flower` | 0.705 | 18,148 | Periwinkles, ferns, wood sorrel |
+ | `tomato` | 1.343 | 18,324 | Bamboo cane, jute ties, 16 fruits, blossoms and a clay pot |
+ 
+-The library totals 99,737 triangles. Source file sizes total 4,978,767 bytes for a regular load and 4,220,315 bytes for a compact load. For memory planning, the two colour atlases and two packed normal and roughness maps occupy about 91 MiB when decoded as RGBA8 with full mip chains. The optional `createBotany({compact:true})` path halves both dimensions before upload, reducing the estimate to 23 MiB. Compact devices resize the room maps in the browser and load prefiltered outdoor maps. Instances of a species share their geometry and materials. Six-pixel gutters and extended pigment around cutout borders protect the edges in bilinear sampling.
++The library totals 99,747 triangles. The five local files total 4,940,269 bytes for the regular profile, 4,181,817 bytes for compact with JPEG and 4,039,787 bytes for compact with ASTC. For memory planning, the two colour atlases and two packed normal and roughness maps occupy about 91 MiB when decoded as RGBA8 with full mip chains. The optional `createBotany({compact:true})` path halves both dimensions before upload, reducing the estimate to 23 MiB. Compact devices resize the room maps in the browser and load prefiltered outdoor maps. Instances of a species share their geometry and materials. Six-pixel gutters and extended pigment around cutout borders protect the edges in bilinear sampling.
+ 
+ - [Indoor plants](../scripts/botany/inside.py) deform bark and leaf stems together. The nursery scan of the succulent needed narrow tips restored at unresolved ends. [Containers](../scripts/botany/pots.py) have foot rings, turned lips, inner walls and a soil surface with partially buried clay chips. Both balcony trays measure 1.40 × 0.38 m.
+ - [Troughs](../scripts/botany/troughs.py) combine scanned clusters with individual bent shoots, curved blades, a flower funnel and opposing leaf pairs. [The tomato](../scripts/botany/tomato.py) grows compound leaves from a curved central vine. The truss angles leave space for wind deflection. Its largest red fruit sits close to the stalk while the younger crop above it remains green.
+ - [Material generation](../scripts/botany/atlas.py) models pinholes, slip drag, vertical glaze runs, low salt deposits on porous clay and the raised ribs of leaves. The [offline packer](../scripts/botany/pack.mjs) reduces geometry using UV and normal error, estimates diffuse visibility using 94 directions and alpha-aware ray tests, and stores 20 bytes per vertex before meshopt compression. The money tree also carries eight bytes per vertex for the room aperture and leaflet geometry. Position rounding is at most 0.031 mm per axis.
+-- The [material shader](../src/botany/leaf.js) adds green-weighted transmission to the diffuse response on the opposite side of the sheet. It receives the actual shadowed irradiance of each light. This is an RGB approximation. Surface highlights still use the standard rough dielectric model. The camera and depth materials share the same wind displacement. Static pots and the stake stay still. The room supplies local irradiance from its moving-object probes.
++- The [material shader](../src/botany/leaf.js) adds green-weighted transmission to the diffuse response on the opposite side of the sheet. It receives the actual shadowed irradiance of each light. This is an RGB approximation. Surface highlights still use the standard rough dielectric model. The camera and depth materials share the same wind displacement. Static pots and the stake stay still. The room supplies local irradiance through its moving-object probes and [rigid surface measurements](planter-light.md).
++
++## The pots at the window
++
++The [turned profiles](../scripts/botany/pots.py) are in millimetres. The main vessel rolls back into a well with a 391 mm nominal crest. Its foot bears on a separate saucer at 17 mm. Both bearing surfaces stay level as the walls drift slightly off centre. The red pot follows the scanned outline at 87% scale in the apartment. The [surface generator](../scripts/botany/kiln.py) maps relief along the length of each profile. A tilted dip in pale glaze leaves an exposed foot, a few heavier runs and small breaks at the ends of the finger marks. The fired surface carries its own roughness, so reflections narrow on the pale glaze and soften over iron specks and the exposed foot. Water marks interrupt the warm colour of the porous red clay. Its existing embossed band follows the curve below the lip.
++
++Only the lower part of the braided trunk lengthens to meet the new planting height. Its normal transform includes the changing stretch. Five roots emerge from the swollen shoulders and one smaller branch follows the compost. A triangulated mound covers their tips. The loose grains have irregular ridges and open lower edges that follow the measured slope under each piece.
++
++The [planter checks](../scripts/botany/planters.mjs) run against the compressed delivery geometry. They check bearing contact, gaps around the compost, intersections of all 177 fragments with the soil, burial of the open edges and attachment of the roots. The [gallery check](../scripts/botany/gallery-check.mjs) uses the installed transforms and includes the full motion bounds of both plants in each pair. After quantization the least measured recess at the outer edge of the soil was 16.1 mm in the stoneware and 16.3 mm in the installed red pot.
++
++At a seated eye height of 928 mm, the old tall lip hid most of the planting. The check resets the player and lens, then casts 16 first-hit rays per output pixel into the resting model. The measurements describe geometric visibility before filtering, bloom or exposure. Each width below counts the columns where the viewer sees at least one pixel of fill between bark or roots and the front lip. The portrait view crops the tree at the left edge.
++
++| Opening view | Previous soil | New soil | Raised grains | Width of exposed fill beneath the roots |
++|---|---:|---:|---:|---:|
++| Desktop, 1,920 × 1,080 | 7.2 px² | 411.4 px² | 51.3 px² | 57.75 px |
++| Portrait, 390 × 844 CSS, 499 × 1,080 output | 2.8 px² | 93.8 px² | 7.6 px² | 14.25 px |
++
++The packer appends the new crown after simplifying the actual stem, roots and container. It computes visibility with the assembled crown in place. Rebuild the [apartment lighting](planter-light.md) after changing geometry or occlusion. The surface positions, vertex order and local visibility all affect those records.
+ 
+ ## Light through the money tree
+ 
+-The [crown generator](../scripts/botany/pachira.py) traces the pale ribs in the scanned colour atlas and maps them onto the original three-dimensional branches. Each of the 18 petioles thickens at the tip where five shorter stalks attach. Each centreline bends by rotating successive segments, preserving length and the join at the stalk. A newly opened blade can stand nearly upright while the tip of an older, heavier one hooks downward. The wings unfold by different angles on either side of the rib. A turned margin catches the window from one side while the adjacent surface faces the floor.
++See [foliage](foliage.md) for the current shoots, the companion arrowhead and their optical checks.
++
++The [crown generator](../scripts/botany/pachira.py) traces the pale ribs in the scanned colour atlas and maps them onto the original three-dimensional branches. Each of the 19 petioles thickens at the tip where five shorter stalks attach. Each centreline bends by rotating successive segments, preserving length and the join at the stalk. A newly opened blade can stand nearly upright while the tip of an older, heavier one hooks downward. The wings unfold by different angles on either side of the rib. A turned margin catches the window from one side while the adjacent surface faces the floor.
+ 
+ The shape references include [Kwantlen Polytechnic University](https://plantdatabase.kpu.ca/Plant/paaq), [Singapore NParks](https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3045) and [Flora de México](https://efloramex.ib.unam.mx/cdm_dataportal/taxon/f16baf56-986f-455f-af20-ec26d3765cdf). The [New York Botanical Garden photograph](https://www.nybg.org/planttalk/the-key-to-good-fortune-with-your-money-tree/) shows the sharp change in transmitted light where one blade crosses another. The [GreenSnap study](https://greensnap.co.jp/columns/rootrot_pachira) shows rolled edges and trailing points. Only the CC0 scan enters the assets.
+ 
+ Table 2 of [the irradiance study of two tropical species](https://www.scielo.br/j/brag/a/dY9qqGPgs5w6msZLqNFfqHP/?lang=en) reports about 143 µm of mesophyll and 30 µm of combined epidermis under partial light for *P. aquatica*. The shader starts at 173 µm, tapering toward the tip and margin. Younger tissue is thinner and contains less pigment. Midrib coverage uses measured distance in metres filtered over the pixel footprint. The local slopes in the scanned normal map change the spacing and strength of the smaller ridges. The pale bundles scatter more light on the lit face and attenuate it on the opposite face.
+ 
+-[The material](../src/botany/leaf.js) uses refraction through an effective index of 1.46 to increase the optical path at grazing angles. Diffuse scattering softens that angle dependence. Three effective extinction coefficients of 24.5, 13.4 and 31.6 per millimetre give a transmission maximum in the green. Each RGB channel has a shared budget for diffuse reflection and hemispherical transmission with a reserve for surface reflection and losses. Weighting the forward lobe by the cosine of the viewing angle and integrating over a hemisphere gives a normal-incidence multiplier of 0.68, the value used for both room fields. The taper, pigment variation, index and extinctions are approximations. No spectral data were measured from this cultivar.
++[The material](../src/botany/leaf.js) uses refraction through an effective index of 1.46 to increase the optical path at grazing angles. Diffuse scattering softens that angle dependence. Three baseline extinction coefficients of 24.5, 13.4 and 31.6 per millimetre give a transmission maximum in the green. Each RGB channel has a shared budget for diffuse reflection and hemispherical transmission with a reserve for surface reflection and losses. Weighting the forward lobe by the cosine of the viewing angle and integrating over a hemisphere gives a normal-incidence multiplier of 0.68, the value used for both room fields. The taper, pigment variation, index and extinctions are approximations. No spectral data were measured from this cultivar.
+ 
+ At close range the [backlit money tree photographed by Devin Cunningham](https://photo.devincunningham.com/p/WzaoD6Y7) shows pale conducting bundles, dark shoulders and another order of branching just inside the margin. The shader bends the secondary branches with the scanned relief. Where these branches approach the edge, they turn to meet their neighbours. Smaller channels follow boundaries between nearby groups of cells. The rounded primary bundle broadens near each branch. Its optical thickness differs from that of the green sheet.
+ 
+@@ -64,15 +83,19 @@ The decoder check measures ground contact, normals, texture bounds, ambient visi
+ 
+ The browser check uses a 32 × 32 readback of a tomato leaf sample from a linear half-float render target. In Chrome WebGL 2 on an NVIDIA GB10, the measured green channel was 0.23178 with direct light and 0.13718 with backlighting. Transmission fell to zero with an opaque obstacle, zero tissue weight or no direct light. Enabling self-shadowing retained the backlit value. At a specular peak the smoother control yielded 0.54131 green and the rough control 0.16359. Advancing the clock by 0.78 s on the actual tomato changed 13,029 of 65,536 pixels. Returning to the start reproduced all four channels exactly. These values describe a controlled material study, independent of apartment exposure. Compact mode also passed the optical checks with 1,408 × 1,024 and 1,024 × 768 texture pairs.
+ 
+-The [crown check](../scripts/botany/pachira-check.mjs) runs with the optional build cache. It tests decoded triangles at rest and 32 wind phases. All 3,564 trunk and blade connections held, with no crossings between shoots or outside the 12 mm junction regions. The shortest and longest leaflets including their stalks measured 95 and 307 mm. The smallest triangle measured 4.25 mm². The minimum dot product between a triangle and its vertex normals was 0.689. The wind test samples the animation and cannot rule out every instant in between. A separate bound allows the full wind envelope at each vertex of the gallery copy. It leaves at least 28.10 mm to the east wall and its projecting trim.
++The [crown check](../scripts/botany/pachira-check.mjs) runs with the optional build cache. It tests decoded triangles at rest and 32 wind phases. All 3,762 trunk and blade connections held, with no crossings between shoots or outside the 12 mm junction regions. The shortest and longest leaflets including their stalks measured 95 and 307 mm. The smallest triangle measured 2.04 mm². The minimum dot product between a triangle and its vertex normals was 0.588. The [continuous wind checks](foliage.md#shape-at-the-window) also bound the separation between shoots and the contact at all 114 joints. The test for a leaf folding through itself still uses sampled instants. Under the full wind bound, the east gallery pair retains at least 30.31 mm of clearance between plants and 28.09 mm to the surrounding trim. The west pair retains 19.96 mm and 17.46 mm respectively.
+ 
+-On one patch of Pachira pigment under reverse illumination, green radiance measured 0.27083 in young tissue, 0.12824 in mature tissue and 0.26077 in the young midrib. An opaque screen or zero incident power returned zero. The compact maps returned 0.26455, 0.12863 and 0.26085. The [optics check](../scripts/botany/optics.mjs) also replaces the pigment with a known reflectance and compares a separate scalar calculation against 32 × 32 linear half-float measurements. It crosses three inclinations and three stages of development with edge and blade samples. The largest absolute error in the 54 RGB comparisons was 0.00024 on both tiers. In all nine pairs the thin margin transmitted more green than the centre of the lamina. These checks validate implementation of the model. They cannot establish an exact match to a living specimen.
++On one patch of Pachira pigment under reverse illumination, green radiance measured 0.32206 in young tissue, 0.11805 in mature tissue and 0.18285 in the young midrib. An opaque screen or zero incident power returned zero. The compact maps returned 0.31452, 0.11844 and 0.18275. The [optics check](../scripts/botany/optics.mjs) also replaces the pigment with a known reflectance and compares a separate scalar calculation against 32 × 32 linear half-float measurements. It crosses three inclinations and three stages of development with edge and blade samples. The largest absolute error in the 54 RGB comparisons was 0.00024 on both tiers. In all nine pairs the thin margin transmitted more green than the centre of the lamina. These checks validate implementation of the model. They cannot establish an exact match to a living specimen.
+ 
+ The same fixture moves from a macro view to a coarser view of a known swatch. For 0.12, 0.27, 0.52 and 1.1 mm per pixel, the small channels change effective optical thickness by an average magnitude of 7.307, 4.195, 3.473 and 0.896 µm. The shader filters their contribution as the sampling area grows. At 1.7 and 3.8 mm per pixel the additional term measured exactly zero. The folds, colour scan, primary rib, wider secondary ridges and two-sided indirect light remain active.
+ 
+-The secondary veins start at slightly different places on either side of the primary rib. A pixel straddling that rib could average across unrelated branches. The shader now measures the rate of change within each half of the blade. To test this, the fixture moves one patch of uniform pigment by exactly one pixel. After alignment, the largest change in transmitted green across two ages and seven sampling distances was 0.000244. The largest sum of diffuse reflection and transmitted light in any colour channel of those patches was 0.4880 for a unit input.
++The secondary veins start at slightly different places on either side of the primary rib. A pixel straddling that rib could average across unrelated branches. The shader now measures the rate of change within each half of the blade. To test this, the fixture moves one patch of uniform pigment by exactly one pixel. After alignment, the largest change in transmitted green across two ages and seven sampling distances was 0.000244. The largest sum of diffuse reflection and transmitted light in any colour channel of those patches was 0.55273 for a unit input.
++
++The emerging fan folds between 73° and 92° across the five midribs. The older upper fan spans 43° to 75°. The largest change between successive stations along any midrib is 32.45°. The geometry test reports the individual angles. The canopy has 5,784 vertices and 8,676 triangles.
++
++### Earlier room measurement
+ 
+-From the bed, the new shoot shows five individually readable leaflets. Measured near their midpoints, the five transverse fold angles now range from 43° to 74°. Across the crown no single step along a midrib turned more than 32.01°. The geometry test reports each folding angle and the change in slope between the middle and tip. The canopy keeps 5,784 vertices and 8,724 triangles. Forty-two sampling stations moved from shorter inner blades to the exposed periphery. Decoded pot, bark and soil data and all six other plants match the earlier geometry exactly. The room lighting binding still covers the same 3,423 rigid samples.
++These irradiance readings were made with the earlier 18-petiole crown.
+ 
+ At 06:18 in the installed room, the scattered contribution from the linen averaged 0.00718 green radiance across 154,027 fully covered samples in the upper crown. At 37%, 68% and full gathering the means were 0.00450, 0.00122 and 0.000116. Total green radiance rose from 0.03154 to 0.08621 between the two extremes as direct light entered. The scattered solar term was zero at midday and 22:00. Compare the five blades from the wake pose and just below the fan, looking along their edges. Turn back from the glass to inspect the pale underside of the folded midribs. Check the silhouette of the upper shoot and the tree's floor contact before and after moving the linen.
+ 
+@@ -83,10 +106,17 @@ Start the project with `npm run dev`. From another terminal, run the browser mea
+ ```sh
+ WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --aperture
+ WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --sway --repeat-fixed --macro --aperture
+-WORLD_URL=http://127.0.0.1:5178/ Q=0 SAMPLES=60 node scripts/botany/timing.mjs --sway --repeat-fixed --macro
++WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --sway --repeat-fixed --macro --pots --frames
++WORLD_URL=http://127.0.0.1:5178/ SAMPLES=60 node scripts/botany/timing.mjs --sway --repeat-fixed --macro --pots --frames --touch
+ ```
+ 
+-The [timing tool](../scripts/botany/timing.mjs) brackets the tree's forward and shadow draws in the operating renderer. The first pose matches opening frame 24. The second looks up through the canopy from 1.4 m away. The optional `--macro` pose looks along the surface normal at the upper-right leaflet from 25 cm. Each pose warms for eight frames. The optional aperture check runs afterwards and reads the scattered term on the linear target before exposure. A fixed pose at a fixed instant reuses its shadow map. The `--sway` run advances wind by 1/60 second per frame to include shadow refreshes. Add `--repeat-fixed` to repeat each pose with the wind clock stopped.
++The [timing tool](../scripts/botany/timing.mjs) brackets the forward and shadow draws of both window plants in the operating renderer. The first pose matches opening frame 24. The canopy view looks up through the leaves from 1.4 m away. The optional `--macro` pose looks toward the midrib of an upper leaflet from 25 cm. Each pose warms for eight frames. The optional aperture check runs afterwards and reads the scattered term on the linear target before exposure. A fixed pose at a fixed instant reuses its shadow map. The `--sway` run advances wind by 1/60 second per frame to include shadow refreshes. Add `--repeat-fixed` to repeat each pose with the wind clock stopped.
++
++Add `--pots` for a closer view of both planted vessels. The `--touch` flag requests Chrome touch emulation at 390 × 844 CSS pixels, DPR 2 and tier 0, and reproduces opening frame 12. An off-screen plant can have zero forward draws. The `--frames` flag runs separate whole GPU frame queries. Presentation cadence needs an independent test such as [the frame profiler](../tests/perf.mjs).
++
++### Earlier timing series
++
++The following measurements used the earlier 18-petiole crown and the taller pot.
+ 
+ Under Chrome on an NVIDIA GB10 at 1,920 × 1,080, tier 2, 4× MSAA, the installed money tree measured the following GPU times. The figures include the entire plant and pot in their single forward draw. The shadow figures count only frames with a fresh map. They describe this desktop GPU and exclude the rest of the scene.
+ 
+@@ -113,6 +143,8 @@ The following Poly Haven meshes and textures were adapted under [CC0 1.0](https:
+ 
+ The photographs below were used for observation only and are absent from the distribution.
+ 
++- [Epic Gardening](https://www.epicgardening.com/money-tree-plant/) shows rough pale collars, green upper bark and winding surface roots among the white grains. A [Greenex nursery photograph](https://www.greenex.com/media/4t3dirrc/pachira-aquatica-assortment-2019-2020.pdf#page=2) shows the separate swollen trunks approaching the soil line.
++- [Clay Beehive](https://claybeehive.com/products/rustic-textured-speckled-planters) shows iron specks, the uneven edge of a glaze dip and clay exposed on the edges of the finger marks. [Wakefield Handmade](https://www.wakefieldhandmade.com/blogs/news/patina) shows mineral deposits, raised rims and irregular bands left by the wheel. A [43 × 35 cm planter](https://www.rhsplants.co.uk/product/_/indoor-outdoor-terracotta-pot-with-glazed-saucer-large/classid.2000046523/) provided a scale comparison for the ceramic and saucer.
+ - The [Kinuta Terrace apartment](https://normcph.com/project/kinuta-terrace/) shows the large difference in brightness between overlapping leaves and a gauze curtain. [Kent East Hill Nursery](https://www.kenteasthillnursery.com/products/copy-of-pachira-aquatica-6-money-tree-braid) and [Y-Bonsai](https://www.y-bonsai.co.jp/shopdetail/000000015156/) show the narrowing braid and clusters at uneven heights. Inspect through the crown from both sides of the glass.
+ - [Plants for All Seasons](https://www.plantsforallseasons.co.uk/products/55-70cm-calathea-orbifolia-prayer-plant-17cm-pot) shows pale bands and a cupped margin turning into a bright edge. [Finest Green](https://finestgreen.de/products/mm-amm139) shows light falling away quickly between layered leaves. [NC State Extension](https://plants.ces.ncsu.edu/plants/haworthiopsis-attenuata/common-name/zebra-plant/) shows threadlike zebra plant tips and occasional dry copper ends.
+ - [Niimien’s balcony](https://www.niimien.com/blog/wp-content/uploads/2017/04/2.jpg), [Bloomfield](https://www.bloomfield.jp/sekou/01.html) and [YouYou Time](https://youyoutime.jp/articles/10010908) show trough lips catching hard light, foliage projecting above a rail and taller flowers rising from a lower mass. Check both trays from above and at the level of the soil.
+diff --git a/docs/foliage.md b/docs/foliage.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a14e31b0f81df43aa4285944f94bb15353eaeecc
+--- /dev/null
++++ b/docs/foliage.md
+@@ -0,0 +1,58 @@
++# Light through the money tree and arrowhead vine
++
++From the bed, look left of the highest fan of the money tree. A younger shoot hangs beside it, with its five narrow leaflets still unfolding. The smaller vine below has a paler network of veins that shows most clearly when seen from the glass. The [apartment garden](botany.md) covers the scans, vessels, light transfer, build and performance tests.
++
++## Shape at the window
++
++The [Pachira generator](../scripts/botany/pachira.py) follows 18 measured petioles in the scan. It adds a nineteenth at the upper branch, passing through a gap in the older foliage. Five short leaflets hang from its swollen end. Their midribs have different starting angles and arc lengths. Each one twists around its own axis as the two halves of the blade unfold.
++
++On the broad, exposed blades, the midrib arches before the unsupported tip turns down. A separate cross section describes each wing. Integrating its changing angle from the rib to the margin preserves the length of the curved surface before tessellation. Some margins curl underneath while others roll up into the light. The scan supplies part of the asymmetry between sides. Light smoothing along the edge eases short kinks while keeping the rib and the two ends fixed.
++
++The mesh uses three rails along narrow portions, five around the broadest sections and one point at the tip. It allocates up to 40 stations to a long folded blade against the light. The completed crown has 95 leaflets, 5,784 vertices and 8,676 triangles. The [geometry test](../scripts/botany/pachira-check.mjs) measures the fold through the middle of the blade. A flat sheet reads 0°. The emerging fold angles span 73° to 92°, compared with 43° to 75° in the upper fan. The test also checks for a wing turning back through its own surface, intersections between shoots, joined stalks, and normals consistent with the packed triangles at rest. Wind is sampled at 32 additional instants. Separate tests cover the full displacement bound against the gallery trim.
++
++There is also a continuous check for separation **between different shoots**. Nearby vertices feel similar gusts. For each pair of nearby triangles on different shoots, the test projects the nine vertex differences onto a separating axis. It bounds the change along this axis using the phase differences of the wind functions. All nine projected gaps stay positive, so every pair of points on the moving triangles stays apart. The smallest lower bound is 0.154 mm in the tree’s local coordinates.
++
++A second continuous check covers the 19 joints at the trunk and 95 at the leaflets. For each joint it finds an edge that passes through a triangle on the adjoining surface. The ends of the edge must stay on opposite sides of the triangle’s plane. The crossing must also stay inside each of the three sides. Five signed volumes describe these conditions. At each joint, at least one crossing keeps all five signs and at least 69.5% of each initial volume in magnitude.
++
++Both bounds use the decoded mesh, the mathematical motion equations and a uniform scale no larger than 1.076. They omit shader rounding. The sampled sweep still checks the extent of contact within each swelling and whether a blade folds back through itself.
++
++## Pigment and relief
++
++The [leaf material](../src/botany/leaf.js) carries coordinates along and across each real blade. The central bundle shows a narrow dark band when seen against the window and catches the light on the reverse side. The slope of each flank changes again at the lip. Patches of thinner pigment, occasional dry flecks and a few brown tips interrupt the surface. Their positions follow the blade through the air. Very small markings fade when the area represented by one pixel grows too large.
++
++For the arrowhead, pale tissue follows the branching pattern in the colour scan. The darker tissue uses an effective optical thickness of 0.180 mm, decreasing to 0.084 mm in pale areas. Extinction coefficients vary from (22, 13.15, 31) to (16, 12.75, 26) per mm in RGB. These values are visual approximations that include differences in pigment. No optical measurements were available for this particular specimen.
++
++Both plants receive light scattered from the west curtain. The lower corner fills a large solid angle above the arrowhead. A four-point Gauss rule on each angular axis places more samples in this part of the cloth. The weights include the change from angle to position. The shader interpolates the horizontal sample locations and weights as the curtain gathers. It evaluates the two sides separately at moving vertices, using the current direction and power of the sun. The precomputed local visibility approximates occlusion by nearby leaves. It cannot track the shadow of every small fold. The extra light uses the existing plant draw and texture maps.
++
++## Check the two sides
++
++Run the [garden build and verification](botany.md#build-and-test) first. With the development server running, use the server URL in place of the one below if it differs.
++
++```sh
++WORLD_URL=http://127.0.0.1:5178/ node tests/leaf-room.mjs
++WORLD_URL=http://127.0.0.1:5178/ node scripts/botany/leaf-wake.mjs
++```
++
++The [room test](../tests/leaf-room.mjs) uses a flat patch near the arrowhead and isolates the contribution of the linen by subtracting two linear half-float readbacks. A separate calculation integrates 96 × 96 equal areas, including the interpolation across the two triangles of the patch. In Chrome on an NVIDIA GB10 the measured green radiance agreed within 1.6% at all three positions.
++
++| Curtain gathered | Measured | Reference |
++|---|---:|---:|
++| 0% | 0.008289 | 0.008419 |
++| 50% | 0.004555 | 0.004585 |
++| 100% | 0.000752 | 0.000758 |
++
++With the curtain covering the opening, looking back from the glass gave 0.015833 green from the lit surface. Halving local visibility gave 0.004145 through the leaf. The scattered contribution vanished for an opaque patch, a high sun or zero sunlight. These checks apply only to the scattered solar term. Drawing back the linen also allows direct sunlight into the room.
++
++The [optics test](../scripts/botany/optics.mjs) uses the same two-sided material in front of a known source. In both resolutions, green radiance through the dark and pale arrowhead swatches was 0.15454 and 0.56494 respectively. An opaque obstacle, zero tissue or zero sunlight yielded zero. These linear values precede exposure, bloom and display conversion.
++
++The [opening view check](../scripts/botany/leaf-wake.mjs) runs the complete room at 1,920 × 1,080. On frame 24 it reads the filtered masks from the actual money tree material. Of 20,998 pixels fully covered by the leaf blades, 2,111 had a primary rib weight above 0.10, 1,354 had a secondary vein weight above 0.10 and 93 had a pale fleck weight above 0.10. These counts describe contributions to shading. Whether the eye can separate each mark also depends on contrast, motion and the display.
++
++## Photographs
++
++All reference photographs are for observation. The two existing CC0 colour scans remain the pigment sources.
++
++* In [Akiyoshi's April 2024 watering photograph](https://akiyoshi-u.hatenadiary.jp/entry/2024/04/28/075832), daylight comes through the window behind a younger plant. A young cluster bows in a narrow arc soon after the swollen end of its petiole. Each leaflet approaches a different angle below it. The upper shoots in the scene use the same distinction between recently unfolding and fully expanded fans. The water droplets are specific to the reference.
++* [Hunker's window photograph](https://www.hunker.com/13427658/how-to-repot-a-money-tree/) shows one half of a blade transmitting more light than the other. In the lower-right group, several dark folds fall between the bright areas on the side nearest the window. The geometry changes how much of each flank catches this light. In the photograph the plant sits between window and curtain. In the room the curtain is on the sunward side, so it softens this light.
++* [Hornbach's window study](https://www.hornbach.ro/proiecte/pachira-aquatica-arborele-banilor-ghid-complet/) shows a fresh pendant cluster and wider blades lower down. Several tips turn away sharply before the last few centimetres. The strongest highlights run across the shallow corrugations between the veins. The model follows the hanging points and rolled margins. Highlights follow the room light as the viewer moves.
++* [Rick Kimpel's backlit photograph on the New York Botanical Garden site](https://www.nybg.org/planttalk/the-key-to-good-fortune-with-your-money-tree/) shows a dark contact strip on both sides of the pale primary bundle, the short inturned ends of the secondary veins and a distinct cut in transmitted light at an overlap. In a [second close view](https://k.sina.cn/article_6643331990_18bf9339600100rhed.html), tiny patches of lighter tissue interrupt the green. Only a few such spots remain large enough to see from the bed.
++* [Laiveitsai's Syngonium photograph](https://www.laiveitsai.com/products/syngonium-batik) and [Steve's Leaves](https://stevesleaves.com/products/syngonium-batik) show the pale tissue following a branching pattern above dark green. The highlight crosses that colour boundary. This cultivar guides the response of the smaller vine. Its markings differ from the existing scan.
+diff --git a/docs/planter-light.md b/docs/planter-light.md
+index 67c544ba1125c47d51d56796e01f5dcfc85ac972..40836ad5b84aefac0cde2d0683fd1fd878eed36f 100644
+--- a/docs/planter-light.md
++++ b/docs/planter-light.md
+@@ -1,6 +1,6 @@
+ # Light around the apartment plants
+ 
+-The red earthenware pot has a 106 mm bearing radius, a 206 mm belly and a lip 292 mm above the floor. A tapered cylinder used in the first lighting survey extended 31 mm past the real foot and stopped short of the curved body. That buried the closest floor samples and left a narrow, hard-edged ring. The installed survey uses the actual ceramic, saucers, folded reservoir trays, soil, mulch, rigid stakes and anchored bark of all seven plants.
++In the installed apartment the red earthenware bearing ring spans radii of 96 to 107 mm. The body reaches a radius of 208 mm and the lip rises 294 mm above the floor. The larger [stoneware planter](botany.md#the-pots-at-the-window) reaches a radius of 259 mm and a height of 393 mm. Its saucer bears on the floor at radii of 131 to 152 mm. Both profiles vary around the circumference. A tapered cylinder used in the first lighting survey extended 31 mm past the real foot and stopped short of the curved body. That buried the closest floor samples and left a narrow, hard-edged ring. The installed survey uses the actual ceramic, saucers, folded reservoir trays, soil, mulch, rigid stakes and anchored bark of all seven plants.
+ 
+ ## Build the apartment
+ 
+@@ -14,7 +14,7 @@ python -m pip install numpy pillow opencv-python-headless
+ npm run dev -- --port 5178
+ ```
+ 
+-In a second terminal, activate the environment and build a [standalone tracer](../scripts/transport/README.md). The portable CPU version works without a GPU SDK. The reference run used `OPTIX_INCLUDE=/path/to/OptiX-SDK/include bash scripts/transport/rebuild.sh optix "$EXE"` in place of the CPU build. CUDA without OptiX is another supported backend. The full solve launches 3.61 billion primary paths before the separate knitwear, ceramic and verification passes, so GPU acceleration substantially reduces build time.
++In a second terminal, activate the environment and build a [standalone tracer](../scripts/transport/README.md). The portable CPU version works without a GPU SDK. The reference run used `OPTIX_INCLUDE=/path/to/OptiX-SDK/include bash scripts/transport/rebuild.sh optix "$EXE"` in place of the CPU build. CUDA without OptiX is another supported backend. The full solve launches 3.63 billion primary paths before the separate knitwear, ceramic and verification passes, so GPU acceleration substantially reduces build time.
+ 
+ ```sh
+ . ../work/env/bin/activate
+@@ -60,23 +60,23 @@ python scripts/light/rug/support.py "$D" "$EXE"
+ 
+ | Light contribution | 1,024 paths | 8,192 paths | 8,192 with shared samples |
+ |---|---:|---:|---:|
+-| Sky | 3.293% | 1.927% | 1.834% |
+-| Dawn bounce | 3.168% | 1.372% | 1.318% |
+-| Lamps | 9.304% | 3.594% | 3.446% |
++| Sky | 2.857% | 1.677% | 1.621% |
++| Dawn bounce | 2.747% | 1.229% | 1.182% |
++| Lamps | 9.146% | 3.466% | 3.363% |
+ 
+ These are convergence measurements before square-root quantisation. The reference still has sampling noise. In the full room export the garment's mapped fabric and geometry enter every solve as stationary reflectors and blockers. Its transfer is held fixed while the visitor sits down. The directional shadow remains live.
+ 
+-`chair_contact.mjs` removes just the indexed pullover triangles for a control trace. The comparison uses 2,048 paths per point with matching seeds at 2,408 chair vertices whose normals point within 60° of the nearest cloth. At the 351 sites within 5 mm of the pullover, the chair received 7.0% of the bare-chair sky light, 4.9% of the dawn bounce and 3.4% of the lamp light. At 100–200 mm the corresponding ratios were 93.9%, 93.1% and 83.9%. The script writes all six distance bands to `chair-contact.json`.
++`chair_contact.mjs` removes just the indexed pullover triangles for a control trace. The comparison uses 2,048 paths per point with matching seeds at 2,605 chair vertices whose normals point within 60° of the nearest cloth. At the 702 sites within 5 mm of the pullover, the chair received 5.5% of the bare-chair sky light, 5.2% of the dawn bounce and 0.9% of the lamp light. At 100–200 mm the corresponding ratios were 93.4%, 98.5% and 78.9%. The script writes all six distance bands to `chair-contact.json`.
+ 
+ ## Identical points and normals
+ 
+-The centre of each wool pad has 65 vertices. The texture layout needs these separate corners. Their diffuse receivers are physically identical. In a low-light close view the uncorrelated numerical noise at the corners produced streaks along the triangles. Relative standard deviation in lamp luminance at the centre of the seat was 8.49%, and on the back pad it was 8.46%.
++The centre of each wool pad has 65 vertices. The texture layout needs these separate corners. Their diffuse receivers are physically identical. In a low-light close view the uncorrelated numerical noise at the corners produced streaks along the triangles. Relative standard deviation in lamp luminance at the centre of the seat was 9.37%, and on the back pad it was 8.36%.
+ 
+ The rebuild script calls `chair_receivers.mjs` to locate the actual 4,290 upholstery and piping receivers by comparing all positions and normals against the assembled chair. `seams.py` measures their transport with 32,768 paths each. This adds 140,574,720 paths without changing the static geometry, lightmap dimensions, shader cost or moving light grid. A higher main path count takes precedence.
+ 
+-All static vertex records with the same six float32 position and normal components share a single estimate. Positive and negative zero are equivalent. The estimate is the mean in linear space weighted by path count, before colour compression. The shader applies the material tint later. This operation combines 131,275 receivers in 42,641 groups. One unit in the last place, a changed normal or the opposite side of thin fabric keeps a point separate. The sky grid, charts and individual ceramic contacts are handled independently. The merged records reduce the compressed room stream by 257,666 bytes. The original solution stays in `response.bin`. The final unencoded response and path counts are recorded in `corrected/response.bin` and `coincident.json`.
++All static vertex records with the same six float32 position and normal components share a single estimate. Positive and negative zero are equivalent. The estimate is the mean in linear space weighted by path count, before colour compression. The shader applies the material tint later. This operation combines 132,550 receivers in 43,279 groups. One unit in the last place, a changed normal or the opposite side of thin fabric keeps a point separate. The sky grid, charts and individual ceramic contacts are handled independently. The merged records reduce the compressed room stream by 261,269 bytes. The original solution stays in `response.bin`. The final unencoded response and path counts are recorded in `corrected/response.bin` and `coincident.json`.
+ 
+-`check_seams.py` independently sorts the positions and normals by numeric value. It verifies every pooled transfer against the sum of path contributions, every untouched record and every encoded vertex byte. Both visible wool centres now have zero variation between their duplicate vertices. Against an independent 65,536-path reference at 3,844 distinct sites, normalised RMS error fell from 3.009% to 1.631% for sky light, from 3.748% to 1.647% for the dawn bounce and from 9.606% to 2.137% for the lamps. The results are recorded in `chair-accuracy.json`.
++`check_seams.py` independently sorts the positions and normals by numeric value. It verifies every pooled transfer against the sum of path contributions, every untouched record and every encoded vertex byte. Both visible wool centres now have zero variation between their duplicate vertices. Against an independent 65,536-path reference at 3,844 distinct sites, normalised RMS error fell from 3.116% to 1.682% for sky light, from 3.469% to 1.715% for the dawn bounce and from 9.671% to 2.128% for the lamps. The results are recorded in `chair-accuracy.json`.
+ 
+ To inspect this change in isolation, run the following after `check_seams.py`. It uses the original unpooled vertex records for the control while retaining all other light data.
+ 
+@@ -106,12 +106,38 @@ CONTROL="$D/packed" LIVE=1 TOUCH=1 node scripts/light/vessels/views.mjs "$D" "$D
+ 
+ The collector in `src/light/export.js` uses the garden weights to select triangles whose three vertices have zero stem motion, blade motion and tissue fraction. `fixtures.js` transforms the decoded vertices into the room frame, preserving the installed yaw and scale. Its area samples convert atlas sRGB to scene-linear coefficients before applying the interpolated tint. A sampled cutout in a fixed face raises an error. Direct sun, live shadows, transmitting leaves and view-dependent reflections continue to run in Three.js.
+ 
+-The contact survey uses the complete scene. Movable materials have a coarser field at 50 cm spacing. One knot lay inside the tall planter at (−3, 0.17, −2.75) m. It reported no sky in all directions. Its separate air solve measured a mean sky response of 0.0804. The correction retraces six directions at 50 nearby knots without the botanical solids and fades between the shader's 15 cm sampling offset and the botanical visibility radius of 35.5 cm. This removes duplicate self-occlusion in the local air estimate. The floor and shelves keep the full geometric shadow.
++The contact survey uses the complete scene. Movable materials have a coarser field at 50 cm spacing. One knot lay inside the tall planter at (−3, 0.17, −2.75) m. It reported no sky in all directions. Its separate air solve measured a mean sky response of 0.0807. The correction retraces six directions at 49 nearby knots without the botanical solids and fades between the shader's 15 cm sampling offset and the botanical visibility radius of 35.5 cm. This removes duplicate self-occlusion in the local air estimate. The floor and shelves keep the full geometric shadow.
+ 
+ The final pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices continue to sample the moving field, including the opposite hemisphere of a leaf. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
+ 
+ ## Physical checks and limitations
+ 
++The [decoded surface checks](../scripts/botany/planters.mjs) test the current ceramic profiles, soil and exposed roots. Run them before baking the room. The [garden build](botany.md#build-and-test) includes those checks.
++
++### Window pair with woven roots and exposed soil
++
++The current lighting survey contains 866,355 non-plant triangles and 28,986 rigid garden faces, of which 2,036 and 69 respectively have zero area. The optical survey recovered the decoded vertices within 0.268 µm. All seven pieces sit within 0.50 mm of a supporting surface, including the tile clearance of the balcony tomato tray.
++
++The projected-area test compared 42 sites, each with 65,536 rays, against independent geometric integration. The maximum error in the fraction of obstructed sky was 0.000351. The comparison below measures sky irradiance 13 mm beyond the bearing surface divided by the same site's irradiance with the garden removed. The contact test uses 8,192 paths at 1,408 sites. The legacy column substitutes the original proxy shapes at their former coordinates. The plate columns include WebP compression and texture filtering.
++
++| Receiver | Legacy | Current geometry | Full plate | Compact plate |
++|---|---:|---:|---:|---:|
++| Shelf succulent | 0.994 | 0.913 | 0.886 | 0.765 |
++| Tall tree saucer | 0.000 | 0.255 | 0.297 | 0.255 |
++| Red earthenware | 0.000 | 0.476 | 0.475 | 0.387 |
++| Herb trough | 1.000 | 0.745 | 0.779 | 0.516 |
++| Flower trough | 1.000 | 0.748 | 0.777 | 0.520 |
++| Tomato saucer | 0.413 | 0.011 | 0.015 | 0.036 |
++| Calathea | 0.000 | 0.530 | 0.533 | 0.436 |
++
++The coarse filter darkens narrow herb and flower supports beyond their physical contact. The fully resolved sky gradient is clearest on the tree's floor. At 4, 13, 38, 90 and 250 mm beyond its saucer, the measured fractions were 0.190, 0.255, 0.479, 0.720 and 0.876 respectively. In linear units the lower 8 mm of the pot received a mean of 0.00298 against 0.04250 above 25 mm. The red pot measured 0.00357 and 0.04511 at those heights.
++
++The GB10 OptiX trace at 3,549,263 points took 149.97 s including transfers. The knitwear refinement took 4.37 s and the upholstery refinement 16.90 s. Tracing the 18,045 anchored points took 4.71 s. None of the twelve coefficients clipped. The largest per-channel RMS encoding error was 0.000619. The additional stream costs 111,109 gzip bytes and 903,336 bytes of interleaved GPU data, including empty records at the moving vertices.
++
++### Historical reference solve
++
++The following transfer and storage measurements describe the earlier vessels and canopy.
++
+ The reference scene contained 848,869 non-plant triangles and 28,094 fixed garden faces. This count includes the two shaped [rug surfaces](rug.md) and the [individual timber colours](timber.md). The tracer omitted 2,193 degenerate triangles. An independent decoder matched all fixed positions within 0.27 micrometres. The five floor or shelf pots and two balcony trays have measured support gaps of 0 to 0.50 mm. The largest is the existing tomato saucer clearance over the terrace tile. Some calathea bearing points cross narrow gaps between boards.
+ 
+ An independent CPU ray test measured projected angular area toward each object, away from it and straight up at two distances. In 42 comparisons against a unit white sky and black plant geometry, the greatest discrepancy in blocked irradiance was 0.000306. A second comparison sampled 1,408 support points with identical paths in the room with no vessels, with the four historical cylinders and with the measured meshes. These are relative sky responses 13 mm outside the measured foot. The last two columns also include the delivered compression and bilinear filtering.
+diff --git a/docs/room-light.md b/docs/room-light.md
+index 1abee4e0b194bc82fe17f9c1818e80b7bf5f817e..d05e6eca2b4df95a059d4bf006ea4a79893b12d9 100644
+--- a/docs/room-light.md
++++ b/docs/room-light.md
+@@ -43,6 +43,16 @@ The [channel shader](../src/home/shoe.js) projects the three upper bevel station
+ 
+ ## Woven surfaces in 17D
+ 
+-The [bed](bed.md), chair, [draped pullover](chaircast.md) and [oak soffit](eaves.md) share a five-bounce solve at 58 samples per metre. Geometry signature `1d810e0f` covers 894,449 exported triangles. The tracer skipped 2,193 zero-area faces. The field uses four solar directions and 1,024 paths per receiver across 3,549,263 locations before selective refinement. A repeat acquisition reproduced the geometry, receiver coordinates and metadata byte for byte. The [planter anchors](planter-light.md) restore the 17,159 points on movable geometry.
++The [bed](bed.md), chair, [draped pullover](chaircast.md) and [oak soffit](eaves.md) share a five-bounce solve at 58 samples per metre. The chart signature is `1d810e0f`. The pots and fixed roots have separate signatures because they share geometry with the moving leaves. The survey exported 895,341 triangles. The tracer skipped 2,105 zero-area faces. The field uses four solar directions and 1,024 paths per receiver across 3,549,263 locations before selective refinement. A repeat acquisition reproduced the geometry, receiver coordinates and metadata byte for byte. The [planter anchors](planter-light.md) supply the 18,045 rigid points on the seven garden meshes.
+ 
+-The ten installed files passed the moving-vertex check. The transfer is 4,213,730 bytes for full lighting or 3,757,724 bytes for compact, including the shared coefficients. In the installation comparison, 14 desktop and 14 emulated portrait views matched the staged bake within one 8-bit code value, including the chair in daylight and at night. Each pass used the same exposure system. This checks reproducibility of installation. The directional and reflection tests above check the light response.
++The ten installed files passed the moving-vertex check. The transfer is 4,222,737 bytes for full lighting or 3,768,123 bytes for compact, including the shared coefficients. In the installation comparison, 14 desktop and 14 emulated portrait views matched the staged bake within one 8-bit code value, including the chair in daylight and at night. Each pass used the same exposure system. This checks reproducibility of installation. The directional and reflection tests above check the light response.
++
++## The mulberry pendant
++
++The [lit and unlit paper](https://image.rakuten.co.jp/iraka/cabinet/kanban/akari/img57211869.jpg) shows how a pasted join catches room light, then darkens against the illuminated paper. A [closer view](https://captainsbamboo.com/cdn/shop/files/DSC03119.jpg?v=1772463446&width=3840) guided the slight variation in rib width and fibre density. Both photographs served as visual references.
++
++The [shade](../src/home/lantern.js) has six paper panels over 32 courses of split bamboo. Its [material](../src/home/mulberry.js) filters each 2.1 mm rib over a pixel and turns the paper normal across the ridge. A generated 128 × 128 texture supplies fibre slope and density. The glow follows the globe position and the bedside switch. The room solve keeps the original emitter power.
++
++A low-order fit estimates the light reaching the inside from the opposite sheet. It integrates the room’s four lighting channels across the paper triangles, accounting for both openings and approximating the globe as a 62 mm occluder. Recheck the fit if the pendant moves or the window changes substantially.
++
++Run `node --test tests/mulberry.test.mjs` to check ceiling contact, socket overlap, rim seating and course registration. The test also installs the full and compact room materials and checks the automatic dimmer and both switch positions.
+diff --git a/public/light/index.json b/public/light/index.json
+index 7b4b1c9279279fffe4eead2b7dea48ce424dfab0..6c9bdebbcab38f3d9a89f9d46d92075713d6bf95 100644
+--- a/public/light/index.json
++++ b/public/light/index.json
+@@ -1 +1 @@
+-{"width":2048,"height":2344,"density":58,"hash":"1d810e0f","vertexCount":595665,"totalPixels":2940746,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":894449,"samples":1024,"bounces":5,"refinements":[{"start":435772,"count":10150,"samples":8192}],"anchors":{"start":7302204,"count":17159,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":4334100,"count":3423,"offset":2944},"heart":{"signature":4062262854,"count":2429,"offset":6367},"herbs":{"signature":663262629,"count":1547,"offset":8796},"flower":{"signature":224739768,"count":1547,"offset":10343},"tomato":{"signature":3683894717,"count":3649,"offset":11890},"calathea":{"signature":2505557350,"count":1620,"offset":15539}}}}
+\ No newline at end of file
++{"width":2048,"height":2344,"density":58,"hash":"1d810e0f","vertexCount":595665,"totalPixels":2940746,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":895341,"samples":1024,"bounces":5,"refinements":[{"start":435772,"count":10150,"samples":8192}],"anchors":{"start":7302204,"count":18045,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":1522308421,"count":4542,"offset":2944},"heart":{"signature":3848234571,"count":2196,"offset":7486},"herbs":{"signature":663262629,"count":1547,"offset":9682},"flower":{"signature":224739768,"count":1547,"offset":11229},"tomato":{"signature":3683894717,"count":3649,"offset":12776},"calathea":{"signature":2505557350,"count":1620,"offset":16425}}}}
+\ No newline at end of file
+diff --git a/scripts/botany/atlas.py b/scripts/botany/atlas.py
+index b69fb49afce74f3cc5a3226799d114345f7d8db8..c4ce5c59799a8bfc546c3075a7e67572d8823356 100644
+--- a/scripts/botany/atlas.py
++++ b/scripts/botany/atlas.py
+@@ -5,6 +5,7 @@ from PIL import Image
+ from scipy.ndimage import distance_transform_edt, gaussian_filter
+ 
+ from source import CALATHEA, PACHIRA, HEART, ZEBRA, VINCA, SORREL, FERN, SOIL
++from kiln import oatmeal, terracotta, smooth, mix
+ 
+ 
+ def u8(values):
+@@ -60,6 +61,57 @@ def scan(scans, asset, size, prefix='', tint=(1., 1., 1.), weight=1., rough=None
+     return rgb, alpha, nr
+ 
+ 
++def compost(scans, size):
++    rgb,alpha,nr = scan(scans,SOIL,size)
++    # Preserve the scanned clods but include finer, pale porous material in
++    # the gaps. A few of the coarser grains actually project above the mix.
++    grid = alpha.shape
++    dust = noise(grid,1,906)
++    coarse = noise(grid,(2,4),991)
++    scatter = noise(grid,(7,16),460)
++    chip = smooth(1.9,2.62,.86*coarse+.38*dust+.25*scatter)
++    rgb = mix(rgb,[.757,.675,.562],chip*.88)
++    nr[:,:,2] = np.clip(nr[:,:,2]-.09+.25*chip,.43,.96)
++    return rgb,alpha,nr
++
++
++def cork(scans, size):
++    """Pale scales of mature bark give way to fresh green growth."""
++    rgb,alpha,nr = scan(scans,PACHIRA,size,'bark_',crop=(816,838,2048,2048))
++    age = smooth(-.044,.033,rgb[:,:,0]-rgb[:,:,1])
++    grain = noise(alpha.shape,1,110)
++    streak = noise(alpha.shape,(4,1),111)
++    scale = noise(alpha.shape,(6,11),573)
++    value = rgb @ np.array([.45,.41,.14])
++    mottling = gaussian_filter(value,(1.,2.9))
++    flakes = smooth(.089,.26,value-mottling+.079*scale+.044*streak+.023*grain)
++    warm = mix(rgb,value[...,None],.46*age)
++    warm *= (1.16+.46*age)[...,None]
++    warm += age[...,None]*[.046,.053,.069]
++    warm += (age*(.009*grain+.015*streak+.038*scale))[...,None]
++    rgb = mix(warm,[.793,.695,.519],(.18+.66*age)*flakes)
++    nr[:,:,2] = np.clip(nr[:,:,2]-.08+.017*grain,.35,.94)
++    return rgb,alpha,nr
++
++
++def feeder(scans, size):
++    rgb,alpha,nr = scan(scans,PACHIRA,size,'bark_',crop=(1294,1494,1438,1630))
++    grain = noise(alpha.shape,(8,1),788)
++    rgb = (rgb+.18)*[1.24,1.17,1.10]+.046*grain[...,None]
++    return rgb,alpha,nr
++
++
++def grit(size):
++    w,h = size
++    grid = (h,w)
++    pumice = noise(grid,7,416)
++    grain = noise(grid,1,852)
++    pits = gaussian_filter(np.maximum(0.,noise(grid,3,61)-1.15),.6)
++    color = 1.+.103*pumice+.083*grain-.45*pits
++    nr = relief(.4*pumice+.21*grain-.8*pits,.74+.073*grain)
++    return color[...,None]*[.736,.71,.67],np.ones(grid),nr
++
++
+ def clay(size, base, seed, fine=True):
+     w, h = size
+     grid = (h, w)
+@@ -191,11 +243,13 @@ def make_atlases(scans):
+                 lambda size: scan(scans, HEART, size, 'leaves_', weight=.76))
+     room.insert('calathea', 2048, 0, 768, 768, lambda size: scan(scans, CALATHEA, size, weight=.85))
+     room.insert('glaze', 2048, 768, 768, 256, glaze)
+-    room.insert('pot', 0, 1024, 768, 768, lambda size: scan(scans, HEART, size, 'pot_'))
++    room.insert('pot', 0, 1024, 672, 304, lambda size: terracotta(scans,size))
++    room.insert('root', 672, 1024, 96, 144, lambda size: feeder(scans,size))
++    room.insert('grit', 672, 1168, 96, 48, grit)
+     room.insert('zebra', 1792, 1024, 1024, 1024, lambda size: scan(scans, ZEBRA, size))
+-    room.insert('bark', 768, 1024, 1024, 384, lambda size: scan(scans, PACHIRA, size, 'bark_',crop=(816,838,2048,2048)))
+-    room.insert('soil', 768, 1408, 1024, 384, lambda size: scan(scans, SOIL, size))
+-    room.insert('clay', 0, 1792, 1792, 256, lambda size: clay(size, (178,154,129), 45))
++    room.insert('bark', 768, 1024, 1024, 384, lambda size: cork(scans,size))
++    room.insert('soil', 768, 1408, 1024, 384, lambda size: compost(scans, size))
++    room.insert('clay', 0, 1792, 1792, 256, oatmeal)
+ 
+     terrace = Atlas('garden', 2048, 1536)
+     terrace.insert('vinca', 0, 0, 768, 768, lambda size: scan(scans, VINCA, size, rough=.603))
+diff --git a/scripts/botany/gallery-check.mjs b/scripts/botany/gallery-check.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f9f3a143bb16925f5d04bf9b038ea63a5caaa2f4
+--- /dev/null
++++ b/scripts/botany/gallery-check.mjs
+@@ -0,0 +1,47 @@
++import assert from 'node:assert/strict'
++import {BufferGeometry,Matrix4} from 'three'
++import {MeshBVH} from 'three-mesh-bvh'
++import {galleryPlants} from '../../src/quay/gallery.js'
++
++// Use the complete decoded sheets, including any transparent texels. The
++// shader displaces vertices before scaling. A point inside a triangle moves
++// by a convex combination of its three displacements, so the largest vertex
++// bound also covers the whole surface at any time.
++function place(collection,bound,side,[id,centre,yaw,size]){
++  const src=collection.get(id).geometry
++  const {position,garden}=src.attributes
++  const p=position.clone()
++  const g=new BufferGeometry().setIndex(src.index).setAttribute('position',p)
++  const transform=new Matrix4().makeRotationY(yaw).scale({x:size,y:size,z:size}).setPosition(...centre)
++  g.applyMatrix4(transform)
++  let reach=0,trim=Infinity
++  for(let i=0;i<p.count;i++){
++    const travel=size*bound(garden.getX(i),garden.getY(i))
++    reach=Math.max(reach,travel)
++    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
++    // Treat the fluted walls as solid to the face of the fins. Include the
++    // ceiling lamps, gallery rail and the post room. Reserve distinct
++    // regions on either side of z=6.2 for the wall and window pairs.
++    const along=side?Math.min(z-4.391,6.2-z):Math.min(8.1095-z,z-6.2)
++    const across=side?side*x-4.05:-x
++    trim=Math.min(trim,Math.min(5.3295-Math.abs(x),2.895-y,along,across)-travel)
++    // The side plinths recess the rigid pot bases into the resin top.
++    if(travel>0||garden.getZ(i)>0)trim=Math.min(trim,y-(side?.471:0)-travel)
++  }
++  g.boundsTree=new MeshBVH(g,{indirect:true})
++  return {g,reach,trim}
++}
++
++export function checkGalleryPlants(collection,bound){
++  const mm=x=>(Math.floor(x*1e5)/100).toFixed(2)
++  for(const [side,name] of [[1,'east'],[-1,'west'],[0,'window']]){
++    const [a,b]=galleryPlants(side).map(data=>place(collection,bound,side,data))
++    const {distance}=a.g.boundsTree.closestPointToGeometry(b.g,new Matrix4())
++    const gap=distance-a.reach-b.reach
++    const trim=Math.min(a.trim,b.trim)
++    assert(gap>.012,'Gallery '+name+' plant separation including wind')
++    assert(trim>.012,'Gallery '+name+' trim clearance including wind')
++    console.log('Gallery',name,'including wind, plant separation ≥',mm(gap),
++      'mm, trim clearance ≥',mm(trim),'mm')
++  }
++}
+diff --git a/scripts/botany/inside.py b/scripts/botany/inside.py
+index c90e362678791eda41a1ab7fcb815e6dcefd5c14..6604d8acb6369c702a5cbc30d1bbea18409a8458 100644
+--- a/scripts/botany/inside.py
++++ b/scripts/botany/inside.py
+@@ -4,51 +4,88 @@ import numpy as np
+ from scipy.sparse import csr_matrix
+ from scipy.sparse.csgraph import connected_components
+ 
+-from mesh import Plant, unit, turn
+-from pots import stoneware, bed, turntable
++from mesh import Plant, unit, turn, tube
++from pots import stoneware, terracotta, bed, turntable
+ from source import PACHIRA, HEART, ZEBRA, CALATHEA
+ 
+ 
++# Measured in the deformed scan's frame. Each collar starts inside a stem
++# and narrows as it winds over the compost. Last rings lie under the soil.
++# The slender feeder branches from the exposed knee on the right.
++ROOTS = [
++    [(-81,415,59,12),(-89,391,78,8),(-101,387,86,6),
++     (-111,384,88,5.7),(-124,379,89,5.4),(-132,377,96,4.6),
++     (-131,375,108,4.1),(-123,373,115,3.3),(-117,350,116,2.5)],
++    [(-27,412,45,10),(-23,386,64,9),(-15,384,83,5.7),
++     (-4,383,94,5),(8,382,98,4.2),(14,381,109,3.8),
++     (8,382,119,3.6),(-3,382,125,3.2),(-12,381,136,2.9),
++     (-8,378,143,2.5),(1,353,149,1.7)],
++    [(25,417,5,12),(39,396,22,11),(56,384,36,8),
++     (73,381,61,6.5),(90,379,67,5),(107,376,64,4.8),
++     (121,376,69,4.3),(129,373,77,3.6),(128,352,92,2.6)],
++    [(73,381,61,3.2),(80,378,77,3),(91,377,95,2.5),
++     (92,377,108,2.2),(86,376,118,2),(75,358,126,1.4)],
++    [(28,414,-23,13),(54,395,-33,10),(67,387,-41,7),
++     (90,375,-51,4.8),(106,370,-63,3.5),(119,350,-79,2.5)],
++    [(-49,405,-52,11),(-57,392,-80,8),(-66,382,-90,7),
++     (-68,379,-104,4.7),(-81,377,-126,3),(-94,352,-138,1.9)]
++]
++
++
++def roots(obj):
++    for i,branch in enumerate(ROOTS):
++        line = np.asarray(branch)/1000.
++        radius = line[:,3]
++        tone = np.array([1.52,1.55,1.55])*(1.10+.17*np.sin(1.64*i+.82))
++        u = .03+.103*i
++        tube(obj,line[:,:3],radius,tone,sides=5 if i==3 else 6,
++             tissue=0.,mat='root',limits=(u,.07,u+.44,.93))
++
++
+ def money_tree(scans, atlas):
+     obj = Plant('pachira', atlas)
+     stoneware(obj)
+-    # Spread the mature split canopy laterally above the trunk. The same
+-    # deformation field on bark and leaves preserves existing grafts.
+-    for i in (0,4):
+-        pos,nrm,uv,tri = scans.read(PACHIRA,i)
+-        x,y,z = pos.T.copy()
+-        layers = np.maximum(y-.45,0.)
+-        spread = 1.18 + np.minimum(.51,2.7*layers)
+-        derivative = np.where((y>.45) & (layers*2.7<.51),2.7,0.)
+-        pos[:,0] = spread*x - .035 + .09*y
+-        pos[:,1] = 1.16*y + .414
+-        pos[:,2] = 1.18*z
+-        nrm[:,0] /= spread
+-        nrm[:,1] = (nrm[:,1] - (.09 + derivative*x)*nrm[:,0])/1.16
+-        nrm[:,2] /= 1.18
+-        nrm = unit(nrm)
+-        growth = np.clip(y/1.28,0.,1.)
+-        lateral = np.clip(np.hypot(x,z)*3.,0.,1.)
+-        stem = i == 0
+-        if stem:
+-            # Only the mature trunk occupies this part of the source atlas.
+-            uv = (2048*uv - [816,838]) / [1232,1210]
+-        variation = .84 + .35*growth + .05*np.cos(13*z + .3)
+-        tint = variation[:,None] * (np.array([1.,1.,1.]) if stem else np.array([1.12,1.04,.95]))
+-        obj.add(pos,nrm,uv,tri,'bark' if stem else 'palm',tint=tint,
+-                tissue=0. if stem else .90, breeze=.34*growth**2+.10*lateral*growth,
+-                flutter=.45*lateral*growth,limit=5200 if stem else 8730)
++    # The crown builder uses the same spread and lean for each graft.
++    # Only the lower trunk lengthens as it meets the shallower vessel.
++    pos,nrm,uv,tri = scans.read(PACHIRA,0)
++    x,y,z = pos.T.copy()
++    layers = np.maximum(y-.45,0.)
++    spread = 1.18 + np.minimum(.51,2.7*layers)
++    derivative = np.where((y>.45) & (layers*2.7<.51),2.7,0.)
++    pos[:,0] = spread*x - .035 + .09*y
++    pos[:,1] = 1.16*y + .414
++    pos[:,2] = 1.18*z
++    nrm[:,0] /= spread
++    nrm[:,1] = (nrm[:,1] - (.09 + derivative*x)*nrm[:,0])/1.16
++    nrm[:,2] /= 1.18
++    h = np.clip((pos[:,1]-.45)/.39,0.,1.)
++    pos[:,1] -= .054*(1.-h*h*(3.-2.*h))
++    nrm[:,1] /= 1.+(.054/.39)*6.*h*(1.-h)
++    # Place the original, truncated root ball cleanly under the compost.
++    foot = np.clip((.428-pos[:,1])/.054,0.,1.)
++    pos[:,1] -= .010*foot**2
++    nrm[:,1] /= 1.+(.020/.054)*foot
++    growth = np.clip(y/1.28,0.,1.)
++    anchor = np.clip((pos[:,1]-.428)/.204,0.,1.)
++    growth *= anchor*anchor*(3.-2.*anchor)
++    lateral = np.clip(np.hypot(x,z)*3.,0.,1.)
++    uv = (2048*uv - [816,838]) / [1232,1210]
++    variation = .84 + .35*growth + .05*np.cos(13*z + .3)
++    # The lower shoulders carry patches of pale, mature cork. Unequal
++    # collars rise around the individual swollen stems.
++    weather = pos[:,1] + .018*np.sin(39*x+.6) + .013*np.cos(102*z)
++    collar = np.clip((.491-weather)/.074,0.,1.)
++    color = np.ones(3) + collar[:,None]*[.69,.78,.82]
++    roots(obj)
++    obj.add(pos,unit(nrm),uv,tri,'bark',tint=variation[:,None] * color,
++            breeze=.34*growth**2+.10*lateral*growth,
++            flutter=.45*lateral*growth,limit=5200)
+     return obj
+ 
+ 
+ def arrowhead(scans, atlas):
+     obj = Plant('heart', atlas)
+-    pos,nrm,uv,tri = scans.read(HEART,0,True)
+-    pos[:,1] -= pos[:,1].min()
+-    obj.add(pos,nrm,uv,tri,'pot',limit=3240)
+-    # Retain fine aggregate through relief and a sampled soil bed in place
+-    # of thousands of separate grit triangles in the original scan.
+-    bed(obj,31,.312,.196,strips=8,edges=43)
++    terracotta(obj)
+     pos,nrm,uv,tri = scans.read(HEART,1,True)
+     height = np.clip((pos[:,1]-.310)/.53,0.,1.)
+     lean = np.clip((np.linalg.norm(pos[:,[0,2]],axis=1)-.04)/.33,0.,1.)
+diff --git a/scripts/botany/kiln.py b/scripts/botany/kiln.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..74147f21fbbbc616e68413410c44d44ce2b0cb71
+--- /dev/null
++++ b/scripts/botany/kiln.py
+@@ -0,0 +1,168 @@
++"""Surface relief in millimetres along the circumference and wheel profile."""
++from math import tau
++
++import numpy as np
++from scipy.ndimage import gaussian_filter, map_coordinates
++
++from pots import STONEWARE, RED, profile_v
++from source import HEART
++from PIL import Image
++
++
++def smooth(a,b,p):
++    t = np.clip((p-a)/(b-a),0.,1.)
++    return t*t*(3.-2.*t)
++
++
++def mix(a,b,t):
++    return a + (np.asarray(b)-a)*t[...,None]
++
++
++class Throw:
++    def __init__(self, size, profile, seed):
++        self.w,self.h = size
++        self.rng = np.random.default_rng(seed)
++        self.u,self.v = np.meshgrid(np.linspace(0,1,self.w),np.linspace(0,1,self.h))
++        arcs = profile_v(profile,0,len(profile)-1)
++        radius = np.interp(self.v,arcs[::-1],np.asarray(profile)[::-1,0])
++        length = np.linalg.norm(np.diff(profile,axis=0),axis=1).sum()
++        self.dx = tau*radius/(self.w-1)
++        self.dy = length/(self.h-1)
++
++    def field(self, rows, columns):
++        # Wrap the throw at the seam. A broad run in the glaze can start
++        # near either edge of the UV chart and continue on the other side.
++        p = self.rng.standard_normal((rows+6,columns))
++        return map_coordinates(p,[3.+rows*self.v,columns*self.u],order=3,mode='grid-wrap')
++
++    def finish(self, rgb, height, rough, minimum=.225):
++        slope = np.gradient(height,self.dy,axis=0)
++        wrap = np.pad(height[:,:-1],((0,0),(1,2)),mode='wrap')
++        around = .5*(wrap[:,2:]-wrap[:,:-2])/self.dx
++        gain = .5/np.sqrt(1.+around**2+slope**2)
++        normal = np.stack((.5-around*gain,.5+slope*gain,np.clip(rough,minimum,.97)),axis=2)
++        return np.clip(rgb/255.,0.,1.),np.ones_like(height),normal
++
++
++def oatmeal(size):
++    """Iron flecks in pale dipping slip above an unglazed, sandy foot."""
++    k = Throw(size,STONEWARE,41039)
++    angle,v = tau*k.u,k.v
++    body = k.field(6,14)
++    clay = k.field(24,71)
++    bloom = k.field(66,232)
++    grain = k.field(k.h,k.w)
++    grog = k.field(138,440)
++    runs = k.field(4,122)
++    slip = k.field(28,22)
++    brush = k.field(151,12)
++    # A tilted dip and a handful of heavier flows. The leading edge has
++    # more thickness than the film above it, where wet slip ran downward.
++    boundary = .666+.053*np.sin(angle-.89)+.012*np.sin(3*angle+.65)
++    boundary += .010*k.field(1,19)+.0042*k.field(2,68)+.0012*bloom
++    for u,reach,width in ((.081,.069,.014),(.297,.026,.006),(.454,.053,.013),
++                          (.552,.096,.010),(.560,.018,.004),(.917,.046,.012)):
++        r = np.cos(angle-tau*u)
++        boundary += reach*np.exp((r-1.)/(tau*width)**2)
++    d = (boundary-v)*503
++    dipped = smooth(-1.6,1.2,d)
++    bead = np.exp(-((d-2.)/3.2)**2)
++    drained = np.exp(-((d-10.)/7.)**2)
++    # The glaze thins on the raised crest. A little raw clay shows through
++    # the ring left by the potter's finger just below the rolled lip.
++    arc = v+.0024*body+.0013*clay+.00085*bloom
++    rim = np.exp(-((arc-.108)/.010)**2)
++    shoulder = np.exp(-((arc-.184)/.011)**2)
++    grooves = np.exp(-((arc-.228)/.0048)**2)+.46*np.exp(-((arc-.243)/.0044)**2)
++    throwing = np.sin((29.8*v+1.35*v*v+.035*slip+.018*clay)*tau)
++    throwing *= .45+.36*slip+.23*body
++    # Short finger impressions around the shoulder. Each swells along
++    # the lower edge where the potter stopped pulling through the slip.
++    strokes = np.mod(49.*k.u+.28*k.field(1,12)+.068*body+1.42*(v-.24),1.)-.5
++    drag = ((v-.251+.006*body+.0025*clay)/.039)**2
++    scallop = np.sqrt(drag+(strokes/.47)**2)
++    tooth = np.exp(-((scallop-.86)/.16)**2)
++    turn = smooth(.224,.275,v)
++    edge = tooth*(.17+.81*turn)
++    hollow = 1.-smooth(.06,1.,scallop)
++    # Clustered iron inclusions fire through the coating. Only a subset of
++    # the larger inclusions open a pit. Others bleed a warmer narrow halo.
++    iron = np.maximum(smooth(1.76,2.43,1.05*grog+.22*bloom+.20*clay+.23*grain),
++                      .96*smooth(1.84,2.72,grain+.16*body))
++    halo = gaussian_filter(iron,(.78,1.66),mode='wrap')
++    pit = np.maximum(0.,iron+.23*grog-1.12)
++    breakage = smooth(.39,.88,.72*rim+.18*grooves+.65*edge+.097*clay+.14*bloom+.13*grain+.10*body)
++    glaze = dipped*(1.-breakage)
++    stone = np.array([169.,129.,103.])*(1.+.08*body+.045*clay+.047*bloom+.045*grain+.04*brush)[...,None]
++    pale = np.array([223.,218.,209.])*(1.+.033*body+.018*clay+.012*bloom+.016*grain+
++                                        .024*brush+.019*runs+.025*slip+.018*throwing)[...,None]
++    pale += (bead-.6*drained-.78*rim+.51*shoulder-.69*grooves+.52*hollow-.51*edge)[...,None]*[20.,24.,22.]
++    rgb = mix(stone,pale,glaze)
++    rgb = mix(rgb,[122.,71.,36.],np.clip(1.56*halo,0.,.75))
++    rgb = mix(rgb,[67.,39.,22.],iron)
++    height = .36*body+.19*clay+.044*bloom+.125*throwing+.072*brush
++    height += .11*runs+.053*grain+.07*grog-.37*pit
++    height += .65*dipped+.55*bead-.12*drained-.53*grooves-.087*breakage
++    height += .78*edge-.96*hollow
++    # The glassy film can return a narrow reflection of the room. The
++    # unglazed foot and the fired inclusions remain much rougher.
++    rough = .779+glaze*(-.644+.016*body+.014*clay+.013*runs)+.021*grain+.19*iron-.038*bead
++    return k.finish(rgb,height,rough,minimum=.11)
++
++
++def terracotta(scans, size):
++    """Keep the scanned scroll on the collar and add local evaporative stains."""
++    k = Throw(size,RED,518)
++    u,v = k.u,k.v
++    arc = profile_v(RED,0,len(RED)-1)
++    # The original exterior and lip islands have opposite orientations.
++    # In both, U follows the profile and V follows the circumference.
++    lower = v>=arc[14]
++    side = np.clip((v-arc[14])/(arc[2]-arc[14]),0,1)
++    lip = np.clip((arc[14]-v)/(arc[14]-arc[-2]),0,1)
++    a = np.where(lower,.00249+.24257*side,.51075+.09325*lip)
++    b = np.where(lower,.998-.992*u,.002+.994*u)
++
++    def chart(name):
++        im = scans.image(HEART,'pot_'+name).convert('RGB')
++        src = np.asarray(im.resize((1536,k.w),Image.Resampling.LANCZOS))
++        return np.stack([map_coordinates(channel,[b*(k.w-1),a*1535],order=1)
++                         for channel in src.transpose(2,0,1)],axis=2).astype(float)
++
++    base = chart('diff')
++    n = (chart('nor_gl')-127.5)/255.
++    ar = chart('arm')[:,:,1]/255.
++    iron = k.field(9,21)
++    mineral = k.field(24,72)
++    fleck = k.field(110,284)
++    wheel = k.field(126,9)
++    runs = k.field(6,60)
++    grain = k.field(k.h,k.w)
++    crust = k.field(88,232)
++    # Water escapes through the porous body. The strongest tide mark is
++    # uneven, tending to persist in sheltered areas near the base.
++    spray = k.field(3,11)
++    tide = v-.701-.081*np.cos(tau*u+.44)-.058*spray-.021*iron-.010*runs-.008*mineral-.006*fleck
++    belt = np.exp(-(tide/.016)**2)
++    damp = smooth(-.13,.16,tide+.045*wheel)
++    rim = np.exp(-((v-.136+.002*fleck)/.019)**2)
++    shoulder = np.exp(-((v-.283)/.025)**2)
++    lip_stain = np.exp(-((v-.105+.006*runs)/.007)**2)
++    porous = smooth(.0,1.16,.54*mineral+.67*crust+.36*grain+.26*runs+.32*wheel)
++    patch = smooth(-.16,1.05,.59*spray+.51*iron+.21*runs+.27*mineral)
++    salts = porous*(.142+.57*damp+.48*belt+.19*shoulder)*(.37+.91*patch)
++    salts += .49*belt*smooth(-.29,1.26,.37+mineral+.68*crust+.17*grain)
++    salts += .46*lip_stain+.20*rim+.064*shoulder
++    salts = np.clip(salts,0.,.91)
++    band = np.exp(-((v-.321+.0016*fleck)/.0047)**2)
++    band += .57*np.exp(-((v-.340+.0011*fleck)/.0037)**2)
++    relief = np.cos(tau*(15*v+1.8*v*v+.011*runs+.002*fleck+.088*spray))
++    stain = .108*damp+.078*band+.023*relief-.033*wheel-.051*iron-.042*spray
++    rgb = (base-[173.,110.,74.])*(1.16+1.24*shoulder[...,None])+[185.,118.,85.]
++    rgb *= (1-stain+.036*mineral+.027*grain+.062*rim)[...,None]
++    rgb = mix(rgb,[229.,212.,182.],salts)
++    height = .19*mineral+.056*fleck+.094*wheel+.051*grain+.26*relief-.55*band+.21*salts
++    roughness = ar-.052+.026*iron+.079*damp+.15*salts-.34*rim+.029*grain
++    rgb,alpha,nr = k.finish(rgb,height,roughness)
++    nr[:,:,:2] += np.stack((n[:,:,1],-n[:,:,0]),axis=2)*np.where(lower,1.36,-1.36)[...,None]
++    return rgb,alpha,nr
+diff --git a/scripts/botany/leaf-wake.mjs b/scripts/botany/leaf-wake.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d91d78c1bd80c8ceb8bdc682ded63ff17429cec
+--- /dev/null
++++ b/scripts/botany/leaf-wake.mjs
+@@ -0,0 +1,56 @@
++// Resolve the geometric surface in the installed bedroom before exposure.
++// The material's own filtered coverage is read at the actual opening pose.
++import {launch} from '../../tests/browser.mjs';
++import assert from 'node:assert/strict';
++
++const url=(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q=2';
++const {page,browser,errors}=await launch({width:1920,height:1080,dpr:1,url});
++try{
++  const result=await page.evaluate(()=>{
++    const {renderer,view,home,user,time,settings}=app;
++    settings.freeze=false;
++    settings.adaptive=false;
++    settings.reduce=false;
++    app.display.resize();
++    time.meter=true;
++    time.snap=true;
++    user.reset();
++    app.draw(0);
++    time.snap=false;
++    time.rate=1;
++    for(let i=0;i<24;i++)app.step(1/60);
++    const m=home.room.getObjectByName('Garden • pachira').material;
++    if(!m.defines.ANCHOR_LIGHTS)throw Error('Room receiver data missing');
++    const build=m.onBeforeCompile,key=m.customProgramCacheKey();
++    m.customProgramCacheKey=()=>key+'-wake-coverage';
++    m.onBeforeCompile=function(shader,renderer){
++      build.call(this,shader,renderer);
++      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
++        outgoingLight=vec3(mainRib,lateral,flecks);
++        #include <opaque_fragment>
++        gl_FragColor.a=100.*blade;`);
++    };
++    m.needsUpdate=true;
++    app.draw();
++    const {width,height}=view.target;
++    const raw=new Uint16Array(width*height*4);
++    renderer.readRenderTargetPixels(view.target,0,0,width,height,raw);
++    const half=x=>x<1024?x*2**-24:(1+(x&1023)/1024)*2**((x>>>10)-15);
++    const channels=[0,0,0];
++    let pixels=0;
++    for(let i=0;i<raw.length;i+=4){
++      // Reject uncovered MSAA samples and all opaque or stalk surfaces.
++      if(half(raw[i+3])<99)continue;
++      pixels++;
++      for(let j=0;j<3;j++)if(half(raw[i+j])>.10)channels[j]++;
++    }
++    return {width,height,pixels,channels,gl:renderer.getContext().getError()};
++  });
++  console.log('Pachira pixels above 10% coverage (primary, secondary, fleck)',result);
++  assert.deepEqual(errors,[]);
++  assert.equal(result.gl,0);
++  assert.deepEqual([result.width,result.height],[1920,1080]);
++  const [rib,secondary,fleck]=result.channels;
++  assert.ok(result.pixels>13000&&rib>1000&&secondary>600,'Missing canopy or veins');
++  assert.ok(fleck>5&&fleck<.025*result.pixels,'Marks should be sparse and visible');
++}finally{await browser.close()}
+diff --git a/scripts/botany/optics.mjs b/scripts/botany/optics.mjs
+index 9db609157b3441cbe5663e7fcb9f7ad55866b43a..7a23544bbc599e14292a1616ad0cee85e04e01e7 100644
+--- a/scripts/botany/optics.mjs
++++ b/scripts/botany/optics.mjs
+@@ -114,6 +114,27 @@ try {
+     }
+     patch.material.roughness=1
+     patch.material.normalScale.set(.86,-.86)
++    // A dark blade and a variegated vein on the same two-sided vine.
++    // Use linear swatches so the expected optical path is independent
++    // of the atlas resolution and texture compression.
++    const arrow=botany.plant('heart')
++    patch.material=arrow.material
++    patch.customDepthMaterial=arrow.customDepthMaterial
++    const pigmentMap=arrow.material.map
++    const pigment=new T.DataTexture(new Uint8Array([25,48,20,255]),1,1)
++    pigment.needsUpdate=true
++    arrow.material.map=pigment
++    arrow.material.normalScale.set(0,0)
++    tests.vine=light({tissue:.78})
++    pigment.image.data.set([105,120,45,255])
++    pigment.needsUpdate=true
++    tests.vinePale=light({tissue:.78})
++    tests.vineBlocked=light({tissue:.78,block:true})
++    tests.vineDark=light({tissue:.78,power:0})
++    tests.vineOpaque=light({tissue:0})
++    arrow.material.map=pigmentMap
++    arrow.material.normalScale.set(.86,-.86)
++    pigment.dispose()
+     // Probe a small patch of Pachira with the same pigment, relief and
+     // lighting while varying optical path length and measured rib distance.
+     const tree=botany.plant('pachira')
+@@ -271,6 +292,16 @@ try {
+   assert(rib[1]<young[1],'Pachira vascular thickness')
+   let worst=0
+   const mu0=1/Math.hypot(.09,.16,1)
++  const {vine,vinePale,vineBlocked,vineDark,vineOpaque}=result.tests
++  assert(vinePale[1]>1.55*vine[1]&&vine[1]>.01,'Vine pigment response')
++  assert(Math.max(...vineBlocked,...vineDark,...vineOpaque)<.0005,'Vine light leak')
++  for(const [thickness,extinction,measured] of [[.18,[22,13.15,31],vine],[.084,[16,12.75,26],vinePale]]){
++    const scale=4*mu0*(.538+.426*mu0**4)/(.68*Math.PI)
++    for(const [j,k] of extinction.entries()){
++      const expected=scale*.956*Math.exp(-k*thickness)
++      assert(Math.abs(expected-measured[j])<.0018,'Vine transmission '+JSON.stringify({expected,measured,j}))
++    }
++  }
+   for(const {tilt,tissue,edge,measured} of result.series){
+     const age=(tissue-.62)/.35
+     const sin=Math.sin(tilt)
+diff --git a/scripts/botany/pachira-check.mjs b/scripts/botany/pachira-check.mjs
+index 310a11341c07ea9f598f24d2572a9abbb83ad705..cc9a31a4db6cb88bad4ca11d5060900ea8651295 100644
+--- a/scripts/botany/pachira-check.mjs
++++ b/scripts/botany/pachira-check.mjs
+@@ -4,22 +4,140 @@ import assert from 'node:assert/strict';
+ import {readFileSync} from 'node:fs';
+ import {join} from 'node:path';
+ import * as T from 'three';
+-import {MeshBVH} from 'three-mesh-bvh';
++import {ExtendedTriangle,MeshBVH} from 'three-mesh-bvh';
++
++// Bound relative motion at every wind phase. The gallery copies and the
++// room differ by a rotation and a uniform scale of at most 1.076. Bound
++// phase differences from distances in the decoded mesh.
++const gust=new T.Vector3(.014,-.0016,.009),flutter=new T.Vector3(.003,.0055,-.004);
++const firstRate=Math.hypot(.94,.46,.68),secondRate=Math.hypot(11.4,4);
++function motion(u,v){
++  // The largest possible difference of two sine waves with amplitudes
++  // a,b and phase difference d is hypot(a-b,2*sqrt(a*b)*sin(d/2)).
++  // Use |sin(d/2)| <= |d|/2 for a convex upper bound.
++  const wave=(a,b,d)=>Math.hypot(a-b,Math.sqrt(a*b)*d);
++  const span=1.076*u.p.distanceTo(v.p),w=firstRate*span;
++  const swing=wave(u.g,v.g,w)+.36*wave(u.g,v.g,1.88*w);
++  // Split sin(A)sin(B) into cos(A-B) and cos(A+B). Their combined bound
++  // is convex in each phase difference and even, so its maximum on
++  // [-x,x] by [-y,y] is at (x,y).
++  const x=(9.7+.94*(1+.36*1.88))*w,y=secondRate*span;
++  return [swing,.5*(wave(u.f,v.f,x-y)+wave(u.f,v.f,x+y))];
++}
++
++// A segment pierces a triangle if its ends straddle the triangle plane
++// and the three triangle edges wind consistently about the segment. Keep
++// the signs of all five oriented volumes through the entire wind cycle.
++const cross=new T.Vector3();
++const det=(x,y,z)=>x.dot(cross.crossVectors(y,z));
++function orientation(a,b,c,d){
++  let volume,retained=0;
++  for(let i=0;i<4;i++){
++    const [x,y,z]=[b,c,d].map(v=>v.p.clone().sub(a.p));
++    if(i===0)volume=det(x,y,z);
++    if(!volume)return 0;
++    const [gx,fx]=motion(a,b),[gy,fy]=motion(a,c),[gz,fz]=motion(a,d);
++    // Expand det(x+dx,y+dy,z+dz) by columns. Every displacement is
++    // in the span of gust and flutter so the cubic term vanishes.
++    const change=(g,f,nextG,nextF,y,z)=>g*Math.abs(det(gust,y,z))+f*Math.abs(det(flutter,y,z))
++      +(g*nextF+f*nextG)*Math.abs(det(gust,flutter,z));
++    const loss=change(gx,fx,gy,fy,y,z)+change(gy,fy,gz,fz,z,x)+change(gz,fz,gx,fx,x,y);
++    retained=Math.max(retained,1-loss/Math.abs(volume));
++    // Each origin gives the same absolute volume with different bounds.
++    [a,b,c,d]=[b,c,d,a];
++  }
++  // Zero means the sign could change.
++  return Math.sign(volume)*retained;
++}
++function piercing([a,b,c],edges){
++  let best=0;
++  for(let i=0;i<3;i++){
++    const p=edges[i],q=edges[(i+1)%3];
++    const signs=[orientation(a,b,c,q),-orientation(a,b,c,p),orientation(p,q,a,b),
++      orientation(p,q,b,c),orientation(p,q,c,a)];
++    // A strictly positive score requires all five signs to agree.
++    best=Math.max(best,Math.min(...signs),-Math.max(...signs));
++  }
++  return best;
++}
++
++function separation(parts,position,garden){
++  const joints=new Map();
++  const triangles=[];
++  let reach=0;
++  for(const {shoot,blade,label,base,vertices,tree} of parts){
++    const parent=shoot<0?null:blade<0?'-1.-1':shoot+'.-1';
++    const points=[];
++    for(let i=base;i<base+vertices;i++){
++      const p=new T.Vector3().fromBufferAttribute(position,i);
++      const g=garden.getX(i),f=garden.getY(i);
++      reach=Math.max(reach,1.36*g*gust.length()+f*flutter.length());
++      points.push({p,g,f});
++    }
++    const index=tree.geometry.index.array;
++    for(let i=0;i<index.length;i+=3){
++      const corners=[points[index[i]],points[index[i+1]],points[index[i+2]]];
++      const [a,b,c]=corners.map(v=>v.p);
++      const box=new T.Box3().setFromPoints([a,b,c]);
++      triangles.push({shoot,label,parent,corners,box,tri:new ExtendedTriangle(a,b,c)});
++    }
++  }
++  const p=new T.Vector3(),q=new T.Vector3(),axis=new T.Vector3(),delta=new T.Vector3();
++  let lower=.001;
++  const search=2*reach+lower;
++  triangles.sort((a,b)=>a.box.min.x-b.box.min.x);
++  for(let i=0;i<triangles.length;i++){
++    const a=triangles[i],bounds=a.box.clone().expandByScalar(search);
++    for(let j=i+1;j<triangles.length;j++){
++      const b=triangles[j];
++      if(b.box.min.x>bounds.max.x)break;
++      if(!bounds.intersectsBox(b.box))continue;
++      if(a.parent===b.label||b.parent===a.label){
++        if(a.box.intersectsBox(b.box)&&a.tri.intersectsTriangle(b.tri,null,true)){
++          const key=a.parent===b.label?a.label:b.label;
++          joints.set(key,Math.max(joints.get(key)??0,piercing(a.corners,b.corners),piercing(b.corners,a.corners)));
++        }
++        continue;
++      }
++      if(a.shoot===b.shoot)continue;
++      if(a.tri.distanceToTriangle(b.tri,p,q)>search)continue;
++      axis.subVectors(p,q).normalize();
++      const g=Math.abs(axis.dot(gust)),f=Math.abs(axis.dot(flutter));
++      // A bound on all nine projected vertex differences also holds
++      // for every convex combination on either moving triangle.
++      for(const u of a.corners)for(const v of b.corners){
++        delta.subVectors(u.p,v.p);
++        const [swing,ripple]=motion(u,v);
++        lower=Math.min(lower,axis.dot(delta)-g*swing-f*ripple);
++      }
++    }
++  }
++  assert(lower>0,'Unable to bound separation between shoots');
++  for(const {label} of parts.slice(1))assert(joints.get(label)>0,'detached or uncertain joint '+label);
++  console.log(joints.size,'joints across all wind phases, minimum retained signed volume',
++    Math.floor(1000*Math.min(...joints.values()))/10+'%');
++  return lower;
++}
+ 
+ export function checkCrown(geometry,cache,samples=32){
+   const labels=JSON.parse(readFileSync(join(cache,'fronds.json'),'utf8'));
+   const {position,garden,normal,gauze,pinna}=geometry.attributes;
+-  assert.equal(labels.length,108);
++  assert.equal(labels.length,114);
++  assert.equal(labels.reduce((n,row)=>n+row[3],0),5784,'canopy vertex count');
+   assert.equal(gauze.count,position.count);
+   assert.equal(pinna.itemSize,4);
+   const topology=geometry.index.array;
+-  const split=5928;
++  // The last run contains only foliage. The rigid prefix may change
++  // when the root flare or clay vessel is re-tessellated.
++  const split=position.count-labels.reduce((sum,r)=>sum+r[3],0);
++  const rigidFaces=topology.length/3-labels.reduce((sum,r)=>sum+r[4],0);
++  assert(split>0&&rigidFaces>0,'missing rigid prefix');
+   let first=0;
+   let minimumArea=Infinity,minimumAlignment=Infinity;
+   let shortest=Infinity,longest=0,leaves=0,stems=0;
+   let occupied=0,both=0,peak=0;
+   const side=new T.Vector4();
+-  const crownAngles=[],crownDrop=[];
++  const crownAngles=[],crownDrop=[],youngAngles=[],youngDrop=[];
+   let maxBend=0;
+   const group=(shoot,blade,base,vertices,faces)=>{
+     const index=topology.slice(first,first+3*faces);
+@@ -68,7 +186,7 @@ export function checkCrown(geometry,cache,samples=32){
+           assert(bend<45,label+' kink in midrib');
+           maxBend=Math.max(maxBend,bend);
+         }
+-        if(shoot===13){
++        if(shoot===13||shoot===18){
+           const {p,k}=midrib.reduce((u,v)=>Math.abs(pinna.getY(u.k)-.52)<Math.abs(pinna.getY(v.k)-.52)?u:v);
+           let lo=k,hi=k;
+           while(lo>base&&pinna.getY(lo-1)===pinna.getY(k))lo--;
+@@ -76,9 +194,13 @@ export function checkCrown(geometry,cache,samples=32){
+           assert(lo<k&&hi>k,label+' missing leaflet wing');
+           a.fromBufferAttribute(position,lo).sub(p);
+           b.fromBufferAttribute(position,hi).sub(p);
+-          crownAngles.push(180-T.MathUtils.radToDeg(a.angleTo(b)));
++          (shoot===13?crownAngles:youngAngles).push(180-T.MathUtils.radToDeg(a.angleTo(b)));
+           const tip=Math.asin(tangents.at(-1).y),middle=Math.asin(tangents[tangents.length>>1].y);
+-          crownDrop.push(T.MathUtils.radToDeg(middle-tip));
++          (shoot===13?crownDrop:youngDrop).push(T.MathUtils.radToDeg(middle-tip));
++          if(shoot===18){
++            assert(last.y<midrib[0].p.y&&tip<0,label+' new shoot should droop');
++            assert(dist<.15,label+' emerging leaf too long');
++          }
+         }
+       }else stems++;
+       for(let k=0;k<index.length;k+=3){
+@@ -96,11 +218,13 @@ export function checkCrown(geometry,cache,samples=32){
+     }
+     return {shoot,blade,label,base,vertices,x,tree,box:tree.getBoundingBox(new T.Box3())};
+   };
+-  const all=[group(-1,-1,0,split,10238),...labels.map(([j,k,v,n,f])=>group(j,k,split+v,n,f))];
++  const all=[group(-1,-1,0,split,rigidFaces),...labels.map(([j,k,v,n,f])=>group(j,k,split+v,n,f))];
+   assert.equal(first,topology.length);
+-  assert.equal(leaves,90);assert.equal(stems,18);
++  assert.equal(leaves,95);assert.equal(stems,19);
+   assert(minimumArea>1.e-6 && minimumAlignment>.45,'degenerate foliage or folded normals');
+   assert(occupied>3500 && both>250 && peak>.15,'missing scattered illumination');
++  const gap=separation(all,position,garden);
++  console.log('Between shoots, all wind phases ≥',Math.floor(1e6*gap)/1000,'mm in tree coordinates');
+   function move(part,t){
+     const {x,vertices,base}=part;
+     for(let i=0;i<vertices;i++){
+@@ -124,6 +248,20 @@ export function checkCrown(geometry,cache,samples=32){
+     if(k>=0)for(const part of all)move(part,time);
+     for(let i=1;i<all.length;i++){
+       const a=all[i];
++      if(a.blade>=0){
++        // A rolled wing can cross itself while remaining clear of
++        // the other leaves. Ignore adjacent triangles sharing an edge
++        // or vertex, which necessarily touch along the common boundary.
++        const index=a.tree.geometry.index.array;
++        a.tree.bvhcast(a.tree,relative,{intersectsTriangles:(s,t,left,right)=>{
++          if(left<=right)return false;
++          for(let m=0;m<3;m++)for(let n=0;n<3;n++){
++            if(index[3*left+m]===index[3*right+n])return false;
++          }
++          assert(!s.intersectsTriangle(t,null,true),'folded through '+a.label+' at sample '+k);
++          return false;
++        }});
++      }
+       for(let j=0;j<i;j++){
+         const b=all[j],same=a.shoot===b.shoot;
+         const root=a.blade<0&&j===0;
+@@ -150,9 +288,16 @@ export function checkCrown(geometry,cache,samples=32){
+       }
+     }
+   }
+-  assert.equal(roots,18*(1+samples));
+-  assert.equal(attachments,90*(1+samples));
++  assert.equal(roots,19*(1+samples));
++  assert.equal(attachments,95*(1+samples));
+   assert.equal(crownAngles.length,5);
++  assert.equal(youngAngles.length,5);
++  assert(Math.min(...youngAngles)>55 && Math.max(...youngAngles)<110,'emerging leaf fold');
++  const mean=angles=>angles.reduce((a,b)=>a+b,0)/angles.length;
++  assert(mean(youngAngles)>mean(crownAngles)+10,'fold should open with age');
++  assert(crownDrop.filter(d=>d>35).length>=3,'upper drip points');
++  console.log('Emerging fan, degrees across the rib',youngAngles.map(Math.round).join(', '),
++    'and signed change from middle to tip',youngDrop.map(Math.round).join(', '));
+   console.log('Upper fan, degrees across the rib',crownAngles.map(Math.round).join(', '),
+     'and signed change from middle to tip',crownDrop.map(Math.round).join(', '),
+     'maximum bend between stations across all blades',maxBend.toFixed(2));
+diff --git a/scripts/botany/pachira.py b/scripts/botany/pachira.py
+index 1442e5170d7ca4bc57650d6b1fba5222b124372d..a0ede7ecd7480cd903d3b380c26e60abfd7053aa 100644
+--- a/scripts/botany/pachira.py
++++ b/scripts/botany/pachira.py
+@@ -121,40 +121,33 @@ def survey(scans):
+     return shape, shoots
+ 
+ 
+-# Individual short stalks start within the swollen end of the petiole.
+-# Each sheet has two pairs of lateral rails across its broadest section.
+-# Extra stations at the neck and point keep their silhouette smooth.
+-def stations(shoots):
+-    # Allocate more stations to blades with longer, more curved midribs.
+-    scale = np.array(
+-        [
+-            sum(np.linalg.norm(np.diff(c[::4], axis=0), axis=1))
+-            for fan, path, blades in shoots
+-            for c, n, left, right in blades
+-        ]
+-    )
+-    demand = np.clip(scale - 0.102, 0.018, 0.266) ** 1.52
+-    for i in range(5):
+-        demand[13 * 5 + i] *= 1.24
+-    n = 11 + np.floor(demand * 270 / demand.sum()).astype(int)
+-    priority = np.argsort(-(11 + demand * 270 / demand.sum() - n))
+-    n[priority[: 1260 - n.sum()]] += 1
+-    # The fully unfolded five leaflets on the highest shoot see sky
+-    # through almost their entire perimeter. Keep the shared motion
+-    # buffer size by using fewer stations on short blades in the core.
+-    top = np.arange(65, 70)
+-    more = np.array([10, 10, 7, 5, 10])
+-    n[top] += more
+-    priority = np.argsort(scale)
+-    release = [k for k in priority if k // 5 not in (1, 9, 13, 16, 17)]
+-    n[release[: more.sum()]] -= 1
+-    detail = np.full_like(n, 6)
+-    detail[66] += 1
+-    detail[69] += 1
+-    detail[80] += 1
+-    detail[top] += more
+-    detail[release[: more.sum()]] -= 1
+-    return n.reshape(18, 5), detail.reshape(18, 5)
++# Per scanned shoot, (total stations, stations with five rails) for
++# each of its five blades. Allocate extra samples to long, free edges,
++# especially the highest fan (row 13) and the three lowest fans against
++# the light. Store the chosen counts to keep tessellation independent
++# of how equal length estimates are sorted on the build machine.
++STATIONS = np.array(
++    [
++        [(14, 5), (14, 5), (11, 4), (10, 4), (20, 7)],
++        [(25, 7), (17, 5), (11, 5), (13, 5), (18, 5)],
++        [(11, 4), (11, 4), (9, 4), (10, 4), (10, 4)],
++        [(13, 5), (14, 5), (10, 4), (10, 4), (15, 5)],
++        [(16, 5), (13, 5), (10, 4), (10, 4), (12, 4)],
++        [(13, 5), (12, 4), (10, 4), (10, 4), (13, 5)],
++        [(17, 5), (14, 5), (13, 5), (10, 4), (14, 5)],
++        [(11, 4), (12, 4), (10, 4), (9, 4), (10, 4)],
++        [(12, 4), (11, 4), (9, 4), (10, 4), (10, 4)],
++        [(13, 5), (14, 5), (10, 5), (11, 5), (13, 5)],
++        [(10, 4), (10, 4), (10, 4), (10, 4), (9, 4)],
++        [(17, 5), (18, 5), (10, 4), (10, 4), (16, 5)],
++        [(10, 4), (10, 4), (10, 4), (10, 4), (10, 4)],
++        [(33, 16), (40, 27), (25, 13), (17, 11), (35, 17)],
++        [(15, 5), (15, 5), (10, 4), (10, 4), (13, 5)],
++        [(13, 5), (14, 5), (10, 4), (9, 4), (12, 5)],
++        [(21, 7), (21, 6), (12, 6), (12, 6), (15, 6)],
++        [(29, 8), (13, 5), (11, 5), (11, 5), (16, 5)],
++    ]
++)
+ 
+ 
+ def layout(length, span):
+@@ -284,6 +277,70 @@ LIMIT = {
+ }
+ 
+ 
++# The outer leaflets have free space to turn. Angles in radians, scale
++# factors relative to the width of the uncurled scan. The more horizontal
++# shoots arch before dropping, and twist out of plane near the drip point.
++#                         fall, roll, breadth, crease
++EXPOSED = {
++    (13, 0): (0.54, 0.33, 0.95, 0.55),
++    (13, 1): (0.31, 0.39, 1.05, 0.69),
++    (13, 2): (0.52, 0.32, 0.96, 0.44),
++    (13, 3): (-0.01, -0.61, 0.99, 0.49),
++    (13, 4): (0.40, -0.44, 1.06, 0.68),
++    (16, 1): (-0.59, 0.38, 0.86, 0.36),
++    (17, 0): (0.84, 0.61, 1.02, 0.65),
++    (17, 1): (0.14, 0.20, 0.98, 0.45),
++    (17, 4): (0.55, -0.51, 0.96, 0.43),
++    (1, 0): (0.42, 0.56, 1.02, 0.57),
++    (1, 2): (-0.21, -0.72, 0.93, 0.41),
++    (1, 3): (0.43, 0.36, 0.93, 0.38),
++    (1, 4): (0.69, -0.65, 1.02, 0.47),
++    (0, 4): (0.44, -0.65, 1.03, 0.51),
++    (3, 0): (0.44, 0.28, 0.98, 0.31),
++    (3, 1): (-0.34, -0.52, 0.90, 0.26),
++    (3, 4): (0.31, 0.39, 0.96, 0.20),
++    (11, 1): (0.31, -0.57, 0.99, 0.51),
++    (11, 2): (0.04, 0.75, 0.91, 0.30),
++    (11, 4): (0.31, 0.41, 0.92, 0.21),
++}
++
++
++def ramp(t, start, end):
++    q = np.clip((t - start) / (end - start), 0.0, 1.0)
++    return q * q * (3 - 2 * q)
++
++
++# Integrate each half from the raised rib to the rolled margin. The angles
++# change asymmetrically across the width. Keeping arc length while rolling
++# the lip lets one side become a narrow sliver without a rubbery stretch.
++NODES, WEIGHTS = np.polynomial.legendre.leggauss(7)
++NODES = (NODES + 1) / 2
++WEIGHTS /= 2
++
++
++def section(u, h, crease, turn, phase, width, outline):
++    flank = np.sign(u)
++    a = np.abs(u)[:, None] * NODES
++    # Constraints from the branch veins relax toward the margin.
++    trough = 1 - ramp(a, 0.0, 0.42)
++    roll = ramp(a, 0.44, 1.0)
++    angle = crease * (0.67 + 0.44 * trough)
++    arch = np.sin(8.6 * h + phase + flank * 1.12)
++    flex = np.cos(17.3 * h + 2.0 * phase - flank * 2.11)
++    rim = np.sin(34.9 * h + phase + flank * 0.93 + 0.57 * flex)
++    opening = (0.84 + 0.22 * arch) * np.sin(np.pi * h) ** 0.52
++    blade = angle + (opening * (0.118 * arch + 0.11 * flex))[:, None] * a
++    fold = (0.21 + 0.71 * arch + 0.18 * flex + 0.16 * rim + turn * flank * 0.60)
++    blade += (opening * fold)[:, None] * roll
++    # Width imbalance follows the margin in the colour scan. Unequal
++    # flanks keep the left and right silhouette changes out of phase.
++    ratio = (width[1] - width[0]) / max(0.01, width.sum())
++    bias = np.clip(ratio, -0.18, 0.18) * (1 - ramp(h, 0.72, 0.92))
++    stretch = 1 + 0.72 * flank * bias + 0.021 * flex + 0.018 * rim
++    arc = outline * stretch
++    return u * arc * (np.cos(blade) @ WEIGHTS), -np.abs(u) * arc * (np.sin(blade) @ WEIGHTS)
++
++
+ def form(j, i, ts, spine, side):
+     """Rotate each segment about the transverse axis without stretching it."""
+     f = np.random.default_rng(3807 + j * 13 + i).uniform
+@@ -310,13 +367,124 @@ def form(j, i, ts, spine, side):
+         # An exposed tip, with its long axis curving across the fall line.
+         asymmetry = np.clip((h - 0.61) / 0.39, 0.0, 1.0)
+         new = unit(new + asymmetry[:, None] * [-0.71, 0.29, 0.43])
++    if (j, i) in EXPOSED:
++        fall = EXPOSED[j, i][0]
++        # Retain an arch at the shoulder as the unsupported tip falls.
++        bend2 = fall * (ramp(h, 0.57, 0.98) ** 1.7 - 0.111 * np.sin(np.pi * h))
++        direction = np.cross(unit(np.cross(new, gravity)), new)
++        az = np.linalg.norm(np.cross(new, gravity), axis=1)
++        angle = (bend2 * np.sqrt(az))[:, None]
++        new = unit(new * np.cos(angle) + direction * np.sin(angle))
+     out = np.vstack((spine[0], spine[0] + np.cumsum(s[:, None] * new, axis=0)))
+     return out, roll * release, f(0.64, 1.1) * release
+ 
+ 
++def petiole(j, line, knots, radius, pale, cap_height=0.0048):
++    tangent = unit(np.gradient(line, axis=0))
++    ax = np.eye(3)[np.argmin(np.abs(tangent[0]))]
++    cross = []
++    for t in tangent:
++        ax = unit(ax - t * np.dot(ax, t))
++        cross.append([ax, np.cross(t, ax)])
++    d = np.arange(6) * np.pi / 3
++    circular = np.column_stack([np.cos(d), np.sin(d)]) @ np.asarray(cross)
++    p = line[:, None, :] + circular * radius[:, None, None]
++    p = np.vstack([p.reshape((-1, 3)), line[-1] + cap_height * tangent[-1]])
++    tri = faces(len(knots), 7)
++    tri = tri % 7 % 6 + tri // 7 * 6
++    base = 6 * (len(knots) - 1)
++    cap = base + np.array([[k, (k + 1) % 6, 6] for k in range(6)])
++    tri = np.concatenate([tri, cap])
++    # Interior of the measured stem strip. Stay clear of the
++    # dark gutter on the right in the smaller texture mips.
++    uv = np.column_stack([np.tile(1891 + 6 * np.sin(d), len(knots)), np.repeat(1900 - 535 * knots, 6)])
++    uv = np.vstack([uv, [1891, 1341]])
++    tint = np.array([1.1, 1.26, 0.85]) * (0.82 + pale * 0.42)
++    return p, uv, tri, tint, 0.11, j, -1, np.zeros((len(p), 2))
++
++
++# The young shoot is still opening, its blades suspended from the
++# pulvinus like an umbrella. Each tip has its own angle of descent.
++def new_shoot(shape):
++    knots = np.array([0.0, 0.08, 0.273, 0.46, 0.68, 0.864, 0.968, 1.0])
++    t = knots[:, None]
++    path = np.array([[-87, 1363, 14], [-133, 1517, 75], [-177, 1708, 91], [-252, 1806, 35]])
++    line = 0.001 * np.hstack([(1 - t)**3, 3 * t * (1 - t)**2, 3 * t**2 * (1 - t), t**3]) @ path
++    radius = 0.001 * np.array([3.85, 3.8, 3.69, 3.51, 3.36, 3.18, 4.94, 4.53])
++    pieces = [petiole(18, line, knots, radius, 1.07, 0.0036)]
++    # Azimuth, length, open width, inclination at midspan, half-fold,
++    # torsion, number of midrib samples and rows with an extra pair of rails.
++    unfolding = [
++        (164, 121, 30, 56, 51, -47, 11, 4),
++        (112, 148, 34, 71, 51, 42, 12, 5),
++        (64, 134, 30, 55, 48, 31, 11, 4),
++        (-23, 98, 27, 27, 44, -46, 11, 4),
++        (-97, 104, 25, 67, 53, -31, 10, 4),
++    ]
++    for i, (az, mm, width, fall, crease, turn, n, detail) in enumerate(unfolding):
++        h = layout(n, mm * 0.001)
++        s = 0.5 * (h[:-1] + h[1:])
++        angle = np.deg2rad(az) + 0.165 * np.sin(i * 1.9 + 5.11 * s)
++        incline = np.deg2rad(fall) * (1 - 1.3 * np.exp(-s * 6.9))
++        incline += (0.53 + 0.21 * np.cos(2.24 * i)) * s**2 - 0.129 * np.cos(8 * s + 2.13 * i)
++        d = np.column_stack((np.cos(angle) * np.cos(incline), -np.sin(incline), np.sin(angle) * np.cos(incline)))
++        ds = 0.001 * mm * np.diff(h)
++        spine = line[-1] + np.vstack(([0, 0, 0], (d * ds[:, None]).cumsum(axis=0)))
++        tangent = unit(np.gradient(spine, h, axis=0))
++        wide = np.array([-np.sin(np.deg2rad(az)), 0, np.cos(np.deg2rad(az))])
++        wide = unit(wide - tangent * (tangent @ wide)[:, None])
++        normal = np.cross(wide, tangent)
++        rotation = np.deg2rad(turn) * (h + 0.215 * np.sin(6.97 * h + i * 2.8))
++        c, s = np.cos(rotation[:, None]), np.sin(rotation[:, None])
++        wide, normal = c * wide + s * normal, c * normal - s * wide
++        rails = np.full(n, 3)
++        rails[-1] = 1
++        rails[np.argsort(abs(h - 0.50))[:detail]] = 5
++        outline = 0.0005 * width * np.sin(np.pi * h)**0.76 * (1.07 - 0.32 * h**3)
++        outline[:2] = [0.00127, 0.00135]
++        outline[2] *= 0.75
++        a, tex, extent, U = shape[1][i]
++        p, uv, guide = [], [], []
++        for k, q in enumerate(h):
++            u = np.linspace(-1, 1, rails[k]) if rails[k] > 1 else np.array([0.0])
++            angle = np.deg2rad(crease) + 0.08 * np.sin(8.3 * q + u + i)
++            envelope = ramp(q, 0.03, 0.32) * (1 - ramp(q, 0.84, 1.0))
++            fold = angle * (0.37 + 0.43 * envelope) + 0.12 * np.abs(u) * np.sin(12.9 * q + i)
++            x, y = u * np.cos(fold), -np.abs(u) * np.sin(fold)
++            p.extend(spine[k] + outline[k] * (x[:, None] * wide[k] + y[:, None] * normal[k]))
++            station = 0.115 + 0.726 * q
++            A = np.array([np.interp(station, a, sample) for sample in tex.T])
++            E = np.array([np.interp(station, a, sample) for sample in extent.T])
++            uv.extend(A + (u * np.where(u < 0, E[0], E[1]) * 0.79)[:, None] * U)
++            guide.extend(np.column_stack([u, q + u * 0]))
++        tint = np.array([1.54, 2.0, 1.06])
++        pieces.append((np.array(p), np.array(uv), strip(rails), tint, 0.99 - 0.007 * i, 18, i, np.array(guide)))
++    return pieces
++
++
++def relax_margin(p, guide, spine):
++    # Tension along the edge opposes short kinks. Relax the wing offset
++    # in a neighbourhood approximately the width of a single side vein
++    # pair, preserving the midrib and the narrow attachment and point.
++    h = guide[:, 1]
++    u = guide[:, 0]
++    _, row = np.unique(h, return_inverse=True)
++    for rail in (-1.0, -0.5, 0.5, 1.0):
++        mask = u == rail
++        x = h[mask]
++        if len(x) < 4:
++            continue
++        origin = spine[row[mask]]
++        wing = p[mask] - origin
++        smooth = gaussian_filter1d(wing, 0.94, axis=0, mode="nearest")
++        envelope = ramp(x, 0.075, 0.24) * (1 - ramp(x, 0.819, 0.976))
++        p[mask] += envelope[:, None] * (smooth - wing)
++    return p
++
++
+ def grow(shape, shoots):
+     pieces = []
+-    density, channels = stations(shoots)
++    assert len(shoots) == len(STATIONS)
+     y = np.array([0.0, 1.0, 0.0])
+     for j, (fan, path, blades) in enumerate(shoots):
+         r = np.random.default_rng(1457 + j).uniform
+@@ -353,32 +521,16 @@ def grow(shape, shoots):
+         l = ((b - a) / (c - a))[:, None]
+         for _ in range(2):
+             line[1:-1] = 0.47 * line[1:-1] + 0.53 * ((1 - l) * line[:-2] + l * line[2:])
+-        tangent = unit(np.gradient(line, axis=0))
+-        ax = np.eye(3)[np.argmin(np.abs(tangent[0]))]
+-        cross = []
+-        for t in tangent:
+-            ax = unit(ax - t * np.dot(ax, t))
+-            cross.append([ax, np.cross(t, ax)])
+-        d = np.arange(6) * np.pi / 3
+-        circular = np.column_stack([np.cos(d), np.sin(d)]) @ np.asarray(cross)
+         size = r(0.89, 1.12) * np.clip(np.linalg.norm(line[-1] - line[0]) * 1.2 + 0.69, 0.88, 1.13)
+         radius = (
+             np.array([0.0055, 0.0053, 0.0048, 0.00435, 0.0039, 0.00365, 0.0035, 0.00425, 0.00775, 0.00675])
+             * size
+         )
+-        p = line[:, None, :] + circular * radius[:, None, None]
+-        p = np.vstack([p.reshape((-1, 3)), centre + 0.0048 * tangent[-1]])
+-        tri = faces(len(knots), 7)
+-        tri = tri % 7 % 6 + tri // 7 * 6
+-        cap = np.array([[54 + k, 54 + (k + 1) % 6, 60] for k in range(6)])
+-        tri = np.concatenate([tri, cap])
+-        uv = np.column_stack([np.tile(1964 + 8 * np.sin(d), len(knots)), np.repeat(1900 - 535 * knots, 6)])
+-        uv = np.vstack([uv, [1964, 1341]])
+-        tint = np.array([1.1, 1.26, 0.85]) * (0.82 + pale * 0.42)
+-        pieces.append((p, uv, tri, tint, 0.11, j, -1, np.zeros((len(p), 2))))
++        pieces.append(petiole(j, line, knots, radius, pale))
+         for i, (c, n, l, rgt) in enumerate(blades):
+             t, tex, extent, U = shape[fan][i]
+-            ts = layout(density[j, i], np.linalg.norm(c[-1] - path[0]))
++            density, channels = STATIONS[j, i]
++            ts = layout(density, np.linalg.norm(c[-1] - path[0]))
+             depth = np.clip(pale + r(-0.093, 0.115), 0, 1)
+             old = path[0]
+             # Recover each lamina around the midrib of the captured fan.
+@@ -433,6 +585,11 @@ def grow(shape, shoots):
+             if (j, i) == (13, 2):
+                 twist -= 0.145 * ts
+             twist += winding * np.sin(np.pi * ts * 0.76) * ts + 0.48 * winding * ts**5
++            if (j, i) in EXPOSED:
++                turn = EXPOSED[j, i][1]
++                twist += turn * (0.75 * np.sin(np.pi * ts * 0.87) + 0.88 * ramp(ts, 0.73, 1.0))
++                if j in (0, 1, 17):
++                    twist += 0.32 * np.sin(11.5 * ts + 1.13 * j + i) * ramp(ts, 0.12, 0.56)
+             normal = up * np.cos(twist[:, None]) - wide * np.sin(twist[:, None])
+             wide = wide * np.cos(twist[:, None]) + up * np.sin(twist[:, None])
+             width = np.quantile(np.linalg.norm(rgt - l, axis=1), 0.91)
+@@ -452,23 +609,25 @@ def grow(shape, shoots):
+             )
+             outline[:2] = [0.0048 / width, 0.0045 / width]
+             if len(ts) > 15:
+-                outline[2] *= 0.58
++                if (j, i) in EXPOSED:
++                    open_base = 0.52 + 0.48 * ramp(ts[2:], 0.012, 0.089)
++                    outline[2:] *= open_base
++                else:
++                    outline[2] *= 0.58
+             outline[2:] *= np.clip(0.59 + 2.84 * ts[2:], 0.70, 1.0)
+             asym = r(-0.105, 0.105)
+             phase = r(0, 2 * np.pi)
+             fold = r(0.185, 0.411)
+             curl = r(-0.205, 0.189)
+             rails = [3] * (len(ts) - 1) + [1]
+-            detail = np.argsort(abs(ts - 0.51))[: channels[j, i]]
++            detail = np.argsort(abs(ts - 0.51))[:channels]
+             for k in detail:
+                 rails[k] = 5
+             tissue = 0.635 + 0.345 * depth
+             tint = (0.95 + depth * 0.14) * np.array(
+                 [0.85 + depth * 0.16, 1.19 + 0.49 * depth, 1.06 + 0.14 * depth]
+             )
+-            p = []
+-            uv = []
+-            guide = []
++            p, uv, guide = [], [], []
+             for k, h in enumerate(ts):
+                 u = np.linspace(-1, 1, rails[k]) if rails[k] > 1 else np.array([0.0])
+                 row = spine[k]
+@@ -501,6 +660,16 @@ def grow(shape, shoots):
+                     edge += 0.010 * np.cos(wave * 2 * np.pi) * u * u
+                 # Conserve the transverse length as the margin rotates.
+                 breadth = u * shift1 * (1 - 0.61 * pleat - 0.062 * reverse)
++                if (j, i) in EXPOSED:
++                    _, turn, factor, crease = EXPOSED[j, i]
++                    s0 = 0.08 + 0.85 * h
++                    halves = np.array([np.interp(s0, t, x) for x in extent.T])
++                    narrow = ramp(h, 0.68 + 0.07 * np.sin(phase), 0.96)
++                    factor *= 1 - narrow * (0.33 + 0.14 * np.cos(phase))
++                    side_x, side_y = section(u, h, crease, turn, phase, halves, factor)
++                    alpha = ramp(h, 0.04, 0.22)
++                    breadth += alpha * (side_x - breadth)
++                    edge += alpha * (side_y - edge)
+                 p.extend(row + g * (breadth[:, None] * wide[k] + edge[:, None] * normal[k]))
+                 s = np.clip(0.108 + h * 0.788, 0.11, 0.897)
+                 if fan == 3 and i == 2:
+@@ -510,6 +679,8 @@ def grow(shape, shoots):
+                 UV = A + (u * np.where(u < 0, E[0], E[1]) * (0.847 if k > 1 else 0.59))[:, None] * U
+                 uv.extend(UV)
+                 guide.extend(np.column_stack([u, h + u * 0]))
++            if (j, i) in EXPOSED:
++                p = relax_margin(np.asarray(p), np.asarray(guide), spine)
+             tri = strip(rails)
+             if not order:
+                 tri = tri[:, ::-1]
+@@ -525,13 +696,26 @@ def grow(shape, shoots):
+             h = guide[:, 1]
+             factor = h if mode == 0 else np.sin(np.pi * 0.77 * h) if mode == 1 else 4 * h * (1 - h)
+         p += 0.001 * factor[:, None] * np.array([x, y, z])
+-    return pieces
++    return pieces + new_shoot(shape)
+ 
+ 
+ def crowns(scans):
+     return grow(*survey(scans))
+ 
+ 
++def leaflet_normals(p, tri):
++    # Weight each triangle by its angle at this vertex. This bisects a
++    # folded rib even where the number of vertices differs left and right.
++    n = np.zeros_like(p)
++    for i in range(3):
++        a, b, c = p[np.roll(tri, -i, axis=1).T]
++        u, v = b - a, c - a
++        axis = np.cross(u, v)
++        angle = np.arctan2(np.linalg.norm(axis, axis=1), (u * v).sum(1))
++        np.add.at(n, tri[:, i], unit(axis) * angle[:, None])
++    return unit(n)
++
++
+ def write(pieces, cache):
+     import json
+ 
+@@ -544,7 +728,7 @@ def write(pieces, cache):
+         index.extend(tri + count)
+         labels.append([branch, leaf, count, len(p), len(tri)])
+         count += len(p)
+-        n = normals(p, tri)
++        n = normals(p, tri) if leaf < 0 else leaflet_normals(p, tri)
+         assert np.isfinite(n).all() and (np.linalg.norm(n, axis=1) > 0.99).all()
+         x, y, z = p.T
+         h = (y - 0.414) / 1.16
+diff --git a/scripts/botany/pack.mjs b/scripts/botany/pack.mjs
+index dec810f93dc607bb92d73d8815dbf3c17cbc1073..fa31cfd056bce12ee833524be3d6fa779417c45b 100644
+--- a/scripts/botany/pack.mjs
++++ b/scripts/botany/pack.mjs
+@@ -101,37 +101,32 @@ function visibility(plant,mesh) {
+   return ao
+ }
+ 
+-const frondData = (cache, plant) => {
++// Append the articulated crown to the actual trunk. Its own vertex order
++// carries the optical data, independent of the number of roots and pots.
++// Rebuild the room anchors whenever the rigid surfaces or visibility change.
++function attachCrown(mesh) {
+   const path = kind => Uint8Array.from(readFileSync(join(cache,'fronds.'+kind))).buffer
+-  const tissue=new Float32Array(path('vert')), faces=new Uint32Array(path('tri'))
+-  const leaves=tissue.length/stride
+-  const {attributes,index,size}=plant
+-  // Keep the ceramic, soil and trunk vertices at their original anchors.
+-  // The new canopy uses only the old tissue range, contiguous after the
+-  // last piece of bark. A changed vertex layout needs a new anchor bake.
+-  const base=size-leaves, split=index.findIndex(i=>i>=base)
+-  if(base!==5928||split!==10238*3||index.subarray(split).some(i=>i<base))
+-    throw Error('Unexpected rigid garden layout')
+-  attributes.set(tissue,base*stride)
+-  const next=new Uint32Array(split+faces.length)
+-  next.set(index.subarray(0,split))
+-  next.set(faces.map(i=>i+base),split)
+-  plant.index=next
+-  plant.leafStart=base
+-  return base
++  const tissue = new Float32Array(path('vert')), faces = new Uint32Array(path('tri'))
++  const leaves = tissue.length / stride
++  if (!Number.isInteger(leaves) || !leaves || faces.length%3 || faces.some(i=>i>=leaves))
++    throw Error('Invalid Pachira crown buffers')
++  const {attributes,index,size} = mesh
++  mesh.attributes = new Float32Array(attributes.length+tissue.length)
++  mesh.attributes.set(attributes)
++  mesh.attributes.set(tissue,attributes.length)
++  mesh.index = new Uint32Array(index.length+faces.length)
++  mesh.index.set(index)
++  mesh.index.set(faces.map(i=>i+size), index.length)
++  mesh.leafStart=size
++  mesh.size=size+leaves
+ }
+ 
+ function encode(plant) {
+   const mesh = simplify(plant)
+-  const {attributes:v,size} = mesh
++  if (plant.name==='pachira') attachCrown(mesh)
++  const {attributes:v,size,index} = mesh
+   if(size>65535) throw Error('plant exceeds 16-bit indexing')
+   const ao = visibility(plant,mesh)
+-  if(plant.name==='pachira'){
+-    const base=frondData(cache,mesh)
+-    const next=visibility(plant,mesh)
+-    ao.set(next.subarray(base),base)
+-  }
+-  const index=mesh.index
+   const buf = new Uint8Array(size*20), data = new DataView(buf.buffer)
+   const byte = x => Math.round(Math.min(1,Math.max(0,x))*255)
+   for (let i=0;i<size;i++) {
+diff --git a/scripts/botany/planters.mjs b/scripts/botany/planters.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..080b40e52473dd485e0d23df5d9432d94be87703
+--- /dev/null
++++ b/scripts/botany/planters.mjs
+@@ -0,0 +1,254 @@
++// Check actual quantized surfaces. Join tests are independent of exposure,
++// while the sightline below measures the layers available to the renderer.
++import assert from 'node:assert/strict';
++import * as T from 'three';
++import {MeshBVH} from 'three-mesh-bvh';
++import {HOME} from '../../src/base/space.js';
++import {Player} from '../../src/controls/physics.js';
++import {defaultFov} from '../../src/controls/walk.js';
++
++const origin = new T.Vector3(), direction = new T.Vector3();
++const ray = new T.Ray(origin,direction);
++const identity = new T.Matrix4();
++const mm = n=>(n*1000).toFixed(2);
++const radius = p=>Math.hypot(p.x,p.z);
++
++// Use the interior chart boundaries, before the atlas gutters. The
++// ornamental shoulder follows the same UV chart as the red clay body.
++function chart(u,v){
++  const x=u*2816,y=v*2048;
++  if(y<1024)return 'leaf';
++  if(y>=1792)return 'clay';
++  if(x<672)return 'pot';
++  if(x<768)return y<1168?'root':'grit';
++  return y<1408?'bark':'soil';
++}
++
++function components(index,weld){
++  const parent=new Map(),sets=new Map();
++  if(weld){
++    // Separate normals and UV seams duplicate the same quantized position.
++    // Join the closing caps to their walls before classifying the saucer.
++    const shared=new Map();
++    for(const i of new Set(index)){
++      const key=[weld.getX(i),weld.getY(i),weld.getZ(i)].join();
++      if(shared.has(key))parent.set(i,shared.get(key));
++      else shared.set(key,i);
++    }
++  }
++  function id(k){
++    if(!parent.has(k))parent.set(k,k);
++    if(parent.get(k)!==k)parent.set(k,id(parent.get(k)));
++    return parent.get(k);
++  }
++  for(let i=0;i<index.length;i+=3){
++    const key=id(index[i]);
++    parent.set(id(index[i+1]),key);
++    parent.set(id(index[i+2]),key);
++  }
++  for(const i of index){
++    const root=id(i);
++    if(!sets.has(root))sets.set(root,[]);
++    sets.get(root).push(i);
++  }
++  return [...sets.values()];
++}
++
++// Every open edge of each individual chip must lie below the compost.
++// A single centre intersection could still leave a visible hole on a slope.
++function checkEdges(indices,point,bed){
++  const edges=new Map();
++  for(let i=0;i<indices.length;i+=3){
++    for(let j=0;j<3;j++){
++      const a=indices[i+j],b=indices[i+(j+1)%3];
++      const key=Math.min(a,b)*65536+Math.max(a,b);
++      if(edges.has(key))edges.delete(key);
++      else edges.set(key,[point(a),point(b)]);
++    }
++  }
++  let buried=Infinity;
++  for(const [a,b] of edges.values())for(let j=0;j<9;j++){
++    ray.set(origin.lerpVectors(a,b,j/9),direction.set(0,1,0));
++    const hit=bed.raycastFirst(ray,T.DoubleSide);
++    assert(hit,'exposed chip edge');
++    buried=Math.min(buried,hit.distance);
++  }
++  return {count:edges.size,buried};
++}
++
++function inspect(name,g){
++  const {position,uv,garden}=g.attributes;
++  const point = i=>new T.Vector3().fromBufferAttribute(position,i);
++  const groups = {};
++  const pot=name==='pachira'?'clay':'pot';
++  for(let i=0;i<g.index.count;i+=3){
++    const t=Array.from(g.index.array.subarray(i,i+3));
++    const tags=t.map(j=>chart(uv.getX(j),uv.getY(j)));
++    assert(tags.every(a=>a===tags[0]),'chart crossing in '+name);
++    const tag=tags[0];
++    if(tag==='leaf')continue;
++    if(tag!=='bark')for(const j of t){
++      assert(garden.getX(j)===0&&garden.getY(j)===0&&garden.getZ(j)===0,
++        'rigid surface assigned to wind or transmission');
++    }
++    (groups[tag]??=[]).push(...t);
++  }
++  // Separate the saucer from the foot by their actual mesh connectivity.
++  if(pot==='clay'){
++    assert(groups.bark?.length&&groups.root?.length,'missing roots or trunk');
++    const parts=components(groups.clay,position);
++    assert.equal(parts.length,2,'vessel and saucer');
++    groups.tray=parts.find(t=>t.some(i=>position.getY(i)===0));
++    groups.clay=parts.find(t=>t!==groups.tray);
++    assert(groups.tray,'missing saucer ground contact');
++  }
++  function mesh(indices){
++    const geom=new T.BufferGeometry();
++    geom.setAttribute('position',position);
++    geom.setIndex(indices);
++    return geom;
++  }
++  function tree(indices){return new MeshBVH(mesh(indices))}
++  const wall=tree(groups[pot]),bed=tree(groups.soil);
++  const bowl=Array.from(new Set(groups[pot]),point);
++  const top=Math.max(...bowl.map(p=>p.y));
++  const foot=Math.min(...bowl.map(p=>p.y));
++  const belly=Math.max(...bowl.map(radius));
++  const bearing=bowl.filter(p=>p.y===foot);
++  for(const sx of [-1,1])for(const sz of [-1,1]){
++    assert(bearing.some(p=>sx*p.x>0&&sz*p.z>0),'unbalanced bearing');
++  }
++  if(groups.tray){
++    const tray=tree(groups.tray);
++    for(const p of bearing){
++      ray.set(p.clone().setY(foot+.001),direction.set(0,-1,0));
++      const h=tray.raycastFirst(ray,T.DoubleSide);
++      assert(h&&Math.abs(h.point.y-foot)<=1/16384,'saucer bearing');
++    }
++  }else assert.equal(foot,0);
++  // The outer contour of the compost must remain buried in the inner
++  // wall all the way round. Sample both the corners and their chords.
++  const soil=Array.from(new Set(groups.soil),point);
++  const r=Math.max(...soil.map(radius));
++  const rim=soil.filter(p=>radius(p)>r-.001)
++    .sort((a,b)=>Math.atan2(a.z,a.x)-Math.atan2(b.z,b.x));
++  let inside=Infinity,outside=Infinity,recess=Infinity;
++  for(let i=0;i<rim.length;i++)for(let j=0;j<8;j++){
++    const p=rim[i].clone().lerp(rim[(i+1)%rim.length],j/8);
++    ray.set(origin.set(0,p.y,0),direction.set(p.x,0,p.z).normalize());
++    const hits=wall.raycast(ray,T.DoubleSide).map(h=>h.distance).sort((a,b)=>a-b);
++    assert(hits.length>=2,'uncovered line through wall '+name);
++    inside=Math.min(inside,radius(p)-hits[0]);
++    outside=Math.min(outside,hits.at(-1)-radius(p));
++    // Runout makes the highest point of the opposite lip an unreliable
++    // measure. Recover the actual crest along this direction to <0.05 mm.
++    let lo=p.y,hi=top+.001;
++    for(let k=0;k<11;k++){
++      ray.origin.y=(lo+hi)/2;
++      if(wall.raycastFirst(ray,T.DoubleSide))lo=ray.origin.y;
++      else hi=ray.origin.y;
++    }
++    recess=Math.min(recess,lo-p.y);
++  }
++  assert(inside>0&&outside>0&&recess>0,'soil containment');
++  const grit=components(groups.grit);
++  const {count,buried}=checkEdges(groups.grit,point,bed);
++  const loose=grit.filter(t=>!bed.intersectsGeometry(mesh(t),identity));
++  console.log(name,'top',mm(top),'mm, radius',mm(belly),'mm, wall margins',
++              mm(inside),mm(outside),'mm, least recess at wall',mm(recess),
++              'mm, fragments',grit.length,'detached',loose.length,
++              'open edges',count,'covered by ≥',mm(buried),'mm at samples');
++  assert(count>0&&grit.length>0&&!loose.length,'loose surface fragments');
++  assert(!wall.intersectsGeometry(mesh(groups.grit),identity),'chip through pot');
++  if(groups.root){
++    const bark=tree(groups.bark);
++    const roots=components(groups.root);
++    // A mere intersection cannot rule out an open ring protruding
++    // through a junction. From inside a closed stem the first wall
++    // in each tested direction must be an exit.
++    function exits(body,p){
++      return [[1,0,0],[-1,.13,0],[-.3,.3,1],[.5,-.02,-1]].every(dir=>{
++        ray.set(p,direction.set(...dir).normalize());
++        const hit=body.raycastFirst(ray,T.DoubleSide,.00008);
++        return hit&&hit.face.normal.dot(direction)>0;
++      });
++    }
++    const linked=new Set();
++    for(const t of roots){
++      assert(bed.intersectsGeometry(mesh(t),identity),'root above soil');
++      const branches=tree(roots.filter(other=>other!==t).flat());
++      const start=Math.min(...t.map(i=>uv.getY(i)));
++      for(const i of new Set(t))if(uv.getY(i)===start){
++        assert(exits(bark,point(i))||exits(branches,point(i)),'open root junction');
++      }
++      const end=Math.max(...t.map(i=>uv.getY(i)));
++      for(const i of new Set(t))if(uv.getY(i)===end){
++        ray.set(point(i),direction.set(0,1,0));
++        assert(bed.raycastFirst(ray,T.DoubleSide),'exposed root end');
++      }
++      if(bark.intersectsGeometry(mesh(t),identity))linked.add(t);
++    }
++    const direct=linked.size;
++    for(const t of linked){
++      const branch=tree(t);
++      for(const s of roots)if(!linked.has(s)&&branch.intersectsGeometry(mesh(s),identity))linked.add(s);
++    }
++    console.log('Roots at the trunk',direct,'side branches',linked.size-direct,'soil intersections',roots.length);
++    assert(roots.length>0&&linked.size===roots.length,'missing root connection');
++  }
++}
++
++function sightline(tree,width,height,aspect){
++  // Reset the actual player and lens. Camera aspect follows the CSS
++  // viewport, while the ray grid covers pixels in the output canvas.
++  const {camera}=new Player(new T.PerspectiveCamera(defaultFov(aspect),aspect));
++  camera.position.sub(new T.Vector3(-2.824,HOME,-2.775));
++  camera.updateMatrixWorld();
++  // Project the planting into the view and include the adjacent surfaces.
++  const bounds=new T.Box2(),p=new T.Vector3(),q=new T.Vector2();
++  const {position,uv}=tree.geometry.attributes;
++  for(let i=0;i<position.count;i++){
++    const tag=chart(uv.getX(i),uv.getY(i));
++    if(tag!=='soil'&&tag!=='grit'&&tag!=='root')continue;
++    p.fromBufferAttribute(position,i).project(camera);
++    bounds.expandByPoint(q.set((1+p.x)*width/2,(1-p.y)*height/2));
++  }
++  bounds.expandByScalar(2);
++  const {min,max}=bounds;
++  const area={};
++  let joined=0;
++  const step=.25;
++  for(let x=Math.max(0,Math.floor(min.x));x<Math.min(max.x,width);x+=step){
++    let last='',passing=false,visible=0,crossed=false;
++    for(let y=Math.max(0,Math.floor(min.y));y<Math.min(max.y,height);y+=step){
++      direction.set((2*x+step)/width-1,1-(2*y+step)/height,.5)
++        .unproject(camera).sub(camera.position).normalize();
++      const hit=tree.raycastFirst(ray.set(camera.position,direction),T.DoubleSide);
++      if(!hit){last='';passing=false;visible=0;continue}
++      const tag=chart(hit.uv.x,hit.uv.y);
++      area[tag]=(area[tag]||0)+step*step;
++      if(tag==='soil'||tag==='grit'){
++        if(last==='bark'||last==='root')passing=true;
++        if(passing)visible+=step;
++      }else{
++        if(tag==='clay'&&visible>=1)crossed=true;
++        passing=false;
++        visible=0;
++      }
++      last=tag;
++    }
++    if(crossed)joined+=step;
++  }
++  console.log('Wake',width+'×'+height,'projected soil',area.soil,'px², fragments',area.grit||0,
++              'px², trunk to soil to rim with ≥1 px of fill',joined,'px across');
++  assert(area.soil>0&&area.root>0&&joined>0,'front lip hides root collar');
++}
++
++export function checkPlanters(collection){
++  const a=collection.get('pachira').geometry,b=collection.get('heart').geometry;
++  inspect('pachira',a);
++  inspect('heart',b);
++  const tree=new MeshBVH(a,{indirect:true});
++  sightline(tree,1920,1080,1920/1080);
++  sightline(tree,499,1080,390/844);
++}
+diff --git a/scripts/botany/pots.py b/scripts/botany/pots.py
+index 3eaca7f8ba87a887437d80c2c599d43417dddce1..8a60a95c615d04ee2401e43f4373b9ffbda793ea 100644
+--- a/scripts/botany/pots.py
++++ b/scripts/botany/pots.py
+@@ -3,7 +3,7 @@ from math import tau
+ 
+ import numpy as np
+ 
+-from mesh import uvbox, unit, axis, vec
++from mesh import uvbox, unit, axis, vec, normals
+ 
+ 
+ def fill_cap(obj, ring, material, shade, up, offset=0.):
+@@ -99,18 +99,167 @@ def chips(obj,points,rng,count):
+         obj.add(centre+delta,unit(delta),uv,tris,'clay' if layer>.83 else 'soil',tone)
+ 
+ 
++# Wheel profiles in millimetres, read from the underside toward the well.
++# Supporting rings stay level. The top of the saucer is a flat ledge at 17.
++SAUCER = [
++    (124,5),(132,0),(151,0),(156,3),(202,26),(212,34),(214,41),
++    (212,45),(208,47),(202,44),(201,40),(188,23),(173,17)
++]
++STONEWARE = [
++    (129,26),(138,17),(159,17),(165,20),(167,29),(179,34),
++    (186,41),(199,59),(218,92),(235,140),(245,191),(248,238),
++    (247,270),(243,315),(242,345),(246,356),(251,359),(254,365),
++    (256,378),(253,386),(247,390),(240,391),(233,388),
++    (229,382),(229,373),(226,361),(225,345)
++]
++
++
++def wheel(obj, profile, material, sides, phase, tint=(1.,1.,1.), saucer=False):
++    """One continuous throw, including the returning wall below the soil."""
++    radius, y = np.array(profile).T[:, :, None]/1000.
++    a = np.linspace(tau/4, 5*tau/4, sides+1)[None,:]
++    height = y/y.max()
++    # A slowly changing eccentricity and a smaller thumb ripple at the lip.
++    # Both drift up the piece. Keep the weight on one plane at the bearing.
++    rise = np.clip((height-.15)/.85,0,1)
++    rnd = phase+height*1.7
++    warp = .0056*np.cos(2*a+rnd)+.003*np.cos(3*a-.6*rnd)+.0022*np.sin(6*a+.36*rnd)
++    r = radius*(1.+warp+.002*rise**3*np.cos(11*a+rnd))
++    h = rise*(.00155*np.sin(2*a+phase)+.00063*np.cos(5*a-phase)
++              +.00041*rise**2*np.sin(13*a+.2))
++    if saucer:
++        h *= np.clip((height-.40)/.60,0,1)*.66
++    points = np.stack((r*np.cos(a)+.0014*rise*np.sin(phase),y+h,
++                       -r*np.sin(a)+.0017*rise*np.cos(phase)),axis=2)
++    # Keep both copies of the UV seam coincident through quantization.
++    points[:,-1] = points[:,0]
++    uv = uvbox(len(y),sides+1)
++    v = profile_v(profile,0,len(y)-1)
++    if saucer:
++        # The shallow tray is a separate piece. Only use its own height's
++        # worth of unmarked glaze, with a different angular registration.
++        v = .317+.253*v
++        points = np.roll(points[:,:-1],11,axis=1)
++        points = np.concatenate((points,points[:,:1]),axis=1)
++    uv[:,1] = np.repeat(v,sides+1)
++    obj.grid(points,material,uv,tint=tint,seam=True)
++    fill_cap(obj,points[0],material,tint,False)
++    if saucer:
++        fill_cap(obj,points[-1],material,tint,True)
++
++
++# Measurements follow the scanned red earthenware. Preserve the footprint
++# and the placement of its embossed collar when reducing the hidden bowl.
++RED = [
++    (104,4),(111,0),(122,0),(127,1),(139,15),(163,46),(186,77),
++    (209,112),(225,145),(234,175),(237,198),(235,222),(230,239),
++    (220,260),(210,273),(205,285),(206,296),(211,307),(222,314),
++    (231,320),(233,327),(230,333),(222,336),(213,336),(205,332),
++    (199,326),(192,308),(190,287)
++]
++
++
++def scattering(obj,points,tri,surface,rng,radius,count):
++    """Partly buried pumice, bark flakes and expanded clay in the root zone."""
++    # Candidate sites lie directly on the triangulated surface. Tapered
++    # skirts enter the soil. Discard sites under the trunk or in the wall.
++    pieces = []
++    for i in range(count*12):
++        face = points[tri[rng.integers(len(tri))]]
++        site = rng.dirichlet([2.,2.,2.]) @ face
++        x,y,z = site
++        if np.hypot(x+.032,z-.016)<(.101 if obj.name=='pachira' else .053):
++            continue
++        sample = rng.random()
++        if sample < .46:
++            # Perlite. Angular grains stand proud, the finer ones are
++            # also present in the mix on the texture itself.
++            extent = rng.uniform(.0028,.0067)
++            width = rng.uniform(.52,.91)
++            lift = rng.uniform(.47,.95)
++            tint = np.array([1.44,1.36,1.32])*rng.uniform(.83,1.37)
++        elif sample < .73:
++            extent = rng.uniform(.005,.014)
++            width = rng.uniform(.46,.87)
++            lift = rng.uniform(.47,.90)
++            tint = np.array([.77,.411,.23])*rng.uniform(.66,1.68)
++        else:
++            extent = rng.uniform(.008,.022)
++            width = rng.uniform(.28,.51)
++            lift = rng.uniform(.22,.47)
++            tint = np.array([.41,.265,.214])*rng.uniform(.51,1.41)
++        if np.hypot(x,z)+extent>=radius-.010:
++            continue
++        if any((x-a)**2+(z-b)**2 < (.805*(extent+e))**2 for a,b,e in pieces):
++            continue
++        pieces.append((x,z,extent))
++        phi = rng.random()*tau
++        # An irregular ridge spanning the long axis and a low, broken skirt.
++        # The ridge is shorter on the mineral grains than on the bark flakes.
++        a = np.arange(5)*tau/5 + rng.uniform(-.16,.16,5)
++        radius_xy = rng.uniform(.80,1.08,5)
++        dx,dz = radius_xy*np.cos(a), -radius_xy*np.sin(a)*width
++        along,across = axis(phi),axis(phi+tau/4)
++        ring = dx[:,None]*along+dz[:,None]*across
++        offset = np.vstack((ring,along*rng.uniform(.20,.57),-along*rng.uniform(.16,.47)))
++        offset[:5,1] = rng.uniform(-.31,-.08,5)
++        offset[5:,1] = lift*rng.uniform(.62,1.,2)
++        offset[5:] += across*rng.uniform(-.25,.25,(2,1))*width
++        normals = offset.copy()
++        normals[:5,1] = .29
++        normals[5:,1] += .35
++        faces = np.array([[0,1,5],[1,2,6],[2,3,6],[3,4,6],[4,0,5],[5,1,6],[4,5,6]])
++        uv = rng.uniform(.19,.81,(1,2))+offset[:,[0,2]]*[.108,.16]
++        piece = site+extent*offset
++        # Conform all five open edges to the actual triangles. A chip can
++        # straddle a furrow or lie on a slope where a level cut would hover.
++        rim = piece[:5]
++        step = np.linspace(0.,1.,17)[:,None,None]
++        edge = rim+step*(np.roll(rim,-1,axis=0)-rim)
++        floor = surface(edge[:,:,0],-edge[:,:,2])
++        gap = np.maximum(0.,edge[:,:,1]-floor+.00035).max(axis=0)
++        rim[:,1] -= np.maximum(gap,np.roll(gap,1))
++        obj.add(piece,unit(normals),uv,faces,'grit',tint)
++        if len(pieces)==count:
++            return
++    raise ValueError('Could not place all soil fragments')
++
++
++def heap(obj, seed, level, rise, radius, edges, inside, fragments):
++    """The centre stays higher where the root ball holds on to the compost."""
++    from scipy.interpolate import LinearNDInterpolator
++    from scipy.spatial import Delaunay
++    rng = np.random.default_rng(seed)
++    phi = np.arange(edges)*tau/edges
++    i = np.arange(inside)
++    # Distribute the vertices by surface area, with a closed outer contour
++    # entering the wall. No pole or seam in the centre of the planting.
++    a = np.r_[phi,i*2.3999632297+rng.uniform(-.019,.019,inside)]
++    r = radius*np.r_[np.ones(edges),.953*np.sqrt((i+.382)/inside)]
++    x,z = np.cos(a)*r,-np.sin(a)*r
++    mesh = Delaunay(np.column_stack((x,-z)))
++    tri = mesh.simplices
++    uv = np.column_stack([.5+.48*x/radius,.5+.48*z/radius])
++    distance = np.hypot(x+.023,z-.013)/radius
++    noise = rng.normal(size=x.shape)*.00365+.0027*np.sin(x*40+z*51)
++    h = level + rise*(1-np.minimum(1,distance**1.6)) + noise
++    if obj.name=='pachira':
++        h += .008*np.exp(-((x+.057)**2+(z-.078)**2)/.0031)
++    points = np.column_stack((x,h,z))
++    tone = np.array([1.26,1.22,1.20])*(.95+.135*rng.standard_normal((len(h),1)))
++    obj.add(points,normals(points,tri),uv,tri,'soil',tint=tone)
++    scattering(obj,points,tri,LinearNDInterpolator(mesh,h),rng,radius,fragments)
++
++
+ def stoneware(obj):
+-    # Earthenware saucer and pale slip pot, separated at the bearing ring.
+-    turntable(obj,[(.002,.005),(.130,.005),(.135,0),(.151,0),(.157,.004),
+-                   (.206,.025),(.210,.036),(.208,.041),(.201,.041),(.197,.035),
+-                   (.184,.021),(.173,.018),(.003,.018)],
+-              sides=44, tint=(.80,.76,.70))
+-    turntable(obj,[(.003,.028),(.144,.028),(.151,.018),(.170,.018),(.177,.023),
+-                   (.191,.046),(.205,.084),(.225,.145),(.239,.215),(.246,.284),
+-                   (.246,.334),(.244,.370),(.236,.412),(.226,.450),(.221,.461),
+-                   (.216,.462),(.210,.462),(.205,.458),(.207,.448),(.213,.422),(.217,.386)],
+-              sides=66,tint=(1.12,1.17,1.2))
+-    bed(obj,45,.423,.215,strips=10,edges=45)
++    wheel(obj,SAUCER,'clay',40,2.5,(.67,.60,.52),saucer=True)
++    wheel(obj,STONEWARE,'clay',54,.25)
++    heap(obj,45,.365,.020,.234,48,255,105)
++
++
++def terracotta(obj):
++    wheel(obj,RED,'pot',49,1.4)
++    heap(obj,31,.309,.009,.198,44,198,72)
+ 
+ 
+ def tomato_pot(obj):
+diff --git a/scripts/botany/timing.mjs b/scripts/botany/timing.mjs
+index 549f1ccb0030fd199d7298b1ac6fd9f86f2e18cb..64c89eec2acce32a6708bff33cc5bd2eaa0d43e7 100644
+--- a/scripts/botany/timing.mjs
++++ b/scripts/botany/timing.mjs
+@@ -1,6 +1,7 @@
+ // Instrument draw calls in the installed Three.js renderer. The query covers
+-// the plant's single forward draw or its depth draw, including driver work
+-// inside those markers. Use a whole-frame profiler for overall frame pacing.
++// each plant's forward and shadow draws, including driver work inside those
++// markers. --frames adds a separate set of whole GPU frame queries. Neither
++// measurement includes browser frame pacing or presentation to the display.
+ import assert from 'node:assert/strict';
+ import {launch} from '../../tests/browser.mjs';
+ 
+@@ -11,11 +12,16 @@ const aperture=process.argv.includes('--aperture');
+ const moving=process.argv.includes('--sway');
+ const repeat=process.argv.includes('--repeat-fixed');
+ const macro=process.argv.includes('--macro');
++const pots=process.argv.includes('--pots');
++const frames=process.argv.includes('--frames');
++const touch=process.argv.includes('--touch');
++assert(!touch||!aperture,'--aperture requires the desktop view');
+ assert(!repeat||moving,'--repeat-fixed requires --sway');
+-const q=Number(process.env.Q||2);
+-const {page,browser,errors}=await launch({url:root+'?freeze&q='+q,width:1920,height:1080,dpr:1});
++const q=Number(process.env.Q??(touch?0:2));
++const viewport=touch?{width:390,height:844,touch,dpr:2}:{width:1920,height:1080,dpr:1};
++const {page,browser,errors}=await launch({url:root+'?freeze&q='+q,...viewport});
+ try{
+-  const report=await page.evaluate(async ({count,aperture,moving,repeat,macro})=>{
++  const report=await page.evaluate(async ({count,aperture,moving,repeat,macro,pots,frames,touch})=>{
+     const {camera,home,renderer,settings,user,view,time}=app;
+     const gl=renderer.getContext();
+     const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+@@ -31,16 +37,24 @@ try{
+     app.draw(0);
+     time.snap=false;
+     time.rate=1;
+-    for(let i=0;i<24;i++)app.step(1/60);
++    const cadence=touch?30:60;
++    for(let i=0;i<.4*cadence;i++)app.step(1/cadence);
++    const wakeFov=camera.fov;
+     const money=home.room.getObjectByName('Garden • pachira');
+-    if(!money||!time.freeze)throw Error('Missing tree or active animation loop');
++    const heart=home.room.getObjectByName('Garden • heart');
++    if(!money||!heart||!time.freeze)throw Error('Missing plant or active animation loop');
+     const original=renderer.renderBufferDirect;
+     const metric=timer.TIME_ELAPSED_EXT;
+-    let pending=[],gather=false;
++    let pending=[],gather=false,frameDepth=0;
+     renderer.renderBufferDirect=function(cam,scene,g,m,o,part){
+-      const key=o!==money?null:m.isMeshDepthMaterial?'depth':
+-        cam===camera&&m===money.material?'front':null;
+-      if(!key||!gather)return original.apply(this,arguments);
++      if(!gather||(o!==money&&o!==heart))return original.apply(this,arguments);
++      if(gather==='frames'){
++        if(o===money&&m.isMeshDepthMaterial)frameDepth++;
++        return original.apply(this,arguments);
++      }
++      const key=m.isMeshDepthMaterial?(o===money?'depth':'heartDepth'):
++        cam===camera&&m===o.material?(o===money?'front':'heartFront'):null;
++      if(!key)return original.apply(this,arguments);
+       const id=gl.createQuery();
+       gl.beginQuery(metric,id);
+       original.apply(this,arguments);
+@@ -77,23 +91,31 @@ try{
+         Object.assign(home.state,{gather:fold,drawn:fold===1});
+         app.draw();app.studio.refresh();app.draw();
+         renderer.readRenderTargetPixels(view.target,820,440,w,h,raw);
+-        let n=0,source=0;
++        let n=0,source=0,total=0;
+         for(let i=0;i<raw.length;i+=4)if(decode(raw[i])>98){
+           source+=decode(raw[i+1]);
++          total+=decode(raw[i+2]);
+           n++;
+         }
+-        return {hour,fold,n,green:source/n};
++        return {hour,fold,n,green:source/n,totalGreen:total/n};
+       });
+     }
+-    async function test(name,sway){
+-      const times={front:[],depth:[]};
++    async function measure(sway,whole){
++      const times={front:[],depth:[],heartFront:[],heartDepth:[],frame:[]};
+       for(let i=0;i<8;i++)app.draw();
+       gl.finish();
+       gl.getParameter(timer.GPU_DISJOINT_EXT);
+-      gather=true;
++      gather=whole?'frames':'draws';
++      frameDepth=0;
+       for(let i=0;i<count;i++){
+         if(sway)time.elapsed+=1/60;
+-        app.draw();
++        if(whole){
++          const id=gl.createQuery();
++          gl.beginQuery(metric,id);
++          app.draw();
++          gl.endQuery(metric);
++          pending.push({id,key:'frame'});
++        }else app.draw();
+       }
+       gather=false;
+       gl.flush();
+@@ -109,9 +131,24 @@ try{
+         });
+       }
+       if(gl.getParameter(timer.GPU_DISJOINT_EXT))throw Error('Invalid GPU clock interval');
++      if(whole){
++        if(times.frame.length!==count)throw Error('Missing GPU frame timings');
++        if(sway&&!frameDepth)throw Error('No shadow refresh in whole frame series');
++        return {...stats(times.frame),shadowDraws:frameDepth};
++      }
+       if(times.front.length!==count)throw Error('Unexpected forward draw count '+times.front.length);
+       if(sway&&times.depth.length===0)throw Error('No refreshed shadow map during wind');
+-      return {name,front:stats(times.front),depth:stats(times.depth)};
++      return {front:stats(times.front),depth:stats(times.depth),
++        heartFront:stats(times.heartFront),heartDepth:stats(times.heartDepth)};
++    }
++    async function test(name,sway){
++      const begin=time.elapsed;
++      const result={name,...await measure(sway,false)};
++      if(frames){
++        time.elapsed=begin;
++        result.frame=await measure(sway,true);
++      }
++      return result;
+     }
+     const milliseconds=[];
+     async function sample(name){
+@@ -128,10 +165,17 @@ try{
+     const canopy=()=>aim(-2.57,1.39,-1.388,-.23,.136,-1.368,47);
+     try{
+       await sample('wake');
++      if(pots){
++        // A low-angle inspection with the opening lens.
++        const start=time.elapsed;
++        aim(-2.87,.821,-1.858,-.235,-.518,-.812,wakeFov);
++        await sample('pots');
++        time.elapsed=start;
++      }
+       canopy();
+       await sample('near');
+       if(macro){
+-        // Centre of blade 13.1, viewed along the upper surface normal.
++        // Unchanged macro camera. The centre ray meets blade 13.1 at about 25 cm.
+         const nearTime=time.elapsed;
+         aim(-2.47,1.899,-2.43,-.041,-.075,-.238,39);
+         await sample('macro');
+@@ -139,13 +183,15 @@ try{
+       }
+       return {gpu:gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER),
+         target:[view.target.width,view.target.height],samples:view.target.samples,
+-        hash:app.indirect.hash,triangles:money.geometry.index.count/3,
++        canvas:[gl.drawingBufferWidth,gl.drawingBufferHeight],dpr:devicePixelRatio,
++        hash:app.indirect.hash,anchors:app.indirect.anchors?.count,
++        triangles:money.geometry.index.count/3,heartTriangles:heart.geometry.index.count/3,
+         milliseconds,scattered:aperture?readAperture():undefined,error:gl.getError()};
+     }finally{
+       renderer.renderBufferDirect=original;
+     }
+-  },{count:samples,aperture,moving,repeat,macro});
+-  console.log(JSON.stringify(report));
++  },{count:samples,aperture,moving,repeat,macro,pots,frames,touch});
++  console.log(JSON.stringify({...report,chrome:browser.version(),quality:q}));
+   if(aperture){
+     const [a,b,c,d,e,f]=report.scattered;
+     assert(a.n>1000&&a.green>b.green&&b.green>c.green&&c.green>d.green,'gather response');
+diff --git a/scripts/botany/verify.mjs b/scripts/botany/verify.mjs
+index 36e62aa2de2fe7b078dc8de263e4a96bad28b5e8..5856c856c0328994c708a56fc4ea22797971acaa 100644
+--- a/scripts/botany/verify.mjs
++++ b/scripts/botany/verify.mjs
+@@ -6,7 +6,9 @@ import {join} from 'node:path'
+ import {fileURLToPath} from 'node:url'
+ import {Triangle,Vector3} from 'three'
+ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
++import {checkGalleryPlants} from './gallery-check.mjs'
+ import {checkCrown} from './pachira-check.mjs'
++import {checkPlanters} from './planters.mjs'
+ import {decodePlants} from '../../src/botany/index.js'
+ 
+ const [dir=fileURLToPath(new URL('../../public/botany/',import.meta.url)),cache] = process.argv.slice(2)
+@@ -42,21 +44,11 @@ for (const key in height) {
+     assert(gauze?.count===p.count && pinna?.count===p.count,'missing crown attributes')
+     assert(gauze.itemSize===4 && pinna.itemSize===4 && gauze.normalized && pinna.normalized,
+       'wrong transfer stream')
+-    // East gallery copy. Treat all projecting wall fins as one solid
+-    // boundary and include the full sweep of every vertex.
+-    let gap=Infinity
+-    const turn=-1.73,size=.954
+     for(let i=0;i<p.count;i++){
+-      const x=4.994+size*(Math.cos(turn)*p.getX(i)+Math.sin(turn)*p.getZ(i))
+-      const z=5.218+size*(Math.cos(turn)*p.getZ(i)-Math.sin(turn)*p.getX(i))
+-      const range=size*bound(w.getX(i),w.getY(i))
+-      gap=Math.min(gap,5.3295-x-range,z-4.391-range)
+       if(w.getZ(i)>.25)assert(pinna.getW(i)>.17 && pinna.getW(i)<.63,'rib scale')
+       if(w.getZ(i)===0)assert(gauze.getX(i)+gauze.getY(i)+gauze.getZ(i)+gauze.getW(i)===0,
+         'extra scattering data on opaque trunk or ceramic')
+     }
+-    assert(gap>.012,'gallery trim clearance')
+-    console.log('Gallery trim clearance ≥',(gap*1000).toFixed(2),'mm including wind')
+   }
+   g.computeBoundingBox()
+   const {min,max}=g.boundingBox
+@@ -87,6 +79,8 @@ for (const key in height) {
+ }
+ console.log(payload,'bytes,',triangles,'triangles')
+ assert(payload<=5_000_000 && triangles<=100_000,'botany budget')
++checkPlanters(collection)
++checkGalleryPlants(collection,bound)
+ 
+ if(cache) {
+   checkCrown(collection.get('pachira').geometry,cache)
+diff --git a/src/botany/index.js b/src/botany/index.js
+index 6a14ab14764e8441dbba65cef59961456f437738..8e903c56497a59547cc9df53ca249bebbd12af07 100644
+--- a/src/botany/index.js
++++ b/src/botany/index.js
+@@ -106,12 +106,12 @@ export async function createBotany({loader=new T.TextureLoader(),compact=false}=
+   const models=decodePlants(buffer);
+   const uniforms={time:{value:0},sun:{value:new T.Vector3(.17,.19,-1).normalize()}};
+   const palette={sill:botanicalMaterials(room,uniforms),garden:botanicalMaterials(terrace,uniforms),
+-    pachira:botanicalMaterials(room,uniforms,true)};
++    pachira:botanicalMaterials(room,uniforms,'pachira'), heart:botanicalMaterials(room,uniforms,'heart')};
+   return {
+     plant(id) {
+       const entry=models.get(id);
+       if(!entry) throw Error('Unknown plant '+id);
+-      const {surface,depth}=palette[id==='pachira'?id:entry.atlas];
++      const {surface,depth}=palette[id]??palette[entry.atlas];
+       const mesh=new T.Mesh(entry.geometry,surface);
+       mesh.customDepthMaterial=depth;
+       mesh.name='Garden • '+id;
+diff --git a/src/botany/leaf.js b/src/botany/leaf.js
+index 6f142eaf1a297daf10cfc68a149dc360f77bb113..4fc8e4588cb5308f1eb39f8aaae97682fbbcf8b4 100644
+--- a/src/botany/leaf.js
++++ b/src/botany/leaf.js
+@@ -13,20 +13,22 @@ const motion = /*glsl*/`
+ 
+ // Add a second diffuse lobe for chlorophyll transmission. This runs *after*
+ // each light's visibility query, so an occluded leaf is not a glow source.
+-const scatter = /*glsl*/`
++// On the two calibrated species, the cosine-weighted mean at normal
++// incidence is .538 + .426/3 = .68, matching the room's diffuse fields.
++const scatter = calibrated => /*glsl*/`
+   #include <lights_physical_pars_fragment>
+   // Keep both sides separate until a host surface applies its macro horizon.
+   // Thin pigment can transmit a grazing or back-side source which cannot
+   // form a mirror reflection on the visible surface.
+   vec3 leafTransmission=vec3(0.);
+-  const vec3 leafAbsorption=vec3(.73,.89,.41);
++  ${calibrated?'':'const '}vec3 leafAbsorption=vec3(.73,.89,.41);
+   void leafDirect( const in IncidentLight light, const in vec3 positionVS,
+                    const in vec3 N, const in vec3 V, const in vec3 Nc,
+                    const in PhysicalMaterial m, inout ReflectedLight result ) {
+     RE_Direct_Physical( light, positionVS, N, V, Nc, m, result );
+     float transmitted = max(0., -dot(N, light.direction)) * leafData.x;
+     float forwardScatter = saturate(-dot(V,light.direction));
+-    vec3 response = leafAbsorption * (.61 + .57*pow4(forwardScatter));
++    vec3 response = leafAbsorption * (${calibrated?'.538 + .426':'.61 + .57'}*pow4(forwardScatter));
+     vec3 behind = light.color * response * transmitted * BRDF_Lambert(m.diffuseContribution);
+     leafTransmission += behind;
+     result.directDiffuse += behind;
+@@ -85,10 +87,6 @@ function pachiraSkin(shader){
+       return clamp((min(d+.5*pixel,radius)-max(d-.5*pixel,-radius))/pixel,0.,1.);
+     }
+   `+shader.fragmentShader
+-    .replace('const vec3 leafAbsorption=', 'vec3 leafAbsorption=')
+-    // The cosine-weighted mean of the forward lobe at normal incidence is
+-    // 0.68, matching the normalization of both diffuse room fields.
+-    .replace('.61 + .57*pow4(forwardScatter)', '.538 + .426*pow4(forwardScatter)')
+     .replace('#include <emissivemap_fragment>',/*glsl*/`
+       #include <emissivemap_fragment>
+       // Dimensions are metres on the actual blade, independent of its UVs.
+@@ -98,7 +96,7 @@ function pachiraSkin(shader){
+       float across=2.*vPinna.x-1.;
+       float span=max(.08,.5*vPinna.w);
+       float axialDistance=.2*(vPinna.z-128./255.);
+-      float ribRadius=(.00123-.00103*lengthwise)*clamp(3.7*span,.66,1.16);
++      float ribRadius=(.00148-.00116*lengthwise)*clamp(3.7*span,.66,1.16);
+       float pixel=max(.000085,fwidth(axialDistance));
+       vec2 sheet=vec2(1000.*axialDistance,1000.*span*lengthwise);
+       float pitch=max(.025,.5*(length(dFdx(sheet))+length(dFdy(sheet))));
+@@ -108,6 +106,8 @@ function pachiraSkin(shader){
+       float leafSide=1.-2.*lower;
+       float margin=smoothstep(.66,.99,abs(across));
+       float edge=smoothstep(.85,.992,abs(across));
++      float opened=smoothstep(.057,.192,lengthwise);
++      float youngFlank=opened*smoothstep(.0,1.,youth);
+ 
+       // Scanned minor veins disappear in the coarser mips. Resolve the
+       // relief of the larger, paired ribs in leaf space. The lateral veins
+@@ -147,11 +147,11 @@ function pachiraSkin(shader){
+       float patternX=dh*dFdx(lengthwise)+da*dFdx(across)+dslope*dFdx(axialDistance)+flank*.214*dFdx(trough);
+       float patternY=dh*dFdy(lengthwise)+da*dFdy(across)+dslope*dFdy(axialDistance)+flank*.214*dFdy(trough);
+       float footprint=max(.001,abs(patternX)+abs(patternY));
+-      float relief=veinMask*(1.-smoothstep(.27,.76,footprint))*fullness;
++      float relief=veinMask*(1.-smoothstep(.35,.82,footprint))*fullness;
+       float width=(.018+.012*(1.-lengthwise))*(1.-.76*across*across);
+       float lateral=clamp((min(wave+.5*footprint,width)-max(wave-.5*footprint,-width))/
+                           footprint,0.,1.)*relief;
+-      float pleat=sin(6.2831853*wave)*relief*(.67+.13*roll);
++      float pleat=sin(6.2831853*wave)*relief*(.79+.14*roll);
+       float ridge=exp(-abs(wave)*9.)*relief;
+       float corrugation=grain-.4*trough;
+       // An oval bundle widening at the branching points. Its flanks
+@@ -229,9 +229,9 @@ function pachiraSkin(shader){
+       crossRib*=inversesqrt(max(1.e-26,dot(crossRib,crossRib)));
+       float lip=clamp(axialDistance/max(.00025,ribRadius+.34*pixel),-1.,1.);
+       float centre=1.-smoothstep(.09,.81,abs(across));
+-      float ribSlope=lip*(.39*mainRib-.282*centre+.128*margin);
++      float ribSlope=lip*(.31*mainRib+opened*(.201*centre+(.218+.063*roll)*margin));
+       ribSlope+=convex*(crossSection*(.215+.179*lower)/max(.42,oval)-.105*lip);
+-      normal=normalize(normal+blade*(leafSide*(axis*ribSlope+crossRib*(.123*pleat))
++      normal=normalize(normal+blade*(leafSide*(axis*ribSlope+crossRib*(.176*pleat))
+                        +.42*(normal-nonPerturbedNormal)));
+ 
+       // Approximate a hydrated blade as a pigmented lamina plus a clear
+@@ -244,23 +244,69 @@ function pachiraSkin(shader){
+       float path=1.+.79*(slant-1.);
+       float lamina=.173-.031*youth-.008*lengthwise*lengthwise-.026*margin;
+       float pigment=clamp(1.079-.66*diffuseColor.g,.87,1.07)*mix(1.02,.774,youth);
+-      float sheath=(.032*mainRib+.060*sheathEdge)*(1.-.37*lengthwise)
+-                   +.032*lateral+.015*ridge+.075*corrugation*veinMask-.032*apex;
+-      float thickness=path*max(.042,lamina*pigment+sheath+.010*pleat+film);
+-      vec3 transmittance=.956*exp(-thickness*vec3(24.5,13.4,31.6));
++      // Young tissue midway down each flank opens before the
++      // shoulder does. A taper and uneven pigmentation place the
++      // lightest zones below the last lateral bundle.
++      float mottling=clamp(.32*roll+.31*fibre+2.7*grain,-1.,1.);
++      // Small islands of depigmented tissue, in local millimetres.
++      // A second, off-centre spot sometimes merges with the first.
++      float flecks=0.,wear=0.;
++      // Both inputs are constant bytes over a blade. Reconstruct
++      // those bytes before hashing to remove interpolation roundoff.
++      float seed=1.88*floor(255.*vPinna.w+.5)+.76*floor(255.*leafData.x+.5);
++      if(blade>.5&&pitch<8.){
++        vec2 tile=(sheet+seed)/19.;
++        vec2 cell=floor(tile);
++        vec3 rnd=centres(vec3(dot(cell,vec2(173.,947.))+seed)+vec3(5.,213.,452.));
++        vec2 q=(fract(tile)-.5)*19.-7.*(rnd.xy-.5);
++        q+=.61*vec2(mottling,grain*9.);
++        q.x+=.17*sin(1.87*q.y+.39*q.x)+.47*trough;
++        q.y+=.26*sin(1.11*q.x+.35*q.y)+.21*sin(2.7*q.x-1.7*q.y);
++        q.y*=.79+.44*rnd.x;
++        float r=.73+2.11*rnd.y;
++        float d=min(length(q),length(q-vec2(1.91,-1.37))+r*.6);
++        float footprintMM=max(.35,pitch);
++        float speck=fibreWidth(d,r,footprintMM)*min(1.,r*1.7/footprintMM);
++        float age=1.-.4*youth;
++        float patchy=(.59+.41*rnd.x)*smoothstep(.821,1.,rnd.z)*age;
++        patchy*=opened*sideMask*(1.-smoothstep(4.8,8.,pitch))*(.76+.38*margin);
++        flecks=speck*patchy;
++        wear=patchy*smoothstep(.39,.73,rnd.x)*fibreWidth(d,r*.71,footprintMM);
++        wear*=min(1.,r*1.45/footprintMM);
++      }
++      // Dry, narrow points on a few of the oldest drooping leaves.
++      float dry=smoothstep(.78,.94,centres(vec3(seed)).x)*(1.-youth);
++      dry*=smoothstep(.909,.986,lengthwise+.018*mottling+.014*across);
++      wear=clamp(wear+.92*dry,0.,1.);
++      float tip=smoothstep(.58,.92,lengthwise);
++      float flare=clamp(.19+.158*mottling+.068*tip,0.,.35);
++      pigment*=1.-youngFlank*flare;
++      pigment*=1.-opened*(.079*mottling+edge*(.097+.045*mottling));
++      pigment*=1.-.43*flecks;
++      float sheath=(.079*mainRib+.108*sheathEdge)*(1.-.37*lengthwise)
++                   +.047*lateral+.022*ridge+.081*corrugation*veinMask-.032*apex+.052*wear;
++      float thickness=path*max(.042,lamina*pigment+sheath+.013*pleat+film);
++      vec3 extinction=vec3(24.5,13.4,31.6)+opened*vec3(.58,0.,8.9)+vec3(-9.,2.,7.)*wear;
++      vec3 transmittance=.956*exp(-thickness*extinction);
+       vec3 pith=vec3(.396,.488,.154);
+       diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.06,1.24),lower*blade);
+       diffuseColor.rgb=mix(diffuseColor.rgb,pith,blade*(.82*mainRib+.20*lateral));
+       diffuseColor.rgb+=blade*(vec3(.056,.045,.015)*conduit+vec3(.041,.027,.014)*lobes);
+-      diffuseColor.rgb*=1.+blade*(.148*pleat+.152*margin-.169*sheathEdge+.77*apex);
++      diffuseColor.rgb*=1.+blade*(.157*pleat+.171*margin-.265*sheathEdge+.77*apex+.128*opened*mottling);
++      diffuseColor.rgb+=vec3(.167,.116,.026)*flecks;
++      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.082,.013),wear);
+       // The room probe and the direct lobe multiply by the pigment again.
+       // Express transmission relative to that reflectance, conserving
+       // energy even at the bright, nearly unpigmented primary bundle.
+-      vec3 paint=clamp(diffuseColor.rgb,vec3(.009),vec3(.89));
++      if(blade>.0)diffuseColor.rgb=min(diffuseColor.rgb,vec3(.89));
++      vec3 paint=max(diffuseColor.rgb,vec3(.009));
+       vec3 budget=max(vec3(0.),.90-paint);
+       vec3 throughput=min(transmittance,budget)/(paint*max(.32,.68*leafData.x));
+       leafAbsorption=mix(leafAbsorption,throughput,blade);
+-      roughnessFactor=clamp(roughnessFactor+blade*(-.075-.027*youth+.138*lower+.10*mainRib),.265,1.);
++      // The clear glaze at the rim can form a narrower reflection
++      // than the waxy foliage. Keep the old floor on moving stems.
++      roughnessFactor=leafData.x<.001?clamp(roughness*botanicalFinish.b,.108,1.):
++        clamp(roughnessFactor+blade*(-.075-.027*youth+.138*lower+.10*mainRib),.265,1.);
+     `)
+     .replace('#include <opaque_fragment>',/*glsl*/`
+       #if defined(ANCHOR_LIGHTS) && NUM_DIR_LIGHTS > 0
+@@ -279,6 +325,94 @@ function pachiraSkin(shader){
+     `);
+ }
+ 
++// Convert four Gauss points from angular to linear coordinates on
++// the curtain. The growing tip is about 0.90 m from the cloth. Sample
++// densely near its projection, where the solid angle changes fastest.
++// Compute the tangent and its Jacobian once, outside the shader.
++function curtainAxis(span,centre){
++  const depth=.9;
++  const lo=Math.atan(-centre/depth);
++  const arc=Math.atan((span-centre)/depth)-lo;
++  const nodes=[.069431844,.330009478,.669990522,.930568156];
++  const weights=[.173927423,.326072577,.326072577,.173927423];
++  const slopes=nodes.map(node=>Math.tan(lo+node*arc));
++  const vec4=values=>'vec4('+values.map(v=>v.toFixed(8)).join(',')+')';
++  return {
++    point:vec4(slopes.map(s=>centre+depth*s)),
++    weight:vec4(slopes.map((s,i)=>weights[i]*depth*arc*(1+s*s)))
++  };
++}
++
++// The smaller vine sits below the brightest part of the curtain.
++// Both faces see part of it. The existing visibility field accounts
++// for close foliage. Width and height are in metres from the left hem.
++function arrowheadSkin(shader){
++  const full=curtainAxis(2.563,.46),drawn=curtainAxis(2.563*.39,.46);
++  const height=curtainAxis(2.66,.50);
++  const sides='centroid varying vec2 vSheer;\n';
++  shader.vertexShader=sides+/*glsl*/`
++    #ifdef ANCHOR_LIGHTS
++      uniform float curtainFold;
++      vec2 sheerAt(vec3 p,vec3 n,vec3 sun,float held) {
++        vec4 x=mix(${full.point},${drawn.point},held);
++        vec4 wx=mix(${full.weight},${drawn.weight},held);
++        const vec4 y=${height.point};
++        const vec4 wy=${height.weight};
++        vec2 light=vec2(0.);
++        for(int i=0;i<4;i++)for(int j=0;j<4;j++){
++          vec3 ray=vec3(-3.933+x[i],54.056+y[j],-3.408)-p;
++          float invR=inversesqrt(max(.01,dot(ray,ray)));
++          vec3 d=ray*invR;
++          float mu=max(0.,dot(d,sun));
++          float mu4=mu*mu*mu*mu;
++          float incident=.00725+.0332*mu*mu+.0582*mu4*mu4;
++          float cosN=dot(d,n);
++          float solid=wx[i]*wy[j]*max(0.,-d.z)*invR*invR;
++          light+=incident*solid*max(vec2(0.),vec2(cosN,-cosN));
++        }
++        return light*((1.-.89*held)/3.14159265);
++      }
++    #endif
++  `+shader.vertexShader.replace('#include <project_vertex>',/*glsl*/`
++    vSheer=vec2(0.);
++    #ifdef ANCHOR_LIGHTS
++      if(garden.z>.35){
++        vec3 pt=(modelMatrix*vec4(transformed,1.)).xyz;
++        vec3 face=normalize((vec4(transformedNormal,0.)*viewMatrix).xyz);
++        vSheer=sheerAt(pt,face,gardenSun,clamp(curtainFold,0.,1.))*garden.w;
++      }
++    #endif
++    #include <project_vertex>
++  `);
++  shader.fragmentShader=sides+shader.fragmentShader
++    .replace('#include <emissivemap_fragment>',/*glsl*/`
++      #include <emissivemap_fragment>
++      float vine=smoothstep(.26,.64,leafData.x);
++      float pale=smoothstep(.201,.401,diffuseColor.r);
++      float yellow=smoothstep(.14,.26,diffuseColor.g-diffuseColor.b);
++      float striation=clamp(.65*pale+.35*yellow,0.,1.);
++      vec3 veinTint=mix(vec3(.61,.91,1.04),vec3(1.21,1.19,1.15),striation);
++      diffuseColor.rgb*=mix(vec3(1.),veinTint,vine);
++      if(vine>.0)diffuseColor.rgb=min(diffuseColor.rgb,vec3(.89));
++      vec3 paint=max(diffuseColor.rgb,vec3(.009));
++      float width=.18-.096*striation;
++      vec3 transmitted=.956*exp(-width*mix(vec3(22.,13.15,31.),vec3(16.,12.75,26.),striation));
++      vec3 through=min(transmitted,.90-paint)/(paint*max(.32,.68*leafData.x));
++      leafAbsorption=mix(leafAbsorption,through,vine);
++      roughnessFactor=clamp(roughnessFactor+vine*(gl_FrontFacing?-.049:.092),.246,1.);
++    `)
++    .replace('#include <opaque_fragment>',/*glsl*/`
++      #if defined(ANCHOR_LIGHTS) && NUM_DIR_LIGHTS > 0
++        vec2 signal=gl_FrontFacing?vSheer:vSheer.yx;
++        float slope=sunInRoom.y/max(.0001,-sunInRoom.z);
++        vec3 panel=directionalLights[0].color*vec3(1.,.898,.716)*(1.-smoothstep(.18,.825,slope));
++        vec3 farSide=leafAbsorption*(.68*clamp(leafData.x,0.,1.));
++        outgoingLight+=panel*material.diffuseContribution*(signal.x+signal.y*farSide);
++      #endif
++      #include <opaque_fragment>
++    `);
++}
++
+ function sway(shader, uniforms, shadow) {
+   shader.uniforms.gardenTime=uniforms.time;
+   shader.vertexShader = /*glsl*/`
+@@ -289,7 +423,9 @@ function sway(shader, uniforms, shadow) {
+       '#include <begin_vertex>\n' + motion + (shadow ? '' : '\nleafData = garden.zw;\n'));
+ }
+ 
+-export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
++export function botanicalMaterials([map, normalMap], uniforms, species=null) {
++  const pachira=species==='pachira'||species===true;
++  const heart=species==='heart';
+   const settings = {map, alphaTest:pachira ? 0 : .43, side:T.DoubleSide};
+   const surface = new T.MeshStandardMaterial({...settings, normalMap, vertexColors:true});
+   surface.name='Botany • leaves and stoneware';
+@@ -310,7 +446,7 @@ export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
+         centroid varying float gardenRigid;
+       #endif
+     ` + shader.fragmentShader
+-      .replace('#include <lights_physical_pars_fragment>',scatter)
++      .replace('#include <lights_physical_pars_fragment>',scatter(pachira||heart))
+       .replace('#include <roughnessmap_fragment>',`
+         vec3 botanicalFinish = texture2D(normalMap, vNormalMapUv).rgb;
+         float roughnessFactor = clamp(roughness * botanicalFinish.b, .24, 1.);
+@@ -334,8 +470,9 @@ export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
+         reflectedLight.indirectSpecular *= sqrt(ambient);
+       `);
+     if(pachira)pachiraSkin(shader);
++    if(heart)arrowheadSkin(shader);
+   };
+-  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-2':'leaf-skin-2';
++  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-4':heart?'heart-leaf-1':'leaf-skin-2';
+   const depth = new T.MeshDepthMaterial({...settings,depthPacking:T.RGBADepthPacking});
+   depth.onBeforeCompile=shader => sway(shader,uniforms,true);
+   depth.customProgramCacheKey=()=> 'leaf-depth-1';
+diff --git a/src/botany/places.js b/src/botany/places.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b8f9691ac53317a9a2a46213d46e26d75851c2f6
+--- /dev/null
++++ b/src/botany/places.js
+@@ -0,0 +1,7 @@
++// These floor pieces use the same centre in the room and the walking
++// model. The clearance around the smaller pot includes its spreading
++// side stems, preserving the visitor's approach from the desk.
++export const windowPlants=[
++  {id:'pachira',x:-2.824,z:-2.775,yaw:0,scale:1,radius:.29},
++  {id:'heart',x:-3.467,z:-2.544,yaw:.55,scale:.87,radius:.261}
++];
+diff --git a/src/controls/physics.js b/src/controls/physics.js
+index e83f8052ee96e69000ba48182b8651e996954963..8046c4af0b4dd7b6b3e30d33eee8112c88785cf6 100644
+--- a/src/controls/physics.js
++++ b/src/controls/physics.js
+@@ -1,4 +1,5 @@
+ import {Vector3,Quaternion,Euler} from 'three';
++import {windowPlants} from '../botany/places.js';
+ import {HOME,R,L,WATER,TAU,C,toXYZ,toSHZ,upAt,groundQuat,clamp,mix,smooth,wrap,damp} from '../base/space.js';
+ 
+ export const BODY=.235, EYE=1.62, START=[-1.704,HOME,1.61];
+@@ -84,7 +85,8 @@ export function homeBarriers(barriers){
+   shape(1.32,-1.11,1.14,.637,-.255);
+   shape(2.336,-2.2,.735,.811,-.75);
+   shape(-3.98,-5.225,.47,2.24);shape(3.98,-5.24,.47,2.22);
+-  for(const [x,z,r] of [[-2.824,-2.775,.29],[-3.45,-2.513,.23],[3.213,-2.905,.26],[-3.25,-5.806,.259],[3.49,-4.62,.25]])
++  for(const {x,z,radius} of windowPlants)barriers.post(x,z,radius,HOME-.4,HOME+1);
++  for(const [x,z,r] of [[3.213,-2.905,.26],[-3.25,-5.806,.259],[3.49,-4.62,.25]])
+     barriers.post(x,z,r,HOME-.4,HOME+1);
+ }
+ export class Player{
+diff --git a/src/home/index.js b/src/home/index.js
+index 7adc8f799f1258f6df102d25a09215e151829b61..88d884711e02c92762830978e0f71691d74ae41b 100644
+--- a/src/home/index.js
++++ b/src/home/index.js
+@@ -1,3 +1,4 @@
++import {windowPlants} from '../botany/places.js';
+ import {oilFinish} from './timber.js';
+ import * as T from 'three';
+ import {group,box,cyl,add,mobile} from '../base/form.js';
+@@ -84,8 +85,7 @@ export async function createHome(scene,assets,rig,barriers,state=homeState()){
+     return shrub;
+   }
+   plant('succulent',4.034,1.58,-1.942,.62,.805);
+-  plant('pachira',-2.824,0,-2.775);
+-  plant('heart',-3.467,0,-2.544,.55,.87);
++  for(const {id,x,z,yaw,scale} of windowPlants)plant(id,x,0,z,yaw,scale);
+   plant('herbs',-3.942,.895,-5.283,Math.PI*.5);
+   plant('flower',3.942,.895,-5.283,-Math.PI*.5);
+   plant('tomato',-3.25,-.009,-5.806,.31);
+diff --git a/src/home/lantern.js b/src/home/lantern.js
+index 37a516f34e3c2a338f6e2cbe0529cb0894520b5f..7367122533014db0fe0e0de993e7242f23acadf7 100644
+--- a/src/home/lantern.js
++++ b/src/home/lantern.js
+@@ -1,6 +1,7 @@
+ import * as T from 'three';
+-import {add,group,box,cyl,peg,wire,ring,turn,ball,luminary} from '../base/form.js';
+-import {rng,TAU,smooth} from '../base/space.js';
++import {add,group,cyl,peg,ring,ball} from '../base/form.js';
++import {rng,TAU} from '../base/space.js';
++import {mulberry} from './mulberry.js';
+ 
+ function paperBody(){
+   // Meridian parameter follows the surface, so the split bamboo courses
+@@ -28,7 +29,7 @@ function paperBody(){
+     const opacity=.94+.046*Math.sin(v*9-3*theta)+.018*Math.sin(theta*7-4*v);
+     const shade=opacity*(j%cells===0?.76:1);
+     verts.push(r*Math.sin(theta),y,r*Math.cos(theta));
+-    uv.push(.27*6*u,.845*(v+.12));
++    uv.push(u,v);
+     color.push(shade,shade,shade);
+     if(i<sectors&&j<rows){
+       const a=j*(sectors+1)+i,b=a+1,c=a+sectors+1;
+@@ -51,23 +52,8 @@ function paperBody(){
+ 
+ export function pendant(room,m,assets){
+   const g=group(room,'Mulberry fibre • koi lantern',[1.352,2.167,-1.08]);
+-  const shell=assets.surface('linen',{normalScale:.153,roughness:.978,
+-    vertexColors:true,color:0xfffbf3,emissive:0xffcb8d,emissiveIntensity:1.74,side:T.DoubleSide});
+-  shell.name='Mulberry';
+-  shell.userData.bakePower=.635;
+-  shell.onBeforeCompile=s=>{
+-    // White paper also scatters light towards the unlit hemisphere.
+-    s.fragmentShader=s.fragmentShader
+-      .replace('#include <emissivemap_fragment>',`
+-        #include <emissivemap_fragment>
+-        totalEmissiveRadiance*=diffuseColor.rgb*(1.-.095*cos(vMapUv.y*9.));
+-      `).replace('#include <opaque_fragment>',`
+-        vec3 bounced=reflectedLight.indirectDiffuse;
+-        outgoingLight+=diffuseColor.rgb*.215*bounced;
+-        #include <opaque_fragment>
+-      `);
+-  };
+-  // This shader uses the static light map in the finished room.
++  const globe=[0,.043,0];
++  const shell=mulberry(assets,g.localToWorld(new T.Vector3(...globe)));
+   const {surface,lower,upper}=paperBody();
+   add(g,surface,shell);
+   for(const [r,y] of [lower,upper]){
+@@ -87,6 +73,6 @@ export function pendant(room,m,assets){
+   cyl(g,m.oil,[0,.189,0],.012,.062,24);
+   cyl(g,m.brass,[0,.169,0],.022,.021,32);
+   cyl(g,m.enamel,[0,.13,0],.03,.083,36);
+-  ball(g,m.night,[0,.043,0],[.06,.073,.06],36);
++  ball(g,m.night,globe,[.06,.073,.06],36);
+   return g;
+ }
+diff --git a/src/home/mulberry.js b/src/home/mulberry.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..bac3e94f73210652ac83b4ddf0510baf5bae4bb3
+--- /dev/null
++++ b/src/home/mulberry.js
+@@ -0,0 +1,177 @@
++import * as T from 'three';
++import {rng} from '../base/space.js';
++
++// Loose bast fibres, randomly laid and beaten flat. The little seamless
++// relief tile is linear. B stores thickness and A stores broad flocculation.
++function pulp(){
++  const rand=rng(44173),N=128,mask=N-1,area=N*N;
++  const fibre=new Float32Array(area),bytes=new Uint8ClampedArray(4*area);
++  const at=(x,y)=>(x&mask)+(y&mask)*N;
++  for(let i=0;i<1900;i++){
++    let x=rand(0,N),y=rand(0,N),a=rand(0,Math.PI*2);
++    const bend=rand(-.055,.055),depth=rand(-.52,.7),length=rand(4,24);
++    let dx=Math.cos(a),dy=Math.sin(a);
++    for(let k=0;k<length;k++){
++      const ix=Math.floor(x),iy=Math.floor(y),tx=x-ix,ty=y-iy;
++      fibre[at(ix,iy)]+=depth*(1-tx)*(1-ty);
++      fibre[at(ix+1,iy)]+=depth*tx*(1-ty);
++      fibre[at(ix,iy+1)]+=depth*(1-tx)*ty;
++      fibre[at(ix+1,iy+1)]+=depth*tx*ty;
++      x+=dx;y+=dy;dx-=dy*bend;dy+=dx*bend;
++    }
++  }
++  let sum=0;
++  for(const f of fibre)sum+=f;
++  const avg=sum/area;
++  for(let j=0,i=0;j<N;j++)for(let k=0;k<N;k++,i++){
++    bytes[i*4]=128+123*(fibre[at(k-1,j)]-fibre[at(k+1,j)]);
++    bytes[i*4+1]=128+123*(fibre[at(k,j-1)]-fibre[at(k,j+1)]);
++    bytes[i*4+2]=128+110*(fibre[i]-avg)+rand(-44,44);
++    bytes[i*4+3]=128+84*(fibre[i]+.5*(fibre[at(k-2,j)]+fibre[at(k+2,j)])-2*avg);
++  }
++  const map=new T.DataTexture(new Uint8Array(bytes.buffer),N,N);
++  map.wrapS=map.wrapT=T.RepeatWrapping;
++  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
++  map.generateMipmaps=true;map.anisotropy=4;
++  map.name='Bast fibres';map.needsUpdate=true;
++  return map;
++}
++
++// Integrate a recurring strip over a pixel and the penumbra of the
++// paper. Return the coverage and the signed derivative of its profile.
++// At grazing angles only the mean coverage survives.
++const sheet=/*glsl*/`
++  centroid varying vec3 mulberryRay;
++  #ifdef SHADE_CAVITY
++    centroid varying vec4 mulberryFill;
++  #endif
++  vec2 overlap(float t,float fill){
++    vec2 gradient=vec2(dFdx(t),dFdy(t));
++    float w=sqrt(1.29*dot(gradient,gradient)+.288*fill*fill);
++    float x=fract(t+.5)-.5;
++    vec2 p=clamp(.5+(.5*abs(x)+vec2(.25,-.25)*fill)/w,0.,1.);
++    vec2 stepArea=p*p*(3.-2.*p),edge=p*(1.-p);
++    float turn=sign(x)*4.*(edge.y-edge.x)*min(1.,.54*fill/w);
++    return mix(vec2(stepArea.x-stepArea.y,turn),vec2(fill,0.),smoothstep(.265,.5,w+.5*fill));
++  }
++`;
++
++const transmit=/*glsl*/`
++  vec2 paper=vNormalMapUv;
++  vec4 fibre=texture2D(normalMap,paper*vec2(25.,9.))-.5;
++  vec4 grain=texture2D(normalMap,mat2(7.,2.,-1.,4.)*paper+.23)-.5;
++  vec4 floc=texture2D(normalMap,mat2(3.,-1.,.9,1.3)*paper+.61)-.5;
++  float depth=.44*fibre.b+.51*grain.a+.37*floc.b;
++
++  // Measure the split bamboo in metres, even across courses with
++  // different spacing. Gores taper toward the mouth of the shade.
++  vec2 panel=paper*vec2(6.,32.);
++  vec2 dx=dFdx(panel),dy=dFdy(panel);
++  float meridian=length(dFdx(vViewPosition)*dy.x-dFdy(vViewPosition)*dx.x);
++  float coursesPerMetre=abs(dx.x*dy.y-dx.y*dy.x)/max(1.e-10,meridian);
++  float width=clamp((.0021+.00036*grain.b)*coursesPerMetre,.062,.16);
++  float course=panel.y+.011*grain.g;
++  vec2 rib=overlap(course,width);
++  float bamboo=rib.x,turn=.255*rib.y;
++  float gum=overlap(course,width*1.85).x;
++  float crease=overlap(course+.5+.11*floc.a,.14).x*saturate(.58+grain.g+.48*floc.r);
++  float seam=panel.x+.5+.0028*sin(panel.y*2.4+6.2831853*paper.x)+.004*floc.g;
++  float lap=.023+.013*pow(abs(paper.y*2.-1.),4.)+.005*grain.b;
++  float join=overlap(seam,lap*(1.-.18*gum)).x;
++  float rim=1.-smoothstep(.09,.52,min(panel.y,32.-panel.y));
++
++  // Pulp and pasted laps scatter back some of the window light while
++  // screening light travelling out from the globe. The ridge of each
++  // course carries the paper normal across the split bamboo.
++  vec2 slope=.16*fibre.rg+.125*grain.rg+.059*floc.rg;
++  normal=normalize(tbn*vec3(slope.x,slope.y+turn,1.));
++  vec3 backscatter=mix(diffuse,diffuseColor.rgb,.36)*
++    (1.+.42*depth+.205*join-.089*bamboo-.055*crease-.1*rim);
++  diffuseColor.rgb=min(backscatter,vec3(.96));
++  roughnessFactor=clamp(roughnessFactor-.092*join-.042*gum+.035*depth,.75,1.);
++
++  // A frosted globe of 60 mm radius with the socket above it. Include
++  // diffuse fill and a broad forward lobe through the fibres.
++  float d2=max(.0001,dot(mulberryRay,mulberryRay));
++  vec3 ray=mulberryRay*inversesqrt(d2);
++  float incident=saturate(dot(ray,normal)*faceDirection);
++  float up=dot(ray,viewMatrix[1].xyz);
++  float socket=1.-.88*smoothstep(.08,.81,up);
++  float inside=.16+.084*incident*socket*(1.-.39*up)/(d2+.0036);
++  vec3 towardEye=normalize(vViewPosition);
++  float forward=saturate(dot(ray,towardEye));
++  float lobe=.78+1.18*pow(forward,12.);
++  float path=.57+.43*sqrt(saturate(dot(normal,towardEye)));
++  vec3 throughPaper=mix(vec3(1.14,.92,.62),vec3(1.,.98,.92),forward)
++    *(1.-depth*vec3(.92,1.,1.18));
++  throughPaper*=1.-bamboo*vec3(.79,.83,.86)-.09*gum;
++  throughPaper*=1.-join*vec3(.34,.39,.45);
++  throughPaper*=1.-.09*crease-.26*rim;
++  totalEmissiveRadiance*=diffuse*throughPaper*(1.056*inside*lobe*path);
++`;
++
++export function mulberry(assets,bulb){
++  // Retain the original measured reflectance and mean emitter for the
++  // room solve. The live shade replaces the woven maps with washi.
++  const m=assets.surface('linen',{roughness:.952,vertexColors:true,color:0xfffbf3,
++    emissive:0xffcb8d,emissiveIntensity:1.74,side:T.DoubleSide});
++  m.name='Mulberry';
++  m.userData.bakePower=.635;
++  m.color.fromArray(m.userData.albedo);
++  m.map=m.roughnessMap=null;
++  m.normalMap=pulp();
++  m.customProgramCacheKey=()=>'mulberry-gore';
++  m.onBeforeCompile=function(s){
++    // Only the room's static clone has integrateDiffuse and its uniforms.
++    if(this.customProgramCacheKey().includes('-room-light-0'))s.defines={...s.defines,SHADE_CAVITY:1};
++    s.uniforms.mulberryBulb={value:bulb};
++    s.vertexShader=/*glsl*/`
++      uniform vec3 mulberryBulb;
++      centroid varying vec3 mulberryRay;
++      #ifdef SHADE_CAVITY
++        centroid varying vec4 mulberryFill;
++      #endif
++    `+
++      s.vertexShader.replace('#include <project_vertex>',`
++        #include <project_vertex>
++        vec3 sheetOffset=(modelMatrix*vec4(transformed,1.)).xyz-mulberryBulb;
++        mulberryRay=mat3(viewMatrix)*sheetOffset;
++        #ifdef SHADE_CAVITY
++          // Estimate the diffuse field reaching the inside from the far
++          // sheet. Fit the low-order terms of the inward form factors to
++          // the four solved channels. The room relights them every frame.
++          vec3 skyFit=vec3(.2388,.2152,.1988),lampFit=vec3(.2493,.1777,.1069);
++          vec3 through=integrateDiffuse(skyFit,vec3(.2615,.2058,.1561),lampFit,vec3(.3439,.0847,0.));
++          vec3 sky=skyEnergy*skyFit*skyFit,lamp=.4*lampGain*lampFit*lampFit;
++          vec3 beam=through-sky-lamp;
++          vec3 slope=positionWeights.x*vec3(-.42,.96,.35)
++                    +positionWeights.y*vec3(-.23,1.14,-.22)
++                    +positionWeights.z*vec3(-.17,.47,-1.03);
++          mulberryFill.rgb=through+sky*dot(sheetOffset,vec3(-.21,.577,-1.222))
++            +lamp*dot(sheetOffset,vec3(.21,-1.62,.44))+beam*dot(sheetOffset,slope);
++
++          // The outward solve records broad folds. Use its first angular
++          // moment to turn the paper over a rib between those samples.
++          vec3 Y=vec3(.2126,.7152,.0722);
++          vec3 beamDir=positionWeights.x*vec3(-.54,-.38,.44)
++                      +positionWeights.y*vec3(-.29,-.48,-.43)
++                      +positionWeights.z*vec3(-.19,-.16,-1.45);
++          vec3 moment=dot(sky,Y)*vec3(-.23,-.18,-1.5)+dot(lamp,Y)*vec3(.17,.66,.41)
++            +dot(beam,Y)*beamDir;
++          vec3 ns=normalize(transformedNormal)*mat3(viewMatrix);
++          vec3 along=vec3(0.,1.,0.)-ns*ns.y;
++          mulberryFill.w=dot(moment,along)/(max(.001,dot(through,Y))*max(.05,length(along)));
++        #endif
++      `);
++    s.fragmentShader=sheet+s.fragmentShader.replace('#include <normal_fragment_maps>',transmit)
++      .replace('#include <aomap_fragment>',`
++        #include <aomap_fragment>
++        #ifdef SHADE_CAVITY
++          float transfer=(1.-.55*bamboo)*(1.-.13*join)*(1.-.39*depth);
++          reflectedLight.indirectDiffuse=.74*(1.+turn*mulberryFill.w)*reflectedLight.indirectDiffuse+
++            .39*mulberryFill.rgb*transfer*path;
++        #endif
++      `);
++  };
++  return m;
++}
+diff --git a/src/quay/gallery.js b/src/quay/gallery.js
+index 50dd9075c9b53603ab08f5671d15d601eba0aece..b65ca4eca11dfbe95745d52398eaaa008f6201e3 100644
+--- a/src/quay/gallery.js
++++ b/src/quay/gallery.js
+@@ -76,6 +76,23 @@ function parcels(root,m){
+   box(unit,m.lamp,[0,2.666,.094],[2.207,.012,.043],.003);
+ }
+ 
++const plinth=4.994;
++
++// The leaves move relative to their mounts. Keep these same transforms for
++// the full-travel clearance test. Zero selects the pair beside the glazing.
++export function galleryPlants(side){
++  if(side===0)return [
++    ['pachira',[-4.45,.001,7.393],1.439,1.076],
++    ['tomato',[-3.913,.001,7.58],-1.047,.899]
++  ];
++  const x=plinth*side,east=side===1;
++  return [
++    // Turn the long shoot into the gallery and the vines clear of their neighbours.
++    [east?'pachira':'calathea',[x,.291,5.218],east?-1.73:-1.3,east?.954:1.14],
++    ['heart',[x,.345,4.728],east?.441:-2.166,.857]
++  ];
++}
++
+ function gardenHall(root,m,plant){
+   // The sprung bench is carried by the balustrade uprights.
+   const rest=group(root,'Waiting bench',[3.672,0,7.911]);
+@@ -96,16 +113,13 @@ function gardenHall(root,m,plant){
+   }
+   // Small scars of denser, darker stone cap each anchored head.
+   for(const side of sides){
+-    const x=4.994*side;
++    const x=plinth*side;
+     box(root,m.cinder,[x,.227,5.15],[.671,.458,1.448],.016);
+     box(root,m.resin,[x,.459,5.15],[.556,.024,1.324],.011);
+-    // Point the longest money-tree shoot into the gallery, clear of the wall.
+-    plant(root,side===1?'pachira':'calathea',[x,.291,5.218],side===1?-1.73:-1.3,side===1?.954:1.14);
+-    plant(root,'heart',[x,.345,4.728],side*.816,.857);
++    for(const placement of galleryPlants(side))plant(root,...placement);
+     box(root,m.powder,[x,.096,5.15],[.708,.085,1.471],.008);
+   }
+-  plant(root,'pachira',[-4.45,.001,7.393],1.439,1.076);
+-  plant(root,'tomato',[-3.913,.001,7.58],-1.047,.899);
++  for(const placement of galleryPlants(0))plant(root,...placement);
+ }
+ 
+ export function createGallery(parent,m,plants,keep=false){
+diff --git a/tests/leaf-room.mjs b/tests/leaf-room.mjs
+index 21fe930d93d5efd04d5a639eb646d41f840e86a6..644804e714a374d935979656b825e23ea5d0edfd 100644
+--- a/tests/leaf-room.mjs
++++ b/tests/leaf-room.mjs
+@@ -49,6 +49,9 @@ try{
+      light.intensity=power;sun.value.z=direction;
+      for(let i=0;i<4;i++)tag.setXYZW(i,0,0,tissue,1);
+      tag.needsUpdate=true;
++     return read();
++   }
++   function read(){
+      r.render(s,c);
+      const area=new Uint16Array(16*16*4),q=[0,0,0];
+      r.readRenderTargetPixels(target,28,28,16,16,area);
+@@ -62,6 +65,48 @@ try{
+      flipped:sample({front:255,reverse:true}),outside:sample({back:255,reverse:true}),
+      together:sample({front:255,back:255})
+    };
++   // Use the low western corner where the arrowhead grows. Subtract
++   // captures with and without diffuse visibility. This cancels the
++   // direct sun, isolating the additional light scattered by linen.
++   const held={value:0},black={value:new T.Color(0,0,0)};
++   const {surface:vine}=botanicalMaterials(
++     [texture([25,48,20,255]),texture([128,128,242,255])],
++     {time:{value:0},sun},'heart');
++   vine.normalScale.set(0,0);
++   vine.defines.ANCHOR_LIGHTS=1;
++   for(let i=0;i<3;i++)sheet.setAttribute('gardenGI'+i,new T.Float32BufferAttribute(new Float32Array(16),4));
++   attachDiffuse(vine,{
++     sunInRoom:sun,curtainFold:held,movingLight:{value:grid.map},
++     skyEnergy:black,directEnergy:black,lampGain:{value:0},bounceGain:{value:0},
++     positionWeights:{value:new T.Vector4(1,0,0,0)},
++     uStudio:{value:null},uStudioCenter:{value:new T.Vector3()},uStudioWeight:{value:0}
++   },true);
++   bytes.fill(0);
++   grid.update(energy,black.value,new T.Vector4(1,0,0,0),0);
++   plant.material=vine;
++   plant.position.set(-3.4,54.6,-2.54);
++   light.target.position.copy(plant.position);
++   function panel({reverse=false,fold=0,tissue=.78,power=4,sky=0,visibility=1}={}){
++     c.position.copy(plant.position);
++     c.position.z+=reverse?-2:2;
++     c.lookAt(plant.position);
++     c.updateMatrixWorld();
++     light.intensity=power;
++     sun.value.set(0,sky,-1).normalize();
++     light.position.copy(plant.position).addScaledVector(sun.value,2);
++     held.value=fold;
++     function radiance(w){
++       for(let i=0;i<4;i++)tag.setXYZW(i,0,0,tissue,w);
++       tag.needsUpdate=true;
++       return read();
++     }
++     const a=radiance(0),b=radiance(visibility);
++     return b.map((x,i)=>x-a[i]);
++   }
++   Object.assign(v,{
++     through:panel(),reflected:panel({reverse:true}),half:panel({visibility:.5}),
++     parted:panel({fold:.5}),gathered:panel({fold:1}),pot:panel({tissue:0}),noon:panel({sky:1}),night:panel({power:0})
++   });
+    target.dispose();r.dispose();
+    return v;
+  });
+@@ -80,4 +125,42 @@ try{
+    const expected=.68*.90*[.73,.89,.41][i];
+    assert.ok(Math.abs(measured-expected)<.003,'diffuse spectral response '+i);
+  }
++ // Independent area integration over 96 × 96 equal rectangles. Use the
++ // same end points as the sheet in the fixture. Its diagonal joins bottom
++ // left to top right, so these two corners carry most of the interpolation
++ // weight in a central crop. The square spans 63 pixels at this scale.
++ function reference(fold){
++   const m=96,width=2.563*(1-.61*fold),height=2.66;
++   function corner(x,y){
++     const z=3.408-2.54;
++     let total=0;
++     for(let j=0;j<m;j++)for(let i=0;i<m;i++){
++       const dx=-3.933+(i+.5)*width/m-(-3.4+x);
++       const dy=.056+(j+.5)*height/m-(.6+y);
++       const r2=dx*dx+dy*dy+z*z;
++       const mu2=z*z/r2;
++       total+=(.00725+.0332*mu2+.0582*mu2**4)*mu2/r2;
++     }
++     return total*width*height/(m*m*Math.PI);
++   }
++   let off=0;
++   for(let j=0;j<16;j++)for(let i=0;i<16;i++)off+=Math.max(0,i-j)/(63*256);
++   const a=.175;
++   const irradiance=(.5-off)*(corner(a,a)+corner(-a,-a))+off*(corner(a,-a)+corner(-a,a));
++   return irradiance*4*.898*(1-.89*fold)*.956*Math.exp(-.18*13.15);
++ }
++ for(const [name,fold] of [['through',0],['parted',.5],['gathered',1]]){
++   const target=reference(fold);
++   assert.ok(Math.abs(g(name)/target-1)<.035,'panel integral '+JSON.stringify({name,target,observed:g(name)}));
++ }
++ for(const key of ['pot','noon','night'])assert.ok(values[key].every(x=>Math.abs(x)<.00001),key);
++ assert.ok(g('through')>.002&&g('reflected')>.003,'west panel is dark');
++ assert.ok(g('gathered')>0&&g('gathered')<.18*g('through'),'curtain gathering');
++ for(let i=0;i<3;i++){
++   const {through,reflected,half}=values;
++   const sheet=[25*.61,48*.91,20*1.04][i]/255;
++   const transmittance=.956*Math.exp(-.18*[22,13.15,31][i]);
++   assert.ok(Math.abs(through[i]-reflected[i]*transmittance/sheet)<.00012,'panel reversal '+i);
++   assert.ok(Math.abs(through[i]-2*half[i])<.00012,'panel occlusion '+i);
++ }
+ }finally{await browser.close()}
+diff --git a/tests/mulberry.test.mjs b/tests/mulberry.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..04d0fe5678f80f3b75004a780c8455fb95753848
+--- /dev/null
++++ b/tests/mulberry.test.mjs
+@@ -0,0 +1,73 @@
++import assert from 'node:assert/strict';
++import {test} from 'node:test';
++import * as T from 'three';
++import {HOME} from '../src/base/space.js';
++import {pendant} from '../src/home/lantern.js';
++import {finishes,shell} from '../src/home/shell.js';
++import {createSurfaces} from '../src/surfaces/index.js';
++import {acquire} from '../src/light/export.js';
++import {illuminate} from '../src/light/interior.js';
++
++function fixture(compact=false){
++  const room=new T.Group();
++  room.position.y=HOME;
++  const surface=createSurfaces({load:()=>new T.Texture()},{compact});
++  const m=finishes(surface),lamp=pendant(room,m,{surface});
++  return {room,m,lamp,paper:lamp.getObjectByName('Mulberry'),globe:lamp.getObjectByName('night')};
++}
++
++test('The pendant meets the ceiling, seats the globe and registers each split bamboo course',()=>{
++  const {room,lamp,m,paper,globe}=fixture();
++  shell(room,m);
++  room.updateMatrixWorld(true);
++  const bounds=o=>new T.Box3().setFromObject(o,true);
++  const rose=bounds(lamp.getObjectByName('fumed')),up=new T.Vector3(0,1,0);
++  const ray=new T.Raycaster(rose.getCenter(new T.Vector3()),up);
++  const ceiling=ray.intersectObject(room.getObjectByName('soffit'))[0].point.y;
++  assert(rose.max.y>=ceiling&&rose.max.y-ceiling<.001);
++  assert(bounds(globe).intersect(bounds(lamp.getObjectByName('enamel'))).getSize(new T.Vector3()).y>.02);
++
++  const {position,uv,color}=paper.geometry.attributes,courses=new Set();
++  const rims=lamp.children.filter(o=>o.material===m.dark).sort((a,b)=>a.position.y-b.position.y);
++  for(let i=0;i<position.count;i++){
++    // The dark vertices mark the physical crests, including the two lips.
++    if(color.getX(i)>.8)continue;
++    const course=32*uv.getY(i);
++    assert(Number.isInteger(course));
++    courses.add(course);
++    if(course!==0&&course!==32)continue;
++    const p=new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(paper.matrixWorld);
++    const ring=rims[course===0?0:1],{radius,tube}=ring.geometry.parameters;
++    ring.worldToLocal(p);
++    assert(Math.hypot(Math.hypot(p.x,p.y)-radius,p.z)<tube);
++  }
++  assert.equal(courses.size,33);
++});
++
++for(const compact of [false,true])test(`The ${compact?'compact':'full'} room keeps paper and globe on the same dimmer`,()=>{
++  const {room,paper,globe}=fixture(compact);
++  const centre=globe.getWorldPosition(new T.Vector3());
++  // Install the actual fixture with zero irradiance to isolate emitted light.
++  const {meta}=acquire(room,58,undefined,[]);
++  const values=new Uint8Array(12*(meta.vertexCount+17*36*21));
++  const cache=[meta,values,null,null,null,compact?null:new T.Texture()];
++  cache.compact=compact;
++  const state={gather:0,lamps:null},black={value:new T.Color(0)};
++  const rig={uniforms:{uHour:{value:6.3},uNight:{value:.13},uFlux:black,uSkylight:black}};
++  const light=illuminate({room,state},rig,cache,{uniforms:{}});
++  const shade=light.fixed.copies.get(paper.material),bulb=light.fixed.copies.get(globe.material);
++  const shader={...T.ShaderLib.standard,uniforms:{}};
++  shade.onBeforeCompile(shader);
++  assert(shader.defines.SHADE_CAVITY);
++  assert.equal(shader.uniforms.lampGain,light.uniforms.lampGain);
++  assert(centre.distanceTo(shader.uniforms.mulberryBulb.value)<1e-6);
++  assert.equal(shade.userData.bakePower,.635);
++  assert.equal(shade.normalMap,paper.material.normalMap);
++  assert.equal(shade.normalMap.image.data.length,128*128*4);
++  for(const [mode,gain] of [[null,.13],[false,0],[true,1],[null,.13]]){
++    state.lamps=mode;light.update();
++    assert.equal(shader.uniforms.lampGain.value,gain);
++    assert.equal(shade.emissiveIntensity,1.74*gain);
++    assert.equal(bulb.emissiveIntensity,2.85*gain);
++  }
++});
+diff --git a/tests/planter-clearance.test.mjs b/tests/planter-clearance.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b6c272a55b09bcb376805c1f9b174748341f5186
+--- /dev/null
++++ b/tests/planter-clearance.test.mjs
+@@ -0,0 +1,56 @@
++// Use the decoded ceramic, including flared rims. A conservative circle
++// bounding the actual vessel tests approaches as well as landing positions
++// behind the plants which cannot be reached on foot from the room.
++import {strict as assert} from 'node:assert';
++import test from 'node:test';
++import {readFileSync} from 'node:fs';
++import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
++import {PerspectiveCamera,Vector3} from 'three';
++import {decodePlants} from '../src/botany/index.js';
++import {windowPlants} from '../src/botany/places.js';
++import {HOME} from '../src/base/space.js';
++import {Barriers,BODY,homeBarriers,Player} from '../src/controls/physics.js';
++
++await MeshoptDecoder.ready;
++const bytes=readFileSync(new URL('../public/botany/botany.bin',import.meta.url));
++const plots=decodePlants(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
++const stops=new Barriers();
++homeBarriers(stops);
++
++for(const {id,x,z,scale}of windowPlants)test(id+' ceramic clears the body on all sides of the rim',()=>{
++  const {position,uv}=plots.get(id).geometry.attributes;
++  let radius=0,count=0;
++  for(let i=0;i<position.count;i++){
++    const a=2816*uv.getX(i),b=2048*uv.getY(i);
++    if(!(id==='pachira'?b>=1792:b>=1024&&a<672))continue;
++    count++;
++    radius=Math.max(radius,scale*Math.hypot(position.getX(i),position.getZ(i)));
++  }
++  assert.ok(count>100&&radius>.2&&radius<.27);
++  const pos=new Vector3();
++  let gap=1;
++  for(let i=0;i<4096;i++){
++    const a=Math.PI*i/2048,d=radius+BODY-.0001;
++    pos.set(x+Math.cos(a)*d,HOME,z+Math.sin(a)*d);
++    stops.resolve(pos);
++    gap=Math.min(gap,Math.hypot(pos.x-x,pos.z-z)-BODY-radius);
++  }
++  assert.ok(gap>=.025,id+' has '+gap+' m clearance');
++  assert.ok(gap<.06,id+' is unreachable from the room');
++  const eye=new PerspectiveCamera(58,16/9,.05,30000);
++  const player=new Player(eye,stops);
++  const room={support:()=>true};
++  for(const hz of [30,60]){
++    player.pose([x,HOME,z+1.02],0,-1);
++    const distance=()=>Math.hypot(player.p.x-x,player.p.z-z)-BODY-radius;
++    let closest=1;
++    for(const [axis,seconds]of [[-1,.67],[0,.15],[1,.51]]){
++      for(let j=0;j<Math.round(hz*seconds);j++){
++        player.tick(1/hz,{x:0,z:axis,run:false},room,false);
++        closest=Math.min(closest,distance());
++      }
++    }
++    assert.ok(closest>=.025&&closest<.13 && distance()>closest+.2,
++      id+' approach at '+hz+' Hz, nearest '+closest+' m');
++  }
++});

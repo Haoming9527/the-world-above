@@ -1,0 +1,1410 @@
+diff --git a/docs/citylife.md b/docs/citylife.md
+index c50d9b8475670e24e3f684d4a865c0413ae3bff9..bceb1a1728e60e99f66d1505862c114f3e3c5f12 100644
+--- a/docs/citylife.md
++++ b/docs/citylife.md
+@@ -8,7 +8,13 @@ The permanent street survey in `public/citylife/courses.bin` carries knots and c
+ 
+ The street survey includes 96,458 permanent obstacles. It covers both reaches of the north riverfront, handrails, the approaches to the 96 support footings, the kitchen gardens and the new stalls and moorings. The route generator decodes the elevation PNGs and applies the graded banks before taking any road heights. The browser uses its packed elevation files. The two heights agreed at all 1,976,088 tested positions. Two independent runs from the fixed obstacles produced identical 542,504-byte course files. There are 2,417 courses including 2,124 pedestrian, 257 cycle and 36 freight courses. Their lengths totalled 1,367.425 km including returns, with 1,223.192 km of distinct paths. This describes the network. Only the stretches near the visitor need live actors. After travelling 27 m the loader revisits the streets within 369 m. A stable seed restores local clothing, starting phases and working hours when a street is revisited. The short arcs in the central district use separately authored routes.
+ 
+-At the north landing of Spindle Bridge, three more circuits follow the terrain of the shore. Thirteen walkers use Mill Gardens, five pass the tea tables at Net Makers and eight follow the Flood Doors circuit. Twenty-eight of the 46 individual seats have scheduled visitors. The circuits use different outgoing and return paths where the terrain allows it. The survey for the longer routes is separate from these local circuits.
++At the north landing of Spindle Bridge, three circuits follow the terrain of the shore. Twenty-three walkers use Mill Gardens, 22 pass the tea tables at Net Makers and 21 follow the Flood Doors circuit. Twenty-eight of the 46 individual seats have scheduled visitors. The circuits use different outgoing and return paths where the terrain allows it. The survey for the longer routes is separate from these local circuits.
++
++[The early ferry roster](../src/citylife/commute.js) adds 85 departures on Spindle, Promenade, Reed Line, Terrace green and the existing bicycle and freight rounds. It also supplies 40 of the 66 shore walkers. Stations are in metres along each rounded circuit. The bridge continues between the pear beds to the Mill Gardens fork. Terrace green climbs to the avenue and returns around the bowling lawn. The Reed Line route uses both sides of the gangway. Its turning loop stays landward of the gate so ferry boarding remains available.
++
++Eight pairs walk abreast on the 5.64 m bridge. They merge into file near the ends and when a visitor approaches. At a narrow bend each person checks the actual path ahead before deciding which side of a visitor has room. Cadence follows distance including elevation change. A follower brakes for a queue even when the visitor is watching from a distance.
++
++[Low sun over Copenhagen's Inner Harbour Bridge](https://www.dertour.de/reisemagazin/fahrradstaedte) informed the spacing of groups, interruptions in the flow and projected silhouettes. A [street-level view of Copenhagen cycle traffic](https://www.greenpeace.org/international/story/16619/europes-best-5-cities-for-clean-transport/) informed the bright jackets mixed into darker work clothes. These were visual references. The people and cycles use the original habitat meshes and animations.
+ 
+ `courtesy.js` looks ahead from a shared snapshot. Its 16 positions at intervals of 164 ms anticipate a conflict up to 2.46 seconds away. People who have already stepped off the kerb have priority. The local crossing file stores the 22 pedestrian and cycle approach intervals detected by sweeping in 49 mm steps. Actor speeds, road distances and changes of bearing drive the nearby sounds.
+ 
+@@ -22,7 +28,7 @@ node scripts/citylife/obstacles.mjs "$D"
+ node scripts/citylife/export.mjs "$D" "$D/candidate"
+ cmp "$D/candidate/courses.bin" public/citylife/courses.bin
+ node scripts/citylife/crossings.mjs --check
+-node --test tests/bank.test.mjs tests/citylife.test.mjs tests/riverbed.test.mjs
++node --test tests/bank.test.mjs tests/citylife.test.mjs tests/commute.test.mjs tests/riverbed.test.mjs
+ node scripts/quarter/site.mjs "$D"
+ node scripts/citylife/fit.mjs "$D/plan.json"
+ node tests/citylife.mjs "$D/day" --numbers
+@@ -35,7 +41,7 @@ For a changed district, inspect `survey.json` and replace `public/citylife/cours
+ 
+ ## Shift and clearance tests
+ 
+-The central sweep tested 228,995 positions over 5.832 km. The North Bank walk checked 96,594 contacts at roughly 47 mm spacing with offsets of ±49 mm. No fixture shortened a stride. Each direction remained at least 526 mm from the returning line in the bank test.
++The local sweep tested 353,668 positions over 13.811 km, including the eight companion tracks and both directions of the shore walks. The North Bank walk checked 96,594 contacts at roughly 47 mm spacing with offsets of ±49 mm. No fixture shortened a stride. Each direction remained at least 526 mm from the returning line in the bank test.
+ 
+ The repeatable test below runs for one simulated hour at 30 Hz at each location. A negative hour activates all shifts together. Each collector counts nearby pedestrians against other pedestrians and bikes within its 152 m wide survey square. It separately checks fixed obstacles and pairs of oriented vehicle bounds. The headings use local scene coordinates s and z in metres.
+ 
+@@ -47,5 +53,14 @@ do
+ done
+ ```
+ 
++To include a stationary visitor, pass `--visitor` after the hour. The visitor check measures separation in the horizontal plane at the local floor height. The test uses a nominal floor for flat courts, the curved Spindle deck, the landing, the rigid gangway chord and the surveyed ground on the far bank.
++
++```sh
++node scripts/citylife/rush.mjs "$D/plan.json" 3600 0 -124 -1
++node scripts/citylife/rush.mjs "$D/plan.json" 3600 105 -353 -1
++node scripts/citylife/rush.mjs "$D/plan.json" 3600 45.1 -134.2 6.3 --visitor
++node scripts/citylife/rush.mjs "$D/plan.json" 3600 82.03 -196.2 6.3 --visitor
++```
++
+ The original five central runs counted 405,737,967 pair checks. Six North Bank runs counted 69,140,641. All four collision counters stayed at zero. The longest stops were 5.967 and 4.033 seconds, respectively. These are simulations of the local walkers, bicycles and cargo traffic. They omit the remote streets and do not measure browser frame rate.
+ 
+diff --git a/docs/residents.md b/docs/residents.md
+index 4b392af6169263268ab1ffc2f7e90858d4c87eea..95632c00f6111eff3bdfb749b47573dd3661fb04 100644
+--- a/docs/residents.md
++++ b/docs/residents.md
+@@ -20,7 +20,7 @@ At the East Gate, Mei recognizes Lian and raises one hand. An orchard pencil rid
+ The renderer lives in [src/residents](../src/residents/index.js). Street movement, visitor schedules, obstruction logic and the train timetable live with their callers. Supply the garden's cycle factory to enable riders.
+ 
+ ```js
+-const people = await createResidents({ depot, rig, shadows, civic, cycles, quality })
++const people = await createResidents({ depot, rig, shadows, civic, cycles, survey, quality })
+ scene.add(people.group)
+ const pedestrian = { id: 22, s: 0.71, h: 0.11, z: -18.29, yaw: 0, walk: 1, travel: 0 }
+ const pace = people.describe(pedestrian.id)
+@@ -55,11 +55,13 @@ Hair uses fitted shells, tapered locks, individual silhouette curls and fine hai
+ 
+ The neutral body's ambient visibility uses 256 samples per vertex. A curled hand carries different visibility and surface normals from an open hand or a handlebar grip. In the shops, ten survey stations each have six directions at three heights. Each direction has RGB responses for overhead light, four solar positions and the lamps. The archive adds 20 page samples and 24 arm samples. These use the same local geometry as each room and 32,768 samples with four bounces. Passenger lighting follows the cabin's local up vector and transitions to a warmer field inside the tunnel.
+ 
+-The renderer combines the street's light volume, the live reflection cube, the distant architectural shadow and the nearby moving shadow. A filtered shadow lookup on resolved skin suppresses stripes from narrow forms such as the hat brim. Beyond the detailed shadow region, a projected articulated silhouette follows the light and the length of each limb out to 178 m.
++The renderer combines the street's light volume, the live reflection cube, the distant architectural shadow and the nearby moving shadow. A filtered shadow lookup on resolved skin suppresses stripes from narrow forms such as the hat brim. Beyond the detailed shadow region, the projected silhouette follows the light and the length of each limb through the actor’s coverage fade. The projection follows the Spindle crown and north landing, respects the edges of the ferry deck and uses the elevation texture on surveyed ground. Each point is projected back along the solar ray after elevation correction. A single GGX estimate per cast includes the sunlight that a walker blocks near the grazing reflection on the decking.
+ 
+ [Pedestrian contact](../src/residents/shadows.js) estimates how much of the diffuse sky each moving body hides from the pavement. It fits heel and toe centres to the decoded shoes. Separate ankle and toe transforms carry them through each step, with the recorded minimum height limiting contact during the swing. The shader combines the projected solid angles of those forms, the legs and the trunk. At grazing angles it averages three samples across a pixel. The street shadow map reduces the diffuse share in direct sunlight. Riders, seats, staff and passengers retain their fitted contacts.
+ 
+-The approximation uses a local support plane and an evenly lit hemisphere. It cannot follow small kerbs or resolve individual nearby lamps. With the development server at port 5178, `node tests/shoe-light.mjs` checks the WebGL pass against 256 cosine-weighted rays per point through the deformed walking mesh. It samples 5,120 points across eight bodies and eight phases. The reference treats cutout geometry as opaque. Set `WORLD_URL` for another server.
++For a walker with a `footing(s,z)` function, probes 319 mm from the body centre find the grade of the support. The lower body follows this tangent. The head, torso and arms counter-rotate at the moving hip centre, with a slight uphill lean. `node --test tests/commute.test.mjs` verifies planted feet, hip position, arm separation and coverage at full scale.
++
++The diffuse contact approximation uses a local support plane and an evenly lit hemisphere. It cannot follow small kerbs or resolve individual nearby lamps. With the development server at port 5178, `node tests/shoe-light.mjs` checks the WebGL pass against 256 cosine-weighted rays per point through the deformed walking mesh. It samples 5,120 points across eight bodies and eight phases. The reference treats cutout geometry as opaque. Set `WORLD_URL` for another server.
+ 
+ ## Movement and fit
+ 
+@@ -81,12 +83,14 @@ The orchard bib follows cross sections of the actual shirt. Shoulder tapes inher
+ 
+ One compressed 24-byte vertex stream per body supplies four progressively simplified index lists. The browser reads meshoptimizer data and delta-compressed pose samples from a gzip stream. A dual quaternion palette holds 22 joints per resident. The shader indexes its row in a 44 × 384 floating point texture. Coordinates relative to the eye go to the projection matrix to limit jitter far around the rim. The world matrices still drive light and shadow coordinates. The glasses and their individual lenses use the same head transform.
+ 
+-| Quality | Walker detail distances in metres | Walker limit | Cycle limit |
+-| --- | --- | --- | --- |
+-| 0 | 5.6, 12, 28 | 113 | 83 |
+-| 1 | 7, 17, 38 | 150 | 105 |
+-| 2 | 8.7, 23, 51 | 207 | 120 |
+-| 3 | 11, 28, 66 | 277 | 160 |
++| Quality | Walker detail distances in metres | Interior and fixed limit | Local street limit | Cycle limit |
++| --- | --- | --- | --- | --- |
++| 0 | 5.6, 12, 28 | 113 | 424 | 181 |
++| 1 | 7, 17, 38 | 150 | 451 | 201 |
++| 2 | 8.7, 23, 51 | 207 | 517 | 230 |
++| 3 | 11, 28, 66 | 277 | 581 | 268 |
++
++The regional walking limit is 316 m. This keeps the fade inside the 369 m streaming radius during a 27 m reload interval. At a lens-adjusted distance of 78 m, [the outdoor shader](../src/residents/street.js) keeps the coarsest fitted mesh, all four skin weights, clothing and individual dyes. It uses a filtered diffuse lookup with the full lighting model and omits subpixel facial and fibre work. The eight outdoor patterns share one pose texture.
+ 
+ A long lens extends the detailed tiers. The outer 15.4% of draw range uses a screen-space coverage fade shared with the chassis. A pool holds 12 bicycles and four trikes. The 384-row limit applies after distance, frustum and shadow selection. Prioritize nearby actors in the input if a scene can exceed those limits.
+ 
+diff --git a/scripts/citylife/fit.mjs b/scripts/citylife/fit.mjs
+index e0f64d633c4ee7a4d9326416c8ef054f5f28e97f..a69aa185f2f3b4870d1b6a814eeecebcdef2c3d0 100644
+--- a/scripts/citylife/fit.mjs
++++ b/scripts/citylife/fit.mjs
+@@ -4,15 +4,16 @@ import {readFileSync} from 'node:fs';
+ import {Barriers} from '../../src/controls/physics.js';
+ import {quayWalks} from '../../src/citylife/index.js';
+ import {walks,lanes} from '../../src/citylife/lines.js';
++import {additionalShifts,alongside} from '../../src/citylife/commute.js';
++import {bankPaths} from '../../src/citylife/bank.js';
+ import {course} from '../../src/citylife/course.js';
+ import {circuit} from '../../src/citylife/route.js';
+-import {ground,S,station} from '../../src/fold/route.js';
++import {deckHeight as height} from './surface.mjs';
+ 
+ const data=JSON.parse(readFileSync(process.argv[2]||'../private/quarter/occupied/plan.json'));
+ const {fixed}=data;
+ const barriers=new Barriers();
+ for(const p of fixed)barriers.put(p,(p.r??Math.hypot(p.a,p.b))+1.42);
+-const height=(x,z)=>z< -132&&Math.abs(x-S)<3&&z>=-332?ground(station(z),x-S):.111;
+ const f=n=>Math.round(n*100)/100;
+ let total=0,count=0,conflicts=0;
+ function validate(name,mode,path){
+@@ -49,7 +50,14 @@ function validate(name,mode,path){
+   for(const [o,{d,body,where}] of [...bad].slice(0,19))console.log(' ',f(d),where.map(f).join(','),'→',body.map(f).join(','));
+ }
+ for(const [i,knots] of quayWalks.entries())validate('Arcade '+i,0,circuit(knots));
+-for(const [label,speed,parts,knots] of walks)validate(label,0,circuit(knots));
++for(const [label,speed,parts,knots] of walks){
++  const path=circuit(knots);
++  validate(label,0,path);
++  additionalShifts((id,name,station,hours,pair)=>{
++    if(name===label&&pair)validate(name+' '+id,0,alongside(path,pair));
++  });
++}
++for(const [label,,,knots] of bankPaths(data.walks||{}))validate(label,0,circuit(knots));
+ for(const [label,type,speed,parts,knots] of lanes)validate(label,type,course(knots));
+ console.log({km:total/1e3,count,conflicts});
+ if(conflicts)process.exitCode=1;
+diff --git a/scripts/citylife/rush.mjs b/scripts/citylife/rush.mjs
+index afe1ede2a6871083e155be636a4e0fa12edbad68..d84172b3487cc4cab9150b8479ba5f7886d84280 100644
+--- a/scripts/citylife/rush.mjs
++++ b/scripts/citylife/rush.mjs
+@@ -3,7 +3,7 @@
+ // against the built fixtures. This is independent of drawing or timing.
+ import {readFileSync} from 'node:fs';
+ import {performance} from 'node:perf_hooks';
+-import {ground,station,S} from '../../src/fold/route.js';
++import {deckHeight as height} from './surface.mjs';
+ import {Barriers} from '../../src/controls/physics.js';
+ import {courtesy} from '../../src/citylife/courtesy.js';
+ import {journeys} from '../../src/citylife/service.js';
+@@ -17,8 +17,8 @@ const plan=JSON.parse(readFileSync(argv[0]||'../private/quarter/fall/plan.json')
+ const elapsed=+(argv[1]||350),x0=+(argv[2]||0),z0=+(argv[3]||-25),hour=+(argv[4]||7.417);
+ const barriers=new Barriers();
+ for(const p of plan.fixed)barriers.put(p,(p.r??Math.hypot(p.a,p.b))+1.42);
+-const height=(x,z)=>z< -132&&z>=-332&&Math.abs(x-S)<3?ground(station(z),x-S):.119;
+-const sView={x:x0,y:6,z:z0};
++const visitor=argv.includes('--visitor');
++const sView={x:x0,y:visitor?height(x0,z0):6,z:z0};
+ const zeros={x:0,z:0};
+ const people={describe:id=>({id})},live=[],cycles=[],table=[],random=rng(73643);
+ const app={user:{p:sView},ways:{routes:[]},land:{height}};
+@@ -30,6 +30,7 @@ for(const [i,route] of quayWalks.entries()){
+   path.name='Arcade '+i;
+   for(const [id,t] of parts[i])live.push(new Walking(id,{speed:[1.277,1.101,1.187][i]},path,t*path.length,random(0,198)));
+ }
++for(const w of live)w.actor.local=true;
+ const present=a=>hour<0||onDuty(hour,a.hours);
+ journeys(app,new Float32Array([2,0]).buffer,{people,table,live,cycles,present},height);
+ const p={};
+@@ -40,7 +41,7 @@ for(const {name,speed,knots,slots,schedule} of bankJobs(plan.walks||{})){
+   const path=circuit(knots);path.name=name;
+   for(const [i,[id,s]] of slots.entries()){
+     const w=new Walking(id,{speed},path,s*path.length,random(0,198));
+-    w.actor.hours=schedule[i];w.actor.present=present(w.actor);
++    w.actor.local=true;w.actor.hours=schedule[i];w.actor.present=present(w.actor);
+     live.push(w);
+   }
+ }
+@@ -92,6 +93,10 @@ for(let j=0;j<=elapsed*30;j++){
+   for(let i=0;i<active.length;i++){
+     const w=active[i],a=w.actor;
+     if(!near(a))continue;
++    if(visitor&&Math.abs(a.h-sView.y)<1.42){
++      const gap=Math.hypot(a.s-x0,a.z-z0)-.477;
++      if(gap<0)hit('visitor',now,w,null,gap);
++    }
+     if(!free(a.s,a.z))hit('fixture',now,w,null,0);
+     for(let k=i+1;k<active.length;k++){
+       probes++;
+@@ -124,7 +129,7 @@ for(let j=0;j<=elapsed*30;j++){
+   }
+ }
+ console.log({hour,elapsed,steps,probes,actors:[active.length,bikes.length],ms:(performance.now()-t)/steps});
+-for(const type of ['pedestrian','fixture','rider','traffic']){
++for(const type of ['visitor','pedestrian','fixture','rider','traffic']){
+   const list=[...record].filter(r=>r[1].kind===type).sort((a,b)=>a[1].depth-b[1].depth);
+   console.log(type,list.length,list.reduce((n,r)=>n+r[1].n,0)+' frames');
+   for(const [k,r] of list.slice(0,16))console.log(k,r.n,r.depth,'at',r.x,r.z,r.t,r.which.join(' / '));
+diff --git a/scripts/citylife/surface.mjs b/scripts/citylife/surface.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d8617af0b4493c5a4b13ad1fc6bef1f3ca284c3
+--- /dev/null
++++ b/scripts/citylife/surface.mjs
+@@ -0,0 +1,23 @@
++// Local rig for the offline crowd sweep. Use the same variable grades
++// as the live crossing, including the straight chord of the ferry ramp.
++import {ground,station,S,HALF,SOUTH,LENGTH} from '../../src/fold/route.js';
++import {apronWidth,landingHeight} from '../../src/fold/landing.js';
++import {measure} from '../estate/survey.mjs';
++import {ramp,FLOOR,INBOARD,FLOAT,A,B,stair,descent} from '../../src/harbour/plan.js';
++import {brow} from '../../src/harbour/ramp.js';
++import {COURT} from '../../src/quay/address.js';
++const {cross}=brow();
++let land;
++export function deckHeight(x,z){
++  const t=station(z);
++  if(z<SOUTH&&t<=LENGTH&&Math.abs(x-S)<HALF+.04)return ground(t,x-S);
++  if(z<FLOAT){
++    land??=measure({river:true});
++    if(t>LENGTH&&t<=218&&Math.abs(x-S)<=apronWidth(t))return landingHeight(land.height,t,x-S);
++    return land.height(x,z);
++  }
++  if(z<=INBOARD&&x>=A&&x<=B)return FLOOR;
++  if(z>=ramp.c&&z<=ramp.d&&x>=ramp.f&&x<ramp.b)return x<ramp.a?FLOOR:cross(x);
++  if(x>=stair.a&&x<=stair.b&&z<stair.z0&&z>=INBOARD)return descent(x,z);
++  return COURT;
++}
+diff --git a/src/citylife/bank.js b/src/citylife/bank.js
+index b9018253a073a9148b9c63eaabd8fdc61bb08bbf..05c69c2d8e894d4bc6859e8ea6e16eb03c425ded 100644
+--- a/src/citylife/bank.js
++++ b/src/citylife/bank.js
+@@ -1,6 +1,8 @@
+ import {promenade} from '../land/estate/routes/promenade.js';
+ import {Y,rng} from '../base/space.js';
+ import {onDuty} from './hours.js';
++import {riverShifts} from './commute.js';
++import {circuit} from './route.js';
+ 
+ // The passages through the former cooperage are narrow. On the sections
+ // which are shared in both directions, offset the centre line with a
+@@ -103,13 +105,14 @@ function places(app,seats){
+ export function bankJobs(walks){
+   const rand=rng(38425);
+   let first=2800;
+-  return bankPaths(walks).map(([name,speed,n,knots])=>{
++  const jobs=bankPaths(walks).map(([name,speed,n,knots])=>{
+     const slots=Array.from({length:n},(_,i)=>[first++,(i+rand(.15,.78))/n]);
+     const schedule=slots.map((slot,i)=>i%5===3?[rand(975,1112),rand(1350,1564)%1440]:
+       i%5===2?[rand(681,816),rand(1066,1248)]:
+       i%5===1?[rand(316,372),rand(918,1174)]:[rand(267,347),rand(553,856)]);
+-    return {name,speed,knots,slots,schedule};
++    return {name,speed,knots,slots,schedule,length:circuit(knots).length};
+   });
++  return riverShifts(jobs,rand);
+ }
+ export function gardenWalks(app){
+   const survey=promenade(app);
+diff --git a/src/citylife/commute.js b/src/citylife/commute.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..58b8aba8ce7af7ed2f5b9dfd2e268800aac5e6c3
+--- /dev/null
++++ b/src/citylife/commute.js
+@@ -0,0 +1,101 @@
++import {smooth} from '../base/space.js';
++
++// The regular school, market and delivery circuits keep their own clock.
++// These additional departures serve the early ferry and the first shifts
++// over the bridge. Each entry gives a station in metres, hours of passage
++// (local minutes) and, for companions, their separation across the deck.
++const departures={
++  Spindle:[
++    [18.5,324,578],[74,361,772],[121,311,659,.87],[146.8,344,886],
++    [169,297,564],[173,347,726,.83],[196.3,363,661],[228,359,510,.92],
++    [235.3,368,651],[253.7,312,911],[278.6,333,713],[294.1,302,503,.89],
++    [298.5,365,639],[315,368,634,.85],[331.1,351,701],[360,285,535],
++    [394.6,359,592],[419.2,349,702,.95],[424.1,351,1176],[438.3,336,874],
++    [462.8,332,917,.92],[491.8,367,828],[519.1,279,480],[545.2,310,597,.86],
++    [553,340,654],[590.6,368,592],[671.6,292,825],[716,336,807]
++  ],
++  Promenade:[
++    [101.4,349,539],[138.22,364,704],[140.2,364,704],[198.73,310,641],
++    [237.9,326,780],[243.4,338,724],[305,315,676],[316.28,339,681],
++    [317.63,339,681],[360.28,347,626],[362.11,347,626],[389.66,303,574]
++  ],
++  'Reed Line':[
++    [2.18,366,632],[4.2,366,632],[20,325,792],[37.7,337,684],
++    [51.96,362,473],[53.57,362,473],[78.12,334,720],[87.23,318,492],
++    [105.93,340,598],[120.2,362,674],[138.73,357,599],[150.6,320,512],
++    [165.31,355,726],[176.41,371,682],[178.07,371,682],[202.79,357,712],
++    [31.77,512,1062],[97.81,647,1222],[155.32,676,1109],[194.48,843,1159]
++  ],
++  Doors:[[59.83,317,655],[67.6,353,878],[95.83,299,738]],
++  'Market morning':[[83.6,296,616],[98.41,321,720]],
++  'Terrace green':[
++    [4.21,351,644],[5.64,351,644],[28.71,328,637],[44.4,363,940],
++    [76.5,316,706],[99.43,323,917],[102.15,358,773],[131.45,337,556],
++    [148.02,373,575],[156.4,654,1112],[71.1,705,1213],[38.5,818,1365]
++  ]
++};
++
++// On a narrow approach, two travelling together walk in file. In the
++// clear 5.64 m section they can fall into step, then merge before the
++// garden and its crossing. Both transitions take several complete strides.
++// The crossing stations, pace control and contact tests all use the same
++// parameter as the leader. Feet are advanced by actual ground travel.
++export function alongside(path,offset){
++  let room=1;
++  function adjust(d,user,h,dt,reset){
++    // Draw into file before a visitor reaches the pair. An independent
++    // swerve by each companion could otherwise crowd the outside walker.
++    const p=path.at(d,a);
++    const r=Math.abs(h-user.y)>1.89?1:smooth(5.427,9.31,Math.hypot(p.x-user.x,p.z-user.z));
++    room=reset?r:room+Math.min(.762*dt,Math.max(-.919*dt,r-room));
++  }
++  const pos=(d,out)=>{
++    const p=path.at(d,out);
++    const f=room*smooth(134,145,-p.z)*(1-smooth(319,331,-p.z));
++    if(f>0){
++      path.at(d+f*1.006,p);
++      p.x-=p.tz*offset*f;p.z+=p.tx*offset*f;
++    }
++    return p;
++  };
++  const a={},b={};
++  function at(d,p={}){
++    pos(d,p);
++    if(p.z< -133&&p.z> -333){
++      pos(d-.19,a);pos(d+.19,b);
++      const r=1/Math.hypot(b.x-a.x,b.z-a.z);
++      p.tx=(b.x-a.x)*r;p.tz=(b.z-a.z)*r;
++    }
++    return p;
++  }
++  return {name:path.name,length:path.length,at,pos,source:path,adjust};
++}
++
++export function additionalShifts(run){
++  let id=82000;
++  for(const [name,entries] of Object.entries(departures)){
++    for(const [station,begin,end,pair] of entries){
++      const span=[begin,end];
++      run(id++,name,station,span);
++      if(pair)run(id++,name,station-1.282,span,pair);
++    }
++  }
++}
++
++// The routes wind through the narrow towpaths on either side of the
++// landing. Pairs here use the same line with room for an entire stride.
++const riverside={
++  'Mill gardens':[93.61,196.72,211.84,255.7,257.33,317.62,351.8,406.32,408.01,539.72],
++  'Net makers':[3.04,29.98,31.63,39.41,40.77,49.2,67.1,68.42,70.14,89.77,106.34,108.16,176.05,177.77,189.31,207.47,209.32],
++  'Flood doors':[4.31,6.14,16.2,17.77,23.61,25.44,49.17,51.22,63.5,85.7,112.43,217.8,404.88]
++};
++export function riverShifts(jobs,rand){
++  let id=82100;
++  for(const {name,slots,schedule,length} of jobs){
++    for(const station of riverside[name]||[]){
++      slots.push([id++,station/length]);
++      schedule.push([rand(308,373),rand(522,881)]);
++    }
++  }
++  return jobs;
++}
+diff --git a/src/citylife/courtesy.js b/src/citylife/courtesy.js
+index 606a833752876c7b71f732c80cf570a2fe8b5d1e..977e866193fbf96a549c3aaa36fe98ec928e199b 100644
+--- a/src/citylife/courtesy.js
++++ b/src/citylife/courtesy.js
+@@ -17,6 +17,22 @@ function look(w,frame){
+   return samples;
+ }
+ function order(a,b,frame){
++  // A companion who also encounters a red light must brake behind the
++  // person in front. Extrapolating both walkers at the same free speed
++  // would hide this closing gap until they were already shoulder to shoulder.
++  const same=(a.path.source??a.path)===(b.path.source??b.path);
++  if(same){
++    const gap=wrap(a.actual-b.actual,a.path.length);
++    if(Math.abs(gap)<2.4){
++      const leader=gap>0?a:b,follower=gap>0?b:a;
++      const target=leader.speed+1.72*(Math.abs(gap)-.889);
++      follower.pace=Math.min(follower.pace,Math.max(0,target/follower.look.speed));
++    }
++    // The two sides of a narrow, surveyed path are already staggered.
++    // Preserve that clearance on a tight bend until somebody has to
++    // leave their line to clear an obstacle.
++    if(!a.yieldTo&&!b.yieldTo)return;
++  }
+   const first=look(a,frame),second=look(b,frame);
+   const u=first[0],v=second[0];
+   const dx=v.x-u.x,dz=v.z-u.z;
+@@ -24,12 +40,15 @@ function order(a,b,frame){
+   if(f<=0&&g<=0)return;
+   for(let i=0;i<12;i++){
+     const p=first[i],q=second[i];
+-    if((p.x-q.x)**2+(p.z-q.z)**2>.548**2)continue;
+     const dot=p.tx*q.tx+p.tz*q.tz;
+-    if(dot<-.47){
++    const crossing=Math.abs(dot)<.61;
++    if((p.x-q.x)**2+(p.z-q.z)**2>(crossing?.74:.548)**2)continue;
++    if(dot<-.875&&u.tx*v.tx+u.tz*v.tz<-.875){
+       // Oncoming pedestrians split the clearance, keeping to one side
+       // until their shoulders are past. Avoid a side change near contact.
+-      const across=dx*u.tz-dz*u.tx;
++      // A detour can temporarily put both people on the same side of
++      // the lane. Use its surveyed separation to keep the decision stable.
++      const across=dx*u.tz-dz*u.tx+(same?a.offset-b.offset*(u.tx*v.tx+u.tz*v.tz):0);
+       const dir=Math.abs(across)>.12?Math.sign(-across):1;
+       if(f>-.32)a.pass=dir;
+       if(g>-.32)b.pass=dir;
+@@ -39,7 +58,7 @@ function order(a,b,frame){
+       const tail=f<=0?b:g<=0?a:f-g>.01?a:g-f>.01?b:a.actor.id<b.actor.id?b:a;
+       const distance=i*step*tail.look.speed;
+       if(i===0&&(tail===a?f:g)<.08)break;
+-      tail.pace=Math.min(tail.pace,smooth(.067,.828,distance));
++      tail.pace=Math.min(tail.pace,crossing?smooth(.252,1.272,distance):smooth(.067,.828,distance));
+     }
+     break;
+   }
+@@ -102,7 +121,7 @@ export function courtesy(){
+     for(const w of walkers){
+       w.pass=0;w.pace=1;w.amount=.483;
+       const a=w.actor;
+-      if(a.present===false||Math.abs(now-w.lastTime)>1.1||Math.abs(a.s-observer.x)>106||Math.abs(a.z-observer.z)>106)continue;
++      if(a.present===false||Math.abs(now-w.lastTime)>1.1||(!a.local&&(Math.abs(a.s-observer.x)>106||Math.abs(a.z-observer.z)>106)))continue;
+       for(const other of around){
+         const b=other.actor;
+         if(Math.abs(a.s-b.s)>5.8||Math.abs(a.z-b.z)>5.8||Math.abs(a.h-b.h)>1.58)continue;
+diff --git a/src/citylife/crossings.js b/src/citylife/crossings.js
+index 84e2b94f40b156f4d8040c7c036f1d32f6c78faa..488d9c94c3cf99b4055f14efd3ee3b282a1fde38 100644
+--- a/src/citylife/crossings.js
++++ b/src/citylife/crossings.js
+@@ -1,13 +1,13 @@
+ // Generated route stations in metres. See scripts/citylife/crossings.mjs.
+-export const gates={"Market morning":[[65.412,73.209,{"Promenade":[[413.557,416.797]],"Flower sellers":[[130.337,134.998]]}],
++export const gates={"Market morning":[[65.412,73.209,{"Promenade":[[413.655,416.944]],"Flower sellers":[[130.337,134.998]]}],
+ [130.533,138.869,{"Flower sellers":[[60.218,63.605],
+-[67.323,71.641]],"Promenade":[[347.652,350.843]]}],
+-[273.662,276.559,{"Flower sellers":[[203.102,206.881]]}]],"Doors":[[71.39,77.129,{"Promenade":[[342.605,345.11]],"Orchard":[[154.739,158.028]]}],
++[67.323,71.641]],"Promenade":[[347.211,349.961]]}],
++[273.662,276.559,{"Flower sellers":[[203.102,206.881]]}]],"Doors":[[70.459,77.129,{"Promenade":[[343.34,345.6]],"Orchard":[[154.739,158.028]]}],
+ [150.427,156.656,{"Promenade":[[264.597,267.102]],"Orchard":[[79.132,81.147]],"Spindle":[[109.757,113.683]]}],
+ [227.014,234.664,{"Spindle":[[34.052,38.174]],"Orchard":[[0.095,3.041]]}],
+ [302.621,309.634,{"Orchard":[[239.509,244.415]]}]],"Riverside":[[-1.035,2.306,{"Canal":[[79.671,81.637]]}],
+-[72.272,76.002,{"Promenade":[[517.486,519.746]]}],
+-[172.379,176.256,{"Promenade":[[418.457,420.864]]}],
++[72.272,76.051,{"Promenade":[[517.584,519.844]]}],
++[172.379,176.256,{"Promenade":[[418.555,420.962]]}],
+ [290.371,295.13,{"Canal":[[146.556,149.159]]}]],"Mending":[[46.106,50.375,{"Canal":[[199.721,201.54]],"Cottages":[[57.523,59.342]]}],
+ [92.509,96.729,{"School steps":[[304.238,306.743]]}],
+ [146.801,151.903,{"Cottages":[[156.846,159.694]],"School steps":[[249.75,251.912]]}],
+diff --git a/src/citylife/index.js b/src/citylife/index.js
+index 168c747cc4730d55853425d8a71056026987d82a..d1807013f6acff1b3a1d0dbdc8088e773fa47654 100644
+--- a/src/citylife/index.js
++++ b/src/citylife/index.js
+@@ -26,7 +26,7 @@ const side=new T.Vector3();
+ export async function neighborhood(app){
+   const {ward,shadows,scene,depot,rig,world,time,quay,user,barriers}=app;
+   const [people,roads]=await Promise.all([
+-    createResidents({depot,rig,shadows,cycles:ward.garden.cycles,civic:quay.light,quality:app.settings.tier}),
++    createResidents({depot,rig,shadows,cycles:ward.garden.cycles,survey:app.land.survey,civic:quay.light,quality:app.settings.tier}),
+     assetBytes('/citylife/courses.bin')
+   ]);
+   scene.add(people.group);
+diff --git a/src/citylife/lines.js b/src/citylife/lines.js
+index 79a8dcb32fc308f6b972976a4def95ef40a8cc5d..902c4e846bbc03b72156c150a5917ecb19bec603 100644
+--- a/src/citylife/lines.js
++++ b/src/citylife/lines.js
+@@ -5,12 +5,47 @@
+ export const walks=[
+   ['Spindle',1.34,[.072,.144,.296,.455,.548,.679,.812,.927],[
+     [81.158,-12.709,1.33],[81.019,-92.68,3],[81.024,-128.435],[81.337,-134.479],[81.126,-222],
+-    [81.291,-332.49],[80.171,-338.179,2.24],[80.318,-341.647,1.72],
+-    [85.279,-341.473,2.14],[85.388,-336.632,2.24],[84.21,-332.893,2.43],
++    // Continue between the pear beds and through the tapered landing.
++    // At the fork the public lane runs west to the Mill Gardens gate.
++    [81.291,-332.49],[80.841,-338.179,2.24],[82.124,-346.846,2.17],[82.125,-364.788],
++    [81.237,-367.861,1.39],[78.573,-369.49],[74.011,-370.117],[68.804,-369.792],
++    [66.289,-369.337,.879],[65.59,-369.472,.411],[65.412,-369.889,.327],
++    [65.703,-370.398,.404],[68.478,-370.893],[74.074,-371.203],[78.838,-370.539],
++    [82.056,-368.704,1.91],[83.213,-365.192],[83.183,-346.861,2],[84.513,-339.226,2.24],
++    [84.21,-332.893,2.43],
+     [83.979,-224],[84.04,-142],[84.256,-76.621],[82.754,-49.582,2.667],[84.027,-11.294,2]]],
+   ['Promenade',1.23,[.031,.138,.281,.419,.539,.666,.713,.883],[
+     [-174.391,-130.654,2.16],[-64.13,-130.71],[83.021,-130.701,2.91],[83.15,-124.201,2.119],
+-    [22.031,-124.153],[1.312,-124.248],[-100.513,-124.268],[-174.101,-124.298,2.817]]],
++    // Step inland at the orchard mouth, clear of the arc where the
++    // cycle lane turns south and the orchard footway rounds the corner.
++    [22.031,-124.153],[12.621,-124.174],[7.145,-123.272,2.384],
++    [-6.552,-123.296,2.194],[-11.391,-124.241],[-100.513,-124.268],[-174.101,-124.298,2.817]]],
++  // Access from the promenade to the west end of the pontoon. Use
++  // both sides of the sloping gangway, clear of the boarding gate.
++  ['Reed Line',1.244,[],[
++    [-4.711,-129.711,.571],[-4.201,-129.981,.44],[29.025,-129.954],[32.391,-129.756],
++    [34.419,-128.66,1.27],[36.876,-128.584,1.36],[39.363,-129.991,1.13],
++    [44.027,-129.982,1.48],[44.132,-133.755,1.049],[41.574,-133.787],
++    [12.957,-133.771],[10.683,-133.789,1.278],[10.621,-138.526,1.262],
++    [.063,-138.495],[-2.647,-138.652,.73],[-2.918,-139.019,.388],
++    [-2.669,-139.475,.39],[-2.193,-139.534],[11.814,-139.581,1.22],
++    [11.811,-134.811,1.103],[13.113,-134.808],[42.125,-134.85],
++    [45.159,-134.842,1.591],[45.078,-129.101,1.472],[39.624,-129.102,1.159],
++    [37.09,-127.698],[34.191,-127.712,1.147],[32.029,-128.873,1.421],
++    [22.548,-129.063],[-4.163,-129.099,.491],[-4.712,-129.368,.409]]],
++  // Left of the pear beds to the green, then past the avenue and
++  // around the bowling lawn. The two lanes keep clear of the tea walk
++  // except for the crossing just above the landing.
++  ['Terrace green',1.287,[],[
++    [88.779,-346.864,.539],[89.148,-346.342,.49],[89.831,-346.631,.595],
++    [92.553,-349.758,1.58],[91.872,-356.734,1.018],[94.976,-357.571,1.21],
++    [94.778,-362.079,1.235],[96.451,-365.049,1.47],[102.494,-367.693],
++    [126.31,-368.27],[142.689,-369.032,2.48],[141.727,-378.453],
++    [142.256,-384.857],[143.815,-392.721],[145.481,-398.929,2.47],
++    [134.938,-396.264,2.21],[125.882,-391.621],[116.39,-381.623],
++    [108.295,-372.53],[101.934,-368.816,2.031],[95.673,-366.047],
++    [93.726,-362.541],[93.772,-358.447,1.18],[90.882,-357.698,.918],
++    [91.314,-350.274],[88.98,-347.552,.871]]],
+   ['Flower sellers',1.092,[.025,.166,.381,.456,.688,.922],[
+     [-.357,-59.634,1.111],[-.331,-97.25],[-.364,-125.162,2.096],
+     [-37.112,-125.187,3.047],[-71.227,-125.251,2.109],[-71.394,-92.361],
+diff --git a/src/citylife/rider.js b/src/citylife/rider.js
+index 9cf7b37d6145414f876afe4b0c891b4e087cfb89..522d053d70a6b25a590b98a680a06ccbcc7f6cb7 100644
+--- a/src/citylife/rider.js
++++ b/src/citylife/rider.js
+@@ -1,4 +1,4 @@
+-import {clamp,R} from '../base/space.js';
++import {clamp,R,wrap} from '../base/space.js';
+ 
+ // A bicycle is rooted at its rear contact patch. Steering, lean and
+ // crank engagement are solved separately, in the rider's local frame.
+@@ -47,6 +47,17 @@ export class Rider {
+   decide(subject,motion,pedestrians,fleet){
+     const {p,path,actor:q}=this;
+     let v=path.speedLimit(p,this.cruise,this.side);
++    // The signal phases persist around the entire circuit. A queue
++    // outside the observer's immediate neighbourhood still needs space
++    // for the front carrier and the rear tyre of the rider in front.
++    for(const f of fleet){
++      if(f===this||f.path!==path||f.actor.present===false)continue;
++      const gap=wrap(f.actual-this.actual,path.length);
++      if(gap>0&&gap<16){
++        const room=Math.max(0,gap-this.front-f.rear-.846);
++        v=Math.min(v,Math.sqrt(f.speed*f.speed+2*brake*room),f.speed+room*1.26);
++      }
++    }
+     if(Math.abs(p.x-subject.x)>102||Math.abs(p.z-subject.z)>102||Math.abs(subject.y-q.h)>31){
+       this.newSpeed=Math.min(v,this.limit??Infinity);return;
+     }
+@@ -96,7 +107,7 @@ export class Rider {
+ 
+     }
+     for(const f of fleet){
+-      if(f===this||f.actor.present===false)continue;
++      if(f===this||f.path===path||f.actor.present===false)continue;
+       const a=f.actor;
+       if(Math.abs(a.s-p.x)>14||Math.abs(a.z-p.z)>14)continue;
+       const b=f.body,s=f.speed;
+diff --git a/src/citylife/route.js b/src/citylife/route.js
+index 10f92609d4572939cbca7e0c96987fc2dcaa8cb0..4554162e48a28eae11851cfb0edffb323ee62f44 100644
+--- a/src/citylife/route.js
++++ b/src/citylife/route.js
+@@ -74,6 +74,7 @@ export class Walking {
+       this.offset=0;this.speed=base;this.prev=null;
+       a.travel=this.actual;
+     }
++    this.path.adjust?.(this.actual,user,a.h??0,dt,discontinuous);
+     const p=this.path.at(this.actual,this.current);
+     const front=(user.x-p.x)*p.tx+(user.z-p.z)*p.tz;
+     const across=(user.x-p.x)*p.tz-(user.z-p.z)*p.tx;
+@@ -82,18 +83,41 @@ export class Walking {
+     if(this.pass)lateral+=this.amount*this.pass;
+     const close=front> -1.64&&front<4.25&&Math.abs(across)<1.57&&Math.abs(user.y-(a.h??0))<1.8;
+     if(close){
+-      if(this.yieldTo===0){
+-        let sign=across>0?-1:1;
+-        for(let i=0;i<2;i++){
+-          const space=sign*(.952+Math.max(0,across*sign));
+-          const q=this.path.at(this.actual+clamp(front,.0,3.4),this.next);
+-          if(free(q.x+space*q.tz,q.z-space*q.tx)){this.yieldTo=sign;break}
+-          sign=-sign;
++      // Bearing on a corner can point straight at somebody on a
++      // neighbouring lane. Choose from the closest part of the actual
++      // route, including the bend, before steering around a visitor.
++      if(!this.yieldTo||discontinuous||this.speed<.14||(user.x-this.passX)**2+(user.z-this.passZ)**2>.012){
++        this.yieldTo=0;
++        let nearest=.87**2,d=0;
++        for(let j=-2;j<=11;j++){
++          const q=this.path.at(this.actual+j*.392,this.next);
++          const dx=user.x-q.x,dz=user.z-q.z;
++          if(dx*dx+dz*dz>=nearest)continue;
++          nearest=dx*dx+dz*dz;d=j*.392+dx*q.tx+dz*q.tz;
+         }
++        if(nearest<.87**2&&d>-.4){
++          const q=this.path.at(this.actual+d,this.next);
++          const side=(user.x-q.x)*q.tz-(user.z-q.z)*q.tx;
++          let sign=side>.037?-1:1;
++          for(let j=0;j<2&&!this.yieldTo;j++,sign=-sign){
++            for(const space of [.773,.665,.585]){
++              const shift=side+sign*space;
++              if(!free(q.x+shift*q.tz,q.z-shift*q.tx))continue;
++              this.yieldTo=sign;
++              this.passX=user.x;this.passZ=user.z;
++              this.passAt=this.actual+d;this.departure=shift;
++              break;
++            }
++          }
++        }
++      }
++      if(this.yieldTo){
++        const ahead=this.passAt-this.actual;
++        const ease=smooth(-1.83,-.17,ahead)*(1.-smooth(.264,3.49,ahead));
++        lateral+=this.departure*ease;
+       }
+-      const ease=smooth(-1.64,-.07,front)*(1.-smooth(.32,4.25,front))*(1.-smooth(.478,1.57,Math.abs(across)));
+-      if(this.yieldTo)lateral+=(this.yieldTo*.952+across)*ease;
+-      if(front>-.041&&Math.abs(across-this.offset)<.602)go=Math.min(go,smooth(.649,1.794,front));
++      const gap=Math.abs(across-this.offset);
++      if(front>-.041&&gap<.631)go=Math.min(go,smooth(.512,1.164,Math.hypot(front,gap)));
+     }else this.yieldTo=0;
+     if(dt>0){
+       this.offset+=clamp(lateral-this.offset,-.853*dt,.853*dt);
+@@ -107,7 +131,8 @@ export class Walking {
+       this.offset=Math.sign(this.offset)*m;
+       x=u.x+this.offset*u.tz;z=u.z-this.offset*u.tx;
+     }
+-    const travel=this.prev?Math.hypot((x-this.prev.x)*(u.scale||1),z-this.prev.z):0;
++    const height=footing(x,z);
++    const travel=this.prev?Math.hypot((x-this.prev.x)*(u.scale||1),z-this.prev.z,height-a.h):0;
+     const yaw=Math.atan2(u.tx,u.tz);
+     let target=yaw;
+     if(this.prev&&travel>.0001)target=Math.atan2((x-this.prev.x)*(u.scale||1),z-this.prev.z);
+@@ -119,7 +144,7 @@ export class Walking {
+       a.yaw+=wrap(target-a.yaw,TAU)*(1-Math.exp(-dt*9.4));
+     }
+     this.prev.x=a.s=x;this.prev.z=a.z=z;
+-    a.h=footing(x,z);
++    a.h=height;a.footing=footing;a.street=this.path.name;
+     return a;
+   }
+ }
+diff --git a/src/citylife/service.js b/src/citylife/service.js
+index 549fb32c7e737ebda8a3d3f0f9e59f3863ebe772..500d67b68ce7a98cba495c5b178776e94f0e7ef4 100644
+--- a/src/citylife/service.js
++++ b/src/citylife/service.js
+@@ -1,4 +1,5 @@
+ import {walks,lanes} from './lines.js';
++import {additionalShifts,alongside} from './commute.js';
+ import {Walking,circuit} from './route.js';
+ import {Rider} from './rider.js';
+ import {course,itineraries} from './course.js';
+@@ -25,8 +26,7 @@ export function journeys(app,buffer,system,support){
+   const map=itineraries(buffer,app.ways.routes,app.land.height);
+   const loaded=new Map(),near=new Set();
+   let s0=Infinity,z0=Infinity;
+-  function traveller(id,path,phase,speed,mode,die,local){
+-    const hours=duty(die,mode);
++  function traveller(id,path,phase,speed,mode,die,local,hours=duty(die,mode)){
+     let item;
+     if(mode===0){
+       const look=people.describe(id);
+@@ -44,17 +44,24 @@ export function journeys(app,buffer,system,support){
+     table.push(a);
+     return item;
+   }
++  const central=new Map();
+   let id=802;
+   for(const [name,v,seeds,knots] of walks){
+     const path=circuit(knots);
+     path.name=name;
++    central.set(name,[path,v,0]);
+     for(const t of seeds)traveller(id++,path,t,v,0,random,true);
+   }
+   id=973;
+   for(const [name,kind,v,seeds,knots] of lanes){
+     const path=course(knots,support);path.name=name;
++    central.set(name,[path,v,kind]);
+     for(const t of seeds)traveller(id++,path,t,v,kind,random,true);
+   }
++  additionalShifts((id,name,station,hours,pair)=>{
++    const [path,speed,mode]=central.get(name);
++    traveller(id,pair?alongside(path,pair):path,station/path.length,speed,mode,random,true,hours);
++  });
+   // The survey is only a half-megabyte of knots. Recreate the occupants of
+   // a street from its address and the world clock, keeping an outer band
+   // wider than the furthest appearance of a walker through the long lens.
+diff --git a/src/residents/grade.js b/src/residents/grade.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..08c88c3e7ee4f2bbad39d66e99fd475b01e80fea
+--- /dev/null
++++ b/src/residents/grade.js
+@@ -0,0 +1,144 @@
++import * as T from 'three';
++import {R,Y,clamp} from '../base/space.js';
++import {S,HALF,LENGTH,SOUTH,grade} from '../fold/route.js';
++import {INBOARD,FRONT,A,B,ramp} from '../harbour/plan.js';
++import {relief} from '../land/survey.js';
++
++const rise=new T.Vector3();
++const probe=.319;
++function tangent(a,left,right){
++  // At a kerb or an unsupported edge, use the one-sided derivative
++  // on the supported side rather than tipping a foot into the water.
++  const high=right-a.h,low=a.h-left;
++  const valid=Math.abs(high)<.063,back=Math.abs(low)<.063;
++  if(valid&&back)return (high+low)/(probe*2);
++  return valid?high/probe:back?low/probe:0;
++}
++
++// Rotate the walking frame onto the surface measured under the two feet.
++// The body above the hip then compensates for the tilt in the pose palette.
++export function gradeRotation(a,q){
++  const {s,z,yaw,footing:h}=a;
++  if(!h)return q.identity();
++  const span=probe/(1-a.h/R);
++  const x=tangent(a,h(s-span,z),h(s+span,z));
++  const y=tangent(a,h(s,z-probe),h(s,z+probe));
++  if(x*x+y*y<1e-8)return q.identity();
++  const c=Math.cos(yaw),w=Math.sin(yaw);
++  rise.set(w*y-c*x,1,-c*y-w*x).normalize();
++  return q.setFromUnitVectors(Y,rise);
++}
++
++export function receiverType(actor,survey){
++  if(!actor.footing)return 0;
++  if(actor.street==='Spindle'&&actor.z<SOUTH+18&&actor.z>=SOUTH-LENGTH-18)return 1;
++  if(actor.street==='Reed Line'&&actor.z<SOUTH){
++    if(actor.z<=INBOARD)return 2;
++    if(actor.z<ramp.d&&actor.s<ramp.b)return 3;
++    return 4;
++  }
++  return survey&&Math.abs(actor.h-survey.height(actor.s,actor.z))<.001?5:0;
++}
++
++// The unoccluded direct component includes the grazing highlight of the
++// pavement. Near the solar reflection, diffuse alone severely underestimates
++// the energy removed from a board by a person walking into the light.
++// Estimate the GGX term once per cast, in the actual surface tangent frame.
++const direction=new T.Vector3(),normal=new T.Vector3(),half=new T.Vector3();
++export function solarRatio(eye,light,e,nl,deck){
++  normal.fromArray(e,4).normalize();
++  direction.set(eye.x-e[12],eye.y-e[13],eye.z-e[14]).normalize();
++  half.addVectors(direction,light).normalize();
++  const nv=clamp(normal.dot(direction),.01,1);
++  const nh=clamp(normal.dot(half),0,1),lh=clamp(light.dot(half),0,1);
++  const a2=(deck?.694:.836)**4;
++  const d=a2/(Math.PI*((a2-1)*nh*nh+1)**2);
++  const ggx=t=>Math.sqrt(t*t*(1-a2)+a2);
++  const v=.5/(nl*ggx(nv)+nv*ggx(nl));
++  const f=.04+.96*(1-lh)**5;
++  const albedo=deck?.29:.365;
++  // The broad reflection of the overcast hemisphere remains in shadow.
++  return nl*(albedo/Math.PI+f*v*d)/(albedo+.04+.18*(1-nv)**5);
++}
++
++const gl=x=>Number(x).toFixed(8);
++const abutment=gl(grade(0)),incline=gl(grade(5)-grade(4));
++const crest=gl((grade(100)-grade(61))/39*2);
++export function groundVertex(terrain){
++  return /*glsl*/`
++    ${terrain?relief:''}
++    varying vec3 ground;
++    varying vec3 receiverNormal;
++    // The same two slopes and crown as the surveyed bridge. The 9 mm
++    // bearing plate at the southern end is covered by the depth allowance.
++    float profile(float t,float x){
++      float a=clamp(min(t,${gl(LENGTH)}-t),0.,100.);
++      float h;
++      if(a<3.)h=${abutment}+${incline}*a*a/6.;
++      else if(a<=49.)h=${abutment}+${incline}*(a-1.5);
++      else if(a<=61.){
++        float b=a-49.;
++        h=${gl(grade(49))}+b*(${incline}+(${crest}-${incline})*b/24.);
++      }else{
++        float d=a-61.;
++        h=${gl(grade(61))}+d*${crest}*(1.-d/78.);
++      }
++      float q=x/${gl(HALF)};
++      return h-.011*q*q*smoothstep(0.,3.,a);
++    }
++    void drape(inout vec3 wp,inout vec2 uv,vec2 sun){
++      // The drape uses only the XYZ rows of the affine transform.
++      // Store the survey address in the spare row to fit 16 attributes.
++      vec3 road=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
++      vec3 base=instanceMatrix[3].xyz;
++      vec2 up=normalize(vec2(-base.x,2560.-base.y));
++      receiverNormal=normalize(instanceMatrix[1].xyz);
++      vec2 off=wp.xy-base.xy;
++      float along=dot(off,vec2(up.y,-up.x));
++      float radius=2560.-road.y-dot(off,up);
++      float s=road.x+along*(2560./radius);
++      ground=vec3(s,wp.z,road.z);
++      if(road.z==0.)return;
++      float height=road.y+dot(off,up)-.5*along*along/radius;
++      float target=height;
++      float allowance=.0053;
++      if(road.z==1.){
++        float t=${gl(SOUTH)}-wp.z;
++        target=.0053+profile(t,s-${gl(S)});
++        ${terrain?`// Match the tapered transition from flags to surveyed soil.
++        if(t>211.5){
++          vec2 toe=vec2(${gl(S)}+clamp(s-${gl(S)},-2.,2.),-350.);
++          target=.0053+(t>218.?highPoint(ground.xy):
++            mix(${abutment},highPoint(toe)+.0035,smoothstep(211.5,218.,t)));
++        }`:''}
++        allowance=.013;
++      }
++      ${terrain?`if(road.z==5.){
++        target=.0053+highPoint(ground.xy);
++        allowance=.017;
++      }`:''}
++      vec3 lift=vec3(up,0.)*(target-height);
++      // Project each draped point back into the ray coordinates used
++      // by the joints, so bending the ground never bends a solar ray.
++      mat3 basis=mat3(instanceMatrix);
++      vec3 delta=lift*basis;
++      delta.x/=dot(basis[0],basis[0]);
++      delta.y/=dot(basis[1],basis[1]);
++      delta.z/=dot(basis[2],basis[2]);
++      uv+=delta.xz-sun*delta.y;
++      wp+=lift+vec3(up,0.)*(allowance-.0053);
++    }
++  `;
++}
++export const clipReceiver=/*glsl*/`
++  varying vec3 ground;
++  varying vec3 receiverNormal;
++  bool supported(){
++    float s=ground.x,z=ground.y,kind=floor(ground.z+.5);
++    if(kind==1.&&z<${gl(SOUTH)}&&z>${gl(SOUTH-LENGTH)})return abs(s-${gl(S)})<=${gl(HALF)};
++    if(kind==2.)return s>=${gl(A)}&&s<=${gl(B)}&&z>=${gl(FRONT)}&&z<=${gl(INBOARD)};
++    if(kind==3.)return s>=${gl(ramp.f)}&&s<=${gl(ramp.b)}&&z>=${gl(ramp.c)}&&z<=${gl(ramp.d)};
++    if(kind==4.)return z>=${gl(SOUTH)}||(s>=${gl(ramp.b)}&&s<=${gl(ramp.e)}&&z>=${gl(ramp.c)});
++    return true;
++  }
++`;
+diff --git a/src/residents/index.js b/src/residents/index.js
+index 628bb800cbbac60bd6aee64eb7da97326c12895d..b57f7884efb1a0abadf365b9049ce924d770c097 100644
+--- a/src/residents/index.js
++++ b/src/residents/index.js
+@@ -2,12 +2,14 @@ import * as T from 'three';
+ import {clamp,fract,groundQuat,rng,smooth,toXYZ,Y} from '../base/space.js';
+ import {residentsData} from './load.js';
+ import {skinMaterial} from './material.js';
++import {streetMaterial} from './street.js';
+ import {contactShadows} from './shadows.js';
+ import {readingRoom} from './reading.js';
+ import {counterProbe} from './counter.js';
+ import {spectacles} from './lenses.js';
+ import {expression,attend,greeting} from './expression.js';
+-import {clearApron,plantFeet} from './turn.js';
++import {clearApron,plantFeet,upright} from './turn.js';
++import {gradeRotation} from './grade.js';
+ import {whistle} from './whistle.js';
+ import {fleet,bicycleLimit,align,setupRide,placeRider,seatedPedal} from './pedal.js';
+ import {depthLayer} from '../light/rigid.js';
+@@ -19,6 +21,20 @@ const looks=[
+   ['7e8a88','35414a'],['a5805b','3a4145'],['424439','909286'],
+   ['b3a699','554d48'],['706770','c1b9a1'],['473b32','5c6b72']
+ ];
++// Indigo and charcoal outer layers, unbleached cotton, the occasional
++// bright oilskin. Keep exactly the same dye when the visitor walks up.
++const workwear=[
++  ['202d39','202326'],['36413e','30272b'],['e2bf72','262f34'],
++  ['ad492d','313439'],['282932','5d5c52'],['2d393e','19262c'],
++  ['244953','423c37'],['b3b8ae','25384b'],['842f32','262b2c'],
++  ['29455e','48433b'],['ebe4cc','3f4850'],['433533','232427']
++];
++const canvas=[
++  ['e8d390','1c2632'],['f2e6d0','244551'],['243d4f','313e47'],
++  ['ce5429','29282d'],['e2e4d0','323631'],['c99437','403a36'],
++  ['244953','253d46'],['dbccae','25384b'],['8f3238','18202e']
++];
++const streetRange=[424,451,517,581];
+ const range=[
+   [5.6,12,28,113],[7,17,38,150],[8.7,23,51,207],[11,28,66,277]
+ ];
+@@ -46,7 +62,8 @@ export function wardrobe(id,models){
+   const type=((id%models.length)+models.length)%models.length;
+   const m=models[type],random=rng(id*15485863+1831);
+   const width=id<models.length?1:random(.96,1.04);
+-  const dyes=id===63?['495c60','404742']:id<models.length?[m.coat,m.pants]:looks[Math.floor(random(0,looks.length))];
++  const cloth=id>=82073&&id<82200?canvas:id>=82000&&id<82073?workwear:looks;
++  const dyes=id===63?['495c60','404742']:id<models.length?[m.coat,m.pants]:cloth[Math.floor(random(0,cloth.length))];
+   const phase=random(0,1),breath=random(4.8,7.23),lids=random(3.13,5.53);
+   // The promenade walkers have variable stature. A fixed seat, cabin
+   // matrix or hand support always keeps its surveyed dimensions.
+@@ -150,7 +167,7 @@ function batch(model,lod,material,depth,occluder=false){
+   return {mesh,put,flush};
+ }
+ 
+-export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}){
++export async function createResidents({depot,rig,shadows,civic,cycles,survey,quality=2}){
+   const data=await residentsData(depot);
+   const {header}=data,{models,bones}=header;
+   const known=new Map();
+@@ -164,7 +181,8 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
+   const {material,depth,eye,gripMap,fibre,reply,detail}=skinMaterial(data,palette,counter.texture,!!civic);
+   const signals=new Float32Array(6);
+   const group=new T.Group();group.name='Tamarind • passers-by';
+-  const batches=[],casters=[];
++  const outdoor=streetMaterial(data,palette);
++  const batches=[],casters=[],streets=[];
+   for(const m of models){
+     for(let l=0;l<4;l++){
+       const b=batch(m,l,material,depth);
+@@ -177,6 +195,11 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
+     const proxy=batch(m,quality===0?2:1,material,depth,true);
+     casters.push(proxy);group.add(proxy.mesh);
+   }
++  for(const m of models){
++    const b=batch(m,3,outdoor,depth);
++    b.mesh.name=m.style+' • street';
++    streets.push(b);batches.push(b);group.add(b.mesh);
++  }
+   const answer=batch(models[63%models.length],0,material,depth);
+   answer.mesh.name='Mei • whistle';
+   answer.mesh.geometry.setIndex(detail);
+@@ -185,9 +208,9 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
+   const glass=spectacles(group,models,eye,!!civic,LIMIT);
+   const vehicles=cycles&&models[0].ride?await fleet(group,cycles,depot,quality):null;
+   civic?.decorate(group);
+-  const contact=contactShadows(group,rig,shadows,LIMIT);
++  const contact=contactShadows(group,rig,shadows,LIMIT,survey);
+   const sphere=new T.Sphere(),frustum=new T.Frustum(),mat=new T.Matrix4();
+-  const p=new T.Vector3(),q=new T.Quaternion(),turn=new T.Quaternion();
++  const p=new T.Vector3(),q=new T.Quaternion(),turn=new T.Quaternion(),tilt=new T.Quaternion();
+   function retrieve(id){
+     if(!known.has(id))known.set(id,wardrobe(id,models));
+     return known.get(id);
+@@ -223,7 +246,11 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
+       if(a.matrix)p.setFromMatrixPosition(a.matrix);
+       else toXYZ(a.s,a.h,a.z,p);
+       const d2=p.distanceToSquared(camera.position);
+-      const range=a.cycle?bicycleLimit[quality]:radii[3];
++      // The central circuits stay resident. For regional traffic keep the
++      // farthest fade inside the 369 m streaming radius minus one reload
++      // interval. Cabins and fixed interiors keep their original limits.
++      const range=a.cycle?bicycleLimit[quality]:a.local?streetRange[quality]
++        :a.local===false?Math.min(316,streetRange[quality]):radii[3];
+       if(d2>sq(range))continue;
+       const look=retrieve(a.id),model=models[look.type];
+       if(a.cycle&&!vehicles)continue;
+@@ -258,7 +285,16 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
+         if(!vehicles.show(a,rider,mat))continue;
+         placeRider(mat,rider);
+         seatedPedal(pose,rider,model);
+-      }else sample(header,look,pose,time,a,hello);
++      }else{
++        sample(header,look,pose,time,a,hello);
++        if(a.footing){
++          gradeRotation(a,tilt);
++          if(tilt.w<.99999999){
++            mat.compose(p,q.multiply(tilt),look.stroll);
++            upright(pose,model,tilt);
++          }
++        }
++      }
+       const pressure=a.id===63&&a.service&&lod<2?whistle(a.replyAge):0;
+       if(pressure)reply.value=pressure;
+       const blink=expression(signals,look,time,a,lod<2,pressure);
+@@ -284,7 +320,8 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
+         study?.show(a,look,models[look.type],pose);
+       }
+       if(visible){
+-        const batch=pressure&&lod===0?answer:batches[look.type*4+lod];
++        const remote=a.footing&&!a.service&&!a.matrix&&lod===3&&viewD2>78*78;
++        const batch=remote?streets[look.type]:pressure&&lod===0?answer:batches[look.type*4+lod];
+         batch.put(look,mat,slot,blink,where,eye,signals);
+       }
+       if(casting)casters[look.type].put(look,mat,row,blink,where,eye,signals);
+@@ -302,7 +339,7 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
+     vehicles?.dispose();
+     known.clear();
+     group.removeFromParent();
+-    material.dispose();depth.dispose();palette.dispose();counter.texture.dispose();gripMap.dispose();fibre.dispose();
++    outdoor.dispose();material.dispose();depth.dispose();palette.dispose();counter.texture.dispose();gripMap.dispose();fibre.dispose();
+     for(const t of [data.albedo,data.weave]){t.dispose();t.image.close?.()}
+   }
+   function setQuality(n){
+diff --git a/src/residents/pedal.js b/src/residents/pedal.js
+index 361f26a69379aad6925ce6d99a0978a49edf594c..eef3cebe4146591e12c708160e6bfae7b70b283e 100644
+--- a/src/residents/pedal.js
++++ b/src/residents/pedal.js
+@@ -13,7 +13,7 @@ const up=new T.Vector3(),centre=new T.Vector3();
+ const tilt=new T.Matrix4(),size=new T.Vector3();
+ const rollout=.35*50/22;
+ const toe=a=>(8.9-7.5*Math.cos(a-.48)+1.26*Math.sin(2*a+.51))*Math.PI/180;
+-export const bicycleLimit=[83,105,120,160];
++export const bicycleLimit=[181,201,230,268];
+ 
+ export function setupRide(){
+   return {road:new T.Matrix4(),local:new T.Matrix4(),frame:1.,speed:0.,steer:0.,crank:0.,phase:0.,
+diff --git a/src/residents/shadows.js b/src/residents/shadows.js
+index fb672ae03907e37cd749620bc0c95cba93398e9c..b006d7157472623788057fdb3572603b2f9a0381 100644
+--- a/src/residents/shadows.js
++++ b/src/residents/shadows.js
+@@ -1,6 +1,8 @@
+ import * as T from 'three';
+ import {R,smooth} from '../base/space.js';
+ import {shadowGLSL} from '../light/blocks.js';
++import {lightOnQuay} from '../light/quay.js';
++import {groundVertex,clipReceiver,receiverType,solarRatio} from './grade.js';
+ 
+ // The street depth map handles the sun. Moving feet and bodies also
+ // obscure diffuse light from the hemisphere above the paving. A negative
+@@ -138,6 +140,7 @@ const farVertex=/*glsl*/`
+     p=mix(rangeXZ.xy,rangeXZ.zw,position.xy*.5+.5);
+     h=heads;n=spine;a=hands;b=elbows;k=knees;f=feet;s=tint;tyres=axles;
+     world=(modelMatrix*instanceMatrix*vec4(p.x,.0053,p.y,1.)).xyz;
++    drape(world,p,tyres.yz);
+     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+     #include <logdepthbuf_vertex>
+   }
+@@ -149,6 +152,8 @@ const farFragment=/*glsl*/`
+   #include <common>
+   #include <logdepthbuf_pars_fragment>
+   ${shadowGLSL}
++  ${clipReceiver}
++  ${lightOnQuay}
+   float capsuleEdge(vec2 start,vec2 finish,float r){
+     vec2 axis=finish-start;
+     float t=clamp(dot(p-start,axis)/max(.00001,dot(axis,axis)),.0,1.);
+@@ -210,9 +215,8 @@ const farFragment=/*glsl*/`
+     if(tyres.x>0.)edge=min(edge,chassis());
+     float penumbra=s.w+.55*fwidth(edge);
+     float cover=1.-smoothstep(-penumbra,penumbra,edge);
+-    if(cover<.01)discard;
+-    vec3 up=normalize(vec3(-world.x,2560.-world.y,0.));
+-    float lit=shadowVisibility(world,up);
++    if(cover<.01||!supported())discard;
++    float lit=crossingLight(world,normalize(receiverNormal));
+     gl_FragColor=vec4(vec3(1.)-s.xyz*lit*cover,1.);
+   }
+ `;
+@@ -326,11 +330,13 @@ function shoeProfile(model,side){
+   const x=.5*(left+right),r=.5*(right-left);
+   return {heel:[x,r*.84,back+r],toe:[x,r*.76,front-r],r};
+ }
+-export function contactShadows(group,rig,shadows,limit){
++export function contactShadows(group,rig,shadows,limit,survey){
+   const close=layer(group,'Quay • soles',limit,shadows.uniforms,closeVertex,closeFragment,
+     ['footL','footR','strength','frontL','frontR','kneeL','kneeR','pelvis']);
+-  const far=layer(group,'Quay • distant shade',limit,shadows.uniforms,farVertex,farFragment,
+-    ['rangeXZ','heads','spine','hands','elbows','knees','feet','tint','axles']);
++  const terrain=survey?.quay?.map;
++  const uniforms=terrain?{...shadows.uniforms,uDEM:{value:terrain}}:shadows.uniforms;
++  const far=layer(group,'Quay • distant shade',limit,uniforms,groundVertex(!!terrain)+farVertex,farFragment,
++    ['rangeXZ','heads','spine','hands','elbows','knees','feet','tint','axles'],6);
+   const beam=layer(group,'Quay • headlamps',16,{},lampVertex,lampFragment,['emitter','aim','lateral'],8);
+   const q=new Float32Array(24);
+   const point=new T.Vector3();
+@@ -409,17 +415,22 @@ export function contactShadows(group,rig,shadows,limit){
+       }
+     }
+     // A local floor under a passenger cannot receive a street-length cast.
+-    if(d<11.9||d>178||actor.matrix||u.uDay.value<.05)return;
++    if(d<11.9||d>581||actor.matrix||u.uDay.value<.05)return;
+     const e=mat.elements;
+-    const scale=coverage*(1-smooth(130,178,d))*(rig.solar??1)*smooth(13.35,14.95,edge);
++    const scale=coverage*(rig.solar??1)*smooth(13.35,14.95,edge);
+     if(scale<=0)return;
+     const sun=u.uAperture.value;
+     light.set(sun.x-e[12],sun.y-e[13],sun.z-e[14]).normalize();
+     const horiz=light.x*e[0]+light.y*e[1]+light.z*e[2];
+     const vert=light.x*e[4]+light.y*e[5]+light.z*e[6];
+     const along=light.x*e[8]+light.y*e[9]+light.z*e[10];
+-    if(vert<.09)return;
+-    const dx=rider?horiz/vert:horiz/vert/(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]),dz=along/vert;
++    // Transform the solar ray by the inverse of the scaled walking
++    // basis. Only the incidence cosine uses a unit-length upward axis.
++    const ys=e[4]*e[4]+e[5]*e[5]+e[6]*e[6];
++    const cosine=vert/Math.sqrt(ys);
++    if(cosine<.09)return;
++    const dx=horiz*ys/vert/(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]);
++    const dz=along*ys/vert/(e[8]*e[8]+e[9]*e[9]+e[10]*e[10]);
+     let x0=10,x1=-10,z0=10,z1=-10;
+     for(let k=0;k<joints.length;k++){
+       const j=joints[k];
+@@ -448,17 +459,21 @@ export function contactShadows(group,rig,shadows,limit){
+       x1=Math.max(x1,.52,.52-1.16*dx);
+       z0=Math.min(z0,-.52,-.52-1.16*dz);
+       z1=Math.max(z1,rider.wheelbase+.42,rider.wheelbase+.42-1.16*dz);
+-    }else far.keys[8].setXYZW(i,0,0,0,0);
++    }else far.keys[8].setXYZW(i,0,dx,dz,0);
++    const kind=receiverType(actor,survey);
++    // The XYZ transform is affine. Pack the survey address in row four.
++    const road=far.mesh.instanceMatrix.array;
++    road[16*i+3]=actor.s??0;road[16*i+7]=actor.h??0;road[16*i+11]=kind;
+     far.keys[0].setXYZW(i,x0-.265,z0-.265,x1+.265,z1+.265);
+     for(let j=0;j<6;j++){
+       const k=j*4;
+       far.keys[j+1].setXYZW(i,q[k],q[k+1],q[k+2],q[k+3]);
+     }
+     const sky=u.uSkylight.value,sunlight=u.uFlux.value;
+-    const ratio=vert/Math.PI;
++    const ratio=solarRatio(eye,light,e,cosine,kind===1);
+     const r=sunlight.r*ratio,g=sunlight.g*ratio,b=sunlight.b*ratio;
+     far.keys[7].setXYZW(i,scale*r/(r+sky.r),scale*g/(g+sky.g),scale*b/(b+sky.b),
+-      Math.min(.098,.013+.00072*d+.0031/vert));
++      Math.min(.098,.013+.00072*d+.0031/cosine));
+   }
+   return {reset,keyEdge,put,flush(){close.flush();far.flush();beam.flush()},dispose(){close.dispose();far.dispose();beam.dispose()}};
+ }
+diff --git a/src/residents/street.js b/src/residents/street.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb9686a547b461ad4397d9fcef8c7bfeb427dc8a
+--- /dev/null
++++ b/src/residents/street.js
+@@ -0,0 +1,70 @@
++import * as T from 'three';
++
++// The last outdoor tier keeps the fitted silhouette and the full walking
++// palette. Eyes, individual hair fibres and embroidery are below the sampling
++// limit. Read the diffuse chart at a covered sample and restrict the filter
++// to the chart padding so a sleeve never picks up the neighbouring face.
++const vertex=/*glsl*/`
++  uniform sampler2D uResident;
++  attribute vec4 ids,blend,coat,trousers;
++  attribute vec2 finish;
++  centroid varying vec4 cloth;
++  centroid varying vec2 clothUV;
++  varying vec2 response;
++  void joint(inout vec4 q,inout vec4 d,float index,float portion){
++    ivec2 at=ivec2(int(2.*index),int(coat.w));
++    q+=portion*texelFetch(uResident,at,0);
++    d+=portion*texelFetch(uResident,at+ivec2(1,0),0);
++  }
++  void pose(out vec3 p,out vec3 n){
++    vec4 q=vec4(0.),d=vec4(0.);
++    joint(q,d,ids.x,blend.x);
++    if(blend.y>0.)joint(q,d,ids.y,blend.y);
++    if(blend.z>0.)joint(q,d,ids.z,blend.z);
++    if(blend.w>0.)joint(q,d,ids.w,blend.w);
++    float k=2./max(dot(q,q),.00001);
++    n=normal+k*cross(q.xyz,cross(q.xyz,normal)+q.w*normal);
++    p=position+k*(cross(q.xyz,cross(q.xyz,position)+q.w*position+d.xyz)+q.w*d.xyz-d.w*q.xyz);
++    float mode=floor(finish.x/16.);
++    float kind=finish.x-16.*mode;
++    // Outdoor walkers have their own bags, never the staff apron.
++    if(mode==5.||(mode>=7.&&mode<=9.))p=vec3(0.);
++    cloth=vec4(1.,1.,1.,.78);
++    if(kind==0.)cloth=vec4(floor(coat.rgb)/64.,.53);
++    if(kind==2.)cloth=vec4(floor(trousers.rgb)/64.,.646);
++    if(kind==3.)cloth=vec4(fract(coat.rgb)/.5271,.821);
++    if(kind==4.)cloth=vec4(fract(trousers.rgb)/.5271,.88);
++    if(kind==5.)cloth.w=.53;
++    response=vec2(finish.y/255.,fract(coat.w)>=.6875?4.*(fract(coat.w)-.6875):1.);
++  }
++`;
++
++export function streetMaterial({albedo},palette){
++  const mat=new T.MeshStandardMaterial({
++    name:'The quay • outdoor cloth',map:albedo,alphaTest:.36,side:T.DoubleSide,roughness:.82
++  });
++  mat.onBeforeCompile=s=>{
++    s.uniforms.uResident={value:palette};
++    s.vertexShader=vertex+s.vertexShader
++      .replace('void main() {','void main() { vec3 p,n; pose(p,n);')
++      .replace('#include <beginnormal_vertex>','vec3 objectNormal=n;')
++      .replace('#include <begin_vertex>','vec3 transformed=p;')
++      .replace('#include <uv_vertex>','#include <uv_vertex>\nclothUV=vMapUv;');
++    s.fragmentShader=`centroid varying vec4 cloth;
++      centroid varying vec2 clothUV;
++      varying vec2 response;
++    `+s.fragmentShader
++      .replace('#include <map_fragment>',`
++        if(response.y<1.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))>=response.y)discard;
++        diffuseColor*=textureLod(map,clothUV,log2(float(textureSize(map,0).x)/512.));
++        diffuseColor.rgb*=cloth.rgb;
++      `)
++      .replace('#include <roughnessmap_fragment>','float roughnessFactor=cloth.a;')
++      .replace('#include <aomap_fragment>',`
++        reflectedLight.indirectDiffuse*=response.x;
++        reflectedLight.indirectSpecular*=response.x;
++      `);
++  };
++  mat.customProgramCacheKey=()=>'residents-street-1';
++  return mat;
++}
+diff --git a/src/residents/turn.js b/src/residents/turn.js
+index 5f2f44ce72d1039707c5742cbf38ef4e39992ce6..444a318cfa1530bc542a7a0cc41cc591ceee673f 100644
+--- a/src/residents/turn.js
++++ b/src/residents/turn.js
+@@ -188,3 +188,16 @@ export function clearApron(pose,{joints},actor){
+     for(let k=i;k<=i+2;k++)move(pose,k,yaw,offset);
+   }
+ }
++
++// The shoe contact plane follows the grade, while gravity continues to
++// act radially. Rotate the upper chain back about its moving hip centre.
++// The slight uphill inclination is shared by the head and both arms.
++export function upright(pose,{joints},tilt){
++  if(tilt.w>.99999999)return;
++  unpack(pose,0);
++  pivot.fromArray(joints[0]).applyQuaternion(local).add(origin);
++  guide.copy(tilt).invert();
++  yaw.identity().slerp(guide,1.16);
++  offset.copy(pivot).applyQuaternion(yaw).negate().add(pivot);
++  for(let i=0;i<18;i++)if(i<10||i>=14)move(pose,i,yaw,offset);
++}
+diff --git a/tests/bank.test.mjs b/tests/bank.test.mjs
+index 85c0e880cc6974e20eb2375c405a086929bc9d3c..51e921a31399cc79814941a7dbca4939f7e820ef 100644
+--- a/tests/bank.test.mjs
++++ b/tests/bank.test.mjs
+@@ -15,7 +15,7 @@ const jobs=bankJobs(walks);
+ test('three continuous walks connect to the north end of the bridge and have morning visitors',()=>{
+   assert.equal(jobs.length,3);
+   const roster=jobs.flatMap(j=>j.slots.map(([id])=>id));
+-  assert.equal(roster.length,26);
++  assert.equal(roster.length,66);
+   assert.equal(new Set(roster).size,roster.length);
+   for(const job of jobs){
+     assert.ok(job.schedule.some(q=>onDuty(6.3,q)),job.name);
+diff --git a/tests/citylife.mjs b/tests/citylife.mjs
+index ef9f997dba0d771413eb64827235acf59afe68d3..1d106b7e15b2ebdb6462a43a06aacc529c769aff 100644
+--- a/tests/citylife.mjs
++++ b/tests/citylife.mjs
+@@ -36,6 +36,7 @@ try{
+       let worst=0,mark='',count=0,off=0,collisions=0,first=0,peak=0;
+       const at=(s,z)=>ward.access.floor(s,z,z< -131&&z>-350&&s>73&&s<92?6:.338,true)?.h??world.height(s,z);
+       let last;
++      const minGrade=path.name==='Reed Line'?-1.501:-.011;
+       for(let u=0;u<=path.length;u+=.047){
+         const {x,z,curvature}=path.at(u,temp);
+         let y=at(x,z);
+@@ -45,8 +46,8 @@ try{
+           worst=Math.abs(y-last);mark=[x,z,last,y].map(x=>+x.toFixed(3));
+         }
+         last=y;
+-        if(!Number.isFinite(y)||y<-.011||y>5.12)out.errors.push(path.name+' unsupported '+u);
+-        if(!Number.isFinite(y)||y<-.011)off++;
++        if(!Number.isFinite(y)||y<minGrade||y>5.12)out.errors.push(path.name+' unsupported '+u);
++        if(!Number.isFinite(y)||y<minGrade)off++;
+         if(curvature)peak=Math.max(peak,Math.abs(curvature));
+         count++;
+       }
+diff --git a/tests/commute.test.mjs b/tests/commute.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1644e05fd8431ba322655498b5cbd5a22843d0d
+--- /dev/null
++++ b/tests/commute.test.mjs
+@@ -0,0 +1,165 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++import * as T from 'three';
++import {groundQuat,toXYZ,toSHZ,Y} from '../src/base/space.js';
++import {lightRig} from '../src/base/day.js';
++import {additionalShifts,alongside} from '../src/citylife/commute.js';
++import {walks,lanes} from '../src/citylife/lines.js';
++import {circuit,Walking} from '../src/citylife/route.js';
++import {course} from '../src/citylife/course.js';
++import {courtesy} from '../src/citylife/courtesy.js';
++import {Rider} from '../src/citylife/rider.js';
++import {onDuty} from '../src/citylife/hours.js';
++import {decodeResidents} from '../src/residents/load.js';
++import {wardrobe,sample} from '../src/residents/index.js';
++import {contactShadows,project} from '../src/residents/shadows.js';
++import {gradeRotation,receiverType,solarRatio} from '../src/residents/grade.js';
++import {upright} from '../src/residents/turn.js';
++import {deckHeight as footing} from '../scripts/citylife/surface.mjs';
++
++const paths=new Map(walks.map(([name,,,knots])=>[name,Object.assign(circuit(knots),{name})]));
++const departures=[];
++additionalShifts((id,name,station,hours,offset)=>departures.push({id,name,station,hours,offset}));
++
++test('morning departures have unique tickets and keep to the surveyed deck',()=>{
++  assert.equal(departures.length,85);
++  assert.equal(new Set(departures.map(p=>p.id)).size,85);
++  assert.equal(departures.filter(p=>onDuty(6.3,p.hours)).length,78);
++  assert.equal(departures.filter(p=>p.offset).length,8);
++  for(const [i,{station,hours,name,offset}] of departures.entries()){
++    const path=paths.get(name)??course(lanes.find(x=>x[0]===name)[4],footing);
++    assert.ok(station>0&&station<path.length,name+' station '+station);
++    if(!offset)continue;
++    assert.equal(departures[i-1].hours,hours);
++    const other=alongside(path,offset);
++    for(let d=0;d<path.length;d+=.08){
++      const a=path.at(d+1.282),b=other.at(d);
++      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>.68,'space for a full step at '+d);
++      if(b.z< -132&&b.z> -332)assert.ok(Math.abs(b.x-82.667)<2.3);
++      if(b.z> -133||b.z< -332){
++        const mid=path.at(d);
++        assert.ok(Math.hypot(mid.x-b.x,mid.z-b.z)<1e-6);
++      }
++    }
++  }
++});
++
++test('two people draw into file before steering around a visitor',()=>{
++  const path=paths.get('Spindle'),other=alongside(path,.92);
++  const view={x:81.15,y:footing(81.15,-236.6),z:-236.6};
++  const group=[path,other].map((p,i)=>new Walking(41+i,{speed:1.34},p,208-1.282*i,1.3*i));
++  const swarm=courtesy();
++  let paired=false,single=false;
++  for(let j=0;j<=30*27;j++){
++    const time=j/30;
++    swarm(group,[],time,view);
++    const [a,b]=group.map(w=>w.advance(time,view,footing,()=>true));
++    const dz=Math.abs(a.z-b.z);
++    paired||=Math.abs(a.s-b.s)>.75&&dz<.48;
++    single||=Math.abs(a.z-view.z)<2&&dz>.94;
++    assert.ok(Math.hypot(a.s-b.s,dz)>.43);
++    for(const p of [a,b])assert.ok(Math.hypot(p.s-view.x,p.z-view.z)>.477);
++  }
++  assert.ok(paired&&single);
++  assert.ok(group.every(w=>w.actor.z<view.z-6));
++});
++
++test('a visitor beside the gangway elbow leaves both lanes open',()=>{
++  const path=paths.get('Reed Line');
++  const view={x:11.8,y:footing(11.8,-136),z:-136};
++  const group=[72,74,134,137].map((d,i)=>new Walking(82050+i,{speed:1.244},path,d,.327*i));
++  const swarm=courtesy();
++  for(let j=0;j<30*30;j++){
++    const time=j/30;
++    swarm(group,[],time,view);
++    for(const w of group){
++      const a=w.advance(time,view,footing,()=>true);
++      assert.ok(Math.hypot(a.s-view.x,a.z-view.z)>.477);
++    }
++  }
++  for(const w of group)assert.ok(w.actual-w.distance>34);
++});
++
++test('a distant cyclist still brakes for a stopped rider',()=>{
++  const [,type,speed,,knots]=lanes.find(([name])=>name==='Doors');
++  const path=course(knots,footing);
++  const riders=[36,26].map((s,i)=>new Rider(50+i,path,s/path.length,type,1,speed));
++  const [lead,tail]=riders;
++  const far={x:0,y:55,z:0};
++  for(const w of riders)w.reset(0);
++  lead.speed=0;
++  for(let i=1;i<360;i++){
++    tail.decide(far,{x:0,z:0},[],riders);
++    tail.step(i/60,far);
++    assert.ok(lead.actual-tail.actual>lead.rear+tail.front+.54);
++  }
++  assert.ok(tail.speed<.01);
++});
++
++const data=await decodeResidents(await readFile(new URL('../public/residents/quay.bin',import.meta.url)));
++const count=data.bones*8,pose=new Float32Array(count+8);
++function pivot(model,i){
++  const pair=[];
++  const y=project(pair,0,pose,i,model.joints[i],0,0,0);
++  return new T.Vector3(pair[0],y,pair[1]);
++}
++
++test('the gait stays on the deck while head and arms balance about the hips',()=>{
++  let worst=0;
++  for(const [id,m] of data.models.entries()){
++    const look=wardrobe(82000+id,data.models);
++    for(const [s,z,yaw] of [[81.12,-164,Math.PI],[84.02,-300,0],[28,-133.77,-Math.PI/2],[19,-134.85,Math.PI/2]]){
++      const h=footing(s,z),a={s,h,z,yaw,footing,walk:1};
++      const tilt=gradeRotation(a,new T.Quaternion());
++      const frame=groundQuat(s).multiply(new T.Quaternion().setFromAxisAngle(Y,yaw)).multiply(tilt);
++      const mat=new T.Matrix4().compose(toXYZ(s,h,z),frame,look.stroll);
++      for(let j=0;j<data.walk;j+=2){
++        a.travel=(j/data.walk-look.phase)*look.stride;
++        sample(data,look,pose,0,a,-1);
++        const before=pivot(m,0),head=pivot(m,5).sub(before);
++        const shoulders=pivot(m,9).distanceTo(pivot(m,17));
++        upright(pose,m,tilt);
++        assert.ok(before.distanceTo(pivot(m,0))<1e-6);
++        assert.ok(Math.abs(shoulders-pivot(m,9).distanceTo(pivot(m,17)))<1e-6);
++        assert.ok(head.angleTo(pivot(m,5).sub(before).applyQuaternion(tilt))<.015);
++        for(const i of [count,count+4]){
++          const foot=toSHZ(new T.Vector3().fromArray(pose,i).applyMatrix4(mat));
++          worst=Math.max(worst,Math.abs(foot.y-footing(foot.x,foot.z)-pose[i+1]));
++        }
++      }
++    }
++  }
++  assert.ok(worst<.002,'vertical error '+worst+' m');
++});
++
++test('the cast includes surveyed grades, distance coverage and the current light',()=>{
++  const rig=lightRig(),group=new T.Group();
++  const light=contactShadows(group,rig,{uniforms:{}},4);
++  const mesh=group.getObjectByName('Quay • distant shade');
++  const eye=toXYZ(0,55,-5);
++  const s=81.29,z=-311,h=footing(s,z);
++  const a={id:82000,s,z,h,street:'Spindle',footing,yaw:Math.PI,walk:1,travel:113};
++  const tilt=gradeRotation(a,new T.Quaternion()),look=wardrobe(a.id,data.models);
++  const rotation=groundQuat(s).multiply(new T.Quaternion().setFromAxisAngle(Y,a.yaw)).multiply(tilt);
++  const mat=new T.Matrix4().compose(toXYZ(s,h,z),rotation,look.stroll);
++  sample(data,look,pose,0,a,-1);upright(pose,data.models[0],tilt);
++  rig.set(6.3);
++  function exposure(cover){
++    light.reset({position:eye});
++    light.put(mat,321,pose,count,a,data.models[0],Infinity,true,null,cover);light.flush();
++    return mesh.geometry.attributes.tint.getX(0);
++  }
++  const full=exposure(1);
++  assert.equal(mesh.count,1);
++  assert.ok(full>0&&full<1);
++  assert.equal(mesh.instanceMatrix.array[11],1);
++  assert.ok(Math.abs(exposure(.42)/full-.42)<.0001);
++  exposure(0);assert.equal(mesh.count,0);
++  const sun=new T.Vector3(0,.16,-1).normalize(),m=new T.Matrix4().elements;
++  const opposite=solarRatio(new T.Vector3(0,.16,1),sun,m,sun.y,true);
++  assert.ok(opposite>solarRatio(new T.Vector3(0,.16,-1),sun,m,sun.y,true));
++  assert.equal(receiverType({...a,s:16,z:-134,street:'Reed Line'}),3);
++  assert.equal(receiverType({...a,s:1,z:-138,street:'Reed Line'}),2);
++  light.dispose();
++});

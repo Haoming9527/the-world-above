@@ -1,0 +1,1159 @@
+diff --git a/docs/bridge.md b/docs/bridge.md
+index da821c0efd92dcd227265cf88bb1c1f7e2af2cd9..5f81bf107163247b25ba3afec4b5ffd359797c19 100644
+--- a/docs/bridge.md
++++ b/docs/bridge.md
+@@ -4,7 +4,7 @@ Two pear trees mark the far end of this crossing. Turn back between them to see
+ 
+ ## Photographic references
+ 
+-Photographs by Lucas van der Wee of [ipv Delft’s bridge at Nigtevecht](https://ipvdelft.com/projects/nigtevecht-bicycle-bridge/) informed the proportions of the low bow, the crossing diagonals and the way the fine guard wires merge in a long view. The [Simone de Beauvoir footbridge](https://divisare.com/projects/256496-dietmar-feichtinger-architectes-simone-de-beauvoir-footbridge) by Dietmar Feichtinger Architectes, including the night photography by David Boureau, informed the transverse timber deck and the light under the rolled rail. The [US Coast Guard Auxiliary’s bridge illustrations](https://wow.uscgaux.info/Uploads_wowII/013-04-03/Markings_on_Bridges.pdf#page=1) suggested separating the centre mark from the two channel limits. The markings here belong to the fictional canal.
++Photographs by Lucas van der Wee of [ipv Delft’s bridge at Nigtevecht](https://ipvdelft.com/projects/nigtevecht-bicycle-bridge/) informed the proportions of the low bow. The diagonals are fine lines against the trees in the aerial view. Looking into the sun along the ramp, the top rail catches nearly continuous light and the mesh admits most of the sky. The [Simone de Beauvoir footbridge](https://divisare.com/projects/256496-dietmar-feichtinger-architectes-simone-de-beauvoir-footbridge) by Dietmar Feichtinger Architectes, including the night photography by David Boureau, informed the transverse timber deck and the light under the rolled rail. The [US Coast Guard Auxiliary’s bridge illustrations](https://wow.uscgaux.info/Uploads_wowII/013-04-03/Markings_on_Bridges.pdf#page=1) suggested separating the centre mark from the two channel limits. The markings here belong to the fictional canal.
+ 
+ The photographs are study references only. All bridge geometry, lettering layout, lighting functions and placement code were created for this project. The shared [architectural maps](surfaces.md) supply Jenelle van Heerden’s oak and ambientCG’s brushed steel. The [ground materials](fieldmats.md) supply Rob Tuytel’s mud and pale stone and Charlotte Baglioni’s cobbles. Those source maps are CC0. Trees, shrubs and grasses use the [district planting library](grove.md). The [geography credit](../scripts/geography/README.md) applies to the underlying survey and path data, ©swisstopo.
+ 
+@@ -27,7 +27,15 @@ The [generator](../src/fold/index.js) builds the bridge at scene setup. Call `no
+ 
+ The [route](../src/fold/route.js) supplies elevation to both the player and the fabrication profiles. The far end meets the final measured profile of the sidewalk. Its paving UVs continue in survey metres. Each hanging socket is found by intersecting its diagonal with the curved rib. Folded cap rails shelter the light source. The lighting model integrates the line along the handrail and the shorter lamps under the benches. Material response includes sun, sky, shared reflections and rain. Local contact shading, tarnish, wake staining and lens shields are approximations. The structure is static. The checks below concern the simulation and exclude load, fatigue and vibration certification.
+ 
+-The [guard mesh](../src/fold/parapet.js) uses two offset planes of round wire. The shader integrates projected wire width over the pixel. At low settings the 44 mm hanger cylinders also [integrate their own projected coverage](../src/fold/coverage.js). This prevents thin cables breaking into dotted fragments during movement. Depth stays available to the later water and cloud passes. The shadow pass retains the physical cylinders. A [local shadow blend](../src/fold/shade.js) gives priority to the finely resolved solar map around the walker. It checks the wider street atlas for obstructions beyond the reach of that camera. This avoids projecting a second stepped shadow onto the fine one at sunrise. Farther away, a reduced structural shell, culled hardware and instanced supports keep the outline of the crossing.
++## Looking across the river
++
++The distant [deck](../src/fold/deck.js) carries the same oak, drainage strip, crossfall and 125 mm caulking pattern as the walking surface. Its continuous texture chart uses the mean board tint. The [arch](../src/fold/span.js) retains the inclined faces and narrow crown at both detail levels. The rolled copper cap and round grip also keep their profiles. A flat substitute used to catch the morning light across its entire width.
++
++The [guard](../src/fold/parapet.js) has two families of 4.3 mm round wire at 101 mm pitch, spaced 4.6 mm apart. Both the eye and the [deck illumination](../src/fold/weave.js) integrate the projected width of each family. For the deck, a ray from the sun meets the leaning guard above the local grade. The solar disc is approximated by a box of equal variance. This affects direct light on the timber. The cap, posts, grip and hangers still cast geometric shadows. A [local shadow blend](../src/fold/shade.js) favours the high-resolution solar map underfoot while checking the street atlas for obstructions beyond its reach.
++
++The 44 mm [hangers](../src/fold/coverage.js) can subtend less than a fifth of a display pixel. Four-sample rendering uses the physical cylinders. Centroid interpolation evaluates the finish at a covered point even when the pixel centre lies outside a facet. The net distributes fractional coverage over samples and exposures.
++
++With fewer samples, a translucent cable can block the water pass across its whole raster footprint. During normal HDR integration, the [film](../src/view/film.js) draws the two wire meshes once after water and clouds, before optical integration. The hanger shader integrates the actual diameter over a rectangular pixel. Only raster support grows. Resolved opaque depth rejects hidden fragments, and blending preserves the plate's axial depth. That depth follows the background through partially covered edges. The river reflection and glare estimates omit this small foreground contribution. High flights, mirrors and views without optical integration use the ordinary depth-tested surfaces.
+ 
+ ## Reproduction and checks
+ 
+@@ -37,34 +45,43 @@ From the project directory run the geometry and simulation checks with Node. No
+ node scripts/fold/check.mjs
+ ```
+ 
+-The fixture samples the actual quay survey, resolves player movement with the game’s collision code and clips every triangle against the reserved waterway. It checks the 5.58 × 2.23 clear walking envelope, guard continuity and both ends of every diagonal.
++The fixture samples the actual quay survey, resolves player movement with the game’s collision code and clips every triangle against the reserved waterway. It checks the 5.58 × 2.23 clear walking envelope, guard continuity and both ends of every diagonal. It also compares the distant mesh with the design profile and checks the two oak charts.
+ 
+ | Check | Measured result |
+ | --- | --- |
+ | Surface support | 6,366 radial probes on the bridge meshes, largest difference 2.25 mm or less. The adjoining quay coping is up to 8 mm proud at the transition |
+ | Cap and handrail | 6,380 lateral probes, peak offset 4.01 mm or less including sleeves |
++| Hanger sockets | All 152 manufactured endpoints within 0.015 mm of the specified embedment |
++| Distant shell | 160 grip probes within 1.11 mm and 80 arch probes within 7.03 mm of the design |
+ | Navigation envelope | Minimum soffit h 3.804 over z −280 to −181. Minimum h 4.729 over the primary lane |
+ | Moving boats | At least 2.789 m above the fitted box around the Gannet. The westbound crew boat stays at least 8.315 m outside the footprint |
+ | Player | 41,270 frames across walks and runs in both directions at 30 and 60 Hz, including 32 sliding contacts, 32 attempts to walk through end castings and 8 close passes |
+ | Flight | 24 successful landings onto the deck |
+-| Draw budget | 7 to 13 visible batches at the balcony, at most 24 nearby across the four quality tiers, before frustum rejection |
++| Draw budget | 9 to 14 visible batches at the balcony, at most 23 nearby across the four quality tiers, before frustum rejection |
+ 
+ For browser checks, start Vite with `npm run dev -- --port 5178` and use a second terminal. Set `BASE` if the local server URL differs and `CHROME` to override the Chrome executable. These checks import the project’s editable modules from Vite.
+ 
+ ```sh
+ node scripts/fold/observe.mjs --hdr --gpu
+-node scripts/fold/observe.mjs --hdr --touch
++node scripts/fold/observe.mjs --hdr --touch --gpu
++node scripts/fold/coverage.mjs
+ ```
+ 
+-Chrome 159 on an NVIDIA GB10 passed the route, input and tier changes in both configurations. At 1920 × 1080 with 4× MSAA and in a 390 × 844 emulated touch viewport without MSAA, each run checked 48 poses and light conditions across three half-float buffers. All RGB samples were finite. Touch emulation uses desktop hardware.
++The browser check measures projected hanger diameters in display pixels, verifies the wire draw order with optical integration enabled and disabled, and checks that the wire colour changes leave every pixel of axial depth intact. At the fixed balcony test position the diameters span 0.099–0.146 px in portrait and 0.147–0.216 px in landscape. During the [opening walks](../tests/opening.mjs) the diameters span 0.104–0.175 px at touch frame 128 and 0.161–0.283 px at desktop frame 307.
++
++The [silhouette check](../scripts/fold/coverage.mjs) isolates the 76 physical cylinders at those two walk positions. It compares integrated single-sample coverage with 64 opaque rays per pixel on the same grid. The fallback covered 192.69 versus 191.64 pixel areas in portrait and 485.65 versus 482.34 in landscape, both within 0.7%. This check measures the geometry independently of colour, exposure and glare.
++
++Chrome on an NVIDIA GB10 passed the input, walking and tier changes. Each configuration checked 48 poses and lighting conditions across four half-float buffers. RGB was finite in all 192 reads. Tests included both reversed and logarithmic depth. The 390 × 844 touch viewport was emulated on desktop hardware. Its 499 × 1080 display used a 749 × 1620 four-sample scene when the device budget allowed, and a 499 × 1080 single-sample scene on the fallback path.
++
++The table gives GPU query medians and 95th percentiles in milliseconds for one run per configuration. Each condition used 8 warm-up draws followed by 85 timed draws. Measurements include the target clear and any separate wire draws. They exclude shadow generation, trees, other city geometry, lens filtering and CPU time. The GPU was shared and the tails include substantial scheduling variation.
+ 
+-The table reports three runs of GPU timer queries for the bridge group in the viewer’s tier 2 HDR target at 1920 × 1080. Each sample includes the target clear. There are 8 warm-up draws and 85 timed draws per condition. Shadow-map generation, the rest of the city, the separately batched trees, post-processing and CPU work are outside this measurement. The empty target took 0.23–0.25 ms. Timings varied on the shared machine, particularly in the third run.
++| View | Desktop draws | Desktop triangles | Desktop 4× | Touch 4× | Touch single |
++| --- | ---: | ---: | ---: | ---: | ---: |
++| Balcony | 14 | 33,902 | 0.351 / 0.938 | 0.249 / 0.826 | 0.064 / 1.927 |
++| South approach | 20 | 82,816 | 0.693 / 1.115 | 0.583 / 0.962 | 0.178 / 2.103 |
++| At the first hangers | 22 | 102,140 | 0.800 / 1.228 | 0.566 / 0.901 | 0.187 / 2.762 |
++| Looking through the net | 17 | 102,632 | 0.566 / 1.140 | 0.413 / 0.757 | 0.143 / 2.934 |
++| Northern landing | 20 | 83,000 | 0.973 / 1.595 | 0.575 / 0.800 | 0.445 / 4.910 |
++| Towards a bench | 14 | 27,036 | 0.744 / 1.224 | 0.460 / 0.818 | 1.224 / 4.238 |
+ 
+-| View | Draws | Triangles | Median ms in runs 1, 2 and 3 | Range of 95th percentiles in ms |
+-| --- | ---: | ---: | ---: | ---: |
+-| Balcony | 13 | 27,206 | 0.283, 0.282, 0.294 | 0.297–2.804 |
+-| South approach | 21 | 80,832 | 0.593, 0.600, 2.807 | 0.987–3.189 |
+-| At the first hangers | 23 | 100,156 | 0.702, 0.683, 3.118 | 1.138–3.667 |
+-| Looking through the net | 17 | 100,136 | 0.515, 0.528, 0.564 | 0.887–5.574 |
+-| From the northern landing | 21 | 81,016 | 0.712, 0.706, 5.361 | 1.053–5.830 |
+-| Towards a bench | 14 | 25,628 | 0.592, 0.563, 0.596 | 1.010–5.643 |
++The median clear took 0.246–0.275 ms on desktop, 0.161–0.162 ms with four-sample touch rendering and about 0.004 ms with single-sample touch rendering.
+diff --git a/scripts/fold/coverage.mjs b/scripts/fold/coverage.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e6b115660db3ab2b4d522944035c2bdb54c095d
+--- /dev/null
++++ b/scripts/fold/coverage.mjs
+@@ -0,0 +1,96 @@
++// Isolate the physical cylinders in a disposable browser. Ordinary and
++// filtered draws both use the real steel shader, with white output so
++// that summed radiance is the area of the projected silhouette in pixels.
++import {walk} from '../optics/walk.mjs';
++import assert from 'node:assert/strict';
++process.env.WORLD_URL=process.env.BASE??process.env.WORLD_URL??'http://127.0.0.1:5178/';
++for(const mode of ['touch','desktop']){
++ const {browser,page,errors,hz,until}=await walk(mode);
++ try{
++  const report=await page.evaluate(async({hz,until})=>{
++   const {hdrTarget}=await import('/src/view/film.js');
++   const {offsetFrustum}=await import('/src/optics/integration.js');
++   const a=app,{camera:c,view:v,scene:s,renderer:r,bridge:b,canvas}=a;
++   for(let i=Math.round(.4*hz)+1;i<=until;++i)a.step(1/hz);
++   const {width:w,height:h}=canvas,projection=c.projectionMatrix.clone();
++   if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))
++     throw Error('Half-float render targets required');
++   const main=hdrTarget(r,w,h,0,true),plate=hdrTarget(r,w,h,0,false);
++   let rods;
++   for(const o of s.children)if(o!==b.group&&!o.isLight&&o!==a.sun.key.target)o.visible=false;
++   s.background=null;
++   b.group.traverse(o=>{
++     if(o.material?.userData.hanger)rods=o;
++     else if(o.isMesh)o.visible=false;
++   });
++   rods.visible=true;
++   const mat=rods.material,before=mat.onBeforeCompile,key=mat.customProgramCacheKey();
++   mat.customProgramCacheKey=()=>key+'-silhouette';
++   mat.onBeforeCompile=(sh,renderer)=>{
++     before.call(mat,sh,renderer);
++     const chunk='#include <opaque_fragment>';
++     if(!sh.fragmentShader.includes(chunk))throw Error('no output');
++     sh.fragmentShader=sh.fragmentShader.replace(chunk,chunk+'\n gl_FragColor.rgb=vec3(1.);');
++   };
++   mat.needsUpdate=true;
++   r.shadowMap.autoUpdate=false;r.setClearColor(0,0);
++   // Enclose the entire assembly, including the ends embedded in sockets.
++   const corners=[],model=c.matrixWorld.clone();
++   function project(p){
++     const v=p.clone().applyMatrix4(projection);
++     return [(v.x+1)*w/2,(v.y+1)*h/2];
++   }
++   for(let i=0;i<rods.count;i++){
++     rods.getMatrixAt(i,model).premultiply(rods.matrixWorld).premultiply(c.matrixWorldInverse);
++     const a=c.position.clone().set(0,-.5,0).applyMatrix4(model);
++     const b=c.position.clone().set(0,.5,0).applyMatrix4(model);
++     corners.push(project(a),project(b));
++   }
++   const min=i=>Math.max(0,Math.floor(Math.min(...corners.map(p=>p[i])))-3);
++   const max=(i,top)=>Math.min(top,Math.ceil(Math.max(...corners.map(p=>p[i])))+3);
++   const x=min(0),y=min(1),W=max(0,w)-x,H=max(1,h)-y;
++   const count=W*H;
++   const pixels=new Uint16Array(4*count);
++   const half=u=>u<1024?u*2**-24:(1+(u&1023)/1024)*2**((u>>10)-15);
++   function read(target,output,weight=1){
++     r.readRenderTargetPixels(target,x,y,W,H,pixels);
++     for(let i=0;i<count;i++)output[i]+=weight*half(pixels[4*i]);
++   }
++   const analytic=new Float32Array(count),reference=analytic.slice();
++   r.setRenderTarget(main);r.clear();
++   r.setRenderTarget(plate);r.clear();
++   // Force the single-sample fallback on the same display grid even
++   // if the normal frame used supersampling or hardware coverage.
++   const layer=v.filaments.prepare(c,main);
++   if(!layer)throw Error('Bridge outside the measured view');
++   layer.restore();
++   layer.draw(r,c,main,plate);
++   read(plate,analytic);
++   // Average 64 ordinary opaque rays across each pixel. Leave the
++   // geometry, camera pose and pixel dimensions unchanged.
++   const n=8;
++   r.setRenderTarget(main);
++   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
++      c.projectionMatrix.copy(projection);
++      offsetFrustum(c,(i+.5)/n-.5,(j+.5)/n-.5,w,h);
++      r.render(s,c);
++      read(main,reference,1/(n*n));
++   }
++   const sum=f=>f.reduce((a,x)=>a+x,0);
++   let changed=0,rms=0,maximum=0,soft=0;
++   for(let i=0;i<count;i++){
++      if(analytic[i]+reference[i]<=0)continue;
++      changed++;
++      if(analytic[i]>0&&analytic[i]<1)soft++;
++      const d=Math.abs(analytic[i]-reference[i]);
++      maximum=Math.max(maximum,d);rms+=d*d;
++   }
++   const area=sum(analytic),rays=sum(reference);
++   return {w,h,changed,soft,rms:Math.sqrt(rms/changed),maximum,area,rays,
++     difference:area/rays-1,gl:r.getContext().getError()};
++  },{hz,until});
++  console.log(mode,report);
++  assert.equal(report.gl,0);assert.deepEqual(errors,[]);
++  assert.ok(report.soft>0&&Math.abs(report.difference)<.03&&report.rms<.04);
++ }finally{await browser.close()}
++}
+diff --git a/scripts/fold/geometry.mjs b/scripts/fold/geometry.mjs
+index cc5e7822b3c34cd4d2d5fdd4b489c98c8314fa19..ed00e5d9eac1533a15a5b9ce2912f56653138130 100644
+--- a/scripts/fold/geometry.mjs
++++ b/scripts/fold/geometry.mjs
+@@ -61,7 +61,12 @@ function occupiesPrism(xyz){
+   return !!path.length;
+ }
+ 
+-function cableCheck(){
++function cableCheck(group){
++  let rods;
++  group.traverse(o=>{if(o.material?.userData.hanger)rods=o});
++  assert.equal(rods.instanceMatrix.count,76);
++  const m=new T.Matrix4(),delta=new T.Vector3(),end=new T.Vector3();
++  let socketError=0;
+   let n=0,length=Infinity,pass=Infinity;
+   for(const {base,head,side,sign} of cableNodes()){
+     for(const p of [base,head]){
+@@ -70,6 +75,17 @@ function cableCheck(){
+       assert.ok(Math.sign(p.x-side*ribOffset(p.h))===side*sign);
+     }
+     const a=absolute(base.t,base.x,base.h),b=absolute(head.t,head.x,head.h);
++    // Check the manufactured cylinders, including the portions hidden
++    // inside both sockets, independently of the design centreline.
++    rods.getMatrixAt(n,m);
++    for(const axis of [0,2]){
++      assert.ok(Math.abs(end.setFromMatrixColumn(m,axis).length()-.044)<1e-6);
++    }
++    delta.subVectors(b,a).normalize();
++    for(const [centre,offset,y] of [[a,-.156,-.5],[b,.189,.5]]){
++      const point=end.set(0,y,0).applyMatrix4(m).addScaledVector(delta,-offset);
++      socketError=Math.max(socketError,point.distanceTo(centre));
++    }
+     length=Math.min(length,a.distanceTo(b));
+     const incline=(head.t-base.t)/(head.h-base.h);
+     assert.ok(Math.abs(incline-sign*.832)<.000003);
+@@ -83,7 +99,45 @@ function cableCheck(){
+   }
+   // Keep room for both swages even on the shortest diagonal.
+   assert.ok(n===76&&length>.84&&pass>2.875);
+-  return {pairs:n,minLength:length,minLowSocketOffset:pass};
++  assert.ok(socketError<.00004,'Manufactured socket offset '+socketError);
++  return {pairs:n,minLength:length,minLowSocketOffset:pass,socketError};
++}
++
++// Both shells share a finish. Check the coarse shell at the vertices,
++// then sample its rolled section and parabolic arch between stations.
++function distantProfile(group){
++  const walk=group.getObjectByName('Long footway');
++  const bow=group.getObjectByName('Long span');
++  assert.equal(walk.material,group.getObjectByName('Oiled boards').material);
++  assert.equal(bow.material,group.getObjectByName('Ribs, girders and cap rails').material);
++  const g=walk.geometry.attributes,actual=new T.Vector3();
++  for(let i=0;i<g.position.count;i++){
++    const t=g.millFinish.getX(i),x=g.millFinish.getY(i);
++    assert.equal(g.uv.getX(i),t);assert.equal(g.uv.getY(i),x);
++    assert.ok(actual.fromBufferAttribute(g.position,i).distanceTo(position(t,x))<.00005);
++  }
++  const ray=new T.Raycaster();
++  let grip=0,arch=0;
++  for(const side of [-1,1]){
++    for(let i=0;i<80;i++){
++      const t=(i+.457)*2.5;
++      absolute(t,side*2.697,grade(t)+.951,ray.ray.origin);
++      tangentAt(S+side*2.697,ray.ray.direction).multiplyScalar(side);
++      const hit=ray.intersectObject(bow,false)[0];
++      assert.ok(hit,'Grip absent at '+t);
++      grip=Math.max(grip,Math.abs(toSHZ(hit.point).x-S-side*2.82));
++    }
++    for(let i=0;i<40;i++){
++      const t=46+(i+.5)*2.7,h=ribHeight(t)+.298,x=side*ribOffset(h);
++      absolute(t,x,h+.3,ray.ray.origin);
++      upAt(S+x,ray.ray.direction).negate();
++      const hit=ray.intersectObject(bow,false)[0];
++      assert.ok(hit,'Arch absent at '+t);
++      arch=Math.max(arch,Math.abs(hit.distance-.3));
++    }
++  }
++  assert.ok(grip<.0025&&arch<.008,'Reduced profile '+[grip,arch]);
++  return {grip,arch};
+ }
+ 
+ export function geometry(app){
+@@ -193,6 +247,6 @@ export function geometry(app){
+     lateralError=Math.max(lateralError,Math.abs(q.x-S));
+   }
+   assert.ok(steep<.083&&step<.000018&&lateralError<1e-7);
+-  return {triangles:n,opening,primary,probes:count,heightError,rails,maxRailError,steep,step,lateralError,cables:cableCheck()};
++  return {triangles:n,opening,primary,probes:count,heightError,rails,maxRailError,steep,step,lateralError,cables:cableCheck(app.bridge.group),distant:distantProfile(app.bridge.group)};
+ }
+ 
+diff --git a/scripts/fold/observe-web.mjs b/scripts/fold/observe-web.mjs
+index 484a0eae1da5476d4657916fcda48f320f13d911..dfb83a87801ccd9a9f30925cbcd6a0d53cd0293c 100644
+--- a/scripts/fold/observe-web.mjs
++++ b/scripts/fold/observe-web.mjs
+@@ -66,7 +66,7 @@ function scan(a){
+   for(const [t,x,yaw,pitch,eye] of views)for(const hour of [6.3,12,17.7,22]){
+     look(a,['grazing',S+x,grade(t),Z(t),yaw,pitch,eye],hour);
+     frames++;
+-    for(const target of [view.target,view.u.uFrame.value.renderTarget,view.u.uScattered.value.renderTarget]){
++    for(const target of [view.target,view.u.uFrame.value.renderTarget,view.u.uScattered.value.renderTarget,view.field.targets.frame]){
+       if(!target||target.texture.type!==T.HalfFloatType)continue;
+       const {width,height}=target;
+       const size=width*height*4;
+@@ -84,6 +84,104 @@ function scan(a){
+   return {frames,targets};
+ }
+ 
++// Project the manufactured diameter perpendicular to each hanger's
++// apparent axis. Report in final display pixels at the balcony.
++function diameters({camera,bridge,canvas}){
++  let rods;
++  bridge.group.traverse(o=>{if(o.material?.userData.hanger)rods=o});
++  const p=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,rods.matrixWorld);
++  const m=new T.Matrix4();
++  const project=point=>{
++    const {x,y}=point.applyMatrix4(camera.projectionMatrix);
++    return new T.Vector2(.5*x*canvas.width,.5*y*canvas.height);
++  };
++  const values=[];
++  for(let i=0;i<rods.count;i++){
++    rods.getMatrixAt(i,m).premultiply(p);
++    const centre=new T.Vector3().setFromMatrixPosition(m);
++    const along=new T.Vector3().setFromMatrixColumn(m,1);
++    const r=.5*new T.Vector3().setFromMatrixColumn(m,0).length();
++    const offset=centre.clone().cross(along).setLength(r);
++    const line=project(centre.clone().addScaledVector(along,.5)).sub(project(centre.clone())).normalize();
++    const span=project(centre.clone().add(offset)).sub(project(centre.clone().sub(offset)));
++    values.push(Math.abs(line.cross(span)));
++  }
++  if(values.length!==76||!values.every(x=>Number.isFinite(x)&&x>0))throw Error('Invalid hanger projections');
++  return {min:Math.min(...values),max:Math.max(...values)};
++}
++
++// At low sample counts each thin surface still draws exactly once.
++// The light camera keeps access to the physical cylinders. A reset,
++// camera turn or change of quality must not leak a different layer mask,
++// sampler, blending mode or target into the next frame.
++function layers(a){
++  const {renderer,bridge,view}=a;
++  look(a,locations[2]);
++  const wires=[];
++  bridge.group.traverse(o=>{
++    if(o.material?.userData.hanger||o.name==='Tensioned diamond wire')wires.push(o);
++  });
++  if(wires.length!==2)throw Error('Missing hanger or guard surface');
++  const target=view.target,plate=view.field.targets.frame;
++  const source=target.samples,integration=view.emulsion.enabled;
++  const captures=wires.map(o=>({o,layer:o.layers.mask,before:o.onBeforeRender}));
++  const counts=[];
++  // Blending takes place on a plate with axial depth in alpha. Depth
++  // belongs to the background sample used by the next exposure.
++  const layer=view.filaments,draw=layer.draw;
++  let affected=0;
++  layer.draw=function(r,camera,target,plate){
++    const {width,height}=plate;
++    const read=()=>{
++      const data=new Uint16Array(width*height*4);
++      renderer.readRenderTargetPixels(plate,0,0,width,height,data);
++      return data;
++    };
++    const before=read();
++    draw.call(this,r,camera,target,plate);
++    const after=read();
++    for(let i=0;i<after.length;i+=4){
++      if(after[i+3]!==before[i+3])throw Error('Thin surface modified axial depth');
++      if(after[i]!==before[i]||after[i+1]!==before[i+1]||after[i+2]!==before[i+2])affected++;
++    }
++  };
++  function setSamples(n){
++    if(n!==target.samples){target.dispose();target.samples=n}
++  }
++  try{
++    for(const samples of new Set([source,view.samples[0],0]))for(const enabled of [false,true]){
++      setSamples(samples);affected=0;
++      view.emulsion.enabled=enabled;
++      const hits=[];
++      for(const {o,before} of captures){
++        o.onBeforeRender=function(...args){
++          before.apply(this,args);
++          const dest=renderer.getRenderTarget();
++          if(dest===plate||dest===target)hits.push([o,dest]);
++        };
++      }
++      const clear=renderer.autoClear,shadow=renderer.shadowMap.autoUpdate;
++      view.render(.016,false,true,false,null);
++      const after=view.u.uUseFilm.value&&samples<4;
++      if(clear!==renderer.autoClear||shadow!==renderer.shadowMap.autoUpdate)throw Error('Lighting state leaked');
++      for(const {o,layer} of captures){
++        if(o.layers.mask!==layer||o.material.blending!==T.NormalBlending)throw Error('Wire state leaked');
++        const events=hits.filter(entry=>entry[0]===o);
++        if(events.length!==1||events[0][1]!==(after?plate:target))throw Error('Unexpected wire pass '+o.name);
++      }
++      if(renderer.getContext().getError())throw Error('GL error in surface test');
++      if((affected>0)!==after)throw Error('Missing foreground light');
++      counts.push({samples,enabled,after,affected});
++    }
++  }finally{
++    layer.draw=draw;
++    for(const {o,before} of captures)o.onBeforeRender=before;
++    setSamples(source);view.emulsion.enabled=integration;
++    view.emulsion.reset();
++  }
++  return counts;
++}
++
+ async function samples(gl,clock,draw){
+   const queries=[];
+   for(let i=0;i<8;i++)draw();
+@@ -124,7 +222,12 @@ async function timing(a){
+       renderer.shadowMap.autoUpdate=false;
+       for(const [o] of visible)if(o!==bridge.group&&!o.isLight&&o!==a.sun.key.target)o.visible=false;
+       renderer.setRenderTarget(view.target);
+-      const draw=()=>renderer.render(scene,camera);
++      const draw=()=>{
++        const thin=view.u.uUseFilm.value?view.filaments?.prepare(camera,view.target):null;
++        renderer.setRenderTarget(view.target);
++        try{renderer.render(scene,camera)}finally{thin?.restore()}
++        thin?.draw(renderer,camera,view.target,view.field.targets.frame);
++      };
+       bridge.group.visible=false;
+       const clear=await samples(gl,clock,draw);
+       bridge.group.visible=true;
+@@ -140,10 +243,14 @@ async function timing(a){
+ 
+ export async function observe(app,{tier,hdr,gpu}){
+   const gl=app.renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
++  // Match the viewer's adaptive-off display density after the frozen
++  // startup frame. This matters on high-density touch emulation.
++  app.settings.freeze=false;app.settings.adaptive=false;
++  app.display.resize();
+   const {width,height,samples}=app.view.target;
+   const result={
+     adapter:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),
+-    width,height,samples,tier
++    width,height,samples,tier,reversed:app.renderer.capabilities.reversedDepthBuffer,display:[app.canvas.width,app.canvas.height]
+   };
+   app.fleet?.depart(0);
+   result.walk=crossing(app);
+@@ -155,6 +262,8 @@ export async function observe(app,{tier,hdr,gpu}){
+     if(deck.draws>=38||balcony.draws>=15||deck.draws<1)throw Error('Unexpected draw count at tier '+n);
+     result.tiers.push({n,deck,balcony});
+   }
++  result.diameters=diameters(app);
++  result.layers=layers(app);
+   if(hdr)result.hdr=scan(app);
+   if(gpu)result.gpu=await timing(app);
+   return result;
+diff --git a/scripts/fold/observe.mjs b/scripts/fold/observe.mjs
+index 7bf67aa3a9c4e3399a20746530ab9e0777ee5b11..5cee67f4fbf058f8aca268da43539507df25b217 100644
+--- a/scripts/fold/observe.mjs
++++ b/scripts/fold/observe.mjs
+@@ -7,7 +7,7 @@ const width=touch?390:1920,height=touch?844:1080;
+ const tier=touch?0:2;
+ const path=new URL(process.env.BASE??'http://127.0.0.1:5178/');
+ path.search=new URLSearchParams({q:tier,freeze:1,adaptive:0});
+-const {page,browser,errors}=await launch({width,height,touch,url:path.href});
++const {page,browser,errors}=await launch({width,height,touch,dpr:touch?2:1,url:path.href});
+ try{
+   const summary=await page.evaluate(async options=>{
+     const {observe}=await import('/scripts/fold/observe-web.mjs');
+diff --git a/src/fold/coverage.js b/src/fold/coverage.js
+index 95316c4dcb6bc50071f5c5fbfc86258ff7837900..42a6bc7e33c32b9fc576127deed6d37cd9e2245d 100644
+--- a/src/fold/coverage.js
++++ b/src/fold/coverage.js
+@@ -1,61 +1,133 @@
+-// A 44 mm hanger seen along a 200 m span can cover much less than one
+-// pixel. On targets without MSAA, enlarge only its raster footprint and
+-// integrate the actual diameter along the camera-facing transverse axis.
+-// Shadow and collision passes keep the original physical cylinder.
+-function filteredCable(mesh){
+-  const mat=mesh.material;
+-  const before=mat.onBeforeCompile,key=mat.customProgramCacheKey;
+-  const px={value:1};
+-  const vary='varying vec3 vFilament;\n';
+-  mesh.onBeforeRender=r=>{
+-    const h=r.getRenderTarget()?.height||r.domElement.height;
+-    px.value=2/Math.max(h,1);
+-  };
+-  mat.customProgramCacheKey=()=>key.call(mat)+(mat.transparent?'-covered':'');
++import * as T from 'three';
++import {depthLayer} from '../light/rigid.js';
++
++// A 44 mm hanger viewed across the river often intersects a sample but
++// misses the pixel centre. Extrapolating a round normal out there can even
++// reverse the lit side. Evaluate the finish at a covered point like depth.
++export function sampleFinish(mat){
++  const before=mat.onBeforeCompile,key=mat.customProgramCacheKey();
++  mat.customProgramCacheKey=()=>key+'-spindle-centroid';
+   mat.onBeforeCompile=(sh,r)=>{
+     before.call(mat,sh,r);
+-    if(!mat.transparent)return;
+-    sh.uniforms.uRodPixel=px;
+-    sh.vertexShader=vary+'uniform float uRodPixel;\n'+sh.vertexShader
+-      .replace('#include <begin_vertex>',/*glsl*/`#include <begin_vertex>
+-        mat4 rod=modelViewMatrix*instanceMatrix;
+-        vec3 centre=(rod*vec4(0.,position.y,0.,1.)).xyz;
+-        vec3 across=cross(centre,rod[1].xyz);
+-        across*=inversesqrt(max(.000001,dot(across,across)));
+-        vec3 leg=mat3(rod)*vec3(position.x,0.,position.z);
+-        float r=.5*length(rod[0].xyz);
+-        float px=max(.00001,-centre.z*uRodPixel/projectionMatrix[1][1]);
+-        float expansion=1.+px/r;
+-        transformed.xz*=expansion;
+-        vFilament=vec3(dot(leg,across)*expansion,r,px);
+-      `);
+-    sh.fragmentShader=vary+sh.fragmentShader
+-      .replace('#include <color_fragment>',/*glsl*/`#include <color_fragment>
+-        float offset=vFilament.x,radius=vFilament.y;
+-        float wing=max(.00001,.694*vFilament.z);
+-        float alpha=smoothstep(-wing,wing,offset+radius)-smoothstep(-wing,wing,offset-radius);
+-        if(alpha<.011)discard;
+-        diffuseColor.a*=alpha;
+-      `);
++    for(const source of ['vertexShader','fragmentShader']){
++      sh[source]=sh[source]
++        .replace(/#include <((?:uv|color|normal)_pars_(?:vertex|fragment))>/g,(_,name)=>T.ShaderChunk[name])
++        .replace(/varying (vec[234] (?:vNormal|vColor|vMill|vMapUv|vRoughnessMapUv|vNormalMapUv));/g,'centroid varying $1;');
++    }
+   };
++  mat.onBeforeCompile.beforeCivic=before.beforeCivic;
+ }
+ 
+-export function coverage(k,braid){
+-  const rods=k.parts.find(part=>part.mesh.material.userData.hanger)?.mesh;
+-  if(!rods)throw Error('No Spindle Bridge hangers');
+-  filteredCable(rods);
+-  braid.material.forceSinglePass=true;
+-  return small=>{
+-    for(const mesh of [rods,braid]){
+-      const mat=mesh.material;
+-      if(mat.transparent===small)continue;
+-      mat.transparent=small;
+-      // Preserve the foreground depth seen by the following cloud and
+-      // water passes, including when the colour pass blends the edges.
+-      mat.depthWrite=true;
+-      mat.alphaToCoverage=mesh===braid&&!small;
+-      mat.needsUpdate=true;
+-      mesh.renderOrder=small?(mesh===braid?3:2):0;
++// A sensor cell is a rectangle. Project its two widths onto the normal of
++// the cable's image-plane silhouette. The coverage between two offsets is
++// the difference of the CDF of their sum, including the triangular tails.
++const profile=/*glsl*/`
++  varying vec4 vCable;
++  float coverageCDF(float x,vec2 footprint){
++    float a=max(.000001,max(footprint.x,footprint.y));
++    float b=min(footprint.x,footprint.y);
++    float d=min(abs(x),.5*(a+b));
++    float q=max(0.,d-.5*(a-b));
++    return .5+sign(x)*(d-.5*q*q/max(.0000001,b))/a;
++  }
++`;
++const vertex=/*glsl*/`
++  mat4 rod=modelViewMatrix*instanceMatrix;
++  vec3 centre=(rod*vec4(0.,position.y,0.,1.)).xyz;
++  vec3 across=cross(centre,rod[1].xyz);
++  across*=inversesqrt(max(.000001,dot(across,across)));
++  vec3 leg=mat3(rod)*vec3(position.x,0.,position.z);
++  float radius=.5*length(rod[0].xyz);
++  float pixel=max(.0,-centre.z*uCablePixel/projectionMatrix[1][1]);
++  float inc=pixel*dot(leg,across)/radius;
++  transformed.xz+=vec2(dot(rod[0].xyz,across),dot(rod[2].xyz,across))*inc/(4.*radius*radius);
++  vCable=vec4(dot(leg,across)+inc,radius,pixel*abs(across.xy));
++`;
++const fragment=/*glsl*/`
++  if(uCablePixel>0.){
++    float hit=coverageCDF(vCable.x+vCable.y,vCable.zw)-coverageCDF(vCable.x-vCable.y,vCable.zw);
++    if(hit<.001)discard;
++    diffuseColor.a*=hit;
++  }
++`;
++
++// The river replaces the colour of the riverbed using the opaque depth.
++// A conventional translucent cable in that pass either masks whole pixels
++// of water or disappears beneath it. On coarsely sampled targets, blend
++// the two PBR meshes after water and cloud transport, before integration.
++// The resolved depth still rejects points behind the deck, windows, etc.
++const compare=/*glsl*/`
++  if(uCablePixel>0.){
++    float obstacle=texelFetch(uCableDepth,ivec2(gl_FragCoord.xy),0).r;
++    #ifdef USE_REVERSED_DEPTH_BUFFER
++      if(gl_FragCoord.z<obstacle)discard;
++    #elif defined(USE_LOGARITHMIC_DEPTH_BUFFER)
++      if(gl_FragDepth>obstacle)discard;
++    #else
++      if(gl_FragCoord.z>obstacle)discard;
++    #endif
++  }
++`;
++
++export function filaments({scene,view},group,rods,braid){
++  if(!view)return;
++  const wires=[rods,braid],uCableDepth={value:null},uCablePixel={value:0};
++  for(const mesh of wires){
++    const mat=mesh.material,before=mat.onBeforeCompile,key=mat.customProgramCacheKey();
++    mat.customProgramCacheKey=()=>key+'-filament';
++    mat.alphaToCoverage=true;
++    mat.forceSinglePass=true;
++    mat.blendSrcAlpha=T.ZeroFactor;mat.blendDstAlpha=T.OneFactor;
++    mat.onBeforeCompile=(sh,r)=>{
++      before.call(mat,sh,r);
++      Object.assign(sh.uniforms,{uCableDepth,uCablePixel});
++      const px='uniform float uCablePixel;\n';
++      sh.fragmentShader=px+'uniform sampler2D uCableDepth;\n'+sh.fragmentShader
++        .replace('#include <logdepthbuf_fragment>','#include <logdepthbuf_fragment>\n'+compare);
++      if(mesh===rods){
++        sh.vertexShader=px+'varying vec4 vCable;\n'+sh.vertexShader
++          .replace('#include <begin_vertex>','#include <begin_vertex>\n'+vertex);
++        sh.fragmentShader=profile+sh.fragmentShader
++          .replace('#include <color_fragment>','#include <color_fragment>\n'+fragment);
++      }
++    };
++    mat.onBeforeCompile.beforeCivic=before.beforeCivic;
++  }
++
++  // A non-owning draw list. Use the main pass's light matrices and shadow
++  // textures, without reparenting any object or updating matrices again.
++  const list=new T.Group(),layers=wires.map(o=>o.layers.mask);
++  list.matrixWorldAutoUpdate=false;
++  list.children=scene.children.filter(o=>o.isLight).concat(wires);
++  const frustum=new T.Frustum(),vp=new T.Matrix4();
++  view.filaments={
++    prepare(camera,target){
++      // A line segment with both ends below y=640 stays outside the
++      // cylindrical cloud volume. For high flights retain hardware depth.
++      if(target.samples>=4||camera.position.y>=640||!group.visible||!rods.visible||
++        !rods.layers.test(camera.layers))return;
++      frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
++        camera.coordinateSystem,camera.reversedDepth);
++      if(!wires.some(o=>frustum.intersectsObject(o)))return;
++      for(const o of wires)o.layers.set(depthLayer);
++      return this;
++    },
++    restore(){
++      wires.forEach((o,i)=>o.layers.mask=layers[i]);
++    },
++    draw(renderer,camera,target,plate){
++      const clear=renderer.autoClear,shadow=renderer.shadowMap.autoUpdate;
++      uCableDepth.value=target.depthTexture;uCablePixel.value=2/plate.height;
++      renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;
++      for(const o of wires)o.material.blending=T.CustomBlending;
++      try{
++        renderer.setRenderTarget(plate);
++        renderer.render(list,camera);
++      }finally{
++        for(const o of wires)o.material.blending=T.NormalBlending;
++        renderer.autoClear=clear;renderer.shadowMap.autoUpdate=shadow;
++        uCableDepth.value=null;uCablePixel.value=0;
++      }
+     }
+   };
+ }
+diff --git a/src/fold/deck.js b/src/fold/deck.js
+index d90b679081b39b4979d37dac65a76c6646ce95af..2dd4fb39389536f3cb90e5c6429971415e5e1084 100644
+--- a/src/fold/deck.js
++++ b/src/fold/deck.js
+@@ -68,12 +68,18 @@ function diaphragms(k,m,f){
+   }
+ }
+ 
+-export function deck({floor,plates,low,k,m,f}){
++export function deck({floor,treads,plates,low,k,m,f}){
+   diaphragms(k,m,f);
+   planks(floor);
+   const near=profileSteps(false,true),far=profileSteps(true),flat=profileSteps();
+-  const lowPlank=coat(0xaf9479,1.426,1.52,.022,.0,.14);
+-  low.sweep(far,t=>[[-2.844,grade(t)-.009],[0,grade(t)],[2.844,grade(t)-.009]],lowPlank);
++  // Keep the same oak, slope, crossfall and seals on the reduced shell.
++  // Unresolved boards use their mean tint and a continuous metric UV chart.
++  const wash=coat(0xb7b6b8,(.778+1.163)*.5);
++  treads.sweep(far,t=>[-tread,0,tread].map(x=>[x,ground(t,x),x]),wash);
++  for(let i=0;i<treads.uv.length;i+=2){
++    treads.finish[i*2]=treads.uv[i];
++    treads.finish[i*2+1]=treads.uv[i+1];
++  }
+   for(const table of [plates,low]){
+     const distant=table===low;
+     const rows=distant?far:near;
+@@ -93,7 +99,13 @@ export function deck({floor,plates,low,k,m,f}){
+       },distant?[paint.under,paint.grey,paint.red,paint.red,paint.under,paint.under]:
+         [paint.grey,paint.edge,paint.edge,paint.under,paint.red,paint.red,paint.red,
+           paint.red,paint.under,paint.under,paint.under,paint.grey,paint.grey],mirror);
+-      if(distant)continue;
++      if(distant){
++        // Preserve the metal strip between the oak and the kerb. The
++        // drainage slot is only 21 mm wide and merges with its shadow.
++        table.sweep(rows,t=>[[side*tread,ground(t,tread),0],
++          [side*2.842,ground(t,2.842)+.007,.095]],paint.grey,{reverse:side<0});
++        continue;
++      }
+       // Replaceable capping folded around the outside edge. Its lower
+       // return throws water clear of the seam below.
+       table.sweep(rows,t=>{
+diff --git a/src/fold/finishes.js b/src/fold/finishes.js
+index 10451fce40ef0312b3657e957db31a210e6b2572..06d34475a04b4950a3d22d3526ed2731dd7888e4 100644
+--- a/src/fold/finishes.js
++++ b/src/fold/finishes.js
+@@ -1,5 +1,6 @@
+ import {grateGLSL} from '../ways/pickets.js';
+ import {coat} from './form.js';
++import {weaveGLSL,shadeOak} from './weave.js';
+ 
+ // The steel sample has about 52% mean reflectance. Multipliers below are
+ // linear. The pale enamel returns light to the soffit of the two ribs.
+@@ -93,7 +94,7 @@ float bridgeLine(float d,float width,float pixel){
+ 
+ export function timber(m){
+   const mat=customize(m.oak,'Spindle · oil and salt','planks',(after,sh)=>{
+-    sh.fragmentShader=wear+grateGLSL+sh.fragmentShader;
++    sh.fragmentShader=wear+grateGLSL+weaveGLSL+shadeOak+sh.fragmentShader;
+     after('color_fragment',`
+       vec2 grid=vMill.xy; // (station, transverse)
+       float side=abs(grid.y);
+@@ -127,6 +128,12 @@ export function timber(m){
+       roughnessFactor*=1.-uWet*(.28+.34*salt);
+     `);
+     after('metalnessmap_fragment','metalnessFactor=.627*pin;');
++    after('aomap_fragment',`
++      vec3 deckNormal=(vec4(nonPerturbedNormal,0.)*viewMatrix).xyz;
++      float access=netTransmission(grid,groundUp(place),deckNormal,normalize(uAperture-place));
++      reflectedLight.directDiffuse*=access;
++      reflectedLight.directSpecular*=access;
++    `);
+     after('normal_fragment_maps',`
+       // Narrow eased arrises on each side of the caulking.
+       float dist=(fract(grid.x*8.+.5)-.5)*.125;
+diff --git a/src/fold/garden.js b/src/fold/garden.js
+index 10ec7caa78ba94d68711da8ae7caa8a1c7e23632..211e985126d5834c8434b8e73924f8559fd78c1a 100644
+--- a/src/fold/garden.js
++++ b/src/fold/garden.js
+@@ -43,6 +43,7 @@ function seating({app,k,f,m},{x,seat:t},plank){
+   k.origin(S+x,rest,Z(t));
+   const frame=k.frame;
+   const width=2.7,tilt=-Math.atan(.067),lean=-Math.atan(.245);
++  // The round tubes share the 20-sided stock of the girder bearing pins.
+   // Each support has two spreading legs on a common bolted foot. Sit
+   // the saddle directly against the lower plane of all seven boards.
+   for(const side of sides){
+@@ -50,12 +51,12 @@ function seating({app,k,f,m},{x,seat:t},plank){
+     k.box(f.graphite,a,.027,0,.142,.054,.596,{level:2});
+     k.box(f.flange,a,.055,0,.13,.012,.569,{level:3});
+     for(const sign of sides){
+-      k.peg(f.zinc,[a,.051,.209*sign],[a,.366,.157*sign],.049,{seg:8,level:2});
++      k.peg(f.zinc,[a,.051,.209*sign],[a,.366,.157*sign],.049,{seg:20,level:2});
+       k.post(f.bronze,a,.061,.269*sign,.013,.011,{level:3,seg:6});
+     }
+     k.box(f.graphite,a,.367,0,.126,.081,.552,{rot:[tilt,0,0],level:2});
+-    k.peg(f.graphite,[a,.326,-.24],[a,.818,-.361],.043,{seg:8,level:2});
+-    k.peg(f.bronze,[a,.447,.145],[a,.651,.175],.021,{seg:8,level:2});
++    k.peg(f.graphite,[a,.326,-.24],[a,.818,-.361],.043,{seg:20,level:2});
++    k.peg(f.bronze,[a,.447,.145],[a,.651,.175],.021,{seg:20,level:2});
+     k.peg(f.graphite,[a,.461,.147],[a,.487,.15],.031,{seg:8,level:3});
+     k.box(f.zinc,a,.664,-.267,.076,.053,.061,{level:3});
+     plank(frame,a,.663,-.031,.078,.047,.461,.013,0,.886);
+diff --git a/src/fold/index.js b/src/fold/index.js
+index 399a61cea8d6a5ef15340d593a199e31e42f9b5f..7672cde9a541cad636d2335dfa84e58be13d1958 100644
+--- a/src/fold/index.js
++++ b/src/fold/index.js
+@@ -12,7 +12,7 @@ import {cutwaters,foundations} from './piers.js';
+ import {thresholds} from './threshold.js';
+ import {flagstone} from './flags.js';
+ import {alignShadows} from './shade.js';
+-import {coverage} from './coverage.js';
++import {sampleFinish,filaments} from './coverage.js';
+ import {landing} from './landing.js';
+ 
+ const sub=(parent,name)=>{
+@@ -31,7 +31,7 @@ export function northBridge(app){
+   const m=app.quay.m,f=hardware(m);
+   const k=works(app,{parent:group,name:name+' · hardware'});
+   const ctx={app,m,k,f,near,far,group};
+-  for(const key of ['floor','plates','stone','court','low'])ctx[key]=new Shell();
++  for(const key of ['floor','treads','plates','stone','court','low'])ctx[key]=new Shell();
+   registerBridge(app);
+   deck(ctx);
+   f.rope.userData.hanger=true;
+@@ -41,23 +41,30 @@ export function northBridge(app){
+   const archive=thresholds(ctx);
+   const [soil,benches]=landing(ctx);
+   k.commit();
+-  const sample=coverage(k,braid);
++  const rods=k.parts.find(part=>part.mesh.material.userData.hanger).mesh;
++  sampleFinish(rods.material);
+   const iron=metal(m);
++  sampleFinish(iron);
+   const coarse=ctx.low.add(far,iron,'Long span');
+   const steel=ctx.plates.add(near,iron,'Ribs, girders and cap rails');
+-  const boards=ctx.floor.add(near,timber(m),'Oiled boards',{cast:false});
++  const oak=timber(m);
++  const treads=ctx.treads.add(far,oak,'Long footway',{cast:false});
++  const boards=ctx.floor.add(near,oak,'Oiled boards',{cast:false});
+   const stone=ctx.stone.add(group,cutwaters(m),'Forked cutwaters',{finish:false});
+   const ground=ctx.court.add(group,flagstone(m),'Paving',{cast:false});
++  sampleFinish(boards.material);
+   app.shadows?.add(coarse);
++  app.shadows?.add(treads);
+   app.shadows?.add(stone);
+   app.quay.light.decorate(group);
++  filaments(app,group,rods,braid);
+   alignShadows(steel,boards,ground,stone,benches);
+   // Keep only the collars and fasteners which resolve to a visible edge.
+   for(const part of k.parts){
+     if(part.level===4)part.limit=25;
+     if(part.level===3)part.limit=54;
+   }
+-  const select=fittingReach(k);
++  const select=fittingReach(k,2);
+   const p=new T.Vector3();
+   let quality=app.settings.tier;
+   function update(camera){
+@@ -73,6 +80,7 @@ export function northBridge(app){
+     soil.visible=benches.visible=courtDistance<furniture[quality];
+     benches.castShadow=courtDistance<39;
+     k.update(camera);
++    braid.visible=rods.visible;
+     select(camera,quality);
+     coarse.castShadow=false;
+     steel.castShadow=stone.castShadow=d<39;
+@@ -80,7 +88,6 @@ export function northBridge(app){
+   }
+   function setQuality(n){
+     quality=n;k.setQuality(n);
+-    sample((app.view?.samples?.[n]??(n>=2?app.renderer?.capabilities?.maxSamples:0))<4);
+   }
+   setQuality(quality);
+   update(app.camera);
+diff --git a/src/fold/parapet.js b/src/fold/parapet.js
+index de00f0375c535d430ea3e5e3c5ec37ef8e786aae..df94a175d57426d1b6cb76f131c6fd5bd2c900c5 100644
+--- a/src/fold/parapet.js
++++ b/src/fold/parapet.js
+@@ -2,14 +2,15 @@ import * as T from 'three';
+ import {S,Z,sides,profileSteps,grade,absolute} from './route.js';
+ import {section} from './form.js';
+ import {paint} from './finishes.js';
++import {net,weaveGLSL} from './weave.js';
+ import {grateGLSL} from '../ways/pickets.js';
+ 
+-const offset=h=>2.871+.068*h;
+-const low=.175,high=1.151;
++const offset=h=>net.foot+net.lean*h;
++const {low,high}=net;
+ const foot=.12,top=1.186;
+ 
+ function posts(k,f){
+-  const lean=Math.atan(.068);
++  const lean=Math.atan(net.lean);
+   for(const side of sides){
+     for(let i=0;i<=100;i++){
+       const t=i===0?.403:i===100?199.597:i*2;
+@@ -36,19 +37,26 @@ function extrude(plates,coarse){
+     const sweep=(shape,finish,params=options)=>{
+       plates.sweep(rows,t=>section(shape.map(([x,y])=>[side*x,grade(t)+y])),finish,params);
+     };
+-    if(coarse){
+-      sweep([[2.837,1.15],[2.837,1.237],[2.961,1.237],[2.961,1.15],[2.837,1.15]],
+-        [paint.brass,paint.cap,paint.brass,paint.light]);
+-      sweep([[2.82,.931],[2.82,.979],[2.866,.979],[2.866,.931],[2.82,.931]],paint.brass);
+-      continue;
+-    }
+     // Folded sheet on its powder-coated extrusion. Keep the bright insert
+     // behind the inner lip so pedestrians never see the diode at eye height.
+     const arc=[[2.839,1.165],[2.839,1.198],[2.841,1.209],[2.846,1.218],
+       [2.854,1.225],[2.866,1.231],[2.889,1.237],[2.921,1.239],
+       [2.949,1.236],[2.965,1.23],[2.976,1.221],[2.98,1.21],[2.981,1.194],[2.981,1.165]];
+     const sheen=arc.map((_,i)=>i>=4&&i<=9?paint.polished:i===0||i===arc.length-1?paint.weather:paint.grip);
++    // A flat substitute reflects the sunrise from its entire width. Retain
++    // the rolled crown and grip, even when the collars no longer resolve.
+     sweep(arc,sheen,{...options,smooth:true});
++    const segments=coarse?8:16;
++    const tube=Array.from({length:segments+1},(_,i)=>{
++      const a=i*2*Math.PI/segments;
++      return [2.846+.026*Math.sin(a),.951+.026*Math.cos(a)];
++    });
++    sweep(tube,paint.grip,{...options,smooth:true});
++    if(coarse){
++      sweep([[2.981,1.165],[2.918,1.151],[2.87,1.151],[2.839,1.165]],
++        [paint.grey,paint.light,paint.under],options);
++      continue;
++    }
+     const lip=[[2.981,1.165],[2.974,1.15],[2.967,1.15],[2.967,1.142],[2.916,1.142],
+       [2.916,1.157],[2.869,1.157],[2.854,1.149],[2.85,1.149],[2.839,1.157],[2.839,1.165]];
+     sweep(lip,[paint.grip,paint.weather,paint.base,paint.grey,paint.steel,paint.light,paint.opal,
+@@ -59,11 +67,6 @@ function extrude(plates,coarse){
+         paint.steel,{...options,smooth:true,caps:paint.grey});
+     }
+     sweep([[2.85,.151],[2.85,.181],[2.904,.181],[2.904,.151],[2.85,.151]],paint.steel);
+-    const tube=Array.from({length:17},(_,i)=>{
+-      const a=i*Math.PI/8;
+-      return [2.846+.026*Math.sin(a),.951+.026*Math.cos(a)];
+-    });
+-    sweep(tube,paint.grip,{...options,smooth:true});
+   }
+ }
+ 
+@@ -71,17 +74,10 @@ function extrude(plates,coarse){
+ // angles and integrate their round wire over a pixel. Distant views converge
+ // to the projected solid fraction, independently of the number of diamonds.
+ const cableFunctions=/*glsl*/`
+-varying vec2 vBraid;
+-// 0 dithered depth, 1 alpha-to-coverage, 2 analytic blend.
+-uniform float uScreenMS;
++centroid varying vec2 vBraid;
++uniform vec2 uCoverNet;
+ ${grateGLSL}
+-vec2 cableBand(float t,float slope,float viewSlope){
+-  float pitch=.101;
+-  float normalSpan=.0043*sqrt(1.+slope*slope+viewSlope*viewSlope);
+-  float shape=grating(t,pitch,normalSpan,fwidth(t));
+-  float offset=(fract(t/pitch+.5)-.5)*pitch;
+-  return vec2(shape,clamp(offset*2./normalSpan,-1.,1.));
+-}
++${weaveGLSL}
+ `;
+ const cableShade=/*glsl*/`
+   vec3 ax=normalize(dFdx(-vViewPosition)*dFdy(vBraid.y)-dFdy(-vViewPosition)*dFdx(vBraid.y));
+@@ -92,29 +88,30 @@ const cableShade=/*glsl*/`
+   vec3 sight=normalize(vViewPosition);
+   float incidence=dot(plane,sight);
+   vec2 slopes=vec2(dot(ax,sight),dot(ay,sight))*sign(incidence)/max(.042,abs(incidence));
+-  float slope=.725;
+-  vec2 value=vBraid.x+vec2(slope,-slope)*vBraid.y;
+-  vec2 advance=slopes.x+vec2(slope,-slope)*slopes.y;
+-  vec2 q=value+.0023*advance*vec2(1.,-1.);
+-  vec2 u=cableBand(q.x,slope,advance.x),v=cableBand(q.y,slope,advance.y);
+-  float hit=1.-(1.-u.x)*(1.-v.x);
+-  float attrition=(1.-smoothstep(72.,215.,length(vViewPosition)));
+-  hit*=attrition;
+-  bool primary=incidence>0.?u.x>0.||v.x==0.:u.x>0.&&v.x==0.;
+-  vec2 chosen=primary?u:v;
+-  float direction=primary?1.:-1.;
+-  vec3 wire=normalize(ay-ax*slope*direction);
++  vec2 advance=slopes.x+winding*slopes.y;
++  vec2 q=vBraid.x+winding*vBraid.y+halfGap*advance*vec2(1.,-1.);
++  vec2 span=wireSpan(advance);
++  vec2 band=wireCoverage(q,span,fwidth(q));
++  float hit=1.-(1.-band.x)*(1.-band.y);
++  bool primary=incidence>0.?band.x>0.||band.y==0.:band.x>0.&&band.y==0.;
++  vec2 off=(fract(q/pitchNet+.5)-.5)*(pitchNet*2./${net.diameter})/span;
++  float shift=clamp(primary?off.x:off.y,-1.,1.);
++  vec3 wire=normalize(ay-ax*(primary?winding.x:winding.y));
+   vec3 face=normalize(sight-wire*dot(wire,sight));
+   vec3 flank=normalize(cross(wire,face))*sign(incidence);
+-  float radius=chosen.y*(1.-smoothstep(.0017,.0087,max(fwidth(q.x),fwidth(q.y))));
++  float radius=shift*(1.-smoothstep(.0017,.0087,max(fwidth(q.x),fwidth(q.y))));
+   vec3 braidNormal=normalize(face*sqrt(max(.0001,1.-radius*radius))+flank*radius);
+-  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+-  if(hit<.001||(uScreenMS<.5&&hit<noise))discard;
+-  diffuseColor.a=uScreenMS>1.5?hit:uScreenMS>.5?clamp(hit+(noise-.5)*.243,0.,1.):1.;
++  // Allocate integral MSAA samples to the projected wire. Diffuse the
++  // fractional remainder between neighbouring pixels and successive
++  // exposures. Single-sample render targets still write real depth.
++  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uCoverNet.y);
++  float samples=floor(hit*uCoverNet.x+noise);
++  diffuseColor.a=uCoverNet.x>0.?samples/uCoverNet.x:hit;
++  if(diffuseColor.a<.001)discard;
+   diffuseColor.rgb*=.74+.26*abs(incidence);
+ `;
+ 
+-function braid(parent){
++function braid(parent,view){
+   const rows=profileSteps(),vertices=[],coords=[],index=[];
+   for(const side of sides){
+     for(let j=0;j<rows.length;++j){
+@@ -131,14 +128,14 @@ function braid(parent){
+   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+   geometry.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+   geometry.setIndex(index);geometry.computeVertexNormals();
+-  const samples={value:0};
++  const cover={value:new T.Vector2(1,0)};
+   const mesh=new T.MeshStandardMaterial({color:0x89857c,roughness:.393,metalness:.631,side:T.DoubleSide});
+   mesh.name='Stainless net';
+   mesh.alphaToCoverage=true;
+-  mesh.customProgramCacheKey=()=>'spindle-mesh-r1';
++  mesh.customProgramCacheKey=()=>'spindle-mesh-r2';
+   mesh.onBeforeCompile=sh=>{
+-    sh.uniforms.uScreenMS=samples;
+-    sh.vertexShader='varying vec2 vBraid;\n'+sh.vertexShader
++    sh.uniforms.uCoverNet=cover;
++    sh.vertexShader='centroid varying vec2 vBraid;\n'+sh.vertexShader
+       .replace('#include <begin_vertex>','#include <begin_vertex>\nvBraid=uv;');
+     sh.fragmentShader=cableFunctions+sh.fragmentShader
+       .replace('#include <color_fragment>','#include <color_fragment>\n'+cableShade)
+@@ -148,16 +145,21 @@ function braid(parent){
+   };
+   const woven=new T.Mesh(geometry,mesh);
+   woven.name='Tensioned diamond wire';
+-  woven.onBeforeRender=r=>{samples.value=mesh.transparent?2:r.getRenderTarget()?.samples?1:0};
++  woven.onBeforeRender=r=>{
++    const target=r.getRenderTarget();
++    const phase=view?.target===target&&view.emulsion?.enabled?view.emulsion.age:0;
++    const plate=target&&target===view?.field?.targets.frame;
++    cover.value.set(plate?0:target?.samples||1,((phase*3)%8)/8);
++  };
+   woven.receiveShadow=true;
+   parent.add(woven);
+   return woven;
+ }
+ 
+-export function parapets({near,plates,low:shell,k,f}){
++export function parapets({app,group,plates,low:shell,k,f}){
+   posts(k,f);
+   extrude(plates,false);
+   extrude(shell,true);
+-  return braid(near);
++  return braid(group,app.view);
+ }
+ 
+diff --git a/src/fold/shade.js b/src/fold/shade.js
+index f4f7b8ac74f8499401d7506acf0c6a606253dc26..3dfaba1c206095bcfa4b5018a4b87123fdd0e351 100644
+--- a/src/fold/shade.js
++++ b/src/fold/shade.js
+@@ -1,7 +1,7 @@
+ // At the footway the directional map resolves the rail and its projected
+ // shadow at roughly 14 mm per texel. The street map must still shade
+ // distant receivers and casts from beyond the local light camera.
+-const receiver=/*glsl*/`
++const receiver=visibility=>/*glsl*/`
+   float bridgeCoverage=0.;
+   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+     if(receiveShadow&&sFoot.z>0.){
+@@ -21,7 +21,7 @@ const receiver=/*glsl*/`
+     }
+   #endif
+   float available=1.;
+-  if(bridgeCoverage<.9999)available=mix(shadowVisibility(place,wNor),1.,bridgeCoverage);
++  if(bridgeCoverage<.9999)available=mix(${visibility},1.,bridgeCoverage);
+ `;
+ 
+ export function alignShadows(...meshes){
+@@ -30,10 +30,12 @@ export function alignShadows(...meshes){
+   for(const mesh of meshes){
+     const mat=mesh.material;
+     const key=mat.customProgramCacheKey(),before=mat.onBeforeCompile;
+-    mat.customProgramCacheKey=()=>key+'-spindle-shadow-1';
++    mat.customProgramCacheKey=()=>key+'-spindle-shadow-2';
+     mat.onBeforeCompile=(sh,r)=>{
+       before.call(mat,sh,r);
+-      sh.fragmentShader=sh.fragmentShader.replace('float available=shadowVisibility(place,wNor);',receiver);
++      sh.fragmentShader=sh.fragmentShader.replace(/float available=((?:crossingLight|shadowVisibility)\(place,wNor\));/,
++        (_,visibility)=>receiver(visibility));
+     };
++    mat.onBeforeCompile.beforeCivic=before.beforeCivic;
+   }
+ }
+diff --git a/src/fold/span.js b/src/fold/span.js
+index 1e9f22a782c73ffbd24c4f97ac0c4bcd98053921..d83ab9322fe3fee51eb91d906c6ddade42e3e3bc 100644
+--- a/src/fold/span.js
++++ b/src/fold/span.js
+@@ -11,13 +11,12 @@ export const ribHeight=t=>root+4*archRise*(t-arcStart)*(arcEnd-t)/(arcEnd-arcSta
+ export const ribOffset=h=>edge-.074*(h-root);
+ const clear=.071;
+ const axisH=(t,d)=>ribHeight(t)+d;
+-const profile=(detailed,t,side)=>{
++const profile=(t,side)=>{
+   const base=ribHeight(t);
+-  const form=detailed?
++  const form=
+     [[-.226,-.257],[-.226,.191],[-.209,.242],[-.137,.298],
+       [.154,.298],[.227,.235],[.25,.177],[.25,-.187],[.225,-.257],
+-      [.14,-.313],[-.158,-.313],[-.226,-.257]]:
+-    [[-.224,-.302],[-.224,.285],[.242,.285],[.242,-.302],[-.224,-.302]];
++      [.14,-.313],[-.158,-.313],[-.226,-.257]];
+   return section(form.map(([x,y])=>[side*(ribOffset(base+y)+x),base+y]));
+ };
+ 
+@@ -51,7 +50,7 @@ function tendons(k,f){
+     d.multiplyScalar(1/len);
+     const pt=u=>[a.x+d.x*u,a.y+d.y*u,a.z+d.z*u];
+     const part=(mat,start,end,radius,level,taper=1)=>
+-      k.peg(mat,pt(start),pt(end),radius,{level,seg:8,taper});
++      k.peg(mat,pt(start),pt(end),radius,{level,seg:mat===f.rope?12:8,taper});
+     k.origin();
+     part(f.rope,-.156,len+.189,.022,1);
+     for(const low of [true,false]){
+@@ -115,10 +114,11 @@ export function mainSpan({low,plates,k,f}){
+   const near=stations(arcStart,arcEnd,.871),far=stations(arcStart,arcEnd,2.7);
+   for(const side of sides){
+     const edges={reverse:side<0,caps:paint.under};
+-    low.sweep(far,t=>profile(false,t,side),[paint.chalk,paint.red,paint.red,paint.chalk],edges);
+-    plates.sweep(near,t=>profile(true,t,side),
+-      [paint.chalk,paint.chalk,paint.edge,paint.red,paint.red,paint.red,paint.red,
+-        paint.under,paint.under,paint.chalk,paint.chalk],edges);
++    const faces=[paint.chalk,paint.chalk,paint.edge,paint.red,paint.red,paint.red,paint.red,
++      paint.under,paint.under,paint.chalk,paint.chalk];
++    // Keep the silhouette and the narrow top facet in both meshes.
++    low.sweep(far,t=>profile(t,side),faces,edges);
++    plates.sweep(near,t=>profile(t,side),faces,edges);
+     // Fine drip moulding at the rolled corner, set off the adjacent paint.
+     plates.sweep(near,t=>{
+       const n=ribHeight(t);
+diff --git a/src/fold/weave.js b/src/fold/weave.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f55e039dd3df9f6525df136a91a88c71dbe803d0
+--- /dev/null
++++ b/src/fold/weave.js
+@@ -0,0 +1,47 @@
++import {SUN_RADIUS} from '../base/space.js';
++
++// Two inclined families of 4.3 mm wire. Use their projected solid angle
++// for both the silhouette and the light admitted to the deck.
++export const net={pitch:.101,slope:.725,diameter:.0043,gap:.0046,
++  foot:2.871,lean:.068,low:.175,high:1.151};
++
++export const weaveGLSL=/*glsl*/`
++const float pitchNet=${net.pitch};
++const float halfGap=${.5*net.gap};
++const vec2 winding=vec2(${net.slope},-${net.slope});
++vec2 wireSpan(vec2 advance){
++  return sqrt(1.+winding*winding+advance*advance);
++}
++vec2 wireCoverage(vec2 at,vec2 span,vec2 footprint){
++  vec2 width=${net.diameter}*span;
++  return vec2(grating(at.x,pitchNet,width.x,footprint.x),grating(at.y,pitchNet,width.y,footprint.y));
++}
++`;
++
++// Intersect the central solar ray with the leaning guard. Convolve each
++// wire's projected width with the pixel and a box of the same variance
++// as the solar disc. The solid rail and posts use the ordinary shadow map.
++export const shadeOak=/*glsl*/`
++float netTransmission(vec2 grid,vec3 up,vec3 deck,vec3 sun){
++  float along=-sun.z;
++  float lateral=dot(vec2(up.y,-up.x),sun.xy);
++  float rise=dot(sun,up)-along*deck.z/max(.9,dot(deck,up));
++  float across=abs(lateral)-${net.lean}*rise;
++  float rate=max(.008,across);
++  float drop=.011*abs(grid.y)/2.82;
++  float reach=max(0.,${net.foot}-sign(lateral)*grid.y-${net.lean}*drop)/rate;
++  float t=grid.x+along*reach;
++  float h=rise*reach-drop;
++  vec2 advance=(along+winding*rise)*sign(lateral)/rate;
++  vec2 at=t+winding*(h-${net.low})+halfGap*vec2(1.,-1.)*advance;
++  vec2 span=wireSpan(advance);
++  vec2 pixel=fwidth(at);
++  float blur=1.73205*${SUN_RADIUS}*reach;
++  vec2 footprint=sqrt(pixel*pixel+span*span*(blur*blur));
++  vec2 hits=wireCoverage(at,span,footprint);
++  float edge=.5*max(.001,length(vec2(fwidth(h),blur*length(vec2(1.,rise/rate)))));
++  float gate=smoothstep(-edge,edge,min(h-${net.low},${net.high}-h));
++  gate*=step(0.,min(t,200.-t))*smoothstep(.008,.026,across);
++  return mix(1.,(1.-hits.x)*(1.-hits.y),gate);
++}
++`;
+diff --git a/src/view/film.js b/src/view/film.js
+index ce460bf40c87044e4dacf7e28425fef4df32a7a3..7700de3993742834cb5f4ee214ca7e730f0a8d7d 100644
+--- a/src/view/film.js
++++ b/src/view/film.js
+@@ -112,14 +112,20 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
+       renderer.info.reset();
+       const record=emulsion.expose(target,quality,dt,snap,focus,gate);
+       try{
+-        renderer.setRenderTarget(target);renderer.render(scene,camera);
++        renderer.setRenderTarget(target);
++        const thin=record?this.filaments?.prepare(camera,target):null;
++        try{renderer.render(scene,camera)}finally{thin?.restore()}
+         ray.update(camera,target);
+         if(u.uOcclusion.value>0.)relief.render(target,quality);
+         if(!enclosed||!u.uClouds.value)u.uClouds.value=this.clouds.render(camera,target,quality);
+         u.uFrame.value=enclosed?target.texture:this.river?.render(camera,target,u.uClouds.value,quality)??target.texture;
+         transport.render(u.uFrame.value,target,dt,auto,snap);
+         field.render(target,quality,focus);
+-        if(record)emulsion.develop(field.plate(target));
++        if(record){
++          const plate=field.plate(target);
++          thin?.draw(renderer,camera,target,plate.renderTarget);
++          emulsion.develop(plate);
++        }
+         output.draw(renderer,null);
+       }finally{emulsion.close()}
+     }

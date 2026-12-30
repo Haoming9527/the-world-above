@@ -1,0 +1,777 @@
+diff --git a/scripts/chaircast/build.py b/scripts/chaircast/build.py
+index a2f761b78328067b6b280721f61fd778967a36cc..b2a695e6dce1f5d92baceb3e65f9084ac9da79a8 100644
+--- a/scripts/chaircast/build.py
++++ b/scripts/chaircast/build.py
+@@ -23,7 +23,8 @@ PARAMETERS=['--slouch','.174','--pliancy','.235','--twist','.122','--x','.359',
+ 
+ def build(args, work):
+     chair_shell(work)
+-    data=pattern()
++    cloth=dict(zip(PARAMETERS[::2],PARAMETERS[1::2]))
++    data=pattern(*(float(cloth[key]) for key in ('--pliancy','--gather','--slouch')))
+     pose=np.ascontiguousarray(np.load(args.pose)['mesh'],dtype=np.float64)
+     if pose.shape!=data['norm'].shape or not np.isfinite(pose).all():
+         raise ValueError('Pose must contain one finite XYZ position for each garment point')
+@@ -34,7 +35,7 @@ def build(args, work):
+         test=np.load(work/'candidate.npz')['mesh']
+         delta=np.linalg.norm(test-data['mesh'],axis=1)
+         print('Replayed release. RMS distance from approved pose in mm',float(np.mean(delta**2)**.5*1e3))
+-    shape=SimpleNamespace(smooth=8,support=True,work=work)
++    shape=SimpleNamespace(smooth=8,support=True,slack=True,work=work)
+     target=work/'boatneck.bin'
+     write(target,make(data,shape))
+     subprocess.run(['node',str(HERE/'clearance.mjs'),str(work/'chair.json'),str(target)],check=True)
+diff --git a/scripts/chaircast/pack.py b/scripts/chaircast/pack.py
+index 5c2ee3b095a11ae176a599933b2c84b9bb1518db..592209751e2a8eaa9532890415099b192b4359b3 100644
+--- a/scripts/chaircast/pack.py
++++ b/scripts/chaircast/pack.py
+@@ -26,6 +26,9 @@ def make(data,args):
+         p=support(p,f,args.smooth,out=args.work)
+     else:
+         p=smooth(p,f,args.smooth)
++    if getattr(args,'slack',False):
++        from slack import release
++        p=release(p,data,args.work)
+     t=np.concatenate([f[:,[0,1,2]],f[:,[0,2,3]]])
+     n=normals(p,t)
+     points=[];coords=[];tints=[];vectors=[];faces=[]
+@@ -55,7 +58,7 @@ def make(data,args):
+         if section:base+=.072*math.exp(-((abs(I)-38)/6.4)**2-((J-8)/6.)**2)
+         elif c<4:base+=.021*math.cos(c*math.pi)
+ 
+-        color=np.array([.485,.602,.63])*base
++        color=np.array([.467,.651,.724])*base
+         if band==1:color=np.array([.901,.837,.708])*base
+         if band:st=(st[0]*1.336,st[1]*1.03)
+         coords.append(st);points.append(p[i]);vectors.append(n[i]);tints.append(color)
+@@ -64,7 +67,7 @@ def make(data,args):
+         axis=int(np.ptp(norm[q,0])>np.ptp(norm[q,1])) if panel==2 else None
+         course=EXTENT-np.mean(np.abs(where[q,0]))
+         band=0
+-        if section and course<5:band=1 if 1<course<2 else 2
++        if section and course<5:band=1 if 1<course<3 else 2
+         if not section and np.mean(where[q,1])>TORSO-4:band=3
+         a,b,c,d=[one(i,section,panel,axis,band) for i in q]
+         if np.linalg.norm(p[q[0]]-p[q[2]])<np.linalg.norm(p[q[1]]-p[q[3]]):
+diff --git a/scripts/chaircast/slack.py b/scripts/chaircast/slack.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d097bd2ca2d8f7358955ddd239939a74ef2b04e6
+--- /dev/null
++++ b/scripts/chaircast/slack.py
+@@ -0,0 +1,65 @@
++"""Recover spare knit length in the suspended fold after surface fairing."""
++import numpy as np
++from scipy.optimize import minimize
++from pattern import nearest, solver, chair_shell
++
++
++def smooth(t):
++    t = np.clip(t, 0., 1.)
++    return t*t*(3-2*t)
++
++
++def release(p, data, work):
++    # Use one displacement field in chair space. The turn-under and face
++    # of the cloth move together. No vertical motion or change to gravity.
++    x, y, z = p.T
++    tris, _ = chair_shell(work)
++    d, _, _ = nearest(solver(work), p, tris)
++    # The front hangs over the sloping lumbar pad. Fix the linked shoulder,
++    # sleeve, post and any vertex within a centimetre of the actual chair.
++    q = z + .65*(y-.69) + .20
++    free = smooth((d-.012)/.028)*smooth((q+.082)/.088)*smooth((.114-q)/.068)
++    free *= smooth((.343-x)/.063)*smooth((y-.483)/.064)*smooth((.843-y)/.047)
++    # A smooth basis prevents isolated points from buckling at mesh pitch.
++    # The longer scale is down the hang. Both dimensions are in metres.
++    width, height = .019, .045
++    rows = np.arange(.539, .828, height*2)
++    cols = np.arange(.07, .34, width*1.45)
++    basis = np.array([np.exp(-((x-c)/width)**2-((y-r)/height)**2)*free
++                      for r in rows for c in cols]).T
++    # Use every spring with a movable endpoint, including shear, bend and
++    # seam links. Rest lengths already include washing and sleeve growth.
++    i, j, rest = data['edges'].T
++    i, j = i.astype(int), j.astype(int)
++    keep = free[i]+free[j] > 0
++    i, j, rest, stiffness = i[keep], j[keep], rest[keep], data['K'][keep]
++    change = basis[i]-basis[j]
++    edge = p[i]-p[j]
++    squared = (edge*edge).sum(1)
++    axial = edge[:, 2]
++    # Weak restoring force on each coefficient regularises the solution.
++    tether = .48
++
++    def potential(a):
++        delta = change @ a
++        length = np.sqrt(squared + (2*axial+delta)*delta)
++        stretch = length-rest
++        energy = .5*(stiffness*stretch**2).sum()
++        grad = (stiffness*stretch*(axial+delta)/length) @ change
++        return energy + .5*tether*(a @ a), grad + tether*a
++
++    # A small initial perturbation breaks the symmetry of compressed links.
++    initial = np.random.default_rng(14).uniform(-.005, .005, basis.shape[1])
++    result = minimize(potential, initial, method='L-BFGS-B', jac=True,
++                      bounds=[(-.014, .014)]*len(initial),
++                      options={'maxiter': 150, 'ftol': 1e-13})
++    a = result.x
++    before = potential(0*initial)[0]
++    after = result.fun - .5*tether*(a @ a)
++    if not result.success or not 0 <= after < before:
++        raise ValueError(f'Unsettled knit, {result.message}')
++    print('Suspended links', len(i), 'spring energy', before, 'to', after)
++    # clearance.mjs verifies both chair and self-contact after quantisation.
++    positions = p.copy()
++    positions[:, 2] += basis @ a
++    return positions
+diff --git a/scripts/chaircast/trim.py b/scripts/chaircast/trim.py
+index 7429314f80a6d602796eef6d240c0ae7a7ee07db..5e6ebebcf81ce891b85277e719fe672d700273ff 100644
+--- a/scripts/chaircast/trim.py
++++ b/scripts/chaircast/trim.py
+@@ -26,7 +26,7 @@ def rolled(builder,p,n,f,where):
+             start=len(verts)
+             i,j,face=where[item]
+             wrist=abs(i)==EXTENT
+-            shade=np.array([.394,.49,.511]) if not wrist else np.array([.359,.414,.432])
++            shade=np.array([.381,.529,.584]) if not wrist else np.array([.359,.414,.432])
+             normal=n[item];t=unit(p[after]-p[before]);out=unit(np.cross(t,normal))
+             radius=min(.00133,.285*np.linalg.norm(p[after]-p[item]),.285*np.linalg.norm(p[before]-p[item]))
+             if j==0 and not wrist and abs(i)==8:radius=0.
+diff --git a/scripts/joinery/check.mjs b/scripts/joinery/check.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..fbe0788e34363b443b97e5e493791e3009bb6d19
+--- /dev/null
++++ b/scripts/joinery/check.mjs
+@@ -0,0 +1,122 @@
++// Exercise the actual home materials and the tracer input in both profiles.
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++import * as T from 'three';
++import {createSurfaces,surfaceCatalog} from '../../src/surfaces/index.js';
++import {createBreakfast} from '../../src/breakfast/index.js';
++import {createLibrary} from '../../src/library/index.js';
++import {finishes} from '../../src/home/shell.js';
++import {acquire} from '../../src/light/export.js';
++import {layout,surfaceSet} from '../../src/light/layout.js';
++
++const stockMaps=[];
++const loader={load(url){
++  const t=new T.Texture();
++  if(url.startsWith('/home/carded'))stockMaps.push({t,url});
++  return t;
++}};
++const original=globalThis.fetch;
++async function build(compact){
++  const surface=createSurfaces(loader,{compact});
++  const options={loader,surface,compact};
++  globalThis.fetch=async path=>{
++    assert.equal(path,'/chaircast/boatneck.bin');
++    return new Response(await readFile(new URL('../../public'+path,import.meta.url)));
++  };
++  try{
++    const {chair,table}=await createBreakfast(options);
++    const windowSeat=await createLibrary(options,finishes(surface));
++    const root=new T.Group();
++    root.add(chair,table,windowSeat);
++    return {root,chair,table,windowSeat};
++  }finally{globalThis.fetch=original}
++}
++
++function checkMap(mat,stock){
++  assert.equal(mat.map.colorSpace,T.SRGBColorSpace);
++  assert.equal(mat.normalMap.colorSpace,T.NoColorSpace);
++  const shader={uniforms:{},...T.ShaderLib.standard};
++  shader.uniforms={};
++  // Room batching compiles a clone with the source's hook.
++  mat.onBeforeCompile.call(mat.clone(),shader);
++  const {uCarded,uSlopeGain,uThread,sheenColor}=shader.uniforms;
++  assert.equal(uCarded.value,stock);
++  assert.equal(uSlopeGain.value,1);
++  assert.equal(uThread.value,1);
++  assert(sheenColor.value.toArray().every(x=>x>0&&x<1));
++  assert(shader.fragmentShader.includes('sheenSpecularDirect=vec3(0.)'));
++  assert(shader.vertexShader.includes('vPileSlope=pileSlope('));
++}
++
++function checkPigments(compact){
++  const paint=(id,tint)=>{
++    const s=surfaceCatalog[id];
++    return (compact?s.compactAlbedo:s.albedo).map((c,i)=>c*tint[i]);
++  };
++  // Marled yarn and saffron are decoded linear RGB means. Their relief
++  // remains separate, and the binary carries the dye of each knit panel.
++  return {
++    'weave':paint('weave',[2.18,2.63,3.32]),
++    'Pale herringbone wool':paint('weave',[2.195,2.23,2.28]),
++    'Cushion ticking':[.418823,.151150,.077747],
++    'Lian’s boatneck':[.665963,.654602,.628943],
++    'ash':paint('ash',new T.Color(0xd4ccbf).toArray()),
++    'oak':paint('oak',new T.Color(0xe3daca).toArray()),
++  };
++}
++
++async function verify(compact){
++  const {root,chair,table}=await build(compact);
++  const {t:stock,url}=stockMaps.at(-1);
++  assert.equal(url,compact?'/home/carded-small.webp':'/home/carded.webp');
++  assert.equal(stock.flipY,false);
++  assert.equal(stock.colorSpace,T.NoColorSpace);
++  const {records,...area}=layout(surfaceSet(root),58);
++  const {tri,meta}=acquire(root,58,{records,...area},[]);
++  const expected=checkPigments(compact);
++  const counts={},cloth=new Set();
++  const frames=new Set([...chair.children,...table.children].map(o=>o.material));
++  let start=0,endCuts=0;
++  for(const {g,mat} of records){
++    const size=(g.index||g.attributes.position).count;
++    const name=mat.name;
++    const wood=name==='oak'||name==='ash';
++    if(expected[name]&&(!wood||frames.has(mat))){
++      assert(mat.vertexColors&&g.attributes.color);
++      assert.deepEqual(mat.userData.albedo,expected[name]);
++      if(!wood&&!cloth.has(mat)){checkMap(mat,stock);cloth.add(mat)}
++      const color=g.attributes.color;
++      for(let j=0;j<size;j+=3){
++        const offset=start+5*j;
++        for(let c=0;c<3;c++){
++          let sum=0;
++          for(let k=0;k<3;k++){
++            const i=g.index?g.index.getX(j+k):j+k;
++            sum+=color.getComponent(i,c);
++          }
++          const pigment=expected[name][c]*(sum/3);
++          assert(pigment>=0&&pigment<=1);
++          assert.equal(tri[offset+9+c],Math.fround(pigment));
++          assert.equal(tri[offset+12+c],0);
++        }
++        if(wood){
++          const a=g.index?g.index.getX(j):j;
++          if(color.getX(a)-color.getZ(a)>.08)endCuts++;
++        }
++      }
++      counts[name]=(counts[name]||0)+size/3;
++    }
++    start+=size*5;
++  }
++  assert.equal(start,tri.length);
++  assert.equal(cloth.size,4);
++  assert.equal(counts['Lian’s boatneck'],16558);
++  assert.equal(Object.keys(counts).length,6);
++  assert(endCuts>100);
++  console.log(compact?'Compact':'Standard',counts,'strong end cuts',endCuts);
++  return {hash:meta.hash,counts,endCuts};
++}
++
++const full=await verify(false),pocket=await verify(true);
++assert.deepEqual(full,pocket);
++assert.equal(stockMaps.length,2);
+diff --git a/scripts/joinery/stock.py b/scripts/joinery/stock.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..6249e1f228d43bb6c305ce235641e0e125ef1a93
+--- /dev/null
++++ b/scripts/joinery/stock.py
+@@ -0,0 +1,173 @@
++"""Cut heathered wool, knit and linen. All panels use metres in the same
++directions as the existing garment and cushion UVs. Only subpixel loft and
++variation of the pile are here. All silhouette and contact is geometric.
++"""
++from pathlib import Path
++import sys
++from PIL import Image
++import numpy as np
++from scipy.ndimage import gaussian_filter
++
++W,H=800,400
++# x,y,width,height, starting UV in metres, metric width and height
++CUTS={
++    'bow':     (0,0,224,128,-.35,-.2,.7,.40),
++    'chair':   (0,128,224,224,.7104,-.37,.74,.74),
++    'left':    (224,0,288,112,-.717,.174,1.136,.448),
++    'right':   (224,112,288,112,.354,.486,1.136,.448),
++    'tick':    (224,224,144,144,-.028,-.027,.509,.498),
++    'knit':    (512,0,240,224,-.32,-.042,.64,.663),
++    'pad':     (368,224,432,144,-1.26,-.71,2.17,.68),
++    'boxing':  (0,368,800,32,-.045,-.055,5.47,.22),
++}
++def bell(t):return np.exp(-t*t)
++def smooth(t):
++    t=t.clip(0.,1.)
++    return t*t*(3-2*t)
++def press(name,seed):
++    i,j,n,m,u,v,w,h=CUTS[name]
++    du,dv=w/n,h/m
++    y,x=np.indices((m,n))
++    x=u+(x+.5)*du;y=v+(y+.5)*dv
++    rng=np.random.default_rng(seed)
++    def weight(a,b):
++        field=gaussian_filter(rng.normal(size=(m,n)),(b/dv,a/du),mode='wrap')
++        return (field-field.mean())/field.std()
++    # The two partially blended lots give flecks several loops long. A
++    # slowly drifting proportion changes from shuttle to shuttle. Knitted
++    # courses have only one feed. The picked pattern is in the finer maps.
++    warp=weight(.0013,.010)
++    weft=weight(.014,.0015)
++    slubs=weight(.0026,.0021)
++    bobbin=weight(.017,.016)
++    takeup=weight(.037,.0041)
++    tow=.025*warp+.019*weft+.060*slubs+.016*bobbin+.011*takeup
++    if name=='knit':tow=.016*weft+.071*warp+.044*slubs+.021*bobbin+.017*takeup
++    if name=='tick':tow*=.61
++    if name=='boxing':tow*=.68
++    # A crease cuts into the raised pile and pushes up the neighbouring
++    # fibres. Heights in mm. Support and welt remain at their sampled mesh.
++    height=np.zeros((m,n));pressure=np.zeros_like(height)
++    def crease(a,b,length,width,angle,depth,curve=.08):
++        c,s=np.cos(angle),np.sin(angle)
++        t=((x-a)*c+(y-b)*s)/length
++        z=((y-b)*c-(x-a)*s-(curve*length)*t*t)/width
++        pinch=-bell(z)+.39*bell((z-1.45)*.77)+.23*bell((z+1.8)*.61)
++        height[:]+=depth*pinch*bell(1.28*t)
++    def fan(a,b,angle,span,pitch=.017):
++        q=rng.uniform(-.37,.37)
++        for k in range(-2,3):
++            phi=angle+q*.32-.09*k+rng.uniform(-.07,.07)
++            along=span*rng.uniform(.31,.64)
++            cross=k*pitch*rng.uniform(.71,1.19)
++            u=a+along*np.cos(phi)-cross*np.sin(phi)
++            v=b+along*np.sin(phi)+cross*np.cos(phi)
++            crease(u,v,along*rng.uniform(1.12,1.91),rng.uniform(.0041,.0084),
++                  phi,rng.uniform(.43,1.43),rng.uniform(-.16,.16))
++    def push(u,v,w,h,k):
++        pressure[:]+=k*bell((x-u)/w)*bell((y-v)/h)
++    if name=='bow':
++        push(-.009,-.032,.179,.097,1.13)
++        push(.071,-.093,.16,.039,.48)
++        fan(-.182,-.144,1.1,.135)
++        fan(-.264,.086,-.56,.092)
++        fan(.083,-.143,1.92,.061)
++        fan(.226,.14,-2.11,.103)
++        crease(-.09,-.068,.108,.0074,.25,.71,-.28)
++        crease(.028,-.081,.086,.008,.08,.47,.14)
++        edge=np.minimum(.283-np.abs(x),.142-np.abs(y))
++    elif name=='chair':
++        x-=1.0804
++        for a in (-.108,.086):
++            push(a,.028,.104,.189,.99)
++            fan(a*1.72,.269,-1.57+a*3,.132)
++            fan(a*2.7,-.086,1.62+np.sign(a)*1.4,.135)
++            fan(.084*np.sign(a),-.255,1.63,.076)
++        edge=np.minimum(.289-np.abs(x),.274-np.abs(y))
++    elif name=='pad':
++        for a,p in [(-.69,1.),(.31,.63)]:
++            push(a,-.376,.267,.16,p)
++            for s in (-1,1):
++                fan(a+s*.18,-.649,1.6+s*.63,.178)
++                fan(a+s*.218,-.173,-1.57-s*.41,.157)
++            crease(a-.045,-.576,.169,.01,-.07,p*.53,.23)
++        edge=np.minimum(1.048-np.abs(x+.172),.29-np.abs(y+.368))
++    elif name in ('left','right'):
++        x-=(-.149 if name=='left' else .922)
++        y-=(.208 if name=='left' else .520)
++        push(.039,.122,.234,.14,1.10)
++        for s in (-1,1):
++            fan(.348*s,.008,1.56+s*.39,.134)
++            fan(.522*s,.19,1.7+s*1.31,.138)
++        edge=np.minimum(.532-np.abs(x),np.minimum(y,.37-y))
++    elif name=='tick':
++        for a in (.073,.321):
++            fan(a,.032,1.26+a,.137)
++        fan(.014,.324,-.37,.083)
++        fan(.43,.351,-2.4,.105)
++        edge=np.minimum(.226-np.abs(x-.226),.222-np.abs(y-.222))
++    elif name=='knit':
++        # Short shifts of the knit near the linked shoulder and waist.
++        for a in (-.228,.18):fan(a,.063,1.67+2*a,.121)
++        fan(-.09,.522,-1.36,.087)
++        push(.004,.532,.162,.034,.32)
++        edge=np.minimum(.279-np.abs(x),np.minimum(y,.565-y))
++    else:
++        # Broad seat pressure leaves the pile just above the lower piping.
++        for a in (.566,1.59):
++            push(a,.068,.25,.037,.76)
++            fan(a+.126,.08,-1.84,.061,.022)
++        edge=np.minimum(y,.11-y)
++    if name in ('bow','chair'):
++        # Wadding gathers just inside the seam, at the end of the boxing.
++        pin=.006+.00096*weight(.017,.013)
++        height+=.81*bell((edge-.016)/.011)-.59*bell((edge-pin)/.0047)
++    hem=smooth(edge/.013)
++    pressure=np.minimum(pressure,1)
++    height=height*hem
++    # Small hills from uneven take-up sit below the seam-scale geometry.
++    height+=hem*(.053*warp+.067*weft+.038*slubs)
++    dy,dx=np.gradient(height*.001,dv,du)
++    # Sky fraction of the short hollows, evaluated in the local tangent.
++    # At slope r the blocked part of a cosine hemisphere is r²/(1+r²).
++    # Keep this separate from yarn reflectance.
++    block=np.zeros_like(x)
++    for a,b in [(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]:
++        slope=0.
++        for k in (1,2,3,5,8):
++            dist=k*np.hypot(a*du,b*dv)
++            dh=np.roll(height,(-b*k,-a*k),(0,1))-height
++            slope=np.maximum(slope,(.001*dh-k*(dx*a*du+dy*b*dv))/dist)
++        block+=slope*slope/(1+slope*slope)/8.
++
++    # The raised nap wears flat at the low points and close to the welt.
++    gloss=.084*bell((edge-.012)/.014)-.074*pressure
++    colour=tow*(1-.19*pressure)+gloss
++    colour-=colour.mean()
++    cover=smooth(np.minimum.reduce([x*0+np.arange(n)[None,:],x*0+(n-1-np.arange(n)[None,:]),
++       y*0+np.arange(m)[:,None],y*0+(m-1-np.arange(m)[:,None])])/3)
++    # Put tone on luma. Subsampled WebP chroma can carry broad slopes.
++    red,blue=-dx/.68,-dy/.68
++    green=-(.299*red+.114*blue)/.587
++    data=(np.dstack((red,green,blue))+(colour/1.32)[...,None])*cover[...,None]
++    print(name,'mm range',height.min().round(3),height.max().round(3),'slopes',np.max(np.hypot(dx,dy)).round(3),
++        'colour deviation',colour.std().round(3),'clipped %',np.mean(abs(data)>.5).round(5)*100)
++    return np.dstack((data,127./255.-np.rint(255*block*cover)/255.))
++
++def build(dest):
++    field=np.zeros((H,W,4));field[...,3]=127./255.
++    count=np.zeros((H,W))
++    for k,(name,(x,y,w,h,*_)) in enumerate(CUTS.items()):
++        field[y:y+h,x:x+w]=press(name,25675+k)
++        count[y:y+h,x:x+w]+=1
++    assert count.max()==1
++    dest.mkdir(exist_ok=True,parents=True)
++    im=Image.fromarray(np.rint(128+255*field).clip(0,255).astype('uint8'))
++    for key,image in [('carded',im),('carded-small',im.resize((W//2,H//2),Image.Resampling.LANCZOS))]:
++        name=dest/(key+'.webp')
++        image.save(name,quality=86,method=6)
++        a=np.asarray(Image.open(name)).astype(float)
++        print(name,name.stat().st_size,'mean',a.mean((0,1)).round(3),'rms error',np.sqrt(((a-np.asarray(image))**2).mean((0,1))).round(3))
++
++if __name__=='__main__':
++    build(Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[2]/'public'/'home')
+diff --git a/src/breakfast/finishes.js b/src/breakfast/finishes.js
+index 0753ec8bbb06dcd1d57231b182accd842f9a4082..4956a6e2f5fbb4d2bd69298e83a077977429b1f7 100644
+--- a/src/breakfast/finishes.js
++++ b/src/breakfast/finishes.js
+@@ -1,3 +1,4 @@
++import {carded} from '../surfaces/carded.js';
+ import * as T from 'three';
+ import {rgb} from './workshop.js';
+ 
+@@ -21,7 +22,8 @@ export function finishes(surface,loader,compact=false) {
+   }
+   const ash=surface('ash',{color:0xd4ccbf,vertexColors:true});
+   const oak=surface('oak',{color:0xe3daca,vertexColors:true});
+-  const cloth=surface('weave',{color:new T.Color(1.82,1.92,2.06),vertexColors:true});
++  const cloth=surface('weave',{color:new T.Color(2.18,2.63,3.32),vertexColors:true});
++  carded(cloth,loader,compact,'chair',[.54,.537,.496],.69);
+   const thread=image('thread.webp');
+   thread.wrapS=T.RepeatWrapping;
+   const stitches=new T.MeshStandardMaterial({
+diff --git a/src/breakfast/furniture.js b/src/breakfast/furniture.js
+index 14fa7ba9d3ba79beefbf3faac1e98efc43cf8c6c..52450ca438048b35db476ac2bad6ff12e143894c 100644
+--- a/src/breakfast/furniture.js
++++ b/src/breakfast/furniture.js
+@@ -29,6 +29,18 @@ function spar(parent, mat, name, axis, rows, seed, powerK=1, n=20) {
+   return put(parent,name,g,mat);
+ }
+ 
++// Oil penetrates further where the cut opens the fibres. Project the
++// smoothed normal onto the direction of the grain. On an eased edge the
++// uptake falls continuously to zero on the flat crown.
++function cutEnds(g,axis) {
++  const {normal,color}=g.attributes;
++  for(let i=0;i<normal.count;i++){
++    const end=normal.getComponent(i,axis)**2;
++    const base=color.getX(i);
++    color.setXYZ(i,base*(1-.23*end),base*(1-.296*end),base*(1-.364*end));
++  }
++}
++
+ // Pegs have a slightly domed end. Their grain differs from their hosts.
+ function pin(g,mat,x,y,z,tint=.44,r=.0046) {
+   const rows=[[-.004,1,.7],[0,1,.6],[.0007,.87,.66],[.00095,.5,.82]];
+@@ -96,8 +108,12 @@ function chairEnd(g,ash,s) {
+     const t=1/(1+exp(-17*(z-.065)));
+     const x=s*(.305+.011*t)+a*k*(.593+.407*t);
+     const shade=1-.089*exp(-((z-.217)**2)*147-((a+.014*s)**2)*820);
+-    return [x,.576+.007*t+y,z,seed+x+.4*(.009-y)*(a/.052),seed+z,shade];
++    // Through the exposed end, continue the slight rake of the growth rings.
++    const end=Math.max(0,(abs(b)*k-.253)/(.034-cut));
++    const grain=.4*a/.052+.34*s*end*end;
++    return [x,.576+.007*t+y,z,seed+x+(.009-y)*grain,seed+z,shade];
+   },{wrap:true});
++  cutEnds(rest,2);
+   put(g,'Palm rest',rest,ash);
+   pin(g,ash,s*.3318,.332,.273);
+   pin(g,ash,s*.3276,.29,-.24);
+@@ -154,7 +170,7 @@ function pad(g,cloth,back,stitchMat) {
+     const [a,b]=gusset(i,uvLengths[j][0],uvLengths[j][1],Math.max(.008,r+e)*s);
+     // Extend UVs across the gusset from the crown, along the bias.
+     const over=.97*(t-h*t);
+-    return [...form(i,s,e,h),a*(1+over/w),-b*(1+over/d),k];
++    return [...form(i,s,e,h),a*(1+over/w)+(back?0:1.0804),-b*(1+over/d),k];
+   },{wrap:true});
+   put(g,back?'Bow-backed lumbar pad':'Wool seat pad',geo,cloth);
+   const lip=Array.from({length:65},(_,i)=>form(i,1,.00138,.637));
+@@ -224,7 +240,10 @@ export function buildTable({oak}) {
+     const x=a*sin(t), z=b*cos(t);
+     // Preserve the grain across the lip. Use arc distance for the rolled edge.
+     const rise=j>0 && j<10 ? edgeLength[10-j] : 0;
+-    const U=rise ? (d-.004+rise)*cos(t) : z;
++    // At both sawn ends the annual rings cross the thickness on a bias.
++    // Preserve the radial figure around the sides and the match to the crown.
++    const rake=abs(sin(t))**5*(.62-.95*z);
++    const U=rise ? (d-.004+rise)*cos(t)-h*rake : z;
+     const V=rise ? (w-.004+rise*abs(sin(t))**5)*sin(t) : x;
+     return [x,tableHeight+h,z,.486+U,.782+V,j>0&&j<7?.9:1];
+   },{wrap:true});
+@@ -232,6 +251,7 @@ export function buildTable({oak}) {
+   // the whole crown down into the bevel.
+   const normals=top.getAttribute('normal');
+   for(let i=normals.count-129;i<normals.count;i++) normals.setXYZ(i,0,1,0);
++  cutEnds(top,0);
+   put(g,'Eased library top',top,oak);
+   const crown=patch(128,1,(u,v)=>{
+     const x=(w-.004)*(1-v)*sin(tau*u),z=(d-.004)*(1-v)*cos(tau*u);
+diff --git a/src/breakfast/worn.js b/src/breakfast/worn.js
+index cbeaa0db1df26a10861a53e828cf12cc829f26d0..c93bc5b69d36674fa03a745d2547931bb511e60b 100644
+--- a/src/breakfast/worn.js
++++ b/src/breakfast/worn.js
+@@ -1,3 +1,4 @@
++import {carded} from '../surfaces/carded.js';
+ import * as T from 'three';
+ import {assetGzip} from '../base/unpack.js';
+ 
+@@ -36,7 +37,8 @@ export async function pullover(loader,compact=false){
+    return t;
+  };
+  const m=new T.MeshStandardMaterial({name:'Lian’s boatneck',map:get('marled',true),normalMap:get('stitch'),
+-    normalScale:new T.Vector2(.76,.76),roughness:.91,vertexColors:true,side:T.DoubleSide,userData:{albedo:[.666,.655,.629]}});
++    normalScale:new T.Vector2(.76,.76),roughness:.91,vertexColors:true,side:T.DoubleSide,userData:{albedo:[.665963,.654602,.628943]}});
++ carded(m,loader,compact,'knit',[.342,.464,.518],.71);
+  const bytes=await assetGzip(root+'boatneck.bin');
+  const cloth=new T.Mesh(knitGeometry(bytes.buffer),m);
+  cloth.name='Tamarind · boatneck';cloth.castShadow=cloth.receiveShadow=true;
+diff --git a/src/home/timber.js b/src/home/timber.js
+index 11f1724c8df84c9e1c14e520eb707fd3d7ebb7f0..5b1d57cc0f363e3ea264729265a541294bc2f92d 100644
+--- a/src/home/timber.js
++++ b/src/home/timber.js
+@@ -47,10 +47,17 @@ const table=/*glsl*/`
+   // Repeated toe contact is concentrated on the outside of the taper,
+   // above the felt. The housed stretcher sits just below the worktop.
+   float rail=exp(-dot(vec2(p.z/.043,(p.y-.402)/.029),vec2(p.z/.043,(p.y-.402)/.029)));
+-  vec2 knock=vec2((p.y-.071)/.049,(abs(p.z)-.196)/.029);
+-  oil+=.27*rail*smoothstep(.1,.32,abs(p.x))-.324*exp(-dot(knock,knock));
++  vec2 taper=abs(p.xz)-vec2(.361,.202)+vec2(.063,.121)*p.y;
++  float contact=smoothstep(-.007,.012,dot(taper,vec2(.36,.93)));
++  float height=(p.y-.064+.33*taper.x)/.017;
++  float front=1.-smoothstep(-.19,-.05,p.z);
++  float toe=exp(-height*height)*contact*(.55+.45*front);
++  oil+=.27*rail*smoothstep(.1,.32,abs(p.x))-.97*toe;
+   oil*=uWoodAmount;
+-  roughnessFactor=clamp(roughnessFactor-.157*oil,.135,.98);
++  // Use the wiping field on the top few millimetres of the eased lip.
++  vec2 rim=p.xz/vec2(.575,.32);
++  float burnish=smoothstep(.94,.992,dot(rim,rim))*smoothstep(.449,.457,p.y);
++  roughnessFactor=clamp(roughnessFactor-.157*oil-.079*burnish*max(0.,oil),.135,.98);
+   diffuseColor.rgb*=1.-vec3(.173,.218,.255)*oil;
+   normal=normalize(mix(normal,nonPerturbedNormal,.27*oil));
+ `;
+@@ -59,8 +66,13 @@ const chair=/*glsl*/`
+   vec2 st=vec2(1536.,928.)+vec2(512.,608.)*(.5+p.xz/vec2(.808,.876));
+   float palm=smoothstep(.52,.572,p.y)*(1.-smoothstep(.6,.64,p.y));
+   float thumb=timberFilm(st/vec2(2048.,1536.))*palm;
+-  float toe=exp(-pow(abs(p.y-.059)/.044,2.))*smoothstep(.22,.31,p.z);
+-  float oil=uWoodAmount*(thumb-.19*toe);
++  // The inner face of the rising leg is within reach of a lifted shoe.
++  // Follow the splay so the rub stays on that face as the leg narrows.
++  vec2 taper=vec2(abs(p.x)-.32,p.z-.33)+vec2(.027,.186)*p.y;
++  float contact=smoothstep(-.008,.011,dot(taper,vec2(-.89,.45)));
++  float height=(p.y-.058-.39*taper.y)/.017;
++  float toe=exp(-height*height)*contact*smoothstep(.22,.28,p.z);
++  float oil=uWoodAmount*(thumb-.86*toe);
+   roughnessFactor=clamp(roughnessFactor-.202*oil,.135,.98);
+   diffuseColor.rgb*=1.-vec3(.147,.173,.236)*oil;
+   normal=normalize(mix(normal,nonPerturbedNormal,.33*oil));
+diff --git a/src/library/finishes.js b/src/library/finishes.js
+index 706302192af0de1d1aa9c2fba08b6c8c39422b6c..1976cf72f2e545586a64d09c07ed423881336c89 100644
+--- a/src/library/finishes.js
++++ b/src/library/finishes.js
+@@ -1,3 +1,4 @@
++import {carded} from '../surfaces/carded.js';
+ import * as T from 'three'
+ import {material} from '../base/form.js'
+ import {ashGlaze} from '../surfaces/tableware.js'
+@@ -50,15 +51,17 @@ export function finishes({surface,loader,compact},m){
+   printed.userData.albedo=[.322,.278,.213]
+   const boards=material(0xffffff,.72,0,{vertexColors:true})
+   boards.name='Library cloth'
+-  const wool=surface('weave',{color:new T.Color().setRGB(2.12,2.04,1.976),vertexColors:true})
++  const wool=surface('weave',{color:new T.Color().setRGB(2.195,2.23,2.28),vertexColors:true})
+   wool.name='Pale herringbone wool'
+   const ticking=map('saffron',true)
+   ticking.wrapS=ticking.wrapT=T.RepeatWrapping
+   ticking.repeat.set(1/.453,1/.444)
+   ticking.updateMatrix()
+   const linen=surface('linen',{vertexColors:true,map:ticking})
+-  linen.userData.albedo=[.388,.164,.089]
++  linen.userData.albedo=[.418823,.151150,.077747]
+   linen.name='Cushion ticking'
++  carded(wool,loader,compact,'wool',[.48,.451,.404],.71)
++  carded(linen,loader,compact,'tick',[.31,.191,.148],.65)
+   const pottery=material(0xffffff,.239,0,{vertexColors:true,...ashGlaze(loader,compact)})
+   pottery.userData.albedo=[.927,.901,.888]
+   const tea=material(0x6c381d,.089,.04)
+diff --git a/src/surfaces/carded.js b/src/surfaces/carded.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5d039c617c53eef810bf93dd5be3a9c47074491
+--- /dev/null
++++ b/src/surfaces/carded.js
+@@ -0,0 +1,85 @@
++import * as T from 'three';
++import {pile} from './pile.js';
++
++// Cut layout in scripts/joinery/stock.py. Original UVs are in metres and
++// the cut changes at a seam. The chair seat moves by four full repeats of
++// the same herringbone so the wool map and its tangent frame stay fixed.
++const sheets=new WeakMap();
++const pieces={
++  chair:`
++    return uv.x<.5 ? panel(uv,vec4(0.,0.,224.,128.),vec4(-.35,-.2,.70,.40))
++      : panel(uv,vec4(0.,128.,224.,224.),vec4(.7104,-.37,.74,.74));
++  `,
++  wool:`
++    if(uv.y<-.03)return panel(uv,vec4(368.,224.,432.,144.),vec4(-1.26,-.71,2.17,.68));
++    if(uv.y<.166)return panel(uv,vec4(0.,368.,800.,32.),vec4(-.045,-.055,5.47,.22));
++    return uv.x<.3865 ? panel(uv,vec4(224.,0.,288.,112.),vec4(-.717,.174,1.136,.448))
++      : panel(uv,vec4(224.,112.,288.,112.),vec4(.354,.486,1.136,.448));
++  `,
++  tick:'return panel(uv,vec4(224.,224.,144.,144.),vec4(-.028,-.027,.509,.498));',
++  knit:'return panel(uv,vec4(512.,0.,240.,224.),vec4(-.32,-.042,.64,.663));'
++};
++function stock(loader,compact){
++  if(!sheets.has(loader))sheets.set(loader,[]);
++  const maps=sheets.get(loader),k=Number(!!compact);
++  if(!maps[k]){
++    const t=loader.load(compact?'/home/carded-small.webp':'/home/carded.webp');
++    t.name='Upholstery fibres';
++    t.flipY=false;
++    t.anisotropy=compact?2:4;
++    maps[k]=t;
++  }
++  return maps[k];
++}
++export function carded(m,loader,compact,cut,tint,r){
++  const cloth=stock(loader,compact);
++  const base=m.customProgramCacheKey();
++  const before=m.onBeforeCompile;
++  m.customProgramCacheKey=()=>base+'-cuts-'+cut;
++  m.onBeforeCompile=function(s,renderer){
++    before.call(this,s,renderer);
++    if(s.defines?.UNTREATED)return;
++    const pigment=cut==='knit'?[.123,.250,.304]:m.userData.albedo;
++    s.uniforms.uCarded={value:cloth};
++    s.uniforms.uFabricBase={value:new T.Color(...pigment)};
++    s.uniforms.uThread={value:1};
++    s.vertexShader=/*glsl*/`
++      varying vec2 vCut;
++      vec2 panel(vec2 p,vec4 pixels,vec4 bounds){
++        vec2 t=clamp((p-bounds.xy)/bounds.zw,vec2(.001),vec2(.999));
++        return (pixels.xy+t*pixels.zw)/vec2(800.,400.);
++      }
++      vec2 cutFabric(vec2 uv){${pieces[cut]}}
++    `+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvCut=cutFabric(uv);');
++    s.fragmentShader=/*glsl*/`
++      varying vec2 vCut;
++      uniform sampler2D uCarded;
++      uniform vec3 uFabricBase;
++      uniform float uThread;
++    `+s.fragmentShader.replace('#include <normal_fragment_maps>',/*glsl*/`
++      #include <normal_fragment_maps>
++      // The closure of each crease follows the same tangent frame as
++      // the finer wool texture. Light and view never enter the lookup.
++      vec4 card=texture2D(uCarded,vCut);
++      vec3 ply=(card.rgb-128./255.)*uThread;
++      float yarn=dot(ply,vec3(.299,.587,.114));
++      vec2 turn=.68*(ply.rb-yarn);
++      normal=normalize(normal+tbn*vec3(turn,0.));
++      diffuseColor.rgb*=1.+1.32*yarn;
++      roughnessFactor=clamp(roughnessFactor+.18*yarn,.56,.99);
++    `).replace('#include <lights_physical_fragment>',/*glsl*/`
++      #include <lights_physical_fragment>
++      #ifdef USE_SHEEN
++        // Fibres above a purl are sparser than over the face stitch.
++        vec3 pileDye=clamp(sqrt(max(diffuseColor.rgb,vec3(.001))/uFabricBase),.28,1.58);
++        material.sheenColor*=mix(vec3(1.),pileDye,uThread);
++      #endif
++    `).replace('#include <aomap_fragment>',/*glsl*/`
++      #include <aomap_fragment>
++      float napVisibility=mix(1.,card.a,uThread);
++      reflectedLight.indirectDiffuse*=napVisibility;
++      reflectedLight.indirectSpecular*=napVisibility;
++    `);
++  };
++  return pile(m,tint,r);
++}
+diff --git a/src/surfaces/pile.js b/src/surfaces/pile.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5cc5f0e83b6020ed41793b8567394abd4b5542c
+--- /dev/null
++++ b/src/surfaces/pile.js
+@@ -0,0 +1,60 @@
++import * as T from 'three';
++
++// Estimate the angular gradient of room irradiance from the six axial
++// samples in the moving-light grid. A static vertex retains its own
++// visibility and incident colour. The grid only supplies direction.
++const gradient=/*glsl*/`
++  uniform highp sampler3D movingLight;
++  varying vec3 vPileSlope;
++  vec3 pileSlope(vec3 p,vec3 n){
++    vec3 q=clamp((p+.15*n-vec3(-4.,54.17,-6.25))*2.,vec3(0.),vec3(16.,5.,20.))+.5;
++    vec3 lo,hi;
++    for(int i=0;i<3;++i){
++      vec3 uv=(q+vec3(0.,6.*float(i),0.))/vec3(17.,36.,21.);
++      hi[i]=dot(textureLod(movingLight,uv,0.).rgb,vec3(.2126,.7152,.0722));
++      lo[i]=dot(textureLod(movingLight,uv+vec3(0.,.5,0.),0.).rgb,vec3(.2126,.7152,.0722));
++    }
++    float mean=dot(hi+lo,vec3(1./6.));
++    vec3 d=.5*(hi-lo);
++    // A fitted linear field can predict negative power behind strong
++    // sources. Dampen the correction in shadow, retaining the local bake.
++    float E=max(.56*mean,mean+dot(d,n));
++    return mat3(viewMatrix)*(d-n*dot(n,d))/max(.00001,E);
++  }
++`;
++
++export function pile(mat,tint,roughness){
++  const key=mat.customProgramCacheKey();
++  const before=mat.onBeforeCompile;
++  mat.customProgramCacheKey=()=>key+'-pile';
++  mat.onBeforeCompile=function(s,r){
++    before.call(this,s,r);
++    if(this===mat||s.defines?.UNTREATED)return;
++    s.uniforms.sheenColor={value:new T.Color(...tint)};
++    s.uniforms.sheenRoughness={value:roughness};
++    s.uniforms.uSlopeGain={value:1};
++    s.vertexShader=gradient+s.vertexShader.replace('#include <project_vertex>',/*glsl*/`
++      #include <project_vertex>
++      vPileSlope=pileSlope((modelMatrix*vec4(transformed,1.)).xyz,
++        normalize((vec4(transformedNormal,0.)*viewMatrix).xyz));
++    `);
++    s.fragmentShader=/*glsl*/`
++      #define USE_SHEEN
++      varying vec3 vPileSlope;
++      uniform float uSlopeGain;
++    `+s.fragmentShader.replace('#include <lights_fragment_begin>',/*glsl*/`
++      #include <lights_fragment_begin>
++      // Route the native Charlie lobe through the same horizon, shadow
++      // map and curtain transmission as reflected sunlight.
++      reflectedLight.directSpecular+=sheenSpecularDirect;
++      sheenSpecularDirect=vec3(0.);
++    `).replace('#include <lights_fragment_end>',/*glsl*/`
++      #include <lights_fragment_end>
++      float pileGain=1.+uSlopeGain*clamp(dot(vPileSlope,normal),-.61,.61);
++      reflectedLight.indirectDiffuse*=pileGain;
++      reflectedLight.indirectSpecular+=pileGain*sheenSpecularIndirect;
++      sheenSpecularIndirect=vec3(0.);
++    `);
++  };
++  return mat;
++}

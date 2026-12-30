@@ -1,0 +1,22 @@
+diff --git a/docs/room-light.md b/docs/room-light.md
+index 829daa33d88f68d9c79071b739856a4bbbd1dc63..1abee4e0b194bc82fe17f9c1818e80b7bf5f817e 100644
+--- a/docs/room-light.md
++++ b/docs/room-light.md
+@@ -43,6 +43,6 @@ The [channel shader](../src/home/shoe.js) projects the three upper bevel station
+ 
+ ## Woven surfaces in 17D
+ 
+-The [bed](bed.md), chair and draped pullover share a new five-bounce solve at 58 samples per metre. Geometry signature `c8c1c710` covers 889,877 exported triangles. The tracer skipped 2,193 zero-area faces. The field uses four solar directions and 1,024 paths per receiver before selective refinement. The [planter anchors](planter-light.md) restore the 17,159 points on movable geometry.
++The [bed](bed.md), chair, [draped pullover](chaircast.md) and [oak soffit](eaves.md) share a five-bounce solve at 58 samples per metre. Geometry signature `1d810e0f` covers 894,449 exported triangles. The tracer skipped 2,193 zero-area faces. The field uses four solar directions and 1,024 paths per receiver across 3,549,263 locations before selective refinement. A repeat acquisition reproduced the geometry, receiver coordinates and metadata byte for byte. The [planter anchors](planter-light.md) restore the 17,159 points on movable geometry.
+ 
+-The ten installed files passed the moving-vertex check. The transfer is 4,136,005 bytes for full lighting or 3,726,523 bytes for compact, including the shared coefficients. In the installation comparison, 14 desktop and 14 emulated portrait views matched the staged bake within one 8-bit code value, including the chair in daylight and at night. Each pass used the same exposure system. This checks reproducibility of installation. The directional and reflection tests above check the light response.
++The ten installed files passed the moving-vertex check. The transfer is 4,213,730 bytes for full lighting or 3,757,724 bytes for compact, including the shared coefficients. In the installation comparison, 14 desktop and 14 emulated portrait views matched the staged bake within one 8-bit code value, including the chair in daylight and at night. Each pass used the same exposure system. This checks reproducibility of installation. The directional and reflection tests above check the light response.
+diff --git a/public/light/index.json b/public/light/index.json
+index 5269e4213d2dc0613f709f28177215b18b43ad19..7b4b1c9279279fffe4eead2b7dea48ce424dfab0 100644
+--- a/public/light/index.json
++++ b/public/light/index.json
+@@ -1 +1 @@
+-{"width":2048,"height":2336,"density":58,"hash":"c8c1c710","vertexCount":592753,"totalPixels":2925822,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":889877,"samples":1024,"bounces":5,"refinements":[{"start":432860,"count":10150,"samples":8192}],"anchors":{"start":7267260,"count":17159,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":4334100,"count":3423,"offset":2944},"heart":{"signature":4062262854,"count":2429,"offset":6367},"herbs":{"signature":663262629,"count":1547,"offset":8796},"flower":{"signature":224739768,"count":1547,"offset":10343},"tomato":{"signature":3683894717,"count":3649,"offset":11890},"calathea":{"signature":2505557350,"count":1620,"offset":15539}}}}
+\ No newline at end of file
++{"width":2048,"height":2344,"density":58,"hash":"1d810e0f","vertexCount":595665,"totalPixels":2940746,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":894449,"samples":1024,"bounces":5,"refinements":[{"start":435772,"count":10150,"samples":8192}],"anchors":{"start":7302204,"count":17159,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":4334100,"count":3423,"offset":2944},"heart":{"signature":4062262854,"count":2429,"offset":6367},"herbs":{"signature":663262629,"count":1547,"offset":8796},"flower":{"signature":224739768,"count":1547,"offset":10343},"tomato":{"signature":3683894717,"count":3649,"offset":11890},"calathea":{"signature":2505557350,"count":1620,"offset":15539}}}}
+\ No newline at end of file

@@ -1,0 +1,2082 @@
+diff --git a/docs/housing.md b/docs/housing.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8efa5d840deb9769ebff4e603c8b6217896f606b
+--- /dev/null
++++ b/docs/housing.md
+@@ -0,0 +1,179 @@
++# Housing along the Express
++
++The [housing schedule](../src/land/estate/housing.js) assigns finishes and
++sections to 42 existing leases. The site centres, shells at ground level,
++door positions, treads and storey counts still follow the original
++[estate survey](estate.md). The walks, tower layouts and lighting rig are
++unchanged.
++
++## What the photographs show
++
++- [The Zürichsee shore](https://www.zuerisee-hauswartungen.ch/Angebote/Unser-Einzugsgebiet)
++  shows distinct groups of pale gables, ochre masonry and deep apartment
++  fronts across the water. [Risihof by gatto.weber.architekten](https://divisare.com/projects/330325-offizin-a-sarah-gatto-cooperative-housing-risihof-gatto-weber-architekten)
++  shows the sharp boundary between white plaster and dark roof planes.
++- On [Sonnevilledings’ south view of Immeuble Clarté](https://commons.wikimedia.org/wiki/File:Immeuble_Clart%C3%A9_facade_Sud.jpg)
++  the rails continue past several rooms and amber shades stop at different
++  heights. In [Joël Tettamanti’s photographs of Riedgraben](https://divisare.com/projects/413443-blattler-dafflon-architekten-joel-tettamanti-wohnsiedlung-riedgraben)
++  pale partitions divide the deep openings into smaller groups.
++- [New Age Glass at Kentish Town Road](https://newageglass.co.uk/project/clear-alpha-glass-block-walling-project-kenisston-london/)
++  shows pressed glass panels held between steel mullions and landing
++  channels. The broad highlights shift over individual blocks.
++- [EHRET in Rheinfelden](https://www.ehret.com/en/reference/salmenpark-development/)
++  shows the guide below a shutter and [Saint-Maur](https://www.ehret.com/en/reference/saint-maur-retirement-home/)
++  shows neighbouring shutters in different positions.
++  [Leifheit’s dimensions](https://www.leifheit.ch/de-ch/wandtrockner/20207/haengetrockner-classic-25/83046)
++  and [the bracket photograph](https://www.mr-bricolage.be/sechoir/38451-sechoir-suspendu-classic-25-leifheit-4006501830463.html)
++  informed the small drying racks.
++
++All of the new geometry uses the town’s own profiles and finishes. The
++photographs served as visual references and remain with their publishers.
++
++## Building sections
++
++Four buildings gained pitched attics. Eight early lime houses carry 297
++pairs of sliding shutters. Each household key positions the same leaves
++on the distant wall, at close range and in the local shadow map. At the
++market and behind the Express, the upper floors of twelve blocks recede
++1.54 or 2.025 metres.
++The slabs carry partitions, guards and 109 lowered blinds. Seven stacks
++have winter rooms built out
++to the outer face. Between sill and rail the minimum clear depth is
++1.307 m. On three blocks pressed glass faces the shared landings. The
++material model gives porous mortar more wear than ceramic and darkens
++the splash course under runoff. This material change also applies to the
++other lime, ceramic and brick façades in the town.
++
++A vertical point a distance *y* below a long slab of depth *d* sees the
++fraction *y* / √(*y*² + *d*²) of its cosine-weighted upper sky. The shader
++averages this over the visible pixel and combines it with the existing
++neighbourhood horizon. Each soffit receives reflected light through the
++opening above the rail, estimated by integrating the projected solid angle
++of that rectangle. Glass rays toward the rail or slab receive a local
++return. These are local estimates. Side-wall spill, the top-storey slab
++thickness and changes in material reflectance are approximate.
++
++## Reproduction
++
++Run `npm run dev -- --port 5178`. The sensor takes the standard
++visitor walk before adding diagnostic passes. The second set of poses
++examines details from the street and in flight.
++
++```sh
++export WORLD_URL=http://127.0.0.1:5178/
++export OUT=../private/estate/housing
++node scripts/estate/housing-light.mjs
++node scripts/estate/housing-audit.mjs
++node scripts/estate/housing-light.mjs --touch --picture
++node scripts/estate/housing-shadow.mjs
++node scripts/estate/housing-shadow.mjs --touch
++node scripts/estate/world.mjs --base "$WORLD_URL" --output "$OUT/district" --views "$(node scripts/estate/housing-poses.mjs)"
++node scripts/estate/world.mjs --base "$WORLD_URL" --output "$OUT/detail" --views "$(node scripts/estate/housing-poses.mjs --detail)"
++node scripts/estate/world.mjs --base "$WORLD_URL" --output "$OUT/portrait" --views "$(node scripts/estate/housing-poses.mjs --detail)" --touch --width 390 --height 844 --q 0
++node scripts/estate/housing-fit.mjs
++node scripts/estate/housing-batches.mjs
++node scripts/estate/physical.mjs
++node scripts/estate/tectonics.mjs
++node scripts/estate/roof-checks.mjs
++node scripts/estate/bay-budget.mjs
++node scripts/estate/fitting-budget.mjs
++node scripts/estate/screen-checks.mjs
++node scripts/estate/curtain-check.mjs
++node scripts/estate/horizon.mjs
++node scripts/estate/mirror-check.mjs
++```
++
++The fit check compares every doorway with its original dimensions. It follows
++contact from the coping to each of the 50 drying rods and 40 cloth
++falls. The modeled guard height is at least 1.164 m and clear headroom
++at least 2.87 m. The slab and soffit view factors agreed with numerical
++integration within 0.000005 for the sampled cases.
++
++The sensor takes a single depth sample per pixel so that every sample
++belongs to a single wall. It uses the full scene and the film’s depth
++format, including 32-bit float for reversed depth. It measures visible
++vertical wall samples from low-rise leases nearer than 1,350 m in
++columns 1280–1919, rows 550–880 of the 1920 × 1080 walk. It compares the same samples with
++the two window distance blends disabled, with the wall’s sky obstruction
++removed and with its ambient multiplier set to one. Values are linear
++Rec. 709 luminance before aerial perspective and film. RGBA8 captures use
++a channel ceiling of 0.25 and the audit reports the fraction that clip.
++
++The comparison used revision `147d5d8` and the same build with the new
++housing, in Chrome on an NVIDIA GB10. For the initial column point
++`WORLD_URL` at the earlier build and repeat the first two commands
++with a separate `OUT` directory. Both passes saw 151 low-rise leases,
++including 11 that gained galleries. A recess can hide part of its own
++wall, so the two sets of visible samples differ. Each diagnostic uses exactly the same samples as its own full
++render. The last three rows give mean absolute changes in linear Y.
++
++| Frame 307 | Initial buildings | Revised buildings |
++| --- | ---: | ---: |
++| Visible wall samples | 49,032 | 44,331 |
++| Samples at the capture ceiling in any pass | 0.63% | 0.26% |
++| Median wall luminance | 0.03250 | 0.02914 |
++| 95th percentile wall luminance | 0.06705 | 0.07619 |
++| Mean sky obstruction on the 11 gallery blocks | 0.04454 | 0.17680 |
++| Disable both distance blends | 0.00044 | 0.00057 |
++| Remove the sky obstruction | 0.00211 | 0.00247 |
++| Remove the ambient multiplier | 0.00602 | 0.00578 |
++
++At this hour the direct sun multiplier on the walls had a median of
++zero and a 95th percentile of 0.00784 in each version. Both distance
++blends had median zero. The new recesses deepen the shadows under
++diffuse light without changing those blends. Exposure moved by 0.00172 EV. The camera saw
++570 draws, up from 568, and submitted 3,696,353 triangles, up 0.47%.
++
++The two extra draws let solid fittings use a smaller shader. The
++reflection survey runs before this split. A fitting shares the same
++bounds and depth program as the wall carrying it. The packet check
++recovered each of 7,619 solids on 441 leases around the Express with
++every float unchanged. Compared with the same design in a single
++rectangular shader, the desktop walk and all twelve close-up views at
++both resolutions matched within one byte value per colour channel.
++
++For a timed comparison, set `OLD_ESTATE` to the `src/land/estate`
++directory from revision `147d5d8`. Both browser contexts
++use the same terrain, lights and assets. The district test fixture now
++passes the land and bridge survey to the sky, roads and river as in the
++ordinary build.
++
++```sh
++node scripts/estate/culling.mjs --base "$WORLD_URL" --q 2 --report "$OUT/culling2.json"
++node scripts/estate/culling.mjs --base "$WORLD_URL" --q 0 --report "$OUT/culling0.json"
++node scripts/estate/shadow.mjs --base "$WORLD_URL" --q 2 --count 0 --report "$OUT/shadow2.json"
++node scripts/estate/shadow.mjs --base "$WORLD_URL" --q 0 --count 0 --report "$OUT/shadow0.json"
++node scripts/estate/stream.mjs --base "$WORLD_URL" --report "$OUT/stream.json"
++node scripts/estate/paired.mjs --base "$WORLD_URL" --tiers 2,0 --cut --views "$(node scripts/estate/housing-poses.mjs --bench)" --count 24 --control "$OLD_ESTATE" --output "$OUT/pair"
++```
++
++The gallery test compares two adjacent bays on lease 1617 using the
++production shadow sampler and the solid castings. At three low sun
++angles 15,566 samples passed direct light through the open bay. The
++neighbour’s lowered screen blocked the corresponding 15,566 samples.
++The rail blocked another 2,064 rays and the slab 4,386. Both tiers
++agreed with all predictions outside the filter transition. The test
++treats the fritted guards as opaque in the shadow map.
++
++The seven streaming tracks covered 12,096 updates and six changes in
++quality without overflow. The 55-view culling check matched every depth
++and colour sample on both tiers, 16,758,720 pixels per tier. The roof
++hatch check classified all 32,984 sunlit and 7,565 shaded samples as
++expected on each tier across seven sun angles.
++The touch captures emulate a phone viewport on the same desktop GPU.
++
++The paired run used Chrome with ANGLE OpenGL on the GB10. At each of
++nine stations it alternated which context went first, discarded ten
++frames and timed 24. The table gives the mean of the nine GPU medians
++for the city draw alone. Terrain, trees, shadows and film run outside
++the query. Both tiers use the desktop GPU.
++
++| Tier and viewport | Initial | Revised | Revised triangles per view |
++| --- | ---: | ---: | ---: |
++| 2 at 1920 × 1080 | 2.800 ms | 2.704 ms | 733,148 |
++| 0 at 832 × 482 | 0.874 ms | 0.911 ms | 496,627 |
++
++At the opening balcony the times changed from 2.709 to 2.464 ms at
++tier 2 and from 0.942 to 0.955 ms at tier 0. The close view of the
++winter rooms cost an additional 0.420 and 0.118 ms respectively.
++These measurements vary with the workload and driver.
+diff --git a/docs/index.md b/docs/index.md
+index d1e08dea96ca9726c92d990aab7ef9b83fd48800..ac9572a56ddcd870f38c425de1333d16d2f5967a 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -31,7 +31,7 @@ The day starts in 17D. Beyond the apartment the documents contain spoilers. Foll
+ | System | Details |
+ | --- | --- |
+ | Rotating frame | [Engineering](engineering.md), [sky lighting](sunline.md), [ring bearings](../scripts/sky/README.md) and [service decks](../scripts/sky/condition.md) |
+-| Neighbourhoods | [Street network](network.md), [paving](ways.md), [doorways](frontages.md), [upper slopes](hillside.md), [settlements](estate.md) and [tower glass](curtain-wall.md) |
++| Neighbourhoods | [Street network](network.md), [paving](ways.md), [doorways](frontages.md), [upper slopes](hillside.md), [settlements](estate.md), [gallery houses](housing.md) and [tower glass](curtain-wall.md) |
+ | Survey | [Swiss terrain and imagery](../scripts/geography/README.md), [terrain visibility](terrain.md), [woodland](forest.md), [fields](cultivation.md) and [wheat](ears.md) |
+ | Weather | [Air and extinction](air.md) and [clouds](clouds.md) |
+ 
+diff --git a/scripts/estate/fixture.js b/scripts/estate/fixture.js
+index 892ca2fb60e4dae4afd211b7a74ef13fe14d0805..c7f68f8ab972f651ee22768ee2bae1c4fdf6916b 100644
+--- a/scripts/estate/fixture.js
++++ b/scripts/estate/fixture.js
+@@ -54,19 +54,21 @@ const began=now();
+ const city=settlements(scene,survey,ground,quality,barriers,exclude);
+ city.bind?.(depot,windows);
+ const build=now()-began;
+-const ceiling=firmament(scene,rig,survey);
+ shadows.register(ground.group);
+ shadows.register(city.group);
++const network={express,rim,bridges,exclude};
++const ceiling=firmament(scene,rig,survey,{depot,ground,barriers,shadows,canvas:renderer.domElement});
++const land={ground,survey,city,network,ceiling,height:survey.height};
+ const [river,woods]=await Promise.all([
+-  createRiver({renderer,rig,survey,clouds,landMap:ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms}),
+-  params.has('trees')?roots(scene,depot,{survey,ground,height:survey.height},rig,clouds,shadows,quality,barriers,lamp,renderer):null,
++  createRiver({renderer,rig,survey,network,clouds,landMap:ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms}),
++  params.has('trees')?roots(scene,depot,land,rig,clouds,shadows,quality,barriers,lamp,renderer):null,
+   ground.detail(renderer,true)
+ ]);
+-const roads=params.has('roads')?await streets({land:{ground,survey,city,height:survey.height},depot,rig,quay:{m:{limestone:depot.field('limestone',{normalScale:.65})}},settings:{tier:quality},camera,world:{places:[]}},scene,alignments({bridges},survey.height)):null;
++const roads=params.has('roads')?await streets({land,depot,rig,quay:{m:{limestone:depot.field('limestone',{normalScale:.65})}},settings:{tier:quality},camera,world:{places:[]}},scene,alignments({bridges},survey.height)):null;
+ if(woods)city.plant?.(woods);
+ let walks=null;
+ if(woods&&roads&&params.has('cut')&&city.servicePath){
+-  const world={places:[]},land={ground,survey,city,height:survey.height};
++  const world={places:[]};
+   walks=civicLight(scene,rig,shadows,renderer,lamp,quality);
+   const m={limestone:depot.field('limestone',{normalScale:.65}),
+     rail:depot.surface('steel',{color:0xc1baa8,roughness:.63,normalScale:.54})};
+@@ -97,7 +99,7 @@ function draw(config,t=0){
+   walks?.update({motor:{h:54}});
+   ground.updateLOD(camera.position);
+   roads?.update(camera);
+-  city.update(camera);ceiling.update();woods?.update(camera);
++  city.update(camera);ceiling.update(camera);woods?.update(camera);
+   shadows.update(camera,true);
+   view.render(0,true,true);
+ }
+diff --git a/scripts/estate/housing-audit.mjs b/scripts/estate/housing-audit.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..86c539a7a88964a9444dea22ef2b04394f97fdd7
+--- /dev/null
++++ b/scripts/estate/housing-audit.mjs
+@@ -0,0 +1,53 @@
++// Compare the actual scene and three isolated diagnostic passes at
++// identical visible wall samples. RGBA8 files are bottom-up, linear.
++import assert from 'node:assert/strict';
++import {readFileSync as read} from 'node:fs';
++import {join} from 'node:path';
++import {measure} from './survey.mjs';
++import {cladding as F,estate} from '../../src/land/estate/plans.js';
++import {houses} from '../../src/land/estate/housing.js';
++
++const folder=join(process.env.OUT||'../private/estate/housing','desktop');
++const {w,h,age}=JSON.parse(read(join(folder,'camera.json')));
++assert.deepEqual([w,h,age],[1920,1080,308]);
++function raw(name){
++  const bytes=read(join(folder,name+'.rgba'));
++  assert.equal(bytes.length,4*w*h);
++  return bytes;
++}
++const [ids,light,filter,surface,full,detail,sky,contact]=
++  ['lease','light','filter','surface','radiance','unfiltered','no-horizon','no-contact'].map(raw);
++const survey=measure(),homes=new Map();
++const vertical=[F.lime,F.ceramic,F.brick,F.terrace,F.loft];
++const points=[];
++const Y=(a,p)=>(.2126*a[p]+.7152*a[p+1]+.0722*a[p+2])/1020;
++for(let y=550;y<881;y++){
++  for(let x=1280;x<w;x++){
++    const p=4*((h-1-y)*w+x),id=ids[p]+256*ids[p+1]-1;
++    if(id<0||ids[p+3]<1||ids[p+3]>4||surface[p+1]*2400>=1350*255||!vertical.includes(ids[p+2]))continue;
++    if(!homes.has(id))homes.set(id,estate(survey,id));
++    if(homes.get(id).higher)continue;
++    const luma=Y(full,p);
++    const clipped=[full,detail,sky,contact].some(a=>a[p]===255||a[p+1]===255||a[p+2]===255);
++    points.push({id,cut:light[p]/255,occlusion:1-light[p+1]/255,sun:light[p+2]/255,
++      coarse:filter[p]/255,far:filter[p+1]/255,luma,clipped:+clipped,
++      filters:Math.abs(luma-Y(detail,p)),sky:Math.abs(luma-Y(sky,p)),contact:Math.abs(luma-Y(contact,p))});
++  }
++}
++const round=x=>Math.round(x*1e6)/1e6;
++function summarize(area){
++  const n=area.length;
++  assert.ok(n);
++  const output={pixels:n,homes:new Set(area.map(a=>a.id)).size};
++  for(const key of Object.keys(area[0]).slice(1)){
++    const data=area.map(a=>a[key]).sort((a,b)=>a-b);
++    output[key]=[data.reduce((a,b)=>a+b)/n,data[Math.floor(n*.5)],data[Math.floor(n*.95)]].map(round);
++  }
++  return output;
++}
++console.log(JSON.stringify({
++  stats:['mean','median','p95'],
++  walls:summarize(points),
++  revised:summarize(points.filter(p=>houses.has(p.id))),
++  galleries:summarize(points.filter(p=>houses.get(p.id)?.gallery))
++},null,2));
+diff --git a/scripts/estate/housing-batches.mjs b/scripts/estate/housing-batches.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1c4dbfa0cadadaf2451d45e8d9bc0b49ec3d8fa
+--- /dev/null
++++ b/scripts/estate/housing-batches.mjs
+@@ -0,0 +1,61 @@
++// Exercise the partition with the static and streamed solids in range
++// of the Express. Compare every packed float, including the lease ID,
++// turn, buried footing, packed horizon and shutter state.
++import assert from 'node:assert/strict';
++import {Group} from 'three';
++import {measure} from './survey.mjs';
++import {toXYZ} from '../../src/base/space.js';
++import {estate,cladding as F} from '../../src/land/estate/plans.js';
++import {lowRise,highRise} from '../../src/land/estate/landmarks.js';
++import {Blocks} from '../../src/land/estate/blocks.js';
++import {palette} from '../../src/land/estate/shade.js';
++import {houses} from '../../src/land/estate/housing.js';
++
++const parts=new Blocks(),survey=measure(),group=new Group(),site=new Set();
++for(let i=0;i<survey.homeCount;i++){
++  if(survey.excludes.has(i))continue;
++  const a=estate(survey,i);
++  if(Math.hypot(a.x-300,a.z+450)>700)continue;
++  site.add(i);
++  parts.site(a.x,a.level,a.z,a.yaw,a.seed);
++  (a.higher?highRise:lowRise)(parts,a);
++}
++assert.ok([...houses.keys()].every(id=>site.has(id)));
++const pages=[...parts.batches.values()];
++const horizon=Uint16Array.from({length:4*survey.homeCount},(_,i)=>(i*371)&4095);
++const material=palette({}),trim=new Set();
++const pool=parts.finish((profile,extra)=>{
++  const coat=material(profile,extra);
++  if(extra)trim.add(coat);
++  return coat;
++},group,horizon);
++assert.equal(trim.size,1);
++pool.update(toXYZ(300,55,-450),3,null);
++
++const walls=[F.lime,F.ceramic,F.tower,F.shed,F.brick,F.terrace,F.shop,F.shaft,F.lantern,F.loft];
++const expected=new Map();
++function count(data,profile,near,delta,extra){
++  const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength);
++  for(let i=0;i<data.length;i+=20){
++    const kind=data[i+12]&31;
++    const id=profile+'/'+near+'/'+bytes.toString('base64',4*i,4*(i+20));
++    const n=(expected.get(id)??0)+delta;
++    if(delta<0){
++      assert.equal(extra,profile===0&&!walls.includes(kind));
++      assert.ok(n>=0);
++    }
++    if(n)expected.set(id,n);
++    else expected.delete(id);
++  }
++}
++for(const {data,profile,level} of pages)count(new Float32Array(data),profile,!!level,1);
++for(const mesh of group.children){
++  if(mesh.userData.depthOnly)continue;
++  const {geometry:g,material:m}=mesh;
++  const fields=g.attributes.fSite.data;
++  assert.equal(fields.stride,20);
++  count(fields.array.subarray(0,g.instanceCount*20),m.defines.PROFILE,
++    !!mesh.userData.detailLevel,-1,trim.has(m));
++}
++assert.equal(expected.size,0);
++console.log({sites:site.size,solids:parts.partCount,packets:pool.calls});
+diff --git a/scripts/estate/housing-fit.mjs b/scripts/estate/housing-fit.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9cad3ad1af67d1ab907f34aecc565bf52a1d1f3a
+--- /dev/null
++++ b/scripts/estate/housing-fit.mjs
+@@ -0,0 +1,190 @@
++// Exercise the occupied plans and their actual solid assemblies at
++// full detail. The larger tectonics and physical sweeps cover the town.
++import assert from 'node:assert/strict';
++import {measure} from './survey.mjs';
++import {design} from '../../src/land/estate/near.js';
++import {houses,airing,sliding,winterRooms,setback,landings} from '../../src/land/estate/housing.js';
++import {cladding as F} from '../../src/land/estate/plans.js';
++import {estateKey,sunScreen} from '../../src/land/estate/openings.js';
++
++const survey=measure();
++const totals={anchors:0,sliders:[0,0,0,0],galleries:0,doors:0,winter:0,guards:0,blinds:0,racks:0,landings:0};
++const minimum={};
++function check(k,x,bound){
++  assert.ok(x>=bound,k+' '+x+' below '+bound);
++  minimum[k]=Math.min(x,minimum[k]??Infinity);
++}
++const close=(a,b)=>assert.ok(Math.abs(a-b)<.00001,a+' != '+b);
++function anchor({a,facades}){
++  const {x,z,w,d,sw,sd,level,yaw,h,floors,use,path,door,landing,seed,stone}=a;
++  const entry=facades.find(f=>f.door);
++  return {x,z,w,d,sw,sd,level,yaw,h,floors,use,path,door,landing,seed,stone,origin:entry.origin.toArray(),entry:entry.entry};
++}
++function shutters(a,facades){
++  for(const f of facades.filter(f=>f.y===0)){
++    assert.ok(f.sliding&&f.kind===F.lime&&f.style<5);
++    const {width,height,sill}=f.opening;
++    check('railEnd',.5*f.unit-1.002*width-.021,.053);
++    check('catch',.007*width-.001,.005);
++    check('head',f.story-height-sill,.142);
++    for(let i=0;i<f.cols;i++)for(let row=0;row<f.floors;row++){
++      if(row===0&&f.door&&i===(f.cols>>1))continue;
++      if(f.grade&&f.grade[i]+.118>sill+row*f.story)continue;
++      const drop=sunScreen(estateKey(a,f.side,i,row,f.tenant));
++      totals.sliders[drop===0?0:drop<.395?1:drop<=.59?2:3]++;
++    }
++  }
++}
++function stair({a,facades,details}){
++  const {side,offset,blocks}=landings.get(a.id);
++  const sign=side<2?1:-1,turn=side&1;
++  const f=facades.find(p=>p.side===side&&(a.order.gallery?p.upper:p.y===0));
++  const origin=sign*(turn?-f.z:f.x);
++  const col=(offset-origin)/f.unit+.5*f.cols-.5;
++  assert.ok(Math.abs(col-Math.round(col))*f.unit<.001);
++  const pane=details.find(p=>p.options.element==='glass blocks');
++  const width=turn?pane.d:pane.w;
++  close(offset,sign*(turn?-pane.z:pane.x));
++  close(width,.4*blocks+.303);
++  check('claddingOverlap',.5*(width-f.opening.width)-.102,.071);
++  const front=sign*(turn?pane.x:pane.z)+.5*(turn?pane.w:pane.d)-.5*(turn?a.sw:a.sd);
++  check('outerFace',front-.273,.105);
++  const beams=details.filter(p=>p.options.element==='landing');
++  assert.equal(beams.length,a.baseFloors??a.floors);
++  totals.landings+=beams.length-1;
++}
++function section({a,facades,details}){
++  const side=a.order.gallery[0],turn=side&1,sign=side<2?1:-1;
++  const f=facades.find(f=>f.side===side&&f.upper);
++  const depth=setback[f.style],out=(turn?a.sw:a.sd)*.5;
++  close(sign*(turn?f.x:f.z),out-depth);
++  close(f.y,3.2);
++  const solids=details.map(p=>{
++    const x=(turn?-p.z:p.x)*sign,z=(turn?p.x:p.z)*sign-out;
++    const width=turn?p.d:p.w,d=turn?p.w:p.d;
++    return {x,z,left:x-width*.5,right:x+width*.5,back:z-d*.5,front:z+d*.5,
++      lo:p.lift,hi:p.lift+p.h,item:p.options.element};
++  });
++  const items=k=>solids.filter(p=>p.item===k);
++  const covers=x=>p=>p.left<=x&&p.right>=x;
++  const near=(p,q)=>Math.abs(p.x-q.x)<.001&&Math.abs(p.lo-q.lo)<1.2;
++  const slabs=items('slab'),guards=items('guard'),blinds=items('shade');
++  assert.equal(guards.length,slabs.length);
++  const [lo,hi]=winterRooms.get(a.id)??[-1,-1];
++  assert.equal(items('winter').length,+(lo>=0));
++  for(let i=0;i<f.cols;i++){
++    const x=(i+.5-.5*f.cols)*f.unit;
++    if(i>=lo&&i<hi){
++      assert.ok(items('winter').some(covers(x)));
++      totals.winter+=f.floors;
++      continue;
++    }
++    const layers=slabs.concat(items('ceiling')).filter(covers(x)).sort((a,b)=>a.lo-b.lo);
++    assert.equal(layers.length,f.floors+1);
++    for(let row=0;row<f.floors;row++){
++      const y=f.y+row*f.story,floor=layers[row],above=layers[row+1];
++      const guard=guards.find(p=>covers(x)(p)&&Math.abs(p.lo-y)<.04),cap=items('cap').find(p=>near(p,guard));
++      check('guard',cap.hi-floor.hi,1.14);
++      check('seat',floor.hi-guard.lo,.01);
++      if(guard.hi<cap.lo){
++        const posts=items('stanchion').filter(p=>covers(p.x)(cap)&&p.hi>cap.lo&&p.lo<guard.hi);
++        assert.ok(posts.length>=2&&cap.lo-guard.hi<.09);
++        posts.sort((a,b)=>a.x-b.x);
++        close(posts[0].x,guard.left);close(posts.at(-1).x,guard.right);
++        for(let k=0;k<posts.length;k++){
++          check('postSeat',guard.hi-posts[k].lo,.021);
++          check('coping',posts[k].hi-cap.lo,.014);
++          if(k)assert.ok(posts[k].x-posts[k-1].x<=1.38);
++        }
++      }else check('coping',guard.hi-cap.lo,.014);
++      check('walkway',guard.back+depth-.261,1.25);
++      check('headroom',above.lo-floor.hi,2.7);
++      const key=estateKey(a,side,i,row,f.tenant);
++      const drop=sunScreen(key);
++      const shade=blinds.find(p=>covers(x)(p)&&p.lo>y&&p.hi<y+f.story);
++      assert.equal(!!shade,drop>0);
++      if(shade){
++        close(shade.x,x);
++        close(shade.hi-shade.lo,.051+drop*(above.lo-y-.089));
++        check('embed',shade.hi-above.lo,.02);
++        const tracks=items('track').filter(p=>p.lo<shade.lo&&p.hi>above.lo&&p.right>=shade.left&&p.left<=shade.right);
++        assert.equal(tracks.length,2);
++        const bar=items('bar').find(p=>near(p,shade)&&p.lo<shade.lo&&p.hi>shade.lo);
++        assert.ok(bar);
++        check('hemClearance',bar.lo-floor.hi,.29);
++      }
++      totals.doors++;
++    }
++  }
++  const racks=airing.get(a.id)?.length??0;
++  assert.equal(items('hook').length,8*racks);
++  assert.equal(items('rod').length,5*racks);
++  assert.equal(items('towel').length,4*racks);
++  // Follow the actual three-axis contact path, from coping to bracket
++  // to rod to each cloth fall. Ignore contacts through another towel.
++  const contact=(a,b)=>a.right>b.left&&a.left<b.right&&a.hi>b.lo&&a.lo<b.hi&&
++    a.front>b.back&&a.back<b.front;
++  const supported=items('cap'),hooks=new Set(items('hook'));
++  for(const p of supported)for(const q of hooks)if(contact(p,q)){
++    hooks.delete(q);supported.push(q);
++  }
++  assert.equal(hooks.size,0);
++  for(const rod of items('rod'))assert.equal(items('hook').filter(h=>contact(rod,h)).length,2);
++  for(const p of items('towel')){
++    assert.equal(items('rod').filter(q=>contact(q,p)).length,1);
++    const rail=guards.find(q=>covers(p.x)(q)&&p.lo>q.lo&&p.lo<q.hi);
++    assert.ok(rail&&items('cap').some(q=>near(q,rail)&&p.hi<q.lo));
++    check('linen',p.back-.156,.04);
++  }
++  totals.galleries++;totals.blinds+=blinds.length;totals.guards+=guards.length;totals.racks+=racks;
++}
++
++for(const id of [...sliding,...landings.keys()])assert.ok(houses.has(id));
++for(const id of [...airing.keys(),...winterRooms.keys()])assert.ok(houses.get(id)?.gallery);
++for(const [id,order] of [...houses]){
++  assert.ok(!survey.excludes.has(id));
++  const e=design(survey,id);
++  assert.ok(!e.a.higher);
++  // Remove the frontage order only in this process, leaving the source
++  // survey untouched. Both builds must land at the very same doorway.
++  houses.delete(id);
++  try{assert.deepEqual(anchor(e),anchor(design(survey,id)))}finally{houses.set(id,order)}
++  totals.anchors++;
++  if(sliding.has(id))shutters(e.a,e.facades);
++  if(order.gallery)section(e);
++  if(landings.has(id))stair(e);
++}
++// Verify the analytic slab projection against a finite vertical footprint.
++// The second integral samples the open rectangle in angular coordinates
++// alpha = atan(x/g), beta = atan(y/hypot(x,g)) to resolve grazing cases.
++const errors={pixel:0,soffit:0};
++for(const [d,clear] of [[setback[10]+.072,1.848],[setback[11]+.139,1.76]]){
++  for(const gap of [-.08,.01,.21,1.37,2.77])for(const py of [.003,.57,1.8]){
++    const a=Math.max(0,gap-.5*py),b=Math.max(0,gap+.5*py);
++    const avg=(a+b)/(Math.hypot(a,d)+Math.hypot(b,d));
++    let sum=0;
++    for(let i=0;i<2048;i++){
++      const y=a+(i+.5)*(b-a)/2048;
++      sum+=y/Math.hypot(y,d);
++    }
++    errors.pixel=Math.max(errors.pixel,Math.abs(avg-sum/2048));
++  }
++  for(const g of [.041,.3,1,d]){
++    const k=Math.hypot(g,clear);
++    let exact=0,sampled=0;
++    for(const end of [.231,5.127]){
++      const span=Math.atan(end/g);
++      exact+=(span-g/k*Math.atan(end/k))/(2*Math.PI);
++      for(let i=0;i<384;i++){
++        const top=Math.atan(clear*Math.cos(span*(i+.5)/384)/g);
++        for(let j=0;j<384;j++){
++          const a=top*(j+.5)/384;
++          sampled+=Math.sin(a)*Math.cos(a)*top*span/(Math.PI*384*384);
++        }
++      }
++    }
++    errors.soffit=Math.max(errors.soffit,Math.abs(exact-sampled));
++  }
++}
++assert.ok(errors.pixel<1e-6&&errors.soffit<1e-5);
++console.log({totals,minimum,errors});
+diff --git a/scripts/estate/housing-light.mjs b/scripts/estate/housing-light.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..58b8f755fd083a622ce0c109c33afbeb4471c8a7
+--- /dev/null
++++ b/scripts/estate/housing-light.mjs
+@@ -0,0 +1,86 @@
++// Walk the visitor to the loggia, then measure the same camera against
++// the complete scene depth. The supplementary passes do not run in-game.
++import assert from 'node:assert/strict';
++import {writeFile} from 'node:fs/promises';
++import {join} from 'node:path';
++import {walk} from '../optics/walk.mjs';
++const mode=process.argv.includes('--touch')?'touch':'desktop';
++const folder=join(process.env.OUT||'../private/estate/housing',mode);
++const {page,browser,hz,until,errors}=await walk(mode,folder);
++try{
++  const pose=await page.evaluate(async ({hz,until})=>{
++    const {camera:c,renderer:r,time,view:v,canvas}=app;
++    for(let i=Math.round(.4*hz);i<until;i++)app.step(1/hz);
++    const png=canvas.toDataURL().slice(22);
++    const meter=new Uint8Array(4);
++    r.readRenderTargetPixels(v.transport.meter,0,0,1,1,meter);
++    const ev=(meter[0]+meter[1]/255)*8/255-3;
++    const [w,h]=[v.target.width,v.target.height];
++    return {png,pose:{eye:c.position.toArray(),quaternion:c.quaternion.toArray(),elapsed:time.elapsed,
++      hour:time.hour,ev,fov:c.fov,clip:[c.near,c.far],w,h,screen:[canvas.width,canvas.height],age:v.emulsion.age,
++      calls:r.info.render.calls,triangles:r.info.render.triangles,gl:r.getContext().getError()}};
++  },{hz,until});
++  const file=mode==='touch'?'track':'loggia';
++  await writeFile(join(folder,file+'.png'),Buffer.from(pose.png,'base64'));
++  console.log(file,pose.pose);
++  await writeFile(join(folder,'camera.json'),JSON.stringify(pose.pose,null,2));
++  assert.equal(pose.pose.gl,0);
++  if(!process.argv.includes('--picture')){
++    const record=await page.evaluate(async ({w,h})=>{
++      const {scene,renderer:r,camera:c,land:{city},view:v,portals}=app;
++      // One sample gives an unambiguous lease ID. Preserve the film's
++      // depth precision, especially for a reversed projection far away.
++      const z=v.target.depthTexture,depthTexture=new z.constructor(w,h,z.type);
++      const target=new v.target.constructor(w,h,{depthBuffer:true,depthTexture});
++      const cityMaterials=new Set();
++      const key='gl_FragColor=vec4(lightThroughAir(max(vec3(0.),col),vP),1.);';
++      const channel={value:0};
++      const hidden=[];
++      city.group.traverse(o=>{
++        if(!o.isMesh)return;
++        if(o.material?.fragmentShader?.includes('float mixFar='))cityMaterials.add(o.material);
++        else if(o.visible)hidden.push(o);
++      });
++      for(const mat of cityMaterials){
++        const shader=mat.fragmentShader;
++        for(const tap of [key,'void main(){','    vec3 substrate=base;','  vec3 col=base*(occ*sky+']){
++          if(!shader.includes(tap))throw Error('missing audit tap '+tap);
++        }
++        mat.fragmentShader=shader
++          .replace('void main(){','uniform int uObserve;\nvoid main(){\n  vec4 taps=vec4(.0);')
++          .replace('    vec3 substrate=base;', '    taps=vec4(coarse,mixFar,.5*b);\n'+
++            'if(uObserve==6){mixFar=0.;coarse=0.;} if(uObserve==7)cutSky=0.;\n    vec3 substrate=base;')
++          .replace('  vec3 col=base*(occ*sky+', '  if(uObserve==8)occ=1.;\n  vec3 col=base*(occ*sky+')
++          .replace(key,key+
++            'float owner=round(vReflect.z);'+
++            'if(uObserve==1)gl_FragColor=vec4(mod(owner,256.),floor(owner/256.),float(kind),plane==0.?vInfo2.z+1.:255.)/255.;'+
++            'if(uObserve==2)gl_FragColor=vec4(cutSky,occ,incident,glass);'+
++            'if(uObserve==3)gl_FragColor=taps;'+
++            'if(uObserve==4)gl_FragColor=vec4(base.r,dist/2400.,nl,nv);'+
++            'if(uObserve>=5)gl_FragColor=vec4(col*4.,1.);');
++        mat.uniforms.uObserve=channel;mat.needsUpdate=true;
++      }
++      r.shadowMap.autoUpdate=false;
++      r.setRenderTarget(target);r.setClearColor(0,0);r.clear();portals.predraw();
++      // Draw the full scene once. Subsequent probes share its depth
++      // buffer, so a branch, pier or embankment still hides the walls.
++      try{r.render(scene,c)}finally{portals.restore()}
++      for(const o of hidden)o.visible=false;
++      r.autoClear=false;
++      const bytes=new Uint8Array(w*h*4);
++      for(const name of ['lease','light','filter','surface','radiance','unfiltered','no-horizon','no-contact']){
++        channel.value++;r.clear(true,false,false);r.render(city.group,c);
++        r.readRenderTargetPixels(target,0,0,w,h,bytes);
++        const res=await fetch('/__sensor/'+name+'.rgba',{method:'POST',body:bytes});
++        if(!res.ok)throw Error('sensor output');
++      }
++      return {materials:cityMaterials.size,reversed:r.capabilities.reversedDepthBuffer,
++        depth:depthTexture.type,samples:target.samples,gl:r.getContext().getError()};
++    },pose.pose);
++    console.log(record);
++    assert.ok(record.materials>0);assert.equal(record.gl,0);
++  }
++  assert.deepEqual(errors,[]);
++}finally{
++  await browser.close();
++}
+diff --git a/scripts/estate/housing-poses.mjs b/scripts/estate/housing-poses.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..20c7bc770a8604454df933e77182de66c799d688
+--- /dev/null
++++ b/scripts/estate/housing-poses.mjs
+@@ -0,0 +1,29 @@
++// Area measurements in the full application, from canal to landing
++// to the open side of the Express. See housing-light.mjs for the walk.
++import {waterfront} from './stations.mjs';
++const {across,near,front}=waterfront;
++export const elevations={
++  across,near,front,
++  railway:[[285,38,-393],[393,15,-477],6.6],
++  northshore:[[275,25,-275],[261,5,-348],8.25],
++  second:[[420,35,-380],[455,22,-505],8.1]
++};
++const details={
++  rollers:[[224,1.62,-326.2],[228.8,5.87,-330.6],7.3],
++  textile:[[223,7.3,-329.2],[231.5,7.1,-331.2],12.41],
++  winter:[[246,5.3,-345],[253,6,-344],8.14],
++  channel:[[240,4.6,-343],[255,6,-344],19.43],
++  slides:[[175,2.17,-373.5],[175,4.38,-383],9.37],
++  blinds:[[171.6,5.514,-379],[176.381,4.793,-382],8.14],
++  corner:[[396,1.62,-535],[409,12,-550],9.23],
++  landing:[[409,15,-538],[409,13,-547],13.71],
++  stair:[[408,18,-413],[412,14,-432],7.39],
++  landingGlass:[[413.45,11.87,-449.38],[417,11.36,-447.4],7.28],
++  afterDark:[[398.46,1.62,-566.2],[403.7,4.654,-565.38],20.24],
++  brick:[[444.9,9.7,-398.5],[441.3,8.1,-404.42],10.4]
++};
++const bench={open:waterfront.open,...elevations,winter:details.winter,slides:details.slides};
++if(process.argv.includes('--bench')){
++  for(const pose of Object.values(bench))pose[3]=waterfront.open[3];
++  console.log(JSON.stringify(bench));
++}else console.log(JSON.stringify(process.argv.includes('--detail')?details:elevations));
+diff --git a/scripts/estate/housing-shadow.mjs b/scripts/estate/housing-shadow.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7408530e04df90684a4a4c8c29c82b620b7fe53f
+--- /dev/null
++++ b/scripts/estate/housing-shadow.mjs
+@@ -0,0 +1,105 @@
++// Probe adjacent bays on the fourth gallery of lease 1617. The first
++// is open, the second has a lowered screen. Use the light camera and
++// comparison sampler from the renderer, with the solid castings alone.
++import assert from 'node:assert/strict';
++import {launch} from '../../tests/browser.mjs';
++const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const tier=process.argv.includes('--touch')?0:2;
++const {browser,page,errors}=await launch({url:null,width:1280,height:720});
++try{
++  await page.goto(new URL('/scripts/estate/test.html?trees&roads&q='+tier,base).href,{waitUntil:'domcontentloaded'});
++  await page.waitForFunction(()=>window.block!==undefined,null,{timeout:120000});
++  const report=await page.evaluate(async()=>{
++    const {screenPass}=await import('/src/view/film.js');
++    const {depthLayer}=await import('/src/light/rigid.js');
++    const {scene,renderer,camera,city,draw,target}=window.block;
++    const key=scene.children.find(o=>o.isDirectionalLight&&o.castShadow);
++    const uniform=city.group.children.find(o=>o.material?.uniforms?.sNearby).material.uniforms;
++    const {sNearby,sNearbyMatrix,sNearbySize}=uniform;
++    const casters=city.group.children.filter(o=>o.geometry?.attributes?.iShell);
++    if(!casters.length)throw Error('Missing depth casters');
++    const gl=renderer.getContext();
++    const before=renderer.getRenderTarget();
++    const size=112,w=2.8;
++    const tiny=target(1,1),read=target(size,size);
++    const buffer=new Uint8Array(size*size*4);
++    const anchor=camera.position.clone(),xAxis=anchor.clone(),yAxis=anchor.clone(),zAxis=anchor.clone();
++    const surface=screenPass({sNearby,sNearbySize,sNearbyMatrix,origin:{value:anchor},
++      xAxis:{value:xAxis},zAxis:{value:zAxis},up:{value:yAxis},width:{value:w}},`
++      uniform highp sampler2DShadow sNearby;
++      uniform vec4 sNearbySize;
++      uniform mat4 sNearbyMatrix;
++      uniform vec3 origin,xAxis,zAxis,up;
++      uniform float width;
++      void main(){
++        vec2 local=(vT-.5)*width;
++        vec3 p=origin+local.x*xAxis+local.y*zAxis+sNearbySize.z*up;
++        vec4 coord=sNearbyMatrix*vec4(p,1.);
++        vec3 uv=coord.xyz/coord.w;
++        #ifdef USE_REVERSED_DEPTH_BUFFER
++          uv.z-=sNearbySize.y;
++        #else
++          uv.z+=sNearbySize.y;
++        #endif
++        float edge=max(abs(uv.x-.5),abs(uv.y-.5));
++        gl_FragColor=vec4(texture(sNearby,uv),float(edge<.48),0.,1.);
++      }
++    `);
++    const coverage=[];
++    const fixture=[[371.92,14.91,-573.74],[372.234,15.066,-578.728]];
++    const shadow=key.shadow.camera;
++    const saved=[camera.layers.mask,key.layers.mask,shadow.layers.mask];
++    for(const hour of [15.5,16.5,17.5])for(const shaded of [false,true]){
++      draw([fixture[0],fixture[1],hour]);
++      const e=city.roofline.residents.find(a=>a.a.id===1617);
++      const f=e.facades.find(f=>f.side===0&&f.upper);
++      const {c,s,X,Y}=e;
++      xAxis.set(c*X,c*Y,-s);yAxis.set(s*X,s*Y,c);zAxis.set(-Y,X,0);
++      anchor.copy(f.origin).addScaledVector(xAxis,(shaded?.5:1.5)*f.unit).addScaledVector(zAxis,11.2).addScaledVector(yAxis,.15);
++      const light=key.position.clone().sub(key.target.position).normalize();
++      const aN=light.dot(yAxis),dx=light.dot(xAxis)/aN,dy=light.dot(zAxis)/aN;
++      camera.layers.set(31);key.layers.enable(31);shadow.layers.set(depthLayer);
++      renderer.setRenderTarget(tiny);
++      try{renderer.render(scene,camera)}finally{
++        [camera.layers.mask,key.layers.mask,shadow.layers.mask]=saved;
++        renderer.setRenderTarget(before);
++      }
++      surface.draw(renderer,read);
++      renderer.readRenderTargetPixels(read,0,0,size,size,buffer);
++      const row={hour,shaded,dy,dx,lit:0,guard:0,soffit:0,shade:0,wrong:0,skipped:city.stats.shells.skipped};
++      if(Math.abs(dx)>.15)throw Error('Ray crosses the bay edge');
++      for(let i=0;i<size*size;i++){
++        if(buffer[i*4+1]<250)throw Error('Receiver outside local map');
++        const x=((i%size+.5)/size-.5)*w,y=((Math.floor(i/size)+.5)/size-.5)*w+1.6;
++        if(Math.abs(x)>1.08)continue;
++        const v=buffer[i*4];
++        // Project up from a plane 150 mm off the back wall. Skip
++        // the filter transition next to the rail, slab and cloth.
++        const plane=t=>y+(1.54+t-.15)*dy;
++        let hit='';
++        if(!shaded&&plane(.134)<.94)hit='guard';
++        else if(!shaded&&plane(.2)>3.17)hit='soffit';
++        else if(plane(.01)>1.32&&plane(.226)<2.91){
++          // This ray clears rail and slab in both bays. On the
++          // second stack only the screen can take its light.
++          if(!shaded)hit='lit';
++          else if(plane(-.302)>.72&&plane(-.302)<2.87)hit='shade';
++        }
++        if(hit){
++          row[hit]++;
++          if(hit==='lit'?v<252:v>3)row.wrong++;
++        }
++      }
++      coverage.push(row);
++    }
++    return {coverage,gl:gl.getError()};
++  });
++  assert.deepEqual(errors,[]);assert.equal(report.gl,0);
++  const total={};
++  for(const key of ['lit','guard','soffit','shade','wrong','skipped']){
++    total[key]=report.coverage.reduce((n,r)=>n+r[key],0);
++  }
++  console.log({tier,total,views:report.coverage});
++  assert.equal(total.wrong+total.skipped,0);
++  assert.ok(Math.min(total.lit,total.guard,total.soffit,total.shade)>500);
++}finally{await browser.close()}
+diff --git a/src/land/estate/blocks.js b/src/land/estate/blocks.js
+index 9211dafd73ce6d3e479fb98d89048e4c043abefc..c0ae543a38bea3435efa750dbcee0f5896e2cb91 100644
+--- a/src/land/estate/blocks.js
++++ b/src/land/estate/blocks.js
+@@ -138,7 +138,7 @@ void main(){
+   vec4 grid=fGrid;
+   vec4 walls=vec4(0.);
+   #if PROFILE <= 0
+-  if(kind<=3.||kind==14.){
++  if(kind<=3.||kind==14.||kind==24.){
+     walls=floor(grid/1024.);
+     grid-=walls*1024.;
+   }
+@@ -187,7 +187,20 @@ void main(){
+   vN=normalize(n);
+   vInfo=vec4(kind,size);
+   vInfo2=vec4(overhang>1.5?2.:normal.y,style,face,normal.y>.5?tile:entry);
++  // Lime has six finishes. The high bit marks a tracked shutter pair.
++  if(kind==0.&&style>=8.&&normal.y==.0){
++    vInfo2.y=style-8.;
++    vInfo2.w=-3.;
++  }
+   #if PROFILE == 0
++    if(kind==1.&&fSize.w>=40.){
++      // The garden cutback has sliding doors. The other three sides
++      // keep the ordinary window order and share the floor datum below.
++      if(mod(fSize.w,4.)==face) vInfo2.y=floor(fSize.w*.25);
++      vInfo2.w=-2.;
++    }
++    if(kind==24.&&fSize.w==1.)vInfo2.w=-2.;
++    if((kind==5.||kind==29.)&&fSize.w>=40.)vInfo2.y=fSize.w;
+     if(kind==28.){
+       vInfo2.yzw=vec3(fSize.w,turn[0].x,turn[1].x);
+       vGrid=fGrid;
+@@ -205,8 +218,15 @@ function fit(bound,p,r){
+   min.x=Math.min(min.x,p.x-r);min.y=Math.min(min.y,p.y-r);min.z=Math.min(min.z,p.z-r);
+   max.x=Math.max(max.x,p.x+r);max.y=Math.max(max.y,p.y+r);max.z=Math.max(max.z,p.z+r);
+ }
++// Both packets use precisely the same cuboid geometry. The distinction
++// is made after the core survey so the reflected solids keep their order.
++const trim=4;
++function room(code){
++  const kind=code&31;
++  return wall(kind)||kind===F.lantern;
++}
+ function batch(profile,array,box,materials,level=0){
+-  const base=solid(profile);
++  const base=solid(profile===trim?0:profile);
+   const g=new T.InstancedBufferGeometry();
+   const buffer=new T.InstancedInterleavedBuffer(array,width);
+   if(level)buffer.setUsage(T.DynamicDrawUsage);
+@@ -247,7 +267,7 @@ export class Blocks{
+       cw.r,cw.g,cw.b,options.tenant??this.seed,kind+32*this.owner,x,z,foundation,
+       receiver?receiver.w:bays(length,kind,door===0||door===2),
+       receiver?receiver.d:bays(d,kind,door===1||door===3),receiver?receiver.x:n,
+-      (options.tile??0)*128+(receiver?64+receiver.z/d*128:(options.style??0)*8+door+1));
++      (options.tile??0)*128+(receiver?64+receiver.z/d*128:(options.style??0)*8+(options.sliding?64:0)+door+1));
+     if(options.site!==undefined){
+       const leases=store.leases??(store.leases=[]);
+       leases.push(store.data.length-4,options.site);
+@@ -266,7 +286,7 @@ export class Blocks{
+   finish(material,group,horizon=null){
+     const templates=new Map();
+     const template=id=>{
+-      if(!templates.has(id))templates.set(id,material(id));
++      if(!templates.has(id))templates.set(id,id===trim?material(0,true):material(id));
+       return templates.get(id);
+     };
+     // Static casters stay in broad regional batches. Each small page is
+@@ -284,6 +304,16 @@ export class Blocks{
+     function enlist(band,page){
+       band.pages.push(page);band.bound.union(page.bound);band.span+=page.data.length;
+     }
++    function pack(profile,data,level,bound,sphere){
++      if(!data.length)return;
++      const page={level,bound,data,sphere,held:!level};
++      if(!level){
++        const size=profile===-2?4860:2820;
++        const key=profile+10*(Math.floor((data[0]+C*.5)/size)*256+Math.floor((data[2]+L*.5)/size));
++        enlist(claim(outer,key,profile),page);
++        enlist(claim(views,profile,profile),page);
++      }else enlist(claim(near,profile,profile),page);
++    }
+     for(const {profile,level,data,bound,leases} of this.batches.values()){
+       if(horizon&&leases){
+         for(let i=0;i<leases.length;i+=2){
+@@ -292,13 +322,23 @@ export class Blocks{
+         }
+       }
+       const sphere=bound.getBoundingSphere(new T.Sphere());
+-      const page={level,bound,data:new Float32Array(data),sphere,held:!level};
+-      if(!level){
+-        const size=profile===-2?4860:2820;
+-        const key=profile+10*(Math.floor((data[0]+C*.5)/size)*256+Math.floor((data[2]+L*.5)/size));
+-        enlist(claim(outer,key,profile),page);
+-        enlist(claim(views,profile,profile),page);
+-      }else enlist(claim(near,profile,profile),page);
++      if(profile!==0){pack(profile,new Float32Array(data),level,bound,sphere);continue}
++      // Partition the same allocation into two stable views. A screen,
++      // roof or stair encloses no visitable room. Its shader can drop
++      // the expensive pane interiors. Keep one envelope for both views
++      // so every fitting and its wall enter and leave the pass together.
++      let split=0;
++      for(let i=12;i<data.length;i+=width)if(!room(data[i]))split+=width;
++      const packet=new Float32Array(data.length);
++      let first=0,second=split;
++      for(let i=0;i<data.length;i+=width){
++        const occupied=room(data[i+12]),at=occupied?second:first;
++        for(let j=0;j<width;j++)packet[at+j]=data[i+j];
++        if(occupied)second+=width;
++        else first+=width;
++      }
++      pack(trim,packet.subarray(0,split),level,bound,sphere);
++      pack(0,packet.subarray(split),level,bound,sphere);
+     }
+     this.batches.clear();
+     // Three's municipal shadow clone shares the geometry, and the probe
+diff --git a/src/land/estate/dress.js b/src/land/estate/dress.js
+index 60ebe6b5951e6305d0080796937cce41ceba74cd..cce219061dd792d9365f339bb731d18750be3621 100644
+--- a/src/land/estate/dress.js
++++ b/src/land/estate/dress.js
+@@ -27,7 +27,10 @@ function drains({a,e,level,coat:C,align,rod,box}){
+   const patina=seed<.41?zinc:seed<.72?dark:0x785642;
+   const fall=rise?2.*rise/d:0;
+   const top=h-(rise?.049+.296*fall:.236);
+-  const sides=a.hip?[0,1,2,3]:rise?[0,2]:seed>.61?[1,3]:[0,2];
++  // The slab drain must fall against masonry throughout its run. Keep it
++  // off the open edge and clear of the recessed rooms on both returns.
++  const sides=a.order?.gallery?[(a.order.gallery[0]+2)&3]:
++    a.hip?[0,1,2,3]:rise?[0,2]:seed>.61?[1,3]:[0,2];
+   const depth=rise?.334:.291;
+   for(const side of sides){
+     const width=side&1?d:w;
+@@ -368,6 +371,20 @@ function trim({a,e,level,align,box,rod,coat:C}){
+           box(C.stone,hard,s*(end+relief)*.5,.376,.166,end-relief,.053,.067);
+         }
+       }else box(C.stone,hard,0.,.376,.166,f.width+.344,.053,.067);
++      if(f.sliding){
++        const {width,height,sill}=f.opening;
++        for(let j=0;j<f.floors;j++)for(let i=0;i<f.cols;i++){
++          if(j===0&&f.door&&i===(f.cols>>1))continue;
++          const x=(i+.5-.5*f.cols)*f.unit,y=j*f.story+sill;
++          if(f.grade&&f.grade[i]+.118>y)continue;
++          for(const at of [y+.005,y+height-.009]){
++            box(C.zinc,dark,x,at,.212,2.004*width+.042,.023,.043);
++            for(const side of [-1,1]){
++              box(C.zinc,hard,x+side*(width-.029),at,.179,.043,.045,.078);
++            }
++          }
++        }
++      }
+       if(use===F.lime&&f.floors>1&&a.style%3===2){
+         box(C.render,stone,0.,f.story-.043,.171,f.width+.341,.141,.062);
+         box(C.stone,hard,0.,f.story+.018,.189,f.width+.387,.042,.078);
+@@ -376,7 +393,7 @@ function trim({a,e,level,align,box,rod,coat:C}){
+         // Masonry returns are narrow enough to clear a pair of shutters.
+         for(const s of [-1,1]){
+           const x=s*(f.width*.5+.038);
+-          const height=a.eaves??a.h;
++          const height=a.order?.gallery?f.h:a.eaves??a.h;
+           box(C.render,use===F.brick?0xaa8168:0xc6b496,x,height*.5+.068,.164,.234,height-.618,.056);
+         }
+       }
+diff --git a/src/land/estate/galleries.js b/src/land/estate/galleries.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..79e1bca04c75d0658deaa2cd98afa892cb045ea4
+--- /dev/null
++++ b/src/land/estate/galleries.js
+@@ -0,0 +1,193 @@
++import {cladding as F,bays,moduleHeight} from './plans.js';
++import {estateKey,sunScreen} from './openings.js';
++import {winterRooms,setback,airing,landings} from './housing.js';
++
++// Section 10 has a long metal fascia and shallow sliding screens.
++// Section 11 has deeper concrete cheeks. Both recess away from the
++// surveyed boundary. The original door, apron and plinth stay in place.
++const sections={
++  sun:    {style:10,wall:0x725441,floor:0xd5c7aa,rail:0xa7b4ad,lip:0x473c30,cloth:0xd39966},
++  sable:  {style:10,wall:0x755540,floor:0xbcb29d,rail:0x706453,lip:0x49372c,cloth:0xce9d6d},
++  bronze: {style:10,wall:0x6a584d,floor:0x675e54,rail:0x90604b,lip:0x493e32,cloth:0xe1d0aa},
++  zinc:   {style:10,wall:0x525a55,floor:0xcebd9d,rail:0x79928b,lip:0x535853,cloth:0xb5c5ae},
++  fluted: {style:11,wall:0x414848,floor:0xd1cfc1,rail:0xb8b9ae,lip:0x817866,cloth:0x8fa09c}
++};
++
++// An insulated kerb and a strip of roof lights over the shared stair.
++// On the longer leases there is room for a bank of collector panels too.
++function studio(b,a,drop,kit){
++  const {sw:w,sd:d,h}=a;
++  const frame={x:-.219*w,z:.067*d,w:Math.min(w*.31,7.31),d:Math.min(2.568,.339*d)};
++  const H=a.id===31642?.871:1.624;
++  b.part(F.cap,0x83867e,w+.482,drop+.036,d+.493,0,h-drop,0,0,0,0,0,
++    {element:'roof',tile:14,receiver:frame});
++  b.part(F.strake,kit.wall,frame.w+.173,.326,frame.d+.173,frame.x,h+.022,frame.z);
++  b.part(F.clerestory,kit.wall,frame.w,H,frame.d,frame.x,h+.306,frame.z);
++  b.part(F.cap,kit.lip,frame.w+.462,.171,frame.d+.474,frame.x,h+H+.263,frame.z,0,0,0,0,{tile:11});
++  if(w<17)return;
++  const runs=d<9?1:2;
++  for(let j=0;j<runs;j++){
++    const x=.214*w,z=(j-.5*(runs-1))*2.951;
++    const W=Math.min(w*.371,12.18);
++    b.part(F.louvre,0x555452,W,.391,1.823,x,h+.019,z,0,0,0,1);
++    b.part(F.array,0x44535c,W+.061,.123,1.896,x,h+.387,z,0,0,0,1);
++  }
++}
++
++// The two shoes clear the rolled edge of the coping and bear on its
++// top. Five enamel rods link the brackets. Each folded towel has two
++// separate falls reaching different heights on the two sides of a rod.
++function dry(at,x,y,cloth,small){
++  const shoe=0x3b4b53,wire=0xd0caba;
++  const part=(kind,c,u,v,z,w,h,d,item,style=0)=>at(kind,c,x+u,y+v-.5*h,z,w,h,d,item,1,{style});
++  for(const u of [-.265,.265]){
++    part(F.bronze,shoe,u,1.205,.087,.027,.026,.193,'hook');
++    part(F.bronze,shoe,u,1.157,-.001,.026,.091,.022,'hook');
++    part(F.bronze,shoe,u,1.114,.174,.022,.189,.026,'hook');
++    part(F.bronze,shoe,u,1.039,.289,.022,.035,.251,'hook');
++  }
++  for(let i=0;i<5;i++){
++    const z=.205+i*.047;
++    part(F.seam,wire,0,1.041,z,.559,.011,.012,'rod');
++    if(i!==1&&i!==4)continue;
++    const left=i===1?.036:-.027,w=i===1?.402:.358;
++    for(const s of [-1,1]){
++      const drop=(i===1?.486:.324)+s*(i===1?.051:-.035);
++      part(F.screen,i===1?cloth:small,left,1.051-.5*drop+s*.001,z+s*.006,
++        w,drop,.014,'towel',i===1?1:2);
++    }
++  }
++}
++
++// Two fields of pressed glass brick straddle a continuous steel
++// mullion. The end jambs and each landing channel overlap the masonry.
++export function stairLight(b,a){
++  const layout=landings.get(a.id);
++  if(!layout)return;
++  const {side,offset,blocks,frame}=layout;
++  const turn=side&1,sign=side<2?1:-1;
++  const bank=.5*(turn?a.sw:a.sd),width=.4*blocks+.34;
++  const h=moduleHeight(a.use),n=a.baseFloors??a.floors;
++  const part=(kind,tone,x,y,width,height,face,element)=>{
++    const cx=sign*(x+offset),out=sign*(bank+(face-.066)*.5),d=face+.066;
++    b.part(kind,tone,turn?d:width,height,turn?width:d,turn?out:cx,y,turn?-cx:out,0,0,0,0,
++      {element,style:kind===F.clerestory?8+side:3});
++  };
++  part(F.clerestory,0x455451,0,h,width-.037,(n-1)*h-.09,.393,'glass blocks');
++  for(const x of [-1,0,1]){
++    const wide=x?.12:.1;
++    part(F.bronze,frame,x*.5*(width-wide),h-.059,wide,(n-1)*h-.011,.432,'jamb');
++  }
++  for(let row=1;row<=n;row++){
++    part(F.bronze,frame,0,row*h-.203,width+.038,row===n?.211:.406,.469,'landing');
++    part(F.seam,0x827665,0,row*h-.21,width+.051,.036,.487,'weep');
++  }
++}
++
++export function gallery(b,a){
++  const [side,section,group]=a.order.gallery;
++  const kit=sections[section],style=kit.style,deep=style===11;
++  const {sw:w,sd:d,mass,stone,use}=a;
++  const n=a.baseFloors??a.floors;
++  const h=moduleHeight(use),top=h*n;
++  const turn=side&1,sign=side<2?1:-1;
++  const width=turn?d:w,span=turn?w:d;
++  const depth=setback[style];
++  const count=bays(width,F.ceramic),unit=width/count;
++  const tenant=(a.seed+.3867)%1;
++  const along=turn?0:sign,across=turn?sign:0;
++  const lining={site:a.id,style:a.style,floors:n-1,tenant,inlay:4*style+side,gallery:side};
++  b.part(use,mass,w,h,d,0,0,0,0,0,stone,0,{site:a.id,door:a.door,style:a.style,floors:1});
++  b.part(F.ceramic,mass,turn?w-depth:w,top-h,turn?d:d-depth,
++    -.5*depth*across,h,-.5*depth*along,0,0,0,0,lining);
++  // Work from the outer face. Positive z points out toward the street.
++  const at=(kind,finish,x,y,z,W,H,D,part,level=0,meta=null)=>{
++    const out=.5*span+z;
++    b.part(kind,finish,turn?D:W,H,turn?W:D,along*x+across*out,y,
++      along*out-across*x,0,0,0,level,{element:part,...meta});
++  };
++  // Non-wall parts can carry the local front direction and section on
++  // the same unused rise word as the upstairs wall. Codes 10 and 11
++  // mark soffits, 12 the internal partitions, 13 and 14 the two ends.
++  const inlay=section=>({inlay:4*section+side});
++  const drop=deep?.276:.188;
++  const blade=deep?.259:.136;
++  const border=deep?.293:.226;
++  const railTop=1.169;
++  const end=i=>(i-.5*count)*unit;
++  const room=winterRooms.get(a.id);
++  const [lo,hi,colour]=room??[count,count];
++  const runs=room?[[0,lo],[hi,count]]:[[0,count]];
++  if(room){
++    const left=end(lo)-(lo===0?.154:.027),right=end(hi)+(hi===count?.154:.027);
++    const back=-depth-.067,front=.226;
++    at(F.loft,colour,(left+right)*.5,h,.5*(front+back),right-left,top-h,front-back,'winter',0,
++      {site:a.id,style:side,inlay:1,tenant:(a.seed+.617)%1,floors:n-1});
++    // The winter bays sit on their own returned beam. A narrow folded
++    // cover shields the floor joint and laps over the cladding below.
++    at(F.white,kit.floor,.5*(left+right),h-drop,.5*front,right-left+.03,drop+.024,
++      front+.394,'beam');
++    for(let j=2;j<n;j++)at(F.bronze,kit.lip,.5*(left+right),j*h-.059,front+.077,
++      right-left+.051,.112,.201,'cover',1);
++  }
++  for(const [first,last] of runs){
++    if(first===last)continue;
++    // Full-height masonry closes the two ends. Intermediate partitions
++    // stop short of the rail in the lighter metal-framed galleries.
++    for(const i of [first,last]){
++      if(i>0&&i<count)continue;
++      at(F.white,kit.floor,Math.sign(end(i))*(.5*width-.5*blade+.124),
++        h-.061,.5*(border-depth)-.053,blade,top-h-.045,depth+border+.106,'cheek',0,inlay(i===0?13:14));
++    }
++    for(let i=first+group;i<last;i+=group){
++      const back=-depth-.0485,front=deep?.318:-.1095;
++      at(deep?F.white:F.strake,deep?kit.floor:kit.wall,end(i),h-.067,(front+back)*.5,
++        blade,top-h-.041,front-back,'divider',0,inlay(12));
++    }
++    const left=end(first)-(first===0?.154:.018),right=end(last)+(last===count?.154:.018);
++    const centre=.5*(end(first)+end(last)),length=end(last)-end(first);
++    const soffitTop=(a.deck?.161:drop)+.023;
++    const deck=(y,gap,thickness,part)=>at(F.white,kit.floor,.5*(left+right),y-gap,
++      .5*(border-depth)-.113,right-left,thickness,depth+border+.226,part,0,inlay(style));
++    deck(top,soffitTop,.038,'ceiling');
++    for(let row=1;row<n;row++){
++      const y=row*h;
++      deck(y,drop-.031,drop,'slab');
++      const glazed=!deep&&section!=='bronze';
++      const guard=length-.012;
++      at(glazed?F.railing:F.strake,kit.rail,centre,y+.018,.081,
++        guard,railTop-(glazed?.151:.047),.106,'guard',0,{style:glazed?1:0});
++      if(glazed){
++        // Each upright coincides with a joint in the glass below. Leave
++        // an 86 mm open band between the interlayer and the coping.
++        const count=Math.ceil(guard/1.38);
++        for(let j=0;j<=count;j++){
++          const x=centre+guard*(j/count-.5);
++          at(F.bronze,kit.lip,x,y+1.003,.081,.047,.146,.071,'stanchion');
++        }
++      }
++      at(F.bronze,kit.lip,centre,y+railTop-.047,.083,length+.011,.073,.146,'cap');
++
++      // The outer roller belongs to the household behind this bay. Slab
++      // depth and the edge of the roof terrace differ at the top storey.
++      for(let i=first;i<last;i++){
++        const key=estateKey(a,side,i,row-1,tenant);
++        const fraction=sunScreen(key);
++        if(!fraction)continue;
++        const soffit=row+1===n?soffitTop:drop-.031;
++        const high=y+h-soffit-.029;
++        const length=fraction*(h-soffit-.089);
++        const x=end(i+.5),wide=unit-blade-.107;
++        at(F.screen,kit.cloth,x,high-length,-.302,wide,length+.051,.024,'shade',0,{tenant:key});
++        at(F.bronze,kit.lip,x,high-length-.019,-.302,wide+.024,.052,.049,'bar',1);
++        for(const edge of [-1,1]){
++          at(F.seam,kit.lip,x+edge*(.5*wide+.006),y+.011,-.302,.026,high-y+.037,.048,'track',1);
++        }
++      }
++    }
++  }
++  for(const [floor,col,offset,cloth,small] of airing.get(a.id)??[]){
++    dry(at,end(col+.5)+offset,floor*h,cloth,small);
++  }
++  if(!a.deck)studio(b,a,drop,kit);
++}
+diff --git a/src/land/estate/housing.js b/src/land/estate/housing.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a3f86bedeba3c34ecc19b87544b05a24b19722f
+--- /dev/null
++++ b/src/land/estate/housing.js
+@@ -0,0 +1,98 @@
++import {Color} from 'three';
++
++// Repairs follow the individual leases, in street order. The same colour
++// is used for the surveyed block, its close lining and its reflected walls.
++// A gallery names the quarter-turn of the garden face, followed by the
++// section and the number of openings sharing a sheltered bay.
++function house(tone,style,gallery=null,roof=null){
++  return {tone:new Color(tone),style,gallery,roof};
++}
++
++const attic=(rise,tile,hip=false)=>({rise,tile,hip});
++export const houses=new Map([
++  // The landing, winter garden, inn, Lower Stores and the market gardens.
++  [28536, house(0xe9ddc2,0)],
++  [8051,  house(0xe6e1d4,5,null,attic(3.557,2,true))],
++  [10487, house(0xead7b1,2,null,attic(3.194,3))],
++  [22332, house(0xb48162,3,null,'brick')],
++  [13469, house(0xe7dbba,12,[1,'sun',3])],
++  [31642, house(0x7a5145,13,[0,'fluted',2],'studio')],
++  [14005, house(0xb7c5bf,0)],
++  [6863,  house(0xf0eadd,0)],
++  [26816, house(0xf2e7d5,1)],
++  [18765, house(0xdeb16f,4)],
++  [11228, house(0xe2c484,1,null,'slate')],
++  [17481, house(0xf0e4cc,1)],
++  [15277, house(0xdadbc8,3)],
++  [17758, house(0x794832,8,null,attic(1.947,1))],
++  // Above the market a group of conversions keeps the old ochre brick.
++  // New floors over the gardens are lighter and set back behind the wall.
++  [32067, house(0xf0e4cc,0)],
++  [31328, house(0xd2a773,0,null,attic(2.931,3,true))],
++  [10708, house(0xa4846f,5)],
++  [25461, house(0x8c4d38,6)],
++  [18558, house(0xad6742,7,[0,'zinc',2])],
++  [7912,  house(0xe9d5ad,12)],
++  [5054,  house(0x764735,8)],
++  [15812, house(0xe8e4db,14,[2,'sun',2],'studio')],
++  [24573, house(0x8f4939,6)],
++  [24150, house(0x3e5254,12)],
++  [9166,  house(0xac6149,7)],
++  [25453, house(0xdeccb1,15,[2,'zinc',3])],
++  [32222, house(0xe4dac4,15)],
++  [21431, house(0xc6a380,15)],
++  [3933,  house(0xe9e3d4,13,[0,'fluted',2])],
++  [3190,  house(0xa4917d,13)],
++  // The long blocks behind the Express. One row uses enamelled parapets,
++  // another deep pairs of concrete boxes and a dark metal return.
++  [5433,  house(0xb9a88a,12,[0,'sable',3],'studio')],
++  [1617,  house(0xf0efe7,14,[0,'sun',3])],
++  [943,   house(0xdeddd0,15,[0,'fluted',2])],
++  [9345,  house(0x8f6f51,13,[1,'zinc',2],'studio')],
++  [21507, house(0x864331,8,null,'brick')],
++  [9203,  house(0xd5c6ac,15)],
++  [24696, house(0xa15b46,7)],
++  [6921,  house(0x935543,8)],
++  [1904,  house(0x4e524e,12,[0,'bronze',2],'studio')],
++  [13085, house(0xdad2be,14,[2,'bronze',2])],
++  [1140,  house(0x574f46,14)],
++  [1152,  house(0xdde1da,15)]
++]);
++
++// Some stacks were glazed in as winter rooms, from the first opening
++// named up to the second. The rest of each floor keeps its open rail.
++export const winterRooms=new Map([
++  [31642,[3,4,0x8c6050]],
++  [15812,[0,2,0xd8cbb7]],
++  [3933, [0,1,0x9b7054]],
++  [5433, [6,8,0xc2b397]],
++  [943,  [2,4,0x525c58]],
++  [1904, [4,5,0x97634a]],
++  [13085,[5,7,0xd1c4ac]]
++]);
++export const setback={10:1.54,11:2.025};
++
++// Communal stair lights over the entrance floor. Each replaces one
++// stack of ordinary lights. Offsets are measured along the given side.
++export const landings=new Map([
++  [9345, {side:0,offset:-7.881,blocks:7,frame:0x51483f}],
++  [943,  {side:3,offset:-2.892,blocks:5,frame:0x464f52}],
++  [21507,{side:2,offset:-2.919,blocks:5,frame:0x473e37}]
++]);
++
++// The old lime row and the villas at the market turn have room for
++// a sliding leaf on each side. The inn's narrower piers keep hinges.
++export const sliding=new Set([28536,22332,14005,6863,26816,11228,15277,32067]);
++
++// Small hook-on racks on the sheltered side of a party wall. Each
++// record gives the storey, bay, measured offset and two household linens.
++export const airing=new Map([
++  [13469,[[2,0,-.74,0xe8dcba,0x87594e]]],
++  [31642,[[1,1,.755,0x8e5141,0xcfac72]]],
++  [15812,[[4,3,-.81,0xadb9ac,0xf2e8d2]]],
++  [3933, [[2,2,.9,0xe6d5b5,0x915945]]],
++  [5433, [[4,2,.73,0x9f5542,0xf8e2bd],[6,4,-.82,0xcacbc1,0x9eabaf]]],
++  [1617, [[3,6,-.79,0x9faba6,0x65736b]]],
++  [943,  [[3,5,1.18,0xbacac9,0xe4dac8],[7,4,-.84,0xfff3de,0xce8066]]],
++  [9345, [[5,3,.86,0xf3e4c5,0xa8bec2]]]
++]);
+diff --git a/src/land/estate/joinery.js b/src/land/estate/joinery.js
+index ca9dfbfb35622371afaacbc1710b202f59df3575..31e13ad21cf6d70aff088f3b0724528d766f5262 100644
+--- a/src/land/estate/joinery.js
++++ b/src/land/estate/joinery.js
+@@ -1,6 +1,7 @@
+ import * as T from 'three';
+ import {seatGLSL} from './folds.js';
+ import {LIP} from './lots.js';
++import {dropGLSL} from './openings.js';
+ 
+ // Coordinates are affine functions of full panel width, rough opening,
+ // sill height and footing. The coefficients travel with the reusable
+@@ -167,6 +168,7 @@ attribute vec4 iBase;
+ attribute vec4 trim;
+ attribute vec2 scribe;
+ ${seatGLSL}
++${dropGLSL}
+ `;
+ 
+ export const setting=/* glsl */`
+@@ -178,8 +180,19 @@ vec3 section=vec3(position.xy*iSizes.zw+trim.xy*iSizes.xy+scribe,position.z);
+ section.x+=ext;
+ section.y+=trim.z<0.?-max(.0,iBase.z):trim.z>1.5?iFace.z-iSizes.w*iBase.z:trim.z*iFace.z;
+ int detail=int(trim.w+.5);
++// Only the shutter fittings on the lime houses move. This setting-out
++// is shared by the visible sections and the depth-only caster.
++int fitFlags=int(iFace.w+.5);
++bool sliding=((fitFlags>>5)&31)==0&&(fitFlags&16)!=0&&(fitFlags&1)==0;
++if(sliding&&(detail==8||detail==9||detail==16)){
++  vec2 centre=leafCentres(uint(round(iAnchor.w*16384.)));
++  float side=sign(position.x);
++  float wing=(abs(position.x)-.729)*(.49/.406);
++  section.x=((side<.0?centre.x:centre.y)+side*wing)*iSizes.z+scribe.x;
++  if(detail==9)section.x+=side*.064;
++}
+ bool drum=((int(max(.0,-iBase.z)+.5)>>8)&63)>=4;
+-float run=((int(iFace.w+.5)>>5)&31)==2?rebate(drum?iSizes.w:iSizes.z):.0;
++float run=((fitFlags>>5)&31)==2?rebate(drum?iSizes.w:iSizes.z):.0;
+ float fraction=drum?1.-(section.y-iFace.z)/iSizes.w:.5+section.x/iSizes.z;
+ bool facePlate=detail==0||detail==11||detail==1&&position.z>.1;
+ section.z+=run*(facePlate?1.:fraction);
+@@ -221,7 +234,7 @@ void main(){
+ export function profileDepth(){
+   const depth=new T.MeshDepthMaterial();
+   depth.side=T.FrontSide;
+-  depth.customProgramCacheKey=()=> 'housing-sections-v2';
++  depth.customProgramCacheKey=()=> 'housing-sections-v3';
+   depth.onBeforeCompile=s=>{
+     s.vertexShader=joineryAttributes+s.vertexShader.replace('#include <begin_vertex>',setting);
+   };
+diff --git a/src/land/estate/landmarks.js b/src/land/estate/landmarks.js
+index 2716ca5e3768b1b3884cec3aa4ee29ab00345e21..be235c4d92ff7553b9ca89024f3a49508b4fb6bb 100644
+--- a/src/land/estate/landmarks.js
++++ b/src/land/estate/landmarks.js
+@@ -8,6 +8,8 @@ import {upperWorks} from './crowns.js';
+ import {flue} from './service.js';
+ import {linkFloor} from './soffit.js';
+ import {towerDetail} from './louvers.js';
++import {gallery,stairLight} from './galleries.js';
++import {sliding} from './housing.js';
+ const STORIES=3.48;
+ const H=STORIES;
+ const p=(u,v)=>Math.min(u,v);
+@@ -30,7 +32,10 @@ export function lowRise(b,a){
+   const {sw:w,sd:d,use,style,rise,rand:r,mass,h,floors,stone}=a;
+   frontage(a);
+   const L=rise?(a.hip?-2:-1):0;
+-  b.part(use,mass,w,a.eaves??h,d,0,0,0,L,rise,stone,0,{door:a.door,style,floors:a.baseFloors??floors,tile:a.tile,site:a.id});
++  if(a.order?.gallery)gallery(b,a);
++  else b.part(use,mass,w,a.eaves??h,d,0,0,0,L,rise,stone,0,{
++    door:a.door,style,floors:a.baseFloors??floors,tile:a.tile,site:a.id,sliding:sliding.has(a.id)
++  });
+   if(rise){
+     roofLights(b,a);
+     const slope=2*rise/d;
+@@ -49,6 +54,7 @@ export function lowRise(b,a){
+     return;
+   }
+   const edge=pick(plasters,r),shade=pick(darks,r);
++  stairLight(b,a);
+   const finished=roofService(b,a,r);
+   if(!finished&&(use===F.shed||floors>2||r()<.54)){
+     const rw=p(w*.75,25),rd=p(d*.82,23);
+@@ -63,7 +69,7 @@ export function lowRise(b,a){
+       b.part(F.array,0x647278,2.267,.186,d*.744,x,h+.94,0,0,0,0,1);
+     }
+   }
+-  if(floors>=4&&use!==F.shed){
++  if(floors>=4&&use!==F.shed&&!a.order?.gallery){
+     const step=moduleHeight(use);
+     const width=p(4.31,w*r(.11,.32)),s=r()<.5?1:-1;
+     if(!a.deck&&w>=14&&a.door!==s+2&&a.door!==(s>0?1:3)&&r()>.29){
+diff --git a/src/land/estate/lining.js b/src/land/estate/lining.js
+index 23a1556204267a5885c64e9f8fbbca2b0cc42c2e..f0287ac0d14b96731af5e6acaa24cdd667550515 100644
+--- a/src/land/estate/lining.js
++++ b/src/land/estate/lining.js
+@@ -5,7 +5,8 @@ import {localSunGLSL} from '../../forest/ground.js';
+ import {windowGLSL} from '../../windows/index.js';
+ import {airGLSL} from '../haze.js';
+ import {reliefShadow} from '../relief.js';
+-import {finishGLSL} from './paint.js';
++import {finishGLSL,galleryGLSL} from './paint.js';
++import {dropGLSL} from './openings.js';
+ import {coreGLSL} from './cores.js';
+ import {longViewGLSL} from './longview.js';
+ import {fitOutGLSL} from './tenants.js';
+@@ -59,6 +60,7 @@ uniform sampler2D lStoneR;
+ uniform sampler2D lPatina;
+ uniform sampler2D lPatinaN;
+ ${finishGLSL}
++${dropGLSL}
+ void main(){
+   #include <logdepthbuf_fragment>
+   mat3 basis=orientation();
+@@ -73,7 +75,8 @@ void main(){
+   int id=int(vMode.x+.5),flags=int(vMode.y+.5);
+   int kind=(flags>>5)&31;
+   bool top=(flags&1024)!=0,entry=(flags&1)!=0;
+-  float style=float((flags>>1)&15),key=vMode.w;
++  bool slide=kind==0&&(flags&16)!=0;
++  float style=float((flags>>1)&15)-(slide?8.:0.),key=vMode.w;
+   float age=leaseRand(vec2(key,56.));
+   vec2 cut=vOpening.xy;
+   vec2 pos=vec2(vOffset.x,vOffset.y-vOpening.z);
+@@ -204,7 +207,12 @@ void main(){
+       ao*=1.-.452*shelter-.229*foot;
+     }
+     if(kind==0&&style<4.5&&!entry&&!blocked){
+-      vec2 q=vec2(abs(pos.x)-.922*cut.x,offset.y);
++      float reach=.922;
++      if(slide){
++        vec2 centre=leafCentres(uint(round(vMode.z*16384.)));
++        reach=.245+abs(pos.x<.0?centre.x:centre.y);
++      }
++      vec2 q=vec2(abs(pos.x)-reach*cut.x,offset.y);
+       ao*=1.-.367*exp(-max(.0,max(q.x,q.y))*18.57);
+     }
+   }else if(foundation||id==1||id==5||id==6||id==13){
+@@ -294,6 +302,7 @@ void main(){
+   float nl=max(.0,dot(N,L)),nv=max(.002,dot(N,V));
+   float ns=max(.0,dot(U,L));
+   float horizon=float(flags>>14)/255.;
++  if(behindGallery(kind,style))horizon=mix(1.,horizon,gallerySky(style,floorGap,px.y));
+   float sky=(.463+.386*dot(U,N))*(1.-horizon*.81);
+   float ground=.369-.248*dot(U,N);
+   float fade=exp(-max(0.,height-.05)*1.815);
+@@ -329,6 +338,7 @@ void main(){
+ const glazing=/*glsl*/`
+ ${common}
+ ${windowGLSL}
++${galleryGLSL}
+ ${tenancyTime}
+ ${neighbourGLSL}
+ ${coreGLSL}
+@@ -351,7 +361,10 @@ void main(){
+   float available=solarAccess(estateCoords(vP),U,L)*cloudVisibility(vP,uAperture,uTime);
+   float beam=available;
+   if(S.z>0.)beam*=localSunVisibility(vP,N);
+-  vec3 behind=behindWindow(aperture,metres,inside,uSkylight*(1.-.71*float(flags>>14)/255.),uFlux*beam,S,roomNight(uHour,uNight,vMode.w),seed,pixel,
++  float horizon=float(flags>>14)/255.;
++  float style=float((flags>>1)&15);
++  if(behindGallery(kind,style))horizon=mix(1.,horizon,gallerySky(style,vOpening.w-vOffset.y,pixel.y));
++  vec3 behind=behindWindow(aperture,metres,inside,uSkylight*(1.-.71*horizon),uFlux*beam,S,roomNight(uHour,uNight,vMode.w),seed,pixel,
+     vec2(vOpening.z,shop?2.+mod(floor(seed/6.),4.):0.));
+   bool works=kind==3&&(flags&1)==0;
+   vec2 panel=vec2(fract(aperture.x*(works?4.:2.)),aperture.y);
+@@ -406,6 +419,10 @@ void main(){
+   float closest;
+   reflected=reflectQuarter(vP,ray,reflected,uFlux*available,81920+3*int(vBase.w),rough,court>0,closest);
+   if(court>0)reflected=courtReflection(vP,ray,reflected,court,closest,dist);
++  if(behindGallery(kind,style)){
++    float slope=dot(ray,U)/max(.031,dot(ray,N));
++    reflected=galleryReturn(reflected,uSkylight,style,vOffset.y,slope,vOpening.w,pixel.y);
++  }
+   float nv=clamp(dot(warped,V),.001,1.);
+   float nl=max(.0,dot(warped,L));
+   vec3 tint=liteTransmission(kind,film.rgb);
+diff --git a/src/land/estate/near.js b/src/land/estate/near.js
+index 4a2648d88560428b7db070a421ae7f324056c2ce..5faba3b54fb5733b7c7e802bdb67b453f3305c32 100644
+--- a/src/land/estate/near.js
++++ b/src/land/estate/near.js
+@@ -102,9 +102,10 @@ export function design(survey,id){
+       const cols=bays(width,kind,door||options.door===((side+2)&3));
+       const angle=a.yaw+side*Math.PI*.5;
+       const unit=width/cols,story=h/floors;
+-      const style=options.style??0;
++      const style=options.gallery===side?Math.floor(options.inlay*.25):options.style??0;
+       facades.push({
+         kind,rgb,side,style,cols,floors,door,unit,story,foundation,tenant:options.tenant,
++        upper:options.gallery!==undefined||kind===F.loft&&options.inlay===1,sliding:!!options.sliding,
+         x:x+(side&1?depth*sign*.5:0),z:z+(side&1?0:depth*sign*.5),
+         y:lift,width,h,cos:Math.cos(angle),sin:Math.sin(angle),
+         opening:opening(kind,style,unit,story,false),entry:door?opening(kind,style,unit,story,true):null
+@@ -171,9 +172,9 @@ export function near(survey,parcel,group,uniforms,depot,windows,stats){
+     const entry=row===0&&f.door&&col===(cols>>1);
+     const p=entry?f.entry:f.opening;
+     const top=row===floors-1;
+-    const code=f.foundation>0&&parcel.horizon?parcel.horizon[4*a.id+side]:0;
+-    const hit=wallCut(code,x,y+.5*story,f.width,a.h);
+-    const flags=16384*hit+(entry?1:0)+2*style+32*kind+(top?1024:0)+(f.door?2048:0)+(shopFront(a,f,col)?8192:0);
++    const code=(f.foundation>0||f.upper)&&parcel.horizon?parcel.horizon[4*a.id+side]:0;
++    const hit=wallCut(code,x,f.y+y+.5*story,f.width,a.h);
++    const flags=16384*hit+(entry?1:0)+(f.sliding?16:0)+2*style+32*kind+(top?1024:0)+(f.door?2048:0)+(shopFront(a,f,col)?8192:0);
+     const key=estateKey(a,side,col,row,f.tenant);
+     slots[0]=origin.x+x*X*c-y*Y;
+     slots[1]=origin.y+x*Y*c+y*X;
+@@ -202,7 +203,7 @@ export function near(survey,parcel,group,uniforms,depot,windows,stats){
+       if(kind===F.lime&&style<5)blinds.push(slots);
+     }
+     panes.push(slots);
+-    if(!entry&&((kind===F.lime&&style>=5)||kind===F.ceramic||kind===F.brick)){
++    if(!entry&&((kind===F.lime&&style>=5)||(kind===F.ceramic&&style!==10&&style!==11)||kind===F.brick)){
+       const drop=sunScreen(key);
+       if(drop>0){slots[22]=drop;shades.push(slots)}
+     }
+diff --git a/src/land/estate/openings.js b/src/land/estate/openings.js
+index 0da49360e46f3e10e53673bdbcaf1bf33ecab3da..c22faeadc3d8372807fbee1dbd5033c160454c14 100644
+--- a/src/land/estate/openings.js
++++ b/src/land/estate/openings.js
+@@ -13,7 +13,7 @@ const table=Object.freeze({
+ const family=Object.freeze([
+   [.376,.588,.231],[.452,.614,.213],[.491,.553,.257],[.411,.683,.148],
+   [.461,.492,.298],[.639,.611,.213],[.428,.639,.176],[.537,.568,.215],
+-  [.393,.563,.266],[.599,.498,.293],null,null,
++  [.393,.563,.266],[.599,.498,.293],[.841,.789,.037],[.772,.811,.037],
+   [.608,.701,.151],[.703,.662,.172],[.783,.569,.232],[.511,.719,.147]
+ ]);
+ const priorities={0:'lime',1:'ceramic',2:'tower',3:'shed',14:'brick',15:'terrace',16:'shop',17:'shaft',20:'lantern',24:'loft'};
+@@ -36,6 +36,13 @@ float screenDrop(uint lease){
+   uint k=(n^(n>>(4u+(n>>28u))))*277803737u;
+   return (k&255u)<81u?.193+float(k>>24u)*(.676/255.):.0;
+ }
++// The pair can be drawn independently or together across the window.
++// Both the distant wall and the individual castings use these centres.
++vec2 leafCentres(uint lease){
++  float drop=screenDrop(lease);
++  bool left=drop>.59||drop>.0&&drop<.395;
++  return vec2(left?-.252:-.757,drop>=.395?.252:.757);
++}
+ `;
+ 
+ // Keep the active shops on the public approach. Service rooms, rear bays
+diff --git a/src/land/estate/paint.js b/src/land/estate/paint.js
+index 1b7df0167c7431d650a7f27b16163df638e72789..0e277f8d3f0d38b5f6b9e9cda293ef4ace234c40 100644
+--- a/src/land/estate/paint.js
++++ b/src/land/estate/paint.js
+@@ -1,6 +1,32 @@
++import {setback} from './housing.js';
++
++// A horizontal slab of depth d removes 1 - y/hypot(y,d) of the
++// cosine-weighted upper hemisphere at a vertical surface y below it.
++// Integrate the unblocked part over the local vertical pixel footprint.
++export const galleryGLSL=/*glsl*/`
++bool behindGallery(int kind,float style){
++  return kind==1&&(style==10.||style==11.);
++}
++float galleryDepth(float style){return style==10.?${setback[10]}:${setback[11]};}
++float gallerySky(float style,float gap,float py){
++  float d=galleryDepth(style)+(style==10.?.072:.139);
++  float y=gap-(style==10.?.157:.245);
++  vec2 t=max(vec2(.0),y+vec2(-.5,.5)*py);
++  return (t.x+t.y)/(length(vec2(d,t.x))+length(vec2(d,t.y)));
++}
++vec3 galleryReturn(vec3 open,vec3 sky,float style,float y,float slope,float height,float py){
++  float edge=y+galleryDepth(style)*slope;
++  float top=smoothstep(height-.253-py,height-.171+py,edge);
++  float bottom=1.-smoothstep(1.129-py,1.196+py,edge);
++  vec3 parapet=style==10.?vec3(.042,.051,.048):vec3(.147,.146,.139);
++  return mix(mix(open,sky*parapet,bottom),sky*vec3(.132,.123,.109),top);
++}
++`;
++
+ // A common material schedule for the opaque envelope and the individual
+ // milled frames. All dimensions below are in metres on the wall plane.
+ export const finishGLSL=/*glsl*/`
++${galleryGLSL}
+ vec3 liningTint(float style,float seed){
+   vec3 colour=style<.9?vec3(.054,.113,.093):style<1.9?vec3(.067,.115,.149):
+               style<2.9?vec3(.167,.067,.043):style<3.9?vec3(.186,.141,.093):
+@@ -18,7 +44,7 @@ float clothWeave(vec2 xy,vec2 px,float dye){
+   float range=1.-smoothstep(.001,.026,px.x);
+   float cotton=.5;
+   if(range>.0)cotton=mottling(xy*vec2(182.,261.));
+-  float stretch=sin(xy.x*8.36+xy.y*.34+dye*22.);
++  float stretch=sin(xy.x*8.36+xy.y*.34+dye*22.)*(1.-smoothstep(.103,.216,px.x));
+   return .967+.046*stretch+.268*range*(cotton-.5)+(dye<.39?.286:.052)*(stripe-.286);
+ }
+ 
+@@ -40,11 +66,23 @@ vec3 wallSkin(vec3 base,vec2 st,vec2 unit,vec2 gap,vec2 px,int kind,float style,
+     age=mix(.5,mottling(.146*st+key*24.),detail);
+     soak=mix(.5,mottling(st*vec2(.654,.193)+key*36.),detail);
+   }
+-  vec3 weather=vec3(.787,.769,.734)+.189*age+.235*soak;
++  // A keyed finish erodes over a broad area. Water drains in narrower
++  // runs. The oldest mortar picks up the most dirt at the splash course.
++  float porous=kind==14?.94:kind==0?.68:.34;
++  float wear=porous*(.38+.62*rust);
++  float runoff=clamp(.63-age+.62*(.5-soak),.0,1.);
++  float wet=exp(-max(0.,y-.25)*.57)*(.34+1.29*runoff);
++  vec3 weather=vec3(.93,.921,.907)+(.186+.399*wear)*(age-.41)
++              +(.167+.228*wear)*(soak-.452)-vec3(.32,.26,.22)*wear*wet;
+   float render=kind==14?.193:kind==1?.329:.487;
+   float plinth=render*(.738+.43*rust)*band;
+   vec3 course=part>.58?vec3(.196,.19,.178):vec3(.282,.237,.187);
+   vec3 foundation=course*(.894+.261*age)*(1.-.418*alignment);
++  if(behindGallery(kind,style)){
++    base=mix(base,style==10.?vec3(.126,.077,.048):vec3(.06,.072,.069),.86);
++    base*=1.-.176*leaseBand(st.x/.154,.031,px.x/.154);
++    return base*weather;
++  }
+   base=mix(base,foundation,plinth);
+   float face=step(.427,part)*step(.001,y)*(1.-step(14.,style));
+   float grating=kind==1?.741:kind==14?.301:style>3.9?.622:.117;
+@@ -56,6 +94,7 @@ vec3 wallSkin(vec3 base,vec2 st,vec2 unit,vec2 gap,vec2 px,int kind,float style,
+   float wood=grating*panel*face*(1.-.648*band)*(1.-.541*upper);
+   base=mix(base,slat,wood);
+   base*=1.-.162*stripe;
+-  return base*weather;
++  // Limit the exposed grains on a freshly whitewashed wall.
++  return min(base*weather,vec3(.89));
+ }
+ `;
+diff --git a/src/land/estate/plans.js b/src/land/estate/plans.js
+index 2cba08c29d2cdaae9f09fd0ee736677c43fbba9c..b4a6edf7a4d037e06ec376ba6ac4aa44b94c4a42 100644
+--- a/src/land/estate/plans.js
++++ b/src/land/estate/plans.js
+@@ -1,6 +1,7 @@
+ import {Color} from 'three';
+ import {R,rng,smooth,clamp} from '../../base/space.js';
+ import {entrances} from './entrances.js';
++import {houses} from './housing.js';
+ 
+ // A river district kept its masonry storehouses and added another storey
+ // or two. Farther in, the higher leases follow the old utility compounds.
+@@ -21,7 +22,7 @@ export const landmarks=new Map([
+ export const cladding=Object.freeze({
+   lime:0,ceramic:1,tower:2,shed:3,flute:4,white:5,bronze:6,plants:7,seam:8,service:9,sign:10,
+   glow:11,array:12,vent:13,brick:14,terrace:15,shop:16,shaft:17,railing:18,louvre:19,lantern:20,
+-  slate:21,parapet:22,cap:23,loft:24,monitor:25,clerestory:26,fan:27,soffit:28,strake:29
++  slate:21,parapet:22,cap:23,loft:24,monitor:25,clerestory:26,fan:27,soffit:28,strake:29,screen:30
+ });
+ const F=cladding;
+ export const col=values=>values.map(c=>new Color(c));
+@@ -158,7 +159,11 @@ export function estate(survey,i){
+   }
+   const style=i===140?10:use===F.lime?Math.floor(rand(0,6)):use===F.brick?6+Math.floor(rand(0,4)):
+               use===F.shed?10+Math.floor(rand(0,2)):12+Math.floor(rand(0,4));
+-  return {...p,...ground,sw,sd,seed,cluster,major,era,door,path,h,floors,use,rise,
+-    mass:pigment,higher,family,style,rand};
++  const order=houses.get(i);
++  // The old leases carry their new attics on the original foundations,
++  // including the existing tangent projection onto the cylinder.
++  return {...p,...ground,sw,sd,seed,cluster,major,era,door,path,h,floors,use,
++    rise:order?.roof?.rise??rise,
++    mass:order?.tone??pigment,higher,family,style:order?.style??style,order,rand};
+ }
+ 
+diff --git a/src/land/estate/shade.js b/src/land/estate/shade.js
+index 4f58bc3f2c422bfdc9015451351baa70430bff6d..8ae471710e56250c984b8a0ea21526936c9eeb15 100644
+--- a/src/land/estate/shade.js
++++ b/src/land/estate/shade.js
+@@ -21,7 +21,15 @@ import {neighbourGLSL,mirrorGLSL} from './reflection.js';
+ // how much irradiance can arrive from the two opposing gallery walls.
+ // The remaining lower hemisphere sees the plinth and district below.
+ const ceiling=/*glsl*/`
+-#if PROFILE == 0
++#if TRIM
++// Cosine-weighted view from the underside of a gallery to the district
++// through its open front. Integrate g*y/(pi*r^4) over the rectangle
++// between the rail and soffit, split at the projected sample position.
++float soffitForm(vec2 ends,float g,float h){
++  float k=length(vec2(g,h));
++  vec2 view=atan(ends/g)-g/k*atan(ends/k);
++  return .5*(view.x+view.y)/hPi;
++}
+ vec3 linkPlate(vec2 uv,vec2 px,vec3 N,vec3 U,vec3 V,vec3 L,float daylight,float incident){
+   vec2 size=vInfo.yw;
+   vec2 address=clamp(uv/size+.5,.0,1.);
+@@ -105,6 +113,11 @@ vec3 linkPlate(vec2 uv,vec2 px,vec3 N,vec3 U,vec3 V,vec3 L,float daylight,float
+ `;
+ 
+ const facade=/* glsl */`
++// Rectilinear fittings and the walls they cover use separate packets.
++// The rounded stock carries both. The two pitched profiles have just
++// their own roof, residential or workshop wall and roof light.
++#define SHAPE_TRIM (TRIM || PROFILE > 0)
++#define SHAPE_WALL (!TRIM)
+ #include <common>
+ #include <logdepthbuf_pars_fragment>
+ ${airGLSL}
+@@ -178,7 +191,7 @@ void main(){
+   if(daylight>.0&&nl>.0)daylight*=plane>.5?localSunVisibility(vP,N):shadowVisibility(vP,N);
+   float incident=daylight*nl;
+ 
+-  #if PROFILE == 0
++  #if TRIM
+   if(kind==28){
+     vec3 underneath=linkPlate(roofUV,rpx,N,U,V,L,daylight,incident);
+     gl_FragColor=vec4(lightThroughAir(max(vec3(.0),underneath),vP),1.);
+@@ -191,10 +204,29 @@ void main(){
+     // Other horizontal returns receive a soft bounce from the
+     // district below, filtered by the surrounding occupied volumes.
+     occ=.714;
++    #if TRIM
++    if(kind==5&&style>=40.&&style<48.){
++      bool turn=mod(style,2.)>.5;
++      float signOut=mod(style,4.)<2.?1.:-1.;
++      vec2 coord=turn?roofUV.yx:roofUV;
++      vec2 size=turn?dims.zx:dims.xz;
++      vec2 dp=turn?rpx.yx:rpx;
++      float back=.5*size.y+coord.y*signOut;
++      float g=max(.041,size.y-back-(style<44.?.145:.212));
++      vec2 ends=max(vec2(.0),.5*size.x+vec2(coord.x,-coord.x)-.138);
++      float outside=soffitForm(ends,g,style<44.?1.848:1.76);
++      float joint=leaseBand(coord.x/.747,.007,dp.x/.747);
++      float grain=texture2D(uGrit,roofUV*.623+key*53.).g;
++      float seam=leaseFill(g-.153,.013,dp.y);
++      base*=.834+.232*grain-.421*joint-.376*seam;
++      occ=.236+.947*outside;
++    }
++    #endif
+   }else if(plane>.5){
+     vec2 margin=.5*dims.xz-abs(roofUV);
+     float border=min(margin.x,margin.y),blur=max(.001,max(rpx.x,rpx.y));
+     float finish=leaseRand(vec2(key,19.));
++    #if SHAPE_WALL
+     if(kind<=3||kind==14||kind==15||kind==16||kind==17||kind==25){
+       #if PROFILE < 0
+         finish=vInfo2.w;
+@@ -251,7 +283,10 @@ void main(){
+         base=mix(base,vec3(.265,.237,.201)*(.831+.318*alpha),kerb);
+         occ=.68+.32*smoothstep(.0,.72,border);
+       #endif
+-    }else if(kind==23||kind==19||kind==13||kind==8||kind==5){
++    }
++    #endif
++    #if SHAPE_TRIM
++    if(kind==23||kind==19||kind==13||kind==8||kind==5){
+       float programme=vInfo2.w;
+       vec2 metre=roofUV+key*vec2(37.1,89.6);
+       vec2 dp=max(vec2(.0002),rpx);
+@@ -421,6 +456,47 @@ void main(){
+       occ=.424+.525*max(frame,grille);
+       rough=.496;
+     }
++    #endif
++  #if TRIM
++  }else if(kind==26&&style>=8.){
++    if(vInfo2.z==style-8.){
++      // The steel channels are separate volumes. Integrate mortar beds
++      // over the pixel before dropping the curved glass relief.
++      vec2 p=(vec2(abs(st.x),st.y)-vec2(.05,.2))*5.;
++      vec2 cell=fract(p)-.5;
++      vec2 stepPx=px*5.;
++      float mortar=max(leaseBand(p.x,.031,stepPx.x),leaseBand(p.y,.031,stepPx.y));
++      float resolved=1.-smoothstep(.186,.924,max(stepPx.x,stepPx.y));
++      vec2 batch=floor(p)+key*75.+vec2(sign(st.x)*17.,.0);
++      vec2 draw=leaseRand4(batch).xy-.5;
++      vec2 form=cell*vec2(sign(st.x),1.);
++      vec2 bevel=smoothstep(vec2(.358),vec2(.469),abs(cell));
++      float edge=max(bevel.x,bevel.y);
++      vec2 mould=st*vec2(13.67,16.2)+draw*7.;
++      vec2 wave=vec2(mottling(mould),mottling(mould.yx+4.27))-.5;
++      vec2 slope=sign(form)*bevel*.368+form*(.25-form*form)*1.074+.108*draw+.193*wave;
++      float landing=exp(-abs(fract(st.y/3.2+.5)-.5)*6.52);
++      float clean=1.-mortar;
++      float relief=resolved*clean;
++      N=normalize(N+relief*(T*slope.x+U*slope.y));
++      incident=daylight*max(.0,dot(N,L));
++      nl=max(.0,dot(N,L));nv=max(.001,dot(N,V));plateNV=nv;
++      eyeRay=reflect(-V,N);
++      float scatter=resolved*(.68*wave.x+.36*wave.y+.39*draw.y+.372*edge);
++      vec3 block=vec3(.055,.079,.074)*(.928-.584*landing+scatter);
++      base=mix(block,vec3(.346,.342,.291)*(1.+.24*wave.x*resolved),mortar);
++      glass=.918*clean;
++      film=vec3(.119,.122,.117);
++      rough=.369-.102*resolved+.246*mortar;
++      // Obscured light from a landing luminaire behind the pressed
++      // glass. Falloff broadens as successive blocks share a pixel.
++      vec2 lamp=vec2(st.x-.462,mod(st.y,3.2)-2.31);
++      float blur=clamp(stepPx.y*.086,.0,.87);
++      float pool=1.33/(1.31+dot(lamp,lamp)+blur);
++      emissive=vec3(.074,.06,.039)*uNight*clean*pool*(1.-.72*landing+.59*scatter);
++    }else base*=.563;
++  #endif
++  #if SHAPE_TRIM || PROFILE < 0
+   }else if(kind==25||kind==26){
+     vec2 unit=vec2(vGrid.x/max(1.,vGrid.y),dims.y);
+     vec2 p=st/unit;
+@@ -433,6 +509,8 @@ void main(){
+     glass=mask*.725;
+     rough=.237;
+     emissive=vec3(.126,.121,.091)*mask*uNight*smoothstep(.337,.596,key);
++  #endif
++  #if SHAPE_WALL
+   }else if(kind==24&&vInfo2.z!=style){
+     float metal=texture2D(uOxide,st*.517+key*41.).g/.077;
+     float panel=leaseBand(st.x*2.83,.026,px.x*2.83);
+@@ -445,24 +523,31 @@ void main(){
+   }else if(kind<=3||kind==14||kind==15||kind==16||kind==17||kind==20||kind==24){
+     float width=vGrid.x,columns=vGrid.y,stories=vGrid.z;
+     vec2 unit=vec2(width/columns,roof/stories);
+-    vec2 probe=clamp(vec2(.5+st.x/(.726*width),(height-.77)/max(.1,.84*roof-.77)),.0,1.);
++    float datum=(kind==1||kind==24)&&vInfo2.w==-2.?3.2:.0;
++    bool gallery=behindGallery(kind,style);
++    bool slide=kind==0&&vInfo2.w==-3.;
++    vec2 probe=clamp(vec2(.5+st.x/(.726*width),(height+datum-.77)/max(.1,.84*(roof+datum)-.77)),.0,1.);
+     uint packedFace=uint(vGrid.w)>>1u;
+     vec4 horizon=vec4((uvec4(packedFace)>>uvec4(0u,3u,6u,9u))&7u)/7.;
+     vec2 cuts=mix(horizon.xy,horizon.zw,probe.x);
+     cutSky=mix(cuts.x,cuts.y,probe.y);
+     vec2 coordinate=(st+vec2(width*.5,0.))/unit;
+     vec2 cell=floor(coordinate);
++    if(gallery){
++      float y=unit.y*fract(coordinate.y);
++      cutSky=mix(1.,cutSky,gallerySky(style,unit.y-y,px.y));
++    }
+     bool entry=(uint(vGrid.w)&1u)>0u&&cell.x==floor(columns*.5)&&abs(cell.y)<.5;
+     vec4 cut=leaseOpening(kind,style,unit,entry);
+     vec2 opening=cut.xy*.5;
+     vec2 p=(fract(coordinate)-.5)*unit;
+     p.y+=unit.y*.5-opening.y-cut.z;
+-    bool curtain=kind==2||kind==15||kind==17||kind==20;
++    bool curtain=PROFILE>=0&&(kind==2||kind==15||kind==17||kind==20);
+     if(curtain)px=square;
+-    vec2 run=kind==2?plateSlope(cut.xy,vInfo2.z>=4.):vec2(.0);
++    vec2 run=PROFILE>=0&&kind==2?plateSlope(cut.xy,vInfo2.z>=4.):vec2(.0);
+     // At grazing incidence the jamb can completely cover the glass,
+     // even when the canted unit itself faces the lamp.
+-    if(kind==2&&incident>.001){
++    if(PROFILE>=0&&kind==2&&incident>.001){
+       vec2 beam=vec2(dot(L,T),dot(L,U))/nl;
+       sunWindow=exposedLite(beam,cut.xy,run);
+     }
+@@ -479,7 +564,7 @@ void main(){
+     vec2 wing=vec2((cell.x+.5)*unit.x-.5*width,heightAt(vP)-fract(coordinate.y)*unit.y);
+     float lease=float(roomKey(key,cell,vInfo2.z))/16384.;
+     if(coarse<1.||curtain){
+-      vec4 coating=pressurePlate(wing,key,lease,kind,footprint,round(vReflect.z)-1.);
++      vec4 coating=pressurePlate(wing,key,lease,curtain?kind:0,footprint,round(vReflect.z)-1.);
+       film=curtain?coating.rgb:mix(coating.rgb,vec3(.069),coarse);
+       vec3 paneN=normalize(N-T*run.x-U*run.y);
+       vec3 glassN=batchFilm(paneN,T,U,coating.a,lease,footprint);
+@@ -497,8 +582,8 @@ void main(){
+         float y=mix(leaseFill(p.y,opening.y,px.y),cut.y/unit.y,blend.y);
+         mask=x*y*floorMask;
+       }else mask=mix(mask,mean,mixFar)*floorMask;
+-      float skirt=1.-smoothstep(-.05,.55,height);
+-      float soot=exp(-max(0.,height)*.842);
++      float skirt=1.-smoothstep(-.05,.55,height+datum);
++      float soot=exp(-max(0.,height+datum)*.842);
+       float above=1.-smoothstep(.0,1.1,roof-height);
+       float cap=leaseBand(coordinate.y,.043,b.y);
+       float trim=leaseBand(coordinate.x,.067,b.x);
+@@ -515,7 +600,7 @@ void main(){
+           base*=.96+.117*(leaseRand(floor(brick)+key)-.5)*(1.-smoothstep(.35,1.7,course.y));
+           base=mix(base,vec3(.359,.31,.258),.681*gap);
+         }
+-        if(kind==0&&style<4.5){
++        if(kind==0&&style<4.5&&!slide){
+           float outer=leaseRect(p,opening*vec2(1.88,1.01),px);
+           float leaf=max(.0,mix(outer,mean*1.877,mixFar)*floorMask-mask);
+           vec3 shutter=liningTint(style,key);
+@@ -550,7 +635,7 @@ void main(){
+         }
+       }
+       if(kind==0||kind==1||kind==14){
+-        base=wallSkin(base,st,unit,q-opening,px,kind,style,key);
++        base=wallSkin(base,st+vec2(.0,datum),unit,q-opening,px,kind,style,key);
+         float slope=.153+alpha*.043;
+         float leaf=exp(-max(.0,roof-height-slope)*1.972);
+         float sillJet=exp(-max(.0,-p.y-opening.y)*3.73)*step(p.y,-opening.y);
+@@ -586,7 +671,7 @@ void main(){
+         }
+         float viewMask=seeing*(1.-frame);
+         float averaged=mix(.86,.631,smoothstep(.35,1.4,length(rays)));
+-        if(kind==2)averaged=exposedLite(rays,cut.xy,run);
++        if(PROFILE>=0&&kind==2)averaged=exposedLite(rays,cut.xy,run);
+         float done=mix(viewMask,averaged,smoothstep(.117,.608,max(b.x,b.y)));
+         vec3 border=mix(ink,metal,.497);
+         if(kind==0&&style<4.)border=mix(edge,ink,.392);
+@@ -614,7 +699,7 @@ void main(){
+             diffuse+=vec3(.193,.185,.126)*working*uNight*.85;
+             textureLight=mix(diffuse,textureLight,.136);
+           }
+-          vec4 plan=fitOut(cell.x,cell.y,vInfo2.z,key,kind);
++          vec4 plan=curtain?fitOut(cell.x,cell.y,vInfo2.z,key,kind):vec4(-1.);
+           float lit=1.-smoothstep(.57,1.017,footprint);
+           if(plan.x>=.0)textureLight+=lit*lampRow(plan,cut.y,pane.y,px.y,rays.y);
+           if(curtain)textureLight=solarVeil(textureLight,wing,cut.y,key,
+@@ -630,7 +715,21 @@ void main(){
+           through+=mask*done*visibleRoom;
+         }
+       }
+-      if(!entry&&cell.y>=0.&&cell.y<stories&&((kind==0&&style>=5.)||kind==1||kind==14)){
++      if(slide&&!entry&&cell.y>=.0&&cell.y<stories){
++        vec2 panel=p+.047*vec2(fwd,elev)/max(.051,nv);
++        vec2 centres=leafCentres(roomKey(key,cell,vInfo2.z))*cut.x;
++        vec2 span=vec2(.245*cut.x,opening.y);
++        float left=leaseRect(panel-vec2(centres.x,.0),span,px);
++        float right=leaseRect(panel-vec2(centres.y,.0),span,px);
++        float rail=leaseFill(abs(panel.y)-opening.y,.018,px.y)*leaseFill(panel.x,cut.x,px.x);
++        float area=clamp(mix(left+right,mean*.98,mixFar)+rail,.0,1.);
++        vec3 leaf=liningTint(style,key)*(1.-.48*leaseBand(st.y*17.,.191,px.y*17.));
++        base=mix(base,mix(leaf,vec3(.062,.071,.061),rail),area);
++        glass*=1.-area;
++        through*=1.-area;
++        rough=mix(rough,.566,area);
++      }
++      if(!entry&&!gallery&&cell.y>=0.&&cell.y<stories&&((kind==0&&style>=5.)||kind==1||kind==14)){
+         float drop=screenDrop(roomKey(key,cell,vInfo2.z));
+         if(drop>.0){
+           vec2 viewPlane=vec2(fwd,elev)/max(.051,nv);
+@@ -657,7 +756,7 @@ void main(){
+       if(kind==0||kind==1||kind==14){
+         finish*=kind==1?.934:.889;
+         if(shut)finish=mix(finish,.834*liningTint(style,key),mean*.886);
+-        else finish=mix(finish,sunCloth(fract(key*71.379)),mean*.168);
++        else if(!gallery)finish=mix(finish,sunCloth(fract(key*71.379)),mean*.168);
+       }else if(kind==2||kind==20)finish=mix(vec3(.031,.037,.037),vec3(.099,.116,.095),alpha);
+       else if(kind==3)finish*=.64;
+       vec2 ray=-vec2(fwd,elev)/max(.023,nv);
+@@ -667,7 +766,7 @@ void main(){
+       float night=roomNight(uHour,uNight,key);
+       vec3 room=dwDistrict(ray,cut.xy,sky,beam,night,.037,shop);
+       float transmission=(1.-film.g)*(1.-.928*fifth(1.-plateNV));
+-      float uncovered=(!shut&&(kind==0||kind==1||kind==14))?.832:1.;
++      float uncovered=slide?.778:(!shut&&!gallery&&(kind==0||kind==1||kind==14))?.832:1.;
+       float pane=mean*uncovered*visible;
+       vec3 dye=liteTransmission(kind,film);
+       vec3 inside=pane*(dye*room*transmission+.0061*uSkylight);
+@@ -678,6 +777,28 @@ void main(){
+       rough=mix(rough,.716-.542*pane,coarse);
+       glass=mix(glass,pane,coarse);
+     }
++  #endif
++  #if SHAPE_TRIM
++  #if TRIM
++  }else if(kind==30){
++    // Outdoor blinds hang from the underside of the balcony above.
++    float top=dims.y-st.y;
++    float detail=1.-smoothstep(.083,.427,max(px.x,px.y*.13));
++    float dust=mix(.5,mottling(st*vec2(3.72,.46)+key*18.),detail);
++    float fold=sin(st.x*21.53+st.y*.379+key*18.)*(1.-smoothstep(.047,.144,px.x));
++    float seam=leaseBand(st.x/.632,.005,px.x/.632);
++    float wear=exp(-max(.0,st.y-.031)*8.41);
++    base*=clothWeave(st,px,.66)*(.841+.226*dust+.061*fold-.189*seam-.177*wear);
++    if(style>.0){
++      float rib=leaseBand(st.y/.013,.208,px.y/.013);
++      float welt=leaseFill(st.y-.051,.005,px.y)+leaseFill(st.y-.068,.003,px.y);
++      float thread=leaseBand(st.x/.112,.163,px.x/.112);
++      float curl=sin(st.x*53.4+1.72*st.y)*(1.-smoothstep(.029,.071,px.x));
++      base*=.991+.106*curl-.139*rib-.42*welt+(style>1.?.292:.0)*(thread-.326);
++      occ=.874-.268*exp(-max(.0,top-.002)*33.);
++    }else occ=.832-.468*exp(-max(.0,top-.04)*3.51);
++    rough=.849;
++  #endif
+   }else if(kind==29){
+     vec2 stPanel=st/vec2(.142,3.48);
+     vec2 wide=px/vec2(.142,3.48);
+@@ -714,6 +835,17 @@ void main(){
+     base*=1.-.219*splash*run;
+     rough=.671;
+     occ=.817+.158*smoothstep(.0,.063,height);
++  #if TRIM
++  }else if(kind==6&&style==3.){
++    float lip=min(height,dims.y-height);
++    float run=mottling(st*vec2(6.289,1.121)+key*87.);
++    float oil=texture2D(uOxide,st*vec2(1.982,.416)+key*22.).g/.077;
++    float edge=leaseFill(lip-.027,.006,px.y);
++    float wear=exp(-max(.0,lip-.024)*13.13);
++    base*=.65+.311*oil+.348*(run-.5)-.276*edge-.221*wear;
++    occ=.91-.285*wear;
++    rough=.391+.096*run;
++  #endif
+   }else if(kind==6){
+     float chase=leaseBand(st.x*2.3,.19,px.x*2.3);
+     float grade=texture2D(uOxide,st*vec2(.489,.282)+key*17.).g/.077;
+@@ -735,10 +867,13 @@ void main(){
+     float bead=1.-smoothstep(.022,.068,dy);
+     float clampBar=leaseRect(vec2(dx,dy)-vec2(.042,.094),vec2(.061,.019),px);
+     float cover=(1.-max(line,bead))*(1.-clampBar);
+-    vec3 panel=mix(base,vec3(.032,.047,.039),.73);
++    bool gallery=style==1.;
++    float opacity=1.-smoothstep(.284,.937,st.y);
++    vec3 panel=gallery?mix(base,vec3(.133,.174,.161),.251):mix(base,vec3(.032,.047,.039),.73);
+     panel*=.531+.293*stripe+.123*mottling(st*vec2(5.461,.821)+key*45.);
++    if(gallery)panel*=.597+.513*opacity;
+     base=mix(vec3(.157,.136,.101)+clampBar*.146,panel,cover);
+-    glass=cover*.776;
++    glass=cover*(gallery?.683-.329*opacity:.776);
+     rough=.247+.17*bead;occ=.58+.42*smoothstep(0.,.216,st.y);
+   }else if(kind==22){
+     float copper=texture2D(uOxide,st*.493+key*7.).g/.077;
+@@ -771,7 +906,26 @@ void main(){
+     base*=1.-.188*(edge+toe)*wear;
+     rough=.414+.127*wear;
+     occ=.932-.326*edge-.244*toe;
+-  }else if(kind==11)emissive+=base*(uNight*1.256+.014);
++  }else if(kind==11){
++    emissive+=base*(uNight*1.256+.014);
++  #endif
++  }
++  #if TRIM
++  if((kind==5||kind==29)&&style>=48.&&plane==.0){
++    // A party wall has two sheltered faces, an end wall just one.
++    float face=mod(vInfo2.z-style,4.);
++    if((face==1.&&style<56.)||(face==3.&&(style<52.||style>=56.))){
++      float back=.5*vGrid.x+(face==1.?-st.x:st.x);
++      float y=mod(height-.064,3.2);
++      float wall=exp(-max(.0,back-.257)*3.18);
++      float slab=exp(-max(.0,min(y-.032,2.99-y))*4.287);
++      float shelter=smoothstep(.021,1.786,vGrid.x-back);
++      float damp=exp(-max(.0,y-.032)*4.87);
++      base*=1.-.133*damp-.065*slab;
++      occ*=1.-.247*wall-.218*slab-.298*shelter;
++    }
++  }
++  #endif
+   float skyUse=clamp(.464+.465*dot(N,U),.148,1.);
+   vec3 sky=uSkylight*skyUse*(1.-.81*cutSky);
+   sky+=uFlux*max(0.,dot(U,L))*.021*(1.-skyUse)*(1.-.742*cutSky);
+@@ -795,7 +949,7 @@ void main(){
+   if(glass>.002||rough<.631||plane>.5){
+     vec3 fr=film+(.936-film)*fifth(1.-(plane>.5?nv:plateNV));
+     if(glass>.002){
+-      #if PROFILE>=0
++      #if PROFILE >= 0 && SHAPE_WALL
+       bool curtainWall=plane==.0&&(kind==2||kind==15||kind==20);
+       #else
+       const bool curtainWall=false;
+@@ -807,15 +961,25 @@ void main(){
+       float closest=240.;
+       if(plane<.5&&dist<1280.&&glass>.12){
+         vec3 nearby=mirrorDistrict(vP,U,eyeRay,reflected,uFlux*daylight,dist,court>0,closest);
+-        reflected=mix(reflected,nearby,smoothstep(.12,.31,glass));
++        // A pressed light retains little of the sharp neighbour image
++        // through its irregular inner wall. The wider lobe sees the sky.
++        float sharpWeight=TRIM==1&&kind==26&&style>=8.?.364:1.;
++        reflected=mix(reflected,nearby,sharpWeight*smoothstep(.12,.31,glass));
+       }
+       if(court>0)reflected=courtReflection(vP,eyeRay,reflected,court,closest,dist);
++      #if PROFILE == 0 && SHAPE_WALL
++      if(plane==.0&&behindGallery(kind,style)){
++        float slope=dot(eyeRay,U)/max(.031,dot(eyeRay,N));
++        float interval=dims.y/vGrid.z;
++        reflected=galleryReturn(reflected,uSkylight,style,mod(height,interval),slope,interval,px.y);
++      }
++      #endif
+       col+=glass*fr*reflected;
+     }
+     if(incident>.001){
+       float wide=plane>.5?glint:max(glass,1.-smoothstep(.397,.63,rough));
+       // The sun disk follows the canted daylight reflection, including repairs.
+-      bool tilted=kind==2&&plane==.0;
++      bool tilted=PROFILE>=0&&TRIM==0&&kind==2&&plane==.0;
+       vec3 specN=normalize(V+eyeRay+N*1.e-6);
+       float l=tilted?max(.0,dot(specN,L)):nl;
+       float v=tilted?plateNV:nv;
+@@ -843,9 +1007,10 @@ void main(){
+ export function palette(uniforms){
+   const gauge={...uniforms,uDwLayout:{value:null},uHaveChart:{value:false},
+     uGrit:{value:null},uGritN:{value:null},uOxide:{value:null}};
+-  const create=profile=>new T.ShaderMaterial({
+-    name:'Housing | '+profile,defines:{PROFILE:profile},vertexShader:structureVertex,
+-    fragmentShader:facade,uniforms:gauge
++  const create=(profile,trim=false)=>new T.ShaderMaterial({
++    name:'Housing | '+(trim?'fittings':profile),defines:{PROFILE:profile},vertexShader:structureVertex,
++    // The municipal depth pass still shares a single cuboid program.
++    fragmentShader:'#define TRIM '+Number(trim)+'\n'+facade,uniforms:gauge
+   });
+   create.bind=(depot,windows)=>{
+     gauge.uDwLayout.value=windows?.uDwLayout?.value??null;
+diff --git a/src/land/estate/storeys.js b/src/land/estate/storeys.js
+index 42c263668f5e32630e3bfa80f5ece533b45296fe..ced86b29a9efcb0bb33223261c08c4c6d1bbf2ba 100644
+--- a/src/land/estate/storeys.js
++++ b/src/land/estate/storeys.js
+@@ -1,6 +1,6 @@
+ import {rng} from '../../base/space.js';
+ import {cladding as F,moduleHeight,pick,darks,metals,plasters,leaves} from './plans.js';
+-import {tileType} from './tiles.js';
++import {tileType,retreat} from './tiles.js';
+ import {access} from './service.js';
+ 
+ const zinc=0x989284,lead=0x646662,oxide=0x567268,lime=0xc5b7a8;
+@@ -8,8 +8,11 @@ const profile=(x,y)=>Math.min(x,y);
+ export function frontage(a){
+   if(a.rise){
+     tileType(a);
++    const roof=a.order?.roof;
++    if(roof?.rise){a.hip=roof.hip?retreat(a.sw,a.sd):0;a.tile=roof.tile}
+     return;
+   }
++  if(a.order?.roof==='studio')return;
+   const {floors:n,sw:w,sd:d}=a;
+   if(a.higher||a.kind>=2||n<3||w<9.35||d<6.55)return;
+   const r=rng(a.id*7931+33748);
+@@ -56,8 +59,10 @@ function protectedDeck(b,a,r){
+   const {x,z,w:W,d:D,n,dir}=t;
+   const alloy=pick(metals,r);
+   const stone=pick(plasters,r);
+-  const tone=r()<.381?a.mass:stone;
+-  const wall=a.use===F.brick&&r()<.429?F.brick:F.terrace;
++  let tone=r()<.381?a.mass:stone;
++  let wall=a.use===F.brick&&r()<.429?F.brick:F.terrace;
++  if(a.order?.roof==='slate'){tone=0x353f42;wall=F.ceramic}
++  if(a.order?.roof==='brick'){tone=0x844936;wall=F.brick}
+   b.part(wall,tone,W,h-y-.13,D,x,y+.13,z,0,0,0,0,{floors:n,style:a.style});
+   let troughs=0;
+   if(t.awning>2.499&&(a.id===23574||r()>.483)){
+@@ -136,6 +141,7 @@ function works(b,a,r){
+ // have different widths, positions and reflective finishes.
+ export function roofService(b,a,r){
+   if(a.deck){protectedDeck(b,a,r);return true}
++  if(a.order?.gallery)return true;
+   if(a.kind===2&&works(b,a,r))return true;
+   if(a.use===F.shed)return false;
+   const {sw:w,sd:d,h,floors:n,kind}=a;

@@ -1,0 +1,1048 @@
+diff --git a/README.md b/README.md
+index 48442affa09cfb363fc448649da4f03d5ab47917..b76b7fa843992e60cd3c57d52c35a4374c5e2e4a 100644
+--- a/README.md
++++ b/README.md
+@@ -48,7 +48,7 @@ If performance drops, enable adaptive resolution or step down a graphics tier. T
+ - [The bed](docs/bed.md), [breakfast](docs/breakfast.md), [the field cupboard](docs/arrival.md), [the chair](docs/chaircast.md), [the indoor tree](docs/botany.md), [sliding doors](docs/roller.md) and [the sparrow](docs/visitor.md) describe the first room.
+ - [Survey](scripts/geography/README.md), [buildings](docs/estate.md), [curtain walls](docs/curtain-wall.md), [the market and gardens](docs/strand.md), [forest](docs/forest.md), [farms](docs/cultivation.md), [bridges and streets](docs/ways.md), [public ways](docs/network.md), [rail](docs/railtime.md) and [river](docs/river.md) describe the landscape.
+ - [People](docs/residents.md), [street activity](docs/citylife.md), [the seed garden](docs/orchard.md), [the lido](docs/lido.md) and [sound](docs/audio.md) include optional discoveries.
+-- [Diffuse light baker](scripts/transport/README.md), [indoor light](docs/room-light.md), [outdoor light](docs/peninsula.md), [the landing](docs/harbour.md), [the lens](docs/optics.md), [compact textures](scripts/portable/README.md), [air](docs/air.md) and [clouds](docs/clouds.md) cover rendering and its approximations.
++- [Diffuse light baker](scripts/transport/README.md), [indoor light](docs/room-light.md), [outdoor light](docs/peninsula.md), [the landing](docs/harbour.md), [the lens](docs/optics.md), [terrain visibility](docs/terrain.md), [loading and first visits](docs/preflight.md), [compact textures](scripts/portable/README.md), [air](docs/air.md) and [clouds](docs/clouds.md) cover rendering and its approximations.
+ - [Assets and credits](docs/credits.md) provides rebuild order, cache instructions, source manifests and licenses. The generated assets needed to run are in `public/`. Python, native code and the larger upstream source caches are only needed to regenerate specific assets or run their specialist tests. Do that work in a separate copy.
+ 
+ ## Check a build
+diff --git a/docs/preflight.md b/docs/preflight.md
+index f8b5b872b38e4e8e1bab355687b0e2191d122d38..8cfe8dcf459b74d13b43ca898121b343ab861205 100644
+--- a/docs/preflight.md
++++ b/docs/preflight.md
+@@ -230,14 +230,24 @@ node tests/preflight-report.mjs ../private/checks/ride-native.json ../private/ch
+ DIST="$CANDIDATE" WALK=0 LEDGER=0 SIGNATURE=0 FREEZE=0 VIEWS=seat WARMUP=1 FRAMES=1 TIMER=0 CHECKS=0 node tests/preflight.mjs ../private/checks/entry.json
+ ```
+ 
+-Use a separate pass for the synchronizing texture and PNG reads. The Python comparison requires Pillow. Repeat the candidate with `REJECT_BITMAP=1` to exercise failed fetch and decode paths.
++Use a separate pass for the synchronizing texture and PNG reads. The Python comparison requires Pillow. Keep the same dwell in both traces so the background transfer queue has time to finish. For failed fetch and decode tests, follow the instructions in the next section.
+ 
+ ```sh
+-export UPLOADS=1 PIXELS=wake,descent,court,market,promenade,Loop,back-market,ascent,back-wake
++export DWELL=430 UPLOADS=1 PIXELS=wake,descent,court,market,promenade,Loop,back-market,ascent,back-wake
+ DIST="$CONTROL" node tests/preflight.mjs ../private/checks/images-native.json
+ DIST="$CANDIDATE" node tests/preflight.mjs ../private/checks/images.json
+ python3 tests/preflight-compare.py ../private/checks/images-native.json ../private/checks/images.json --max-step 1 --max-changes 8
+-unset UPLOADS PIXELS WALK SIGNATURE LEDGER
++unset DWELL UPLOADS PIXELS WALK SIGNATURE LEDGER
+ ```
+ 
+ The test reads each monitored RGBA8 or sRGB store through a temporary framebuffer, at every mip level. Each level uses one order-sensitive checksum and a second sum. The comparison includes dimensions, internal format, source path and duplicate stores. It also checks resource timing entries, released bitmaps, endpoint poses, program signatures, live GL storage by object kind and cumulative uploads.
++
++## Preparing for an early exit or flight
++
++A visitor can fly straight to the market without waiting for the lift. The full-size tier 2 and 3 renderer now starts preparing 24 already downloaded street materials during idle periods. It waits for 3.4 seconds of simulation in the room, or begins earlier on opening the door, descending or taking off. It decodes one source, checks again after the asynchronous work, and transfers it on another idle callback. A normal draw always has the original image if it arrives first. Failed decodes, a quality reduction or lost context do not force a new upload. Compact and low-tier renderers avoid the new queue.
++
++A matched desktop run used the same scheduling with HTML images in the control and prepared bitmaps in the candidate. The visible result held across 321 shader signatures, 73 image stores, 811 mip levels, 71 monitored requests, 20 GL checkpoints and 18 route endpoints. Eight of nine 1080p PNG pairs matched exactly. Three RGB components differed by one level during the ascent. The two traces each transferred 27,972,902 bytes of monitored images. The additional prepared bitmap surfaces peaked at 60 MiB during launch and 16 MiB during the walk. All closed.
++
++There is a residency cost. After a 430-frame stay in the room in that development build, the GL inventory rose from 2,367.5 to 2,528.1 MiB, including material needed for a sudden flight. The route peaked at 2,709.2 MiB. Three of the textures, totalling 28.67 MiB, were never sampled on the lift-only trip. A quick exit can still beat the queue, and the first street view can still miss frames. Compare delivered timing separately from texture readback.
++
++For a deliberate failure comparison choose a fresh control output and two fresh trace filenames. Build the control using `REJECT_BITMAP=1 node tests/native-images.mjs "$CONTROL"`. This leaves the affected district images to normal first use in both schedules. Enable `REJECT_BITMAP=1` on the candidate trace as well. The fixture rejects the register fetch and the archive and resident bitmap decodes, then checks ordinary image storage, every mip level and the GL checkpoints. Check the printed list of forced failures.
+diff --git a/docs/station-culling.md b/docs/station-culling.md
+index 1d93e8a179ef43ae25b4012b7393b75bde7675be..bdedcb610baffa2422a5fe99a8ab1d032e990dcc 100644
+--- a/docs/station-culling.md
++++ b/docs/station-culling.md
+@@ -1,24 +1,22 @@
+ # Station rendering
+ 
+-Each eye, reflection probe and shadow camera tests the station's original
+-spheres and then its tighter world-space boxes. The boxes allow 1 m for
+-the gates' 866 mm stroke. The separate bounds used for detail selection
+-stay unchanged.
+-
+-Inside each lift, opaque parts with the same finish and fixed axes share
+-an indexed draw. Each part keeps its own world and eye translations. A
+-camera draws the interval from the first visible part to the last, which
+-can include a few intervening offscreen pieces. Glass, lamps, moving
+-cables and shadow casters keep independent draws. The lighting exporter
+-reads the original mesh order and indices through shared vertex buffers.
++Each camera, probe and shadow pass tests the station's original spheres
++and then tighter world-space boxes. The boxes allow 1 m for the gates'
++866 mm stroke. Detail selection uses its original bounds.
++
++Lift parts with the same opaque finish and fixed axes share a draw.
++Each retains its own world and eye translations. Drawing from the first
++visible part to the last can include intervening offscreen pieces.
++Glass, lamps, moving cables and shadow casters keep independent draws.
++The lighting exporter uses shared vertex buffers in original mesh order.
+ 
+ ## Measured effect
+ 
+-These measurements isolate the station changes on a development build
+-in Chrome WebGL 2 on an NVIDIA GB10 at 1920 × 1080, quality 2. Each view
+-used 16 alternating pairs of 24 live frames after warm-up, with adaptive
+-scaling, the frame cap and GPU timer queries disabled. Draw counts cover
+-the station's main camera pass. Times are mean wall time per whole frame.
++The station changes were tested in Chrome WebGL 2 on an NVIDIA GB10 at
++1920 × 1080, quality 2. Each view used 16 alternating pairs of 24 live
++frames after warm-up, with adaptive scaling, frame caps and GPU timer
++queries disabled. Draw counts cover the station's main camera pass.
++Times are mean wall time per whole frame.
+ 
+ | View | Station draws | Before | After |
+ | --- | --- | --- | --- |
+@@ -36,5 +34,5 @@ for gate travel, camera cropping, transforms, buffer sharing and shader
+ preparation. Browser comparisons across 13 desktop poses, 13 portrait
+ poses and four remote stops kept sampled sun depths identical. At most
+ four display pixels per view changed, by at most 2/255 per channel.
+-The district tracer input and solar proxy matrices matched byte for byte
+-before and after loading and moving both Tamarind lifts.
++Station inputs to the district tracer and solar proxy matrices matched
++the original bytes in four configurations, including both raised lifts.
+diff --git a/docs/terrain.md b/docs/terrain.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..22f5a93ddd13da77e702e343bb71b349b2a91ff1
+--- /dev/null
++++ b/docs/terrain.md
+@@ -0,0 +1,35 @@
++# Terrain in the visitor's field of view
++
++The four terrain meshes each contain an ordered list of quadtree patches. They all use the same grid geometry. A single bounding sphere for an entire quadrant fails to exclude many patches behind the observer, especially at the shore or when looking across the cylinder.
++
++The renderer now computes a box for each curved patch when the quadtree changes. The near radial surface uses a maximum over the two source surveys with an extra texel for interpolation. The far radial surface includes the lowest measured point and the full crack-hiding skirt. The calculation includes the cylinder's sag over the angle of the patch, the tidal wall adjustment and a guard for half precision. The projection expands by a pixel along each edge to cover the exposure samples. If either the view or the source list changes, a second instanced buffer receives just the surviving patches in their original order. Identity is preserved for the source mesh and all other passes. Reflections, shadows and road construction need the original survey even beyond the camera's frame.
++
++## Measurements
++
++The test pair uses the same camera, shift, time and shading. One draw uses this selection and the next restores the original instancing. The order alternates. The values below are the median sum of the WebGL timer queries on the terrain draws alone, in milliseconds on a GB10. This development measurement predates the final forest and support shadows. Desktop used 32 pairs at 1920 × 1080 on tier 2. Compact used 36 pairs at 499 × 1080 on tier 0 on the same computer.
++
++| View | Full list → submitted | Desktop ms | Compact list → submitted | Compact ms |
++| --- | --- | --- | --- | --- |
++| Amber bank | 1,102 → 317 | 6.482 → 6.420 | 346 → 95 | 1.159 → 1.132 |
++| Market | 1,132 → 336 | 6.461 → 6.390 | 343 → 64 | 1.003 → 0.990 |
++| Balcony | 772 → 233 | 3.466 → 3.411 | 280 → 64 | 0.647 → 0.617 |
++| Veranda | 1,132 → 317 | 6.086 → 6.019 | 352 → 78 | 0.847 → 0.840 |
++| Wheat | 811 → 234 | 4.476 → 4.414 | 238 → 63 | 0.657 → 0.653 |
++| Café | 1,171 → 327 | 2.492 → 2.422 | 397 → 94 | 0.410 → 0.393 |
++
++This saves vertex work. The visible pixels still receive all lighting and texture samples, so the measured GPU savings were modest. A synthetic CPU test of 1,156 tiles with 379 surviving took 0.012 ms per call during a simulated walk and 0.052 ms when replacing every source list on every frame. These costs can be larger than the GPU gain on some devices. Neither number measures overall frame rate.
++
++## Reproduce
++
++```sh
++npm run build
++node --test tests/terrain-view.test.mjs
++DIST=dist node tests/terrain-probe.mjs ../scratch/eye
++DIST=dist node tests/terrain-probe.mjs ../scratch/eye-touch '{"q":0,"touch":true,"exact":true}'
++DIST=dist node tests/terrain-cost.mjs '{"cull":true,"frames":32}' ../scratch/eye-time.json
++DIST=dist node tests/terrain-cost.mjs '{"cull":true,"frames":36,"width":499,"height":1080,"q":0}' ../scratch/eye-compact-time.json
++```
++
++The geometry test checks 612,102 mixed-resolution positions against the conservative bounds. The browser fixture requires WebGL 2 with half-float rendering and readback. It visits 24 positions, including the quay, a seam between surveys, the end of the cylinder and the axis. It requires exact equality for the isolated terrain before tone mapping. It also reads the entire scene in HDR and display RGB with selection on, off, and on again. In the development comparison all isolated desktop terrain pixels matched, including the four-sample resolve. Across the 24 full frames, 19 display pixels changed by at most one level between variants. Repeating the original view changed 18. On compact, both the HDR and display comparisons were exact. Use `exact` to require bitwise stability for the whole HDR frame on devices where repeated draws are stable.
++
++See [the rendering checks](preflight.md) and [the station visibility tests](station-culling.md) for complementary measurements.
+diff --git a/src/base/loader.js b/src/base/loader.js
+index 6e2221dca11cb81ebbe9c61f9d3de145c1ea8209..ccf786b90c39991f5662bd6aba4a7c7f1864a120 100644
+--- a/src/base/loader.js
++++ b/src/base/loader.js
+@@ -47,11 +47,12 @@ const opening=/^\/(?:residents\/(?:compact\/)?(?:cloth|weave)|geography\/(?:land
+ const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears)|cafe\/(?:sand|harvest))\.webp$/;
+ // A pear illustration and a copper normal map each appear in two
+ // independently loaded rooms. Let the native image cache share those.
+-const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bloom|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c))\.webp$/;
++const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/;
+ const advances=new WeakMap();
+ class AdvanceLoader extends TextureLoader{
+   constructor(manager,compact){super(manager);this.compact=compact}
+   early=[];
++  district=[];
+   async warm(renderer,start){
+     if(!this.early)return;
+     const items=this.early.filter(t=>{
+@@ -88,6 +89,7 @@ class AdvanceLoader extends TextureLoader{
+       return super.load(url,ok,progress,fail);
+     const t=new Texture(),key=this.manager.resolveURL(url);
+     if(early)this.early.push(t);
++    else if(!this.compact)this.district.push(t);
+     const original=async()=>{
+       const r=await fetch(key);
+       if(!r.ok)throw Error(key);
+diff --git a/src/land/visible.js b/src/land/visible.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..68d798a712a79c79b2ead710e1d564f39b125c63
+--- /dev/null
++++ b/src/land/visible.js
+@@ -0,0 +1,133 @@
++import * as T from 'three';
++import {C,L,R,TAU} from '../base/space.js';
++
++// Only select the terrain drawn for the eye. Shadow casters, all six
++// environmental faces, the bathroom mirror, contact and street builders
++// continue to see the complete ordered survey, including every skirt.
++function blocks(sheet){
++  const {values,w,n}=sheet;
++  const step=n/64;
++  const levels=new Float32Array(64*64);
++  levels.fill(-Infinity);
++  let low=Infinity,high=-Infinity;
++  for(let j=0;j<w;j++){
++    const start=64*Math.min(63,Math.floor(j/step));
++    for(let k=0;k<64;k++){
++      const end=j*w+(k===63?w:(k+1)*step);
++      let top=levels[start+k];
++      for(let i=j*w+k*step;i<end;i++){
++        const value=values[i];
++        low=Math.min(low,value);top=Math.max(top,value);
++      }
++      levels[start+k]=top;high=Math.max(high,top);
++    }
++  }
++  return {low,high,peak(x,z,ax,az){
++    // One extra source interval for bilinear support at a cell edge.
++    const x0=Math.floor((x-ax-1)/step),x1=Math.floor((x+ax+1)/step);
++    const z0=Math.floor((z-az-1)/step),z1=Math.floor((z+az+1)/step);
++    if(x0<0||z0<0||x1>63||z1>63||x1-x0>4||z1-z0>4)return high;
++    let h=-Infinity;
++    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++)h=Math.max(h,levels[j*64+i]);
++    return h;
++  }};
++}
++export function terrainBounds(survey){
++  const outer=blocks(survey.land),port=blocks(survey.quay);
++  const low=Math.min(outer.low,port.low)-1;
++  return (x,z,w,out,index=0)=>{
++    const s=C*(x+.5*w-.5),b=L*(z+.5*w-.5);
++    // fitCrest can move the second row toward the cap on the tidal wall.
++    const edge=w>=1/4096&&w<=1/512&&Math.abs(b+332)<w*L*.5+5?3:0;
++    const sx=C*w*.5+.04,sz=L*w*.5+edge+.04;
++    const local=Math.max(Math.abs(s)+sx,Math.abs(b)+sz);
++    const away=Math.max(Math.abs(s)-sx,Math.abs(b)-sz);
++    let h=-Infinity;
++    if(local>671)h=outer.peak(1024+s*(2048/C),1024+b*.1,sx*(2048/C),sz*.1);
++    if(away<769)h=Math.max(h,port.peak(768+s,768+b,sx,sz));
++    // A height sample is a convex combination on one grid, or between
++    // both. Allow one metre each way for half precision on the ridge.
++    // The rail cut can shorten a skirt but never extends it.
++    const outerR=R-low+Math.min(40,2+1780*w);
++    const innerR=R-h-1;
++    const a=TAU*(x+w*.5-.5);
++    const sin=Math.sin(a),cos=Math.cos(a);
++    const theta=w*Math.PI;
++    const near=innerR*Math.cos(theta);
++    const centre=.5*(outerR+near);
++    const radial=.5*(outerR-near),lateral=outerR*Math.sin(theta);
++    out[index]=sin*centre;out[index+1]=R-cos*centre;out[index+2]=b;
++    out[index+3]=Math.abs(sin)*radial+Math.abs(cos)*lateral+.08;
++    out[index+4]=Math.abs(cos)*radial+Math.abs(sin)*lateral+.08;
++    out[index+5]=sz;
++    return out;
++  };
++}
++function selection({g,tile,mesh},bounds){
++  const extents=new Float32Array(6*tile.count);
++  const visible=new T.InstancedBufferGeometry();
++  visible.setAttribute('position',g.attributes.position);
++  visible.setIndex(g.index);
++  const eye=new T.InstancedBufferAttribute(new Float32Array(tile.count*3),3).setUsage(T.DynamicDrawUsage);
++  visible.setAttribute('tile',eye);
++  visible.instanceCount=0;
++  let version=-1;
++  function crop(planes,changed){
++    if(!mesh.visible){version=-1;return 0}
++    if(version!==tile.version){
++      for(let j=0;j<g.instanceCount;j++){
++        const i=3*j;
++        bounds(tile.array[i],tile.array[i+1],tile.array[i+2],extents,j*6);
++      }
++      changed=true;version=tile.version;
++    }
++    if(changed){
++      let n=0;
++      const volume=extents;
++      tiles:for(let j=0;j<g.instanceCount;j++){
++        const m=6*j;
++        const x=volume[m],y=volume[m+1],z=volume[m+2];
++        const dx=volume[m+3],dy=volume[m+4],dz=volume[m+5];
++        for(let k=0;k<6;k++){
++          const {normal:a,constant:b}=planes[k];
++          if(a.x*x+a.y*y+a.z*z+b+Math.abs(a.x)*dx+Math.abs(a.y)*dy+Math.abs(a.z)*dz<0)continue tiles;
++        }
++        const t=3*j;
++        eye.setXYZ(n++,tile.array[t],tile.array[t+1],tile.array[t+2]);
++      }
++      visible.instanceCount=n;
++      if(n){
++        eye.clearUpdateRanges();eye.addUpdateRange(0,n*3);eye.needsUpdate=true;
++      }
++    }
++    mesh.geometry=visible;
++    return visible.instanceCount;
++  }
++  return {crop,restore(){mesh.geometry=g}};
++}
++export function terrainView({ground,survey},camera,target){
++  const bounds=terrainBounds(survey);
++  const bins=ground.parts.map(part=>selection(part,bounds));
++  const frustum=new T.Frustum(),last=new T.Matrix4(),next=new T.Matrix4();
++  let count=0;
++  return {get count(){return count},
++    apply(){
++      next.copy(camera.projectionMatrix);
++      // The exposure pass can shift the projection up to 7/16 of a pixel
++      // after this point. Expand by a full pixel on all four sides.
++      const x=target.width/(target.width+2),y=target.height/(target.height+2);
++      for(let j=0;j<16;j+=4){
++        next.elements[j]*=x;next.elements[j+1]*=y;
++      }
++      next.multiply(camera.matrixWorldInverse);
++      const changed=!next.equals(last);
++      if(changed){
++        frustum.setFromProjectionMatrix(next,camera.coordinateSystem,camera.reversedDepth);
++        last.copy(next);
++      }
++      count=0;
++      for(const group of bins)count+=group.crop(frustum.planes,changed);
++    },
++    restore(){for(const group of bins)group.restore()}
++  };
++}
+diff --git a/src/main.js b/src/main.js
+index 8e885f7d0223fcaa1ea24c0d18c4d009336021cc..0b120a42d8b12bc308a20cb1e8b619cb0c253d1f 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -197,7 +197,7 @@ async function enter(){
+     portals.predraw();
+     view.render(dt,!time.freeze||!!time.meter,time.snap||false,portals.stats.enclosed,actions.focus);
+     portals.restore();
+-    prepareStreet();
++    prepareStreet(dt);
+   }
+   const step=app.step=(dt,control=input.poll(dt))=>{
+     trip.advance(dt,control);
+@@ -232,4 +232,3 @@ async function enter(){
+   if(!time.freeze)land.detail(renderer).catch(e=>console.warn('Running with base terrain',e));
+ }
+ enter().catch(startup.problem);
+-
+diff --git a/src/view/preflight.js b/src/view/preflight.js
+index f3d567913db6d9f4ec10cf0004d5c213b9b4901d..0ea9ac310f21ccf9072a63831f53dcdd95249df1 100644
+--- a/src/view/preflight.js
++++ b/src/view/preflight.js
+@@ -125,10 +125,63 @@ export async function preflight({renderer,scene,camera,view,quay,land,fleet,orch
+   if(!gl.isContextLost())for(const p of programs)p.getUniforms();
+ }
+ 
++// A flight to the water can put the shops into a reflection probe
++// before the first lift ride. Start warming that district between
++// frames once the opening settles. A drawing material always has
++// an ordinary image available if it beats the queue.
++function districtTransfers({renderer,settings,user,home,quay},tiles){
++  const ready=t=>renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture;
++  const {well}=quay;
++  let elapsed=0,delay=0,queue,preparing=false;
++  const idle=(action,maximum)=>{
++    if(globalThis.requestIdleCallback)return requestIdleCallback(action,{timeout:maximum});
++    return setTimeout(action,4);
++  };
++  function initialise(){
++    const area=t=>(t.image?.width||0)*(t.image?.height||0);
++    queue=tiles.filter(t=>area(t)>0&&!ready(t)).sort((a,b)=>area(a)-area(b));
++    tiles.length=0;
++  }
++  async function next(){
++    while(queue.length){
++      const t=queue.pop();
++      if(ready(t))continue;
++      await ahead(renderer,t);
++      if(ready(t)||typeof ImageBitmap!=='function'||!(t.image instanceof ImageBitmap))continue;
++      // Decoding finishes on its own clock. Wait for a fresh idle period
++      // instead of competing with the main render on promise resolution.
++      idle(()=>{
++        try{
++          if(t.image instanceof ImageBitmap&&!ready(t)&&settings.tier>=2&&!renderer.getContext().isContextLost())
++            renderer.initTexture(t);
++        }finally{preparing=false}
++      },160);
++      return;
++    }
++    preparing=false;
++  }
++  return (dt=0)=>{
++    if(!dt||settings.tier<2||queue?.length===0)return;
++    elapsed+=Math.min(.125,dt);
++    const close=user.flight||home.state.door||well.motor.phase==='moving'&&well.motor.target===0;
++    if(!close&&elapsed<3.4)return;
++    if(preparing)return;
++    if(delay>0){delay--;return}
++    if(!queue)initialise();
++    if(!queue.length)return;
++    preparing=true;
++    delay=close?0:1;
++    idle(next,close?42:160);
++  };
++}
++
+ // The descending passenger brings the shops into the reflection probe.
+ // Spread their first texture transfers over the ride without creating
+ // substitute materials or another source image.
+-export function streetTransfers({quay,ward,civic,herbs,renderer,settings}){
++export function streetTransfers(app){
++  const {quay,ward,civic,herbs,renderer,settings}=app;
++  const tiles=app.depot?.loader?.district;
++  if(tiles?.length&&!settings.compact)return districtTransfers(app,tiles);
+   const {well}=quay,{motor}=well;
+   let pending,queued=false;
+   const prepared=new Map();
+diff --git a/src/view/threshold.js b/src/view/threshold.js
+index 5facb74723e99114189cd12383102ffe9bf12e13..2130e6dbe1bbd75a25c0ed3da28a6b70e931224f 100644
+--- a/src/view/threshold.js
++++ b/src/view/threshold.js
+@@ -1,5 +1,6 @@
+ import * as T from 'three';
+ import {HOME} from '../base/space.js';
++import {terrainView} from '../land/visible.js';
+ import {roomMask} from './room-mask.js';
+ 
+ // The opaque shell of 17D has exactly two openings. Cull the exterior
+@@ -8,6 +9,7 @@ import {roomMask} from './room-mask.js';
+ export function threshold(app){
+   const {camera,home,land,sun,time,renderer}=app;
+   const maskRoom=roomMask(app);
++  const hills=terrainView(land,camera,app.view.target);
+   const updateOrder=(g,n=20)=>g.traverse(o=>{
+     if(o.isGroup)o.renderOrder=n;
+     if(o.isMesh&&!o.material.transparent)o.renderOrder=Math.max(n,o.renderOrder);
+@@ -30,6 +32,7 @@ export function threshold(app){
+   }
+   function predraw(){
+     maskRoom.restrict(stats);
++    if(!stats.enclosed)hills.apply();
+     const mask=renderer.shadowMap;
+     mask.autoUpdate=false;
+     const s=home.state;
+@@ -45,7 +48,7 @@ export function threshold(app){
+     }
+   }
+   function restore(){
+-    maskRoom.restore();renderer.shadowMap.autoUpdate=true;
++    hills.restore();maskRoom.restore();renderer.shadowMap.autoUpdate=true;
+   }
+-  return {residency,predraw,restore,stats};
++  return {residency,predraw,restore,stats,hills};
+ }
+diff --git a/tests/first-visit.mjs b/tests/first-visit.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ced4f43b6723eba69cb9008ce1e6e7528b4a7ca
+--- /dev/null
++++ b/tests/first-visit.mjs
+@@ -0,0 +1,133 @@
++// Serve the actual distribution over one local HTTP/2 connection. Start
++// a separate Chromium process per cold navigation. The one-use certificate
++// is only for the loopback server in this test.
++import {mkdtemp,readFile,writeFile,mkdir,rm,readdir} from 'node:fs/promises';
++import {execFileSync} from 'node:child_process';
++import {resolve,join,extname,dirname} from 'node:path';
++import {tmpdir} from 'node:os';
++import {createSecureServer} from 'node:http2';
++import {once} from 'node:events';
++import {brotliCompressSync,constants} from 'node:zlib';
++import {chromium} from 'playwright-core';
++import assert from 'node:assert/strict';
++
++const file=resolve(process.argv[2]||'../scratch/startup.json');
++const out=resolve(process.env.DIST||'dist');
++const touch=process.env.TOUCH==='1';
++const rate=Number(process.env.MBPS??100),rtt=Number(process.env.RTT??72);
++const types={'.js':'text/javascript','.html':'text/html','.json':'application/json','.css':'text/css',
++  '.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg',
++  '.woff2':'font/woff2','.wasm':'application/wasm','.mp3':'audio/mpeg'};
++async function host(){
++  const scratch=await mkdtemp(join(tmpdir(),'quay-test-'));
++  let server;
++  try{
++    execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1',
++      '-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1',
++      '-keyout','key.pem','-out','cert.pem'],{cwd:scratch,stdio:'ignore'});
++    // A throttled browser can leave more than 10 MiB of outstanding bodies.
++    // Keep the server-side queue roomier than the full static distribution.
++    server=createSecureServer({maxSessionMemory:256,settings:{maxConcurrentStreams:96},key:await readFile(join(scratch,'key.pem')),cert:await readFile(join(scratch,'cert.pem'))});
++  }finally{await rm(scratch,{recursive:true,force:true})}
++  const body=new Map(),requests=[],ref=performance.now();
++  for(const e of await readdir(out,{recursive:true,withFileTypes:true})){
++    if(!e.isFile())continue;
++    const name=join(e.parentPath,e.name),path=name.slice(out.length);
++    const extension=extname(path);
++    const mime=types[extension]||'application/octet-stream';
++    let bytes=await readFile(name);
++    const headers={':status':200,'content-type':mime,'cache-control':'public,max-age=3600'};
++    if(['.js','.html','.css','.svg','.json'].includes(extension)){
++      bytes=brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:5}});
++      headers['content-encoding']='br';
++    }
++    headers['content-length']=bytes.length;
++    body.set(path,{headers,bytes});
++  }
++  server.on('sessionError',e=>console.error('HTTP2',e.code));
++  server.on('stream',(stream,headers)=>{
++    stream.on('error',()=>{});
++    const key=new URL(headers[':path'],'https://127.0.0.1').pathname;
++    const data=body.get(key==='/'?'/index.html':key);
++    if(!data){stream.respond({':status':404});stream.end();return}
++    requests.push({key,time:performance.now()-ref,size:data.bytes.length,mode:headers['sec-fetch-mode'],dest:headers['sec-fetch-dest']});
++    stream.respond(data.headers);stream.end(data.bytes);
++  });
++  server.listen(0,'127.0.0.1');await once(server,'listening');
++  return {server,url:'https://127.0.0.1:'+server.address().port+'/',requests};
++}
++const {server,url,requests}=await host();
++let browser;
++try{
++  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,
++    args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=gl','--disable-background-timer-throttling',
++      '--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-dev-shm-usage']});
++  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1920,height:1080},
++    deviceScaleFactor:touch?2:1,isMobile:touch,hasTouch:touch,ignoreHTTPSErrors:true});
++  const cdp=await page.context().newCDPSession(page);
++  const log=[],errors=[];
++  page.on('console',m=>{
++    if(m.type()==='error')errors.push(m.text());
++    if(['warning','info'].includes(m.type()))log.push(m.text());
++  });
++  page.on('pageerror',error=>errors.push(error.message));
++  page.on('requestfailed',req=>errors.push(req.url()+' '+req.failure()?.errorText));
++  page.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url())});
++  await cdp.send('Network.enable');
++  if(rtt||rate)await cdp.send('Network.emulateNetworkConditions',{
++    offline:false,latency:rtt,downloadThroughput:rate?rate*125000:-1,uploadThroughput:-1
++  });
++  await page.addInitScript(()=>{
++    performance.setResourceTimingBufferSize(1600);
++    window.startLog=[];
++    const info=console.info;
++    console.info=(...args)=>{window.startLog.push([performance.now(),...args]);info(...args)};
++    const timer=new MutationObserver(()=>{
++      const p=document.querySelector('#prelude'),bar=document.querySelector('#curtain progress');
++      if(!p||!bar)return;
++      const series=window.readyLog??=[];
++      const value=bar.value;
++      if(!series.length||series.at(-1)[1]!==p.textContent||series.at(-1)[2]+.01<value)
++        series.push([performance.now(),p.textContent,value]);
++    });
++    document.addEventListener('DOMContentLoaded',()=>{
++      const curtain=document.getElementById('curtain');
++      if(curtain)timer.observe(curtain,{attributes:true,childList:true,subtree:true});
++    });
++  });
++  const deadline=240000;
++  await page.goto(url,{waitUntil:'domcontentloaded',timeout:deadline});
++  await page.waitForFunction(()=>window.app||document.getElementById('curtain')?.innerText?.includes('Unable'),null,{timeout:deadline});
++  if(!await page.evaluate(()=>!!window.app)){
++    const state=await page.locator('#curtain').innerText();
++    console.error(state,errors.slice(-12),log.slice(-4),requests.length,requests.slice(-4));
++    throw Error('World failed to start');
++  }
++  const result=await page.evaluate(async()=>{
++    if(!window.app)throw Error('Unable to open world');
++    const ready=performance.now();
++    const ts=[];
++    for(let j=0;j<18;j++)ts.push(await new Promise(resolve=>requestAnimationFrame(resolve)));
++    const gl=app.renderer.getContext();
++    const captures=performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'));
++    const entries=captures.filter(x=>x.name.startsWith(location.origin+'/')).map(e=>({
++      url:new URL(e.name).pathname,kind:e.initiatorType,proto:e.nextHopProtocol,start:e.startTime,
++      end:e.responseEnd,transfer:e.transferSize,encoded:e.encodedBodySize,decoded:e.decodedBodySize}));
++    return {ready,ts,entries,marks:startLog,progress:window.readyLog,settings:app.settings,tier:app.settings.tier,
++      surface:[gl.drawingBufferWidth,gl.drawingBufferHeight],gl:gl.getError(),lost:gl.isContextLost()};
++  });
++  const {entries,ready,marks}=result;
++  const entry=marks.find(m=>m[1]==='first frame submitted')?.[0]||ready;
++  const initial=entries.filter(r=>r.start<=entry&&r.encoded>0);
++  const duplicates=Array.from(new Set(initial.filter((v,i,a)=>a.findIndex(e=>e.url===v.url)<i).map(v=>v.url)));
++  const summary={touch,rate,rtt,entries:initial.length,encoded:initial.reduce((a,r)=>a+r.encoded,0),
++    ms:entry,last:Math.max(...initial.map(r=>r.end)),duplicates,marks};
++  await mkdir(dirname(file),{recursive:true});
++  await writeFile(file,JSON.stringify({summary,requests,result,log,errors},null,2));
++  console.log(file,summary);
++  assert.deepEqual(errors,[]);
++  assert.equal(entries[0].proto,'h2');
++  assert.equal(result.gl,0);
++  assert.equal(result.lost,false);
++  assert.ok(result.surface.every(n=>n>320));
++}finally{await browser?.close();server.close()}
+diff --git a/tests/loading.test.mjs b/tests/loading.test.mjs
+index 09bac4fdbe868ad011b6f19968ff0a7943b39381..ae6b6e56757c3081bab8746c1d7b331cfdeb21e9 100644
+--- a/tests/loading.test.mjs
++++ b/tests/loading.test.mjs
+@@ -205,3 +205,96 @@ test('Unvisited materials release prepared bitmaps after their short window',asy
+   assert.equal(texture.onUpdate,null);
+   assert.equal(trace.at(-1)[0],'close');
+ });
++
++function outside(t,loader,renderer){
++  const tasks=[],prev=Object.getOwnPropertyDescriptor(globalThis,'requestIdleCallback');
++  Object.defineProperty(globalThis,'requestIdleCallback',{value:fn=>tasks.push(fn),configurable:true});
++  t.after(()=>prev?Object.defineProperty(globalThis,'requestIdleCallback',prev):delete globalThis.requestIdleCallback);
++  const well={motor:{phase:'idle',target:1}};
++  let lost=false;
++  renderer.getContext=()=>({isContextLost:()=>lost});
++  const app={depot:{loader},renderer,user:{flight:false},quay:{well},home:{state:{door:false}},
++    settings:{compact:false,tier:2}};
++  return {app,step:streetTransfers(app),tasks,lose(){lost=true}};
++}
++test('Airborne visitors prepare one street surface at a time, between frames',async t=>{
++  const {renderer,loader,trace,Source,Bitmap}=browser(t);
++  const textures=await Promise.all(['/riparian/stone.webp','/cafe/sand.webp','/grafts/register.webp'].map(s=>loader.loadAsync(s)));
++  const {app,step,tasks}=outside(t,loader,renderer);
++  step(0);step(1/60);
++  assert.equal(tasks.length,0);
++  app.user.flight=true;
++  step(1/60);step(1/60);
++  assert.equal(tasks.length,1);
++  await tasks.shift()();
++  assert.equal(renderer.properties.size,0);
++  assert.equal(textures.filter(v=>v.image instanceof Bitmap).length,1);
++  const first=textures.find(v=>v.image instanceof Bitmap);
++  renderer.initTexture(first);
++  step(1/60);
++  await tasks.shift()();
++  assert.equal(tasks.length,0);
++  assert.equal(renderer.properties.size,1);
++  for(let i=0;i<2;i++){
++    step(1/60);await tasks.shift()();
++    step(1/60);await tasks.shift()();
++    assert.equal(tasks.length,0);
++  }
++  assert.equal(renderer.properties.size,3);
++  assert.equal(trace.filter(v=>v[0]==='close').length,3);
++  assert.equal(trace.filter(v=>v[0]==='upload').length,3);
++  assert.ok(textures.every(t=>t.image.constructor===Source));
++  assert.equal(loader.district.length,0);
++});
++test('Background district work pauses on the lower tiers and avoids lost contexts',async t=>{
++  const {renderer,loader,trace,Source}=browser(t);
++  const tile=await loader.loadAsync('/understory/ears.webp');
++  const {app,tasks,step,lose}=outside(t,loader,renderer);
++  app.settings.tier=1;
++  for(let i=0;i<300;i++)step(1/30);
++  assert.equal(tasks.length,0);
++  app.settings.tier=2;
++  for(let i=0;i<120;i++)step(1/30);
++  assert.equal(tasks.length,1);
++  await tasks.shift()();lose();await tasks.shift()();
++  assert.equal(renderer.properties.size,0);
++  assert.ok(!trace.some(r=>r[0]==='upload'));
++  // A direct call here models the normal expiry/cleanup callback.
++  tile.onUpdate(tile);
++  assert.equal(tile.image.constructor,Source);
++});
++for(const cause of ['reject','throw','ignoreFlip','fetchError']){
++  test('Failed background preparation leaves the district drawable, '+cause,async t=>{
++    const {renderer,loader,trace,Source}=browser(t,{[cause]:true});
++    const t1=await loader.loadAsync('/riparian/stone.webp');
++    const t2=await loader.loadAsync('/civic/paving.webp');
++    const {app,tasks,step}=outside(t,loader,renderer);
++    app.home.state.door=true;
++    step(1/60);
++    assert.equal(tasks.length,1);
++    await tasks.shift()();
++    assert.equal(tasks.length,0);
++    assert.equal(renderer.properties.size,0);
++    assert.ok(t1.image.constructor===Source&&t2.image.constructor===Source);
++    for(let i=0;i<3;i++)step(1/30);
++    assert.equal(tasks.length,0);
++    renderer.initTexture(t1);
++    renderer.initTexture(t2);
++    assert.deepEqual(trace.filter(v=>v[0]==='upload'),[['upload','Source'],['upload','Source']]);
++    assert.equal(trace.filter(v=>v[0]==='close').length,cause==='ignoreFlip'?2:0);
++  });
++}
++test('Changing quality between decoding and transfer cancels early GL work',async t=>{
++  const {renderer,loader,trace,Source}=browser(t);
++  const plate=await loader.loadAsync('/understory/ears.webp');
++  const {app,tasks,step}=outside(t,loader,renderer);
++  app.user.flight=true;
++  step(1/60);await tasks.shift()();
++  app.settings.tier=1;
++  await tasks.shift()();
++  assert.equal(renderer.properties.size,0);
++  assert.equal(tasks.length,0);
++  renderer.initTexture(plate);
++  assert.equal(plate.image.constructor,Source);
++  assert.equal(trace.filter(v=>v[0]==='close').length,1);
++});
+diff --git a/tests/native-images.mjs b/tests/native-images.mjs
+index 0e327b0e6d99e3ba26fc635feeb44d4ee82e83d7..794195c959c645eb0a043e4e59c4fae30b467970 100644
+--- a/tests/native-images.mjs
++++ b/tests/native-images.mjs
+@@ -1,24 +1,44 @@
+-// Rebuild the current scene with ordinary Three image loading. This keeps
+-// the current idle scheduler, lighting, compressed packets and test route.
++// Rebuild this scene with ordinary Three image loading and the same district
++// schedule. Changing the requested textures or the schedule in the control
++// would make GL allocation and mip counts incomparable during the walk.
+ import {existsSync} from 'node:fs';
+ import {resolve} from 'node:path';
+ import {build} from 'vite';
+ 
+ const outDir=resolve(process.argv[2]||'../private/checks/native-image-control');
+ if(existsSync(outDir))throw Error('Choose a new control directory: '+outDir);
+-let changed=false;
++let loader=false,district=false;
+ await build({
+   build:{outDir,emptyOutDir:false},
+   plugins:[{
+     name:'native-image-control',
+     enforce:'pre',
+     transform(code,id){
+-      if(!id.endsWith('/src/base/loader.js'))return;
+-      const first=code.indexOf('const opening='),end=code.indexOf('const advances=');
+-      if(first<0||end<first)throw Error('Review the loader selectors before creating a control');
+-      changed=true;
+-      return code.slice(0,first)+'const opening={test:()=>false},delayed=opening,transfer=opening;\n'+code.slice(end);
++      if(id.endsWith('/src/base/loader.js')){
++        const first=code.indexOf('  load(url,ok,progress,fail){',code.indexOf('class AdvanceLoader'));
++        const end=code.indexOf('\n  }\n}',first);
++        if(first<0||end<first)throw Error('Review the loader selectors before creating a control');
++        // The negative fixture deliberately blocks the register download
++        // and both types of archive bitmap. The candidate will bind these
++        // on demand. Keep the control's resident set in step with it.
++        const queue=process.env.REJECT_BITMAP==='1'
++          ?"!url.endsWith('/register.webp')&&!url.startsWith('/archive/')&&":'';
++        loader=true;
++        return code.slice(0,first)+[
++          '  load(url,ok,progress,fail){',
++          '    const t=super.load(url,ok,progress,fail);',
++          '    if(this.early&&!this.compact&&'+queue+'(delayed.test(url)||transfer.test(url)))this.district.push(t);',
++          '    return t;'
++        ].join('\n')+code.slice(end);
++      }
++      if(id.endsWith('/src/view/preflight.js')){
++        const first=code.indexOf('function districtTransfers(');
++        const end=code.indexOf('export function streetTransfers(',first);
++        if(first<0||end<first)throw Error('Review the street scheduler before creating a control');
++        district=true;
++        return code.slice(0,first)+code.slice(first,end).replaceAll('ImageBitmap','HTMLImageElement')+code.slice(end);
++      }
+     }
+   }]
+ });
+-if(!changed)throw Error('Loader was not reached');
++if(!loader||!district)throw Error('Image paths were not reached');
+diff --git a/tests/preflight-compare.py b/tests/preflight-compare.py
+index f13d62ae9546961b33efd0534f989fefcb2b285e..df347daf466369ad9df35bd6fc64e546c94f027b 100644
+--- a/tests/preflight-compare.py
++++ b/tests/preflight-compare.py
+@@ -48,7 +48,7 @@ def compare(paths, max_step, max_removed, max_changes=None):
+         require(run['opts']['checks'] and run['checksums'], 'Use camera checks with repeatable poses')
+         if run['opts']['walk']:
+             require('plateChecks' in run, 'Use UPLOADS=1 on both WALK runs')
+-    for option in ['walk', 'width', 'height', 'touch', 'dpr', 'tier', 'views', 'frames', 'warmup', 'repeat', 'pixels', 'frozen', 'solar']:
++    for option in ['walk', 'width', 'height', 'touch', 'dpr', 'tier', 'views', 'frames', 'warmup', 'repeat', 'dwell', 'pixels', 'frozen', 'solar']:
+         require(a['opts'].get(option, False) == b['opts'].get(option, False), 'Different ' + option)
+     old, new = programs(a), programs(b)
+     removed = sum((old - new).values())
+diff --git a/tests/soil-fixtures.mjs b/tests/soil-fixtures.mjs
+index de34d6300ac270f751dfe947bc88234208e23872..c341c2d81ab8ba18eacc11fe15837b62c4a1e5b4 100644
+--- a/tests/soil-fixtures.mjs
++++ b/tests/soil-fixtures.mjs
+@@ -47,3 +47,22 @@ export const motion={
+   boat:channel.boat,shelf:channel.shelf,board:channel.board,amber:channel.amber,
+   pier:channel.pier,balcony:channel.balcony,arch:channel.arch,cab:channel.mast
+ };
++
++export const terrainSweep={
++  ...channel,
++  market:{pose:[[208,0,-324],0.35299038782691045,-0.092],hour:8.5},
++  loggia:{pose:[[-0.19952,53.9905,-4.72858],-0.07403146,0.17561771],hour:6.30142,elapsed:6.74166},
++  veranda:{pose:[[-179.52,0,-341.985],0.4946111611837871,-0.015],hour:6.523},
++  wheat:{pose:[[3478,16.05,-3070],-0.27,-0.17],hour:11.34},
++  doorstep:{pose:[[8.66,0.119,-14.55],0.76,-0.048],hour:7.4},
++  poleNear:{pose:[[8030,0,3400],2.37,-0.46],hour:9.76},
++  offSouth:{pose:[[-3100,114,-9338],0.145,0.02],hour:9.22},
++  upperFarm:{pose:[[-5178,142,6197],1.968,-0.262],hour:16.45},
++  under:{pose:[[675,89,-640],2.87,0.367],hour:7.5},
++  westRamp:{pose:[[-670,77,-664],-0.07,0.188],hour:15},
++  northGate:{pose:[[661,166,672],0.887,-0.46],hour:8.35},
++  zeroG:{pose:[[22,2530,-16],-1.22,-0.42],hour:9.28},
++};
++export const terrainTiming=Object.fromEntries(
++  ['amber','market','loggia','veranda','wheat','doorstep'].map(id=>[id,terrainSweep[id]])
++);
+diff --git a/tests/terrain-cost.mjs b/tests/terrain-cost.mjs
+index 431401634afdb9c278bca120e0def1f5d80b7b87..7645a7e1c5554a8435bc2390f68315b7e544d090 100644
+--- a/tests/terrain-cost.mjs
++++ b/tests/terrain-cost.mjs
+@@ -1,10 +1,14 @@
+-import {revisions,shoreline,motion} from './soil-fixtures.mjs';
++import {revisions,shoreline,motion,terrainTiming} from './soil-fixtures.mjs';
+ import {launch} from './browser.mjs';
++import {preview} from 'vite';
++import {resolve} from 'node:path';
+ import assert from 'node:assert/strict';
+ import {writeFile} from 'node:fs/promises';
+ const config=JSON.parse(process.argv[2]||'{}'),output=process.argv[3];
+-const {width=1920,height=1080,q=2,frames=24,touch=false,views=config.all?motion:shoreline,kinds=['base','dual','field','shadows','banks','crop','forest']}=config;
++const {width=1920,height=1080,q=2,frames=24,touch=false,views=config.cull?terrainTiming:config.all?motion:shoreline,kinds=config.cull?['uncut','base']:['base','dual','field','shadows','banks','crop','forest']}=config;
+ const versions=await revisions(config.against);
++const server=process.env.DIST?await preview({configFile:false,build:{outDir:resolve(process.env.DIST)},preview:{host:'127.0.0.1',port:0,open:false}}):null;
++if(server)process.env.WORLD_URL='http://127.0.0.1:'+server.httpServer.address().port+'/';
+ const {page,browser,errors}=await launch({width,height,touch,dpr:touch?2:1,url:(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?q='+q+'&freeze',unlimited:true});
+ try{
+ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
+@@ -32,6 +36,10 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
+     o.frustumCulled=false;o.renderOrder=26;o.name='Soil depth'+i;
+     ground.group.add(o);o.visible=false;return o;
+   });
++  const lens=app.portals.hills;
++  const apply=lens.apply;
++  let crop=true;
++  lens.apply=()=>{if(crop)apply()};
+   const omission={
+     field:s=>s.replace('base=silt(','if(false)base=silt('),
+     shadows:s=>s.replace(/float light=solarAccess.*?;/,'float light=1.;'),
+@@ -40,7 +48,7 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
+     crop:s=>s.replace('base=cultivated(','if(false)base=cultivated(')
+   };
+   for(const id of kinds){
+-    if(id==='base'||id==='dual'){modes[id]=mains;continue}
++    if(id==='base'||id==='dual'||id==='uncut'){modes[id]=mains;continue}
+     const change=versions[id];
+     if(!change&&!omission[id])throw Error('Missing variant '+id);
+     modes[id]=mains.map(m=>variant(m,change?s=>{
+@@ -49,6 +57,7 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
+     }:omission[id],id));
+   }
+   function select(key){
++    crop=key!=='uncut';
+     for(const [i,{mesh}] of ground.parts.entries()){
+       depth[i].visible=key==='dual';
+       mesh.material=modes[key][i];
+@@ -80,7 +89,11 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
+         const key=kinds[(j*(i%2?-1:1)+Math.floor(i/2)+kinds.length*3)%kinds.length];select(key);
+         row=i>=0?{gpu:0,count:0}:null;
+         draw(0);
+-        if(row)logs[key].push(row);row=null;
++        if(row){
++          row.submitted=crop?lens.count:ground.parts.reduce((a,p)=>a+p.g.instanceCount,0);
++          row.triangles=r.info.render.triangles;
++          logs[key].push(row);
++        }row=null;
+         if(j%4===1){await tick();collect()}
+       }
+     }
+@@ -100,4 +113,4 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
+ for(const [name,value] of Object.entries(data.samples))console.log(name,value.summary);
+ if(output)await writeFile(output,JSON.stringify({config,data,errors},null,2));
+ assert.equal(data.error,0);assert.deepEqual(errors,[]);
+-}finally{await browser.close()}
++}finally{await browser.close();await server?.close()}
+diff --git a/tests/terrain-probe.mjs b/tests/terrain-probe.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b6290276237831ec832791f64e1996738bf1a68b
+--- /dev/null
++++ b/tests/terrain-probe.mjs
+@@ -0,0 +1,115 @@
++// Paired whole-scene captures, at the original framebuffer resolution.
++// Keep the eye cull active in the control. Compare the same projection
++// over the uncut terrain and repeat the control to detect drift.
++import {launch} from './browser.mjs';
++import {preview} from 'vite';
++import {resolve} from 'node:path';
++import {installFrameProbe} from './raw-frame.mjs';
++import {terrainSweep,shoreline} from './soil-fixtures.mjs';
++import {mkdir,writeFile} from 'node:fs/promises';
++import assert from 'node:assert/strict';
++const folder=process.argv[2]||'../scratch/terrain';
++const opts=JSON.parse(process.argv[3]||'{}');
++const {q=2,touch=q===0,width=touch?390:1920,height=touch?844:1080,dpr=touch?2:1,
++       views=opts.quick?shoreline:terrainSweep,images=false,phases=[17],coverage=true}=opts;
++const versions=['base','uncut'];
++await mkdir(folder,{recursive:true});
++const server=process.env.DIST?await preview({configFile:false,build:{outDir:resolve(process.env.DIST)},preview:{host:'127.0.0.1',port:0,open:false}}):null;
++if(server)process.env.WORLD_URL='http://127.0.0.1:'+server.httpServer.address().port+'/';
++const {browser,page,errors}=await launch({width,height,dpr,touch,url:(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q='+q});
++const log={opts,samples:[]};
++try{
++  await page.evaluate(installFrameProbe);
++  log.device=await page.evaluate(({versions,coverage})=>{
++    const {time,land,settings,display,renderer:r,view:v}=app;
++    settings.adaptive=false;settings.freeze=false;display.resize();
++    time.meter=true;time.rate=0;time.snap=true;
++    const lens=app.portals.hills;
++    const apply=lens.apply;
++    if(coverage&&v.target.texture.type!==1016)throw Error('Disable coverage for non-HDR devices');
++    const total=()=>land.ground.parts.reduce((count,p)=>count+p.g.instanceCount,0);
++    const gl=r.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
++    const bytes=()=>new Uint8Array(w*h*4),ref=bytes(),b=bytes();
++    const use=id=>{lens.apply=id==='uncut'?()=>{}:apply};
++    const read=dst=>gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,dst);
++    const before=coverage?new Uint16Array(w*h*4):null;
++    const after=coverage?new Uint16Array(w*h*4):null;
++    // Isolate the terrain at full resolution. The complete frame includes
++    // translucent street objects that can vary even on a zero-second step.
++    // Render with the same material, camera, samples, target and sun map.
++    const solo=dst=>{
++      const previous=r.getRenderTarget();
++      try{
++        lens.apply();
++        r.setRenderTarget(v.target);
++        r.render(land.ground.group,app.camera);
++        r.readRenderTargetPixels(v.target,0,0,w,h,dst);
++      }finally{
++        r.setRenderTarget(previous);
++        lens.restore();
++      }
++    };
++    const stable=coverage?new Uint16Array(w*h*4):null;
++    window.soilPose=({pose,hour,elapsed})=>{
++      app.user.pose(...pose);
++      time.choose(hour,0);time.elapsed=elapsed;
++      const keys=versions;
++      time.meter=true;time.snap=true;
++      for(let j=0;j<3;j++)for(const id of keys){use(id);app.draw(0)}
++      use('base');drawForwardFrame(before);read(ref);
++      if(stable)solo(stable);
++      return {eye:app.camera.position.toArray(),w,h,elapsed,hour:time.hour,all:total(),eyeCount:lens.count};
++    };
++    window.soilCompare=(id,keep)=>{
++      use(id);drawForwardFrame(after);read(b);
++      let changed=0,visible=0,rawDelta=0,err=0,avg=0,peak=0,where=0;
++      for(let j=0;j<b.length;j+=4){
++        let max=0;
++        for(let k=j;k<j+3;k++){
++          const d=Math.abs(b[k]-ref[k]);
++          avg+=d;err+=d*d;
++          if(d>max)max=d;
++        }
++        if(max)changed++;
++        if(max>1)visible++;
++        if(max>peak){peak=max;where=j/4}
++        if(before&&(before[j]!==after[j]||before[j+1]!==after[j+1]||before[j+2]!==after[j+2]))rawDelta++;
++      }
++      let isolated=0;
++      if(stable){
++        solo(after);
++        for(let j=0;j<after.length;j+=4){
++          if(stable[j]!==after[j]||stable[j+1]!==after[j+1]||stable[j+2]!==after[j+2])isolated++;
++        }
++      }
++      return {id,changed,visible,isolated,rawDelta,mean:avg/(3*w*h),rms:Math.sqrt(err/(3*w*h)),peak,
++        where:peak?[where%w,h-1-Math.floor(where/w)]:[],error:gl.getError(),
++        image:keep?app.canvas.toDataURL().split(',')[1]:null};
++    };
++    return {w,h,samples:v.target.samples,depth:r.capabilities.reversedDepthBuffer};
++  },{versions,coverage});
++  for(const [name,pose] of Object.entries(views))for(const elapsed of phases){
++    const sample=await page.evaluate(args=>soilPose(args),{...pose,elapsed});
++    const comparisons=[];
++    for(const id of [...versions.filter(id=>id!=='base'),'base']){
++      const {image,...data}=await page.evaluate(args=>soilCompare(...args),[id,images]);
++      if(image)await writeFile(folder+'/'+name+'-'+elapsed+'-'+id+'.png',Buffer.from(image,'base64'));
++      assert.equal(data.error,0);
++      comparisons.push(data);
++    }
++    log.samples.push({name,...sample,comparisons});
++    console.log(name,elapsed,comparisons.map(a=>[a.id,a.isolated,a.rawDelta,a.changed,a.visible,+a.rms.toFixed(5),a.peak]));
++  }
++  await writeFile(folder+'/report.json',JSON.stringify({...log,errors},null,2));
++  assert.deepEqual(errors,[]);
++  assert.ok(log.samples.some(r=>r.all>r.eyeCount&&r.eyeCount>0),'No terrain outside the chosen fields of view');
++  for(const sample of log.samples){
++    assert.ok(sample.comparisons.at(-1).peak<=1&&sample.comparisons.at(-1).rms<=.003,'Unstable control at '+sample.name);
++    for(const c of sample.comparisons){
++      if(coverage)assert.equal(c.isolated,0,sample.name+' '+c.id+' terrain alone');
++      if(coverage&&opts.exact)assert.equal(c.rawDelta,0,sample.name+' '+c.id+' raw coverage');
++      assert.ok(c.rms<=(opts.maxRMS??.003),sample.name+' '+c.id);
++      assert.ok(c.peak<=(opts.maxPeak??1),sample.name+' '+c.id);
++    }
++  }
++}finally{await browser.close();await server?.close()}
+diff --git a/tests/terrain-view.test.mjs b/tests/terrain-view.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ec9e59682a814203ecbe4b78f2d24ac77b477da0
+--- /dev/null
++++ b/tests/terrain-view.test.mjs
+@@ -0,0 +1,74 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++import * as T from 'three';
++import {terrainBounds,terrainView} from '../src/land/visible.js';
++import {surveys} from '../src/land/survey.js';
++import {C,L,R,toXYZ,rng} from '../src/base/space.js';
++
++async function coast(t){
++  t.mock.method(globalThis,'fetch',async url=>new Response(await readFile('public'+url)));
++  return surveys({loader:{loadAsync:async()=>new T.Texture()}});
++}
++test('The eye envelope contains the curved surface, perimeter skirts and tidal crest',async t=>{
++  const survey=await coast(t),bounds=terrainBounds(survey);
++  const result=new Float32Array(6),point=new T.Vector3(),pick=rng(109);
++  const q=T.DataUtils;
++  let tested=0;
++  for(let level=1;level<=14;level++){
++    const n=2**level,w=1/n;
++    const count=Math.min(n*n,150);
++    for(let trial=0;trial<count;trial++){
++      const a=trial%3;
++      const axis=(length,start,end)=>Math.max(0,Math.min(n-1,Math.floor((pick(start,end)/length+.5)*n)))/n;
++      const x=count===n*n?trial%n/n:a===0?axis(C,-C/2,C/2):axis(C,-844,844);
++      const z=count===n*n?Math.floor(trial/n)/n:a===0?axis(L,-L/2,L/2):a===1?axis(L,-820,820):axis(L,-336,-328);
++      bounds(x,z,w,result);
++      for(let j=0;j<=16;j++)for(let i=0;i<=16;i++){
++        const s=(x+i/16*w-.5)*C;
++        let b=(z+j/16*w-.5)*L;
++        if(w>=1/4096&&w<=1/512&&s>-215&&s<108){
++          const step=1280*w,delta=b+332;
++          const f=T.MathUtils.smoothstep(s,-215,-210)*(1-T.MathUtils.smoothstep(s,103,108));
++          if(Math.abs(delta)<.5*step)b+=(-332-b)*f;
++          else if(step>1&&delta>=.5*step&&delta<1.5*step)b+=(-331-b)*f;
++        }
++        const h=q.fromHalfFloat(q.toHalfFloat(survey.height(s,b)));
++        for(let skirt=0;skirt<2;skirt++){
++          if(skirt&&i*j&&(i-16)*(j-16))continue;
++          toXYZ(s,h-skirt*Math.min(40,2+1780*w),b,point);
++          if(Math.abs(point.x-result[0])>result[3]||Math.abs(point.y-result[1])>result[4]||Math.abs(point.z-result[2])>result[5])
++            assert.fail(JSON.stringify({level,x,z,s,b,h,skirt,point,result}));
++          tested++;
++        }
++      }
++    }
++  }
++  assert.ok(tested>600000);
++  t.diagnostic(tested+' mixed-resolution vertex checks');
++});
++test('Terrain selection restores the entire shadow and reflection geometry',async t=>{
++  const survey=await coast(t);
++  const camera=new T.PerspectiveCamera(58,16/9,.011,26000);
++  const g=new T.InstancedBufferGeometry();
++  const tile=new T.InstancedBufferAttribute(new Float32Array(3*256),3);
++  g.setAttribute('tile',tile);
++  g.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));
++  for(let k=0;k<256;k++)tile.setXYZ(k,.5, .5+(k-128)/512,1/512);
++  g.instanceCount=256;
++  const mesh=new T.Mesh(g);
++  const view=terrainView({survey,ground:{parts:[{mesh,g,tile}]}},camera,{width:390,height:844});
++  const control=tile.array.slice();
++  camera.position.set(0,3,0);
++  for(const azimuth of [0,Math.PI,.1,-.3,.1]){
++    camera.rotation.y=azimuth;
++    camera.updateMatrixWorld();
++    view.apply();
++    assert.ok(view.count>=123&&view.count<=131);
++    const alt=mesh.geometry;
++    assert.notEqual(alt,g);
++    for(let i=1;i<view.count;i++)assert.ok(alt.attributes.tile.getY(i)>alt.attributes.tile.getY(i-1));
++    view.restore();assert.equal(mesh.geometry,g);
++    assert.equal(g.instanceCount,256);assert.deepEqual(tile.array,control);
++  }
++});
+diff --git a/tests/upload-gl.mjs b/tests/upload-gl.mjs
+index 25936b14110375262d70db4068b491eff244c7b9..7cbcb76f23b6ae99e30cec1b4a04c91b118360fe 100644
+--- a/tests/upload-gl.mjs
++++ b/tests/upload-gl.mjs
+@@ -10,8 +10,8 @@ export function installReadback({fail}) {
+     /^\/(?:visitor\/(?:plumage|relief)|archive\/(?:compact\/)?folio|cafe\/signs|workshop\/stock)\.(?:webp|jpg)$/,
+     /^\/(?:atelier\/print|estate\/privet|library\/press|plummet\/dial|flowers\/press|scope\/marks-c)\.(?:webp|jpg)$/,
+     /^\/breakfast\/(?:relief|colour|index|snyder)\.(?:webp|jpg)$/,
+-    /^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium))\.webp$/,
+-    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bloom|pot)|workshop\/powder|civic\/(?:n|rm|c))\.webp$/,
++    /^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears))\.webp$/,
++    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/,
+     /^\/cafe\/(?:sand|harvest|sand-n|harvest-n|kiln-n|copper-n)\.webp$/
+   ];
+   const watch=path=>inventory.some(re=>re.test(path));

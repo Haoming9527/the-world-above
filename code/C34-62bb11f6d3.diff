@@ -1,0 +1,664 @@
+diff --git a/docs/visitor.md b/docs/visitor.md
+index b89f5a9bd16b554cda16289c4021cf8e714ca8dd..885c371f766c61ee0dedb9cea4eb6b4b616669a6 100644
+--- a/docs/visitor.md
++++ b/docs/visitor.md
+@@ -10,6 +10,9 @@ const visitor = await createVisitor(depot, rig);
+ visitor.body.position.set(-.6, 55.094, -6.465);
+ scene.add(visitor.body);
+ 
++// Once illuminate() has built the room, before material compilation.
++visitor.setLightField(indirect.uniforms);
++
+ // Once each frame, after rig.set and before rendering.
+ const cue = visitor.update(elapsedSeconds, deltaSeconds, camera.position);
+ if (cue) sound.play(cue === 'call' ? 'sparrow' : 'wings', visitor.body.position);
+@@ -19,16 +22,17 @@ The group is anchored on the centre of the 79 mm deep rail. Keep it level with t
+ 
+ ## Anatomy and light
+ 
+-- A continuous neck joins transverse breast sections to horizontal head sections. A cervical pivot carries part of each glance. The jaw, eyes, nictitating membranes, feather tips, hocks and toes move independently where anatomy requires.
+-- Each wing has nine full primaries, nine secondaries and overlapping rows of coverts. Twelve rectrices form the tail fan. Individual shafts rotate at their roots and the distal primary shafts flex on recovery. The two shanks use inverse kinematics with fixed segment lengths. Each foot has three forward toes and an opposing hallux with separate distal joints.
++- A continuous neck joins transverse breast sections to horizontal head sections. A cervical pivot carries part of each glance. The jaw, eyes, nictitating membranes, feather tips, hocks and toes move independently where anatomy requires. The bird looks along the balcony during its second call. Before each pair of syllables it rises 2.18 mm through the legs, leans 1.27 mm forward and lifts and opens the tail. The glance and call have separate clocks. The existing alert response takes over at close range.
++- Each wing has nine full primaries, nine secondaries and overlapping rows of coverts. Twelve rectrices form the tail fan. Individual shafts rotate at their roots and the distal primary shafts flex on recovery. The folded outer primaries lie below the inner shafts. Each shaft keeps its length as the wrist opens. Wear varies along the tips of the folded tail. The two shanks use inverse kinematics with fixed segment lengths. Each foot has three forward toes and an opposing hallux with separate distal joints.
+ - The 32 ms launch push and 26 ms landing compression match the velocity of the flight curve at toe-off and touchdown. The short hops follow ballistic arcs at 9.81 m/s². Wingbeats, banking and the return path are authored approximations. No aerodynamic solver runs in the browser.
+-- Daylight drives the feather transmission and an analytic corneal reflection. A strip integral estimates the warm first bounce from the rail. The 1.8 mm tarsus is smaller than a room shadow texel, so a local shader also tests the sunlight ray against the articulated legs and a vertical depth field of the actual toes. That supplement fades at the rounded edge.
++- The plumage, horn and cornea sample the same six directional irradiance lobes as the moving balcony plants. The fragment normal after skinning and fine relief weights the three relevant lobes. The sample point follows the room convention of a 0.15 m offset along the normal. The room field fades into the outdoor hemisphere between 0.41 and 1.31 m beyond the last probe. A standalone bird can use the hemisphere throughout. A strip integral estimates the warm return from the timber directly underneath. The corneal reflection broadens with the angular footprint of a pixel, reducing its peak as the reflected lobe spreads.
+ - The crown has 224 overlapping, tapered tufts that follow the skull. Two normalised bytes per vertex locate a tip or barb within each patch. The rig regenerates those coordinates at load time for both packed and editable geometry. The surface normal sets the broad scattering angle. Fine relief breaks up highlights. Sunward tips transmit warm light where the direct beam reaches them. Irregular shaft lengths, rounded tail vanes and alpha-to-coverage break up the outline as the bird turns.
+-- The feet are staggered by 6.98 mm. Each digit flattens at the fleshy pads, arches slightly between them and ends in a curved claw. The shadow field covers 52 mm in 192 texels. Each occupied texel contributes once to a projected solid-angle estimate, so duplicating vertices at a seam cannot darken the rail. The field follows the first and last 22 mm of vertical travel. The toes flex in flight, where the nearby shadow of a planted foot becomes an approximation and fades out. The pad masks reflected light at its own contact surface.
++- The feet are staggered by 8.34 mm. Each digit flattens at the fleshy pads, arches slightly between them and ends in a curved claw. The shadow field covers 52 mm in 192 texels. Each occupied texel contributes once to a projected solid-angle estimate, so duplicating vertices at a seam cannot darken the rail. The field follows the first and last 22 mm of vertical travel. The toes flex in flight, where the nearby shadow of a planted foot becomes an approximation and fades out. The pad masks reflected light at its own contact surface.
++- The roughly 2 mm tarsus is thinner than a room shadow texel. A local shader on the flat oak tests a sunlight ray against both tarsi and integrates its path through the digit field. Light transmission through the digit falls exponentially with a model coefficient of 1.17 per mm. An approximate GGX reflection at the mean cap roughness of 0.483 estimates how much of a glint comes from the direct beam. The beam and diffuse shadow terms are weighted separately. The local shadow fades at the rounded edge.
+ 
+ ## Silhouettes against water
+ 
+-At 1920 × 1080, the morning walk presents the bird across roughly 77 pixels. A covered pixel can contain both plumage and water. A single resolved depth previously let the water replace the whole pixel, or left its uncovered fraction showing the riverbed. In one moving frame, 57 of 208 mixed bird pixels lost the foreground, including five with three of four samples covered. The existing grain, focus, metering, reflection and wake settings stay in use. The final grain term moves the display value by at most 0.9 of an 8-bit step.
++At 1920 × 1080, the morning walk presents the bird across roughly 84 pixels at the loggia. A covered pixel can contain both plumage and water. A single resolved depth previously let the water replace the whole pixel, or left its uncovered fraction showing the riverbed. In one moving frame, 57 of 208 mixed bird pixels lost the foreground, including five with three of four samples covered. The existing grain, focus, metering, reflection and wake settings stay in use. The final grain term moves the display value by at most 0.9 of an 8-bit step.
+ 
+ When the renderer retains separate multisample buffers, the river reads the resolved scene for reflection and transmission and writes the displaced water depth for the hardware sample test. A neighbouring bed depth can extend a ray when the resolved sample hit the foreground. Each original depth sample still determines visibility. The colour resolve now contains the completed scene. It preserves the original bed depth and the lens distance in HDR alpha. Single-sample targets, direct render-to-texture multisampling and browsers that discard the attachments continue to use the separate water pass. Those paths retain their previous silhouette limits.
+ 
+@@ -36,10 +40,12 @@ For a raw bed read, inject `installFrameProbe` from `tests/raw-frame.mjs` into t
+ 
+ ## Fine feathers and feet
+ 
+-One camera pixel spans about 8.31 mm at the rail from the bed, 4.15 mm at 4K and 1.63 mm after the morning walk at 1080p. The tarsus therefore projects to roughly 0.22, 0.43 and 1.1 pixels respectively. The first view can convey leg contrast over a couple of rows. Individual scales and toes resolve as the viewer approaches.
++One camera pixel spans about 8.31 mm at the rail from the bed, 4.15 mm at 4K and 1.63 mm after the morning walk at 1080p. The tarsus therefore projects to roughly 0.24, 0.48 and 1.23 pixels respectively. The first view can convey leg contrast over a couple of rows. Individual scales and toes resolve as the viewer approaches.
+ 
+ A narrow triangle can cover a subsample while missing the pixel centre. Extrapolating its attributes to the centre sometimes placed the texture lookup on a different tract and even produced negative pigment. The sparrow materials use centroid interpolation for colour, texture coordinates, surface normal, view position and plume coordinates. The rasterizer chooses a covered location for those inputs. The pigment square roots also enforce nonnegative inputs. The same scene optics then integrate the bird, the timber and the water.
+ 
++On the recorded morning walk the desktop and touch track frames catch the 124 ms hop with both feet airborne. At the next stop both feet are planted again. At 60 Hz the desktop loggia view falls 6.7 ms into the second call. The bill tip projects 5.04 pixels past the forehead at 1080p and 10.08 pixels at 4K. The projected foot centres are 9.37 pixels apart at 1080p. In this low sun a point on the upper surface of a toe casts a shadow about 8–10 mm along the oak towards the room. In the compact view the direct reflection can still overwhelm part of a thin leg.
++
+ ## Regeneration and checks
+ 
+ Run from the project directory. The texture generator uses Python with Pillow, NumPy and SciPy. The browser checks use Playwright Core and an installed Chrome. Set `CHROME_BIN` for an alternate executable.
+@@ -73,26 +79,31 @@ node tests/river-samples.mjs --compact --single
+ 
+ At 1280 × 720 with four samples, the separate pass erased the marker in 661 of 1,350 mixed pixels. At 390 × 844 with two samples it erased 210 of 420. Retaining depth preserved the marker in all mixed pixels and every fully covered pixel on both runs. The 90th percentile absolute error in the linear red channel fell from 3.992 to 0.0018 on desktop. The compact single-sample result matched its control. No stored lens alpha changed.
+ 
+-A separate diagnostic held the walking camera still at 6.742 seconds and applied the marker to the revised bird itself, with its normal coverage and contact shadow. The control lost the marker in 54 of 201 mixed pixels. Retaining depth preserved it in all 201, including the six three-quarter-covered pixels the control lost. Keeping the camera still disabled lens jitter, so these counts differ from the moving frame above.
++An earlier diagnostic held the walking camera still at 6.742 seconds and applied the marker to the then-current bird, with its normal coverage and contact shadow. The control lost the marker in 54 of 201 mixed pixels. Retaining depth preserved it in all 201, including the six three-quarter-covered pixels the control lost. Keeping the camera still disabled lens jitter, so these counts differ from the moving frame above.
+ 
+ | Measurement | Result |
+ |---|---|
+-| Bill to tail, extended wingspan, tarsus | 141.25 mm, 211.23 mm, 17.80 mm |
++| Bill to tail, extended wingspan, tarsus | 143.47 mm, 211.23 mm, 17.80 mm |
++| Exposed bill, feather line to upper tip | 11.01 mm |
+ | Mesh and skeleton | 25,485 vertices, 26,686 triangles, 213 joints |
+-| Packed rest geometry and two WebP maps | 1,228,186 bytes combined |
++| Packed rest geometry and two WebP maps | 1,232,514 bytes combined |
+ | Single-sided contour triangles | 9,306 with outward winding |
+ | Departure and arrival speed | 1.460 m/s and 1.226 m/s |
+ | Sampled poses and grounded poses | 9,758 total, including 7,050 grounded |
+-| Minimum tested feather clearance, planted toe drift | 2.30 mm and 0 mm |
+-| Bearing surfaces of eight digits and two heels | 0.489–1.652 mm² per pad |
+-| Furthest toe or claw from rail centre | 25.40 mm on a 55 mm flat |
+-| Projected toe area and integrated proximity occlusion | 142.08 mm² and 135.86 mm² |
++| Minimum vane clearance in the standard check, planted toe drift | 1.33 mm and 0 mm |
++| Bearing surfaces of eight digits and two heels | 0.605–1.652 mm² per pad |
++| Furthest toe or claw from rail centre | 25.99 mm on a 55 mm flat |
++| Projected toe area and integrated proximity occlusion | 142.37 mm² and 136.05 mm² |
+ | Maximum neck boundary error after quantization | 0.00212 mm |
+-| Controller median | 0.030 ms per update |
+-| Isolated GPU median and 90th percentile | 0.217 ms and 0.244 ms |
+-| Compact settings GPU median and 90th percentile | 0.150 ms and 0.171 ms |
++| Controller median | 0.033 ms per update |
++| Isolated GPU median and 90th percentile | 0.253 ms and 0.742 ms |
++| Compact settings GPU median and 90th percentile | 0.155 ms and 0.656 ms |
++
++The geometry check intersects the crown and upper bill in the sagittal plane to measure the exposed ridge. It counts both sets of nine flight feathers on each wing and all twelve tail feathers, and checks for clipped digits at the edge of the contact field. The standard clearance check samples the perch at 120 Hz and the approach and flight at 360 Hz, including launches from each perch heading. An early tail strike during landing led to lifting the fan as braking finishes.
++
++A longer local stress check sampled ten minutes of resting poses and ten minutes of sustained alert poses at 30 Hz. Across 46,435 poses including extra launches, the smallest measured vane clearance was 1.25 mm. No planted digit slipped or lost contact in 42,614 grounded samples.
+ 
+-The clearance check samples the perch at 120 Hz and the approach and flight at 360 Hz, including launches from each perch heading. An early tail strike during landing led to lifting the fan as braking finishes. CPU and GPU timings are from Chrome WebGL 2 on an NVIDIA GB10 with a 1200 × 900 framebuffer. Each GPU test times 64 frames of the bird and its lighting in isolation. A separate 412 × 915 Chrome touch emulation exercised the integrated compact renderer, departure, waiting outside and landing. All of these timings are desktop measurements.
++CPU and GPU timings are from Chrome WebGL 2 on an NVIDIA GB10 with a 1200 × 900 framebuffer. The GPU figures above include the live probe texture. Three runs of 128 paired samples per profile alternated render order against the previous bird, isolated from the rest of the scene. The median paired time change was +0.002 ms on desktop and +0.005 ms at compact settings. The GPU was shared with other workloads, which increased the spread. The standalone browser check above times 64 frames using the daylight hemisphere. A separate 412 × 915 Chrome touch emulation exercised the integrated compact renderer, departure, waiting outside and landing. All of these timings are desktop measurements.
+ 
+ For the river, 18 interleaved pairs per view compared the separate pass with retained samples at 1920 × 1080 using four samples. The GPU timer covered the river and its colour resolve. Median times were 1.52 and 1.81 ms from the balcony, 3.02 and 3.23 ms by the boat, and 1.25 and 1.51 ms over the shallow shelf. The same two full-screen draws ran in each mode.
+ 
+@@ -103,6 +114,8 @@ All shipped bird geometry, pigment, relief, motion and shading were generated fo
+ - [Laitche’s Osaka profile](https://commons.wikimedia.org/wiki/File:Tree_Sparrow_August_2007_Osaka_Japan.jpg) guided the proportions of the bill, shoulder, crown and folded tail. [Hedera baltica](https://commons.wikimedia.org/wiki/File:Tree_sparrow_%2850221255967%29.jpg), [Charles J Sharp](https://commons.wikimedia.org/wiki/File:Eurasian_tree_sparrow_%28Passer_montanus%29.jpg) and [Imran Shah](https://commons.wikimedia.org/wiki/File:Eurasian_Tree_Sparrow_%28Passer_montanus%29_%2830517591041%29.jpg) informed the cheek patch, wing bars and breast feather tracts.
+ - [Mildeep’s open wing](https://commons.wikimedia.org/wiki/File:Eurasian-Tree-Sparrow.jpg), [a landing study](https://commons.wikimedia.org/wiki/File:Vrabec_poln%C3%BD.jpg) and [Galina Jacyna’s *Waltz*](https://commons.wikimedia.org/wiki/File:Waltz_%2831982909%29.jpeg) informed feather overlap, toe extension and braking.
+ - [Lars Altberg’s backlit tree sparrow](https://www.larsaltberg.se/galleri/f%C3%A5glar-2510771) guided the short sunlit crown filaments. [Mezei veréb](https://ng.24.hu/foto/onok-kuldtek/2022/11/29/mezei-vereb-17/) informed the feathered shank, flank tips and folded wing edges. [Peter Ertl’s Feldsperling](https://peter-ertl.com/birds/species/feldsperling.html) and [a tree sparrow on timber](https://kindnessblog.com/2014/02/24/a-touching-story-of-an-old-father-son-and-a-sparrow/) show the splay of weight-bearing digits, opposing hallux, raised claws and translucent sides of the feet.
++- [The Berlin Senate’s tree sparrow photograph](https://www.berlin.de/sen/uvk/_assets/natur-gruen/naturschutz/artenschutz/rote-listen/sperling_680.jpg) guided the pale arc behind the eye, the dark cheek patch and the straw-coloured margins of the folded flight feathers. [A tree sparrow on a cut stump](https://www.fotos-kreativ.de/lexikon/gartenvg/feldsperling.html) shows the opposing toes, the profile of the bill and where the folded primaries clear the tail.
++- [Bird Research News, volume 2, issue 4, page 4](https://www.bird-research.jp/1_newsletter/dl/BR_Newsletter_Vol2_4.pdf#page=4) gives 9.5–13 mm for the exposed culmen. [A Hokkaido field study](https://www.jstage.jst.go.jp/article/jjo/68/2/68_349/_article/-char/ja/) describes seasonal changes in bill colour, including dark bill bases in adults.
+ - [Matsuyama and Iimura’s Japanese tree sparrow measurements](https://www.jstage.jst.go.jp/article/jjo1915/19/87/19_87_79/_article), [Featherbase](https://www.featherbase.info/en/species/passer/montanus) and the [RSPB species account](https://www.rspb.org.uk/birds-and-wildlife/tree-sparrow) guided size and plumage.
+ - [Small-bird take-off mechanics](https://journals.biologists.com/jeb/article-pdf/215/23/4115/1871936/4115.pdf) and [comparative wingbeat frequencies](https://www.worldbirdstrike.com/images/Resources/IBSC_Documents_Presentations/Frankfurt/IBSC9_WP15.pdf) informed the velocity and cadence. [The Various Ways in Which Birds Blink](https://pmc.ncbi.nlm.nih.gov/articles/PMC10705787/) informed membrane direction and timing.
+ - [Three.js](https://github.com/mrdoob/three.js/blob/dev/LICENSE) and [meshoptimizer](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md) are MIT-licensed. The sparrow and wing sounds belong to the project's separate audio system.
+diff --git a/scripts/visitor/check.mjs b/scripts/visitor/check.mjs
+index ab62e76cc9d01c7d780b4c26cd57fe585a176b53..05e23ef65be7a77fa350029995cb73dfba145c4c 100644
+--- a/scripts/visitor/check.mjs
++++ b/scripts/visitor/check.mjs
+@@ -41,6 +41,16 @@ for(const [i,material] of mesh.material.slice(0,4).entries()){
+     for(const input of inputs)check(declared.has(input),[material.name,stage,input,'needs centroid'].join(' '));
+   }
+ }
++// The integrated room supplies one live texture before preflight. A
++// standalone visitor still runs with the sky and local rail return.
++const grid={value:new T.Data3DTexture(null,17,36,21)};
++c.setLightField({movingLight:grid});
++for(const material of mesh.material.slice(0,4)){
++  const shader={...T.ShaderLib.standard,uniforms:{}};
++  material.onBeforeCompile(shader);
++  check(shader.uniforms.birdField===grid&&shader.fragmentShader.includes('texture(birdField,'),
++    'Directional light field missing on '+material.name);
++}
+ const v=new T.Vector3(),w=new T.Vector3();
+ const weight=new T.Vector4();
+ const visited=new Set(mesh.geometry.index.array);
+@@ -99,13 +109,41 @@ for(let i=0;i<data.length;i+=4){
+ const areaMM2=units=>decimal(units/255*(52/width)**2);
+ note({padAreasMM2:contacts.map(decimal),footprintMM2:areaMM2(footprint),occlusionMM2:areaMM2(occlusion)});
+ check(occlusion>0&&occlusion<=1.02*footprint,'Digit shadow integrated more than once');
++// Keep bilinear sampling out of the atlas border. A clipped toe would
++// otherwise drag its shadow to the edge of the plane.
++for(let i=0;i<width;i++)for(const j of [i,width*(width-1)+i,width*i,width*(i+1)-1]){
++  check(!data[4*j+2],'Digit clipped by contact field');
++}
+ const perched=extent();
+ const beak=parts.find(p=>p.name==='Culmen');
++// Measure from the feather line to the tip, excluding the hidden
++// keratin inside the head. Intersect both sagittal profiles in the
++// skull frame. The first sample of each bill row lies on the ridge.
++const cap=parts.find(p=>p.name==='Crown and bib');
++const raw=i=>new T.Vector2(attrs.position.getZ(i),attrs.position.getY(i));
++let exposed=0;
++for(let i=cap.start+24;i+49<cap.end;i+=49){
++  const a=raw(i),u=raw(i+49).sub(a);
++  for(let j=beak.start;j+31<beak.end;j+=31){
++    const b=raw(j),d=raw(j+31).sub(b),r=b.clone().sub(a);
++    const det=u.cross(d);
++    if(Math.abs(det)<1e-9)continue;
++    const f=r.cross(d)/det,g=r.cross(u)/det;
++    if(f<0||f>1||g<0||g>1)continue;
++    exposed=raw(beak.end-1).distanceTo(a.clone().addScaledVector(u,f));
++  }
++}
++check(exposed>=9&&exposed<=13,'Exposed bill length');
++for(const wing of model.wings)for(const name of ['Primary','Secondary']){
++  const rows=wing.pens.filter(p=>p.bone.name.startsWith(name+' '));
++  check(rows.length===9&&new Set(rows.map(p=>p.bone.name)).size===9,'Number of '+name+' feathers');
++}
++check(model.tail.tail.length===12,'Rectrix count');
+ let overall=0;
+ for(const part of parts.filter(p=>p.name==='Tail vane')){
+   overall=Math.max(overall,pos(beak.end-1).distanceTo(pos(part.end-1,w)));
+ }
+-note({perchedExtentMM:perched.getSize(v).toArray().map(decimal),billToTailMM:decimal(overall)});
++note({perchedExtentMM:perched.getSize(v).toArray().map(decimal),billToTailMM:decimal(overall),exposedBillMM:decimal(exposed)});
+ check(overall>=125&&overall<155,'Body length');
+ model.pose({spread:1,phase:Math.PI*.5,pitch:0,beat:0,tuck:1});
+ const span=extent().getSize(v).x;
+diff --git a/scripts/visitor/plumage.py b/scripts/visitor/plumage.py
+index e08bbd2edee688c51e340dadb9b88db8f8f23376..4aad65de334900508b33126366a969e5b8daa2db 100644
+--- a/scripts/visitor/plumage.py
++++ b/scripts/visitor/plumage.py
+@@ -113,13 +113,17 @@ def head():
+     collar=smooth(-12,-6.1,t)*smooth(-3,-6,t)
+     base=wash(base,19*collar)
+     crown=8.55-1.77*a-6.89*smooth(1.26,2.52,a)
+-    top=paint(sh,(84,49,36))
+-    top=glaze(top,(109,65,43),.76*smooth(6,15,t)+.13*layer)
++    # A pale arc of auriculars meets the cap immediately behind the eye.
++    crown+=1.79*ellipse(a,t,1.625,4.2,.462,5.54,.93)
++    top=paint(sh,(91,52,37))
++    top=glaze(top,(121,71,45),.76*smooth(6,15,t)+.13*layer)
+     top=wash(top,3.7*noise(sh,12)+2.6*layer)
+     base=glaze(base,top,smooth(-.73,.58,t-crown))
+     # Black lores, eye surround, ear patch and throat bib.
+-    eye=ellipse(a,t,1.201,6.15,.339,3.38,.26)
+-    stripe=smooth(1.53,1.15,a)*smooth(2.15,4.92,t)*smooth(10.37,8.03,t)
++    eye=ellipse(a,t,1.278,5.97,.222,2.83,.26)
++    stripe=smooth(1.31,1.04,a)*smooth(2.94,5.31,t)*smooth(8.72,6.86,t)
++    brow=ellipse(a,t,1.28,6.23,.287,3.58,.57)
++    base=glaze(base,[166,134,103],.48*brow)
+     ear=ellipse(a,t-3.5*(a-1.73),1.75,-1.87,.323,3.43,.41)
+     throat=smooth(.05,.145,.455+.061*S(t*.74)+.046*layer-a-.143*smooth(-7,-13,t))
+     throat*=smooth(-19,-16,t)*smooth(8,6,t)
+@@ -184,7 +188,7 @@ def vane(index,secondary=False):
+     if secondary:
+         base=paint(sh,[(108,68,44),(111,68,38),(132,82,47)][index%3])
+         shaftColor=[203,157,102]
+-        tip=.893+.036*S(index*11.31)
++        tip=.866+.036*S(index*11.31)
+         edge=.83+.084*S(index*2.04)
+         central=clip(1.16-.24*v+.1*bunched)
+         base=glaze(base,[52,37,29],central*smooth(edge+.12,edge-.13,w+.13*v+.031*strand))
+@@ -202,9 +206,10 @@ def vane(index,secondary=False):
+         edgeColor=[(132,102,73),(151,121,88),(168,128,77),(173,138,89),(145,121,85),(147,110,71)][index]
+         shaftColor=[181,146,111]
+         base=paint(sh,middle)
+-        trim=smooth(.869,.994,w+.03*strand+.08*S(v*6+index))
++        # Exposed margins are broader than the fine ribs they frame.
++        trim=smooth(.719,.965,w+.03*strand+.073*S(v*6+index))
+         base=glaze(base,edgeColor,trim)
+-        base=glaze(base,[211,181,127],smooth(.93,.995,w+.03*strand)*.29)
++        base=glaze(base,[221,196,155],smooth(.817,.975,w+.03*strand)*.57)
+         base=glaze(base,[177,126,79],smooth(.951,.998,v+.012*strand)*.41)
+     shaft=np.exp(-(q/(.016+.027*(1-v)))**2)
+     groove=np.exp(-((w-.058)/.033)**2)
+diff --git a/src/main.js b/src/main.js
+index b515b046f9f16e5fd1a289004a965d8fda349f95..a05872258c73ea6c0262611a5616c78d5bfcc17a 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -141,6 +141,7 @@ async function enter(){
+   const [traffic,crowd]=await Promise.all([connectRoutes(app),neighborhood(app)]);
+   Object.assign(app,{traffic,crowd});
+   indirect=app.indirect=illuminate(home,rig,cache,studio);
++  visitor.setLightField(indirect.uniforms);
+   dawn(.65);
+   aheadOfStreet(depot,'trees');
+   const finishUploads=firstPass(app,peninsula);
+diff --git a/src/visitor/bird.js b/src/visitor/bird.js
+index bcc37056274fe9b84b3d880cc04a3ad4fca386cd..78bd5b847d6c6a5c078f9f46624c50dff7779401 100644
+--- a/src/visitor/bird.js
++++ b/src/visitor/bird.js
+@@ -189,12 +189,12 @@ function eyes(skin,head,s){
+     },{flip:s>0});
+   }
+   disk('Orbital ring',horn,[
+-    [3.07,-.187,.22],[2.85,-.023,.29],[2.67,.072,.34],
+-    [2.53,.106,.45],[2.41,.101,.37],[2.29,.042,.13],[2.15,-.142,.09]
++    [3.13,-.168,.52],[2.96,.011,1.61],[2.79,.143,2.82],
++    [2.61,.197,3.27],[2.46,.136,1.47],[2.29,.042,.32],[2.15,-.142,.13]
+   ]);
+   disk('Corneal dome',eye,[
+-    [2.46,-.16,rgb(0x14120f)],[2.31,.091,rgb(0x1e140f)],[2.13,.25,rgb(0x201812)],
+-    [1.79,.53,rgb(0x1a130f)],[1.64,.624,rgb(0x120f0e)],[1.54,.691,rgb(0x080608)],
++    [2.46,-.16,rgb(0x1c1410)],[2.31,.091,rgb(0x372720)],[2.13,.25,rgb(0x4b3525)],
++    [1.79,.53,rgb(0x38261b)],[1.64,.624,rgb(0x241810)],[1.54,.691,rgb(0x080608)],
+     [.88,.93,rgb(0x070607)],[0,1.033,rgb(0x060507)]
+   ]);
+   // The tiny, short filoplumes interrupt the outer eye margin. They are
+@@ -202,15 +202,18 @@ function eyes(skin,head,s){
+   for(let i=0;i<45;i++){
+     const azimuth=tau*(i+seed()*.81)/45;
+     const start=2.68+seed()*.58,end=2.39+seed()*.21;
+-    const width=.019+.036*seed();
++    const width=.023+.043*seed();
+     const tilt=seed()*.09-.13;
+-    const tint=.58+.61*seed();
++    const tint=.48+.55*seed();
++    // Short warm-grey feathers break up the bare orbital ring. The
++    // darker ones meet the lores towards the base of the bill.
++    const uv=cos(azimuth)<-.35?crownUV(.574,.712):crownUV(.713,.799);
+     skin.patch('Orbital filament',head,coat,1,2,(u,v)=>{
+       const t=azimuth+v*tilt+(u-.5)*2*width*(1-v);
+       const p=cos(t)*mix(start,end,v)*1.037;
+       const q=sin(t)*mix(start,end,v)*.954;
+       const pt=base.clone().addScaledVector(horizontal,p).addScaledVector(vertical,q).addScaledVector(n,-.31+.48*v+.29*sin(PI*v));
+-      return [...pt.toArray(),crownUV(.574,.712),tint,0,n];
++      return [...pt.toArray(),uv,tint,0,n];
+     },{flip:s>0});
+   }
+   disk('Nictitating membrane',lid,[
+@@ -243,13 +246,13 @@ function bill(skin,head){
+   half('Culmen',head,[
+     [-11.1,3.58,4.39,4.22],[-13.4,3.94,4.28,4.54],[-15.4,4.08,3.87,4.27],
+     [-15.75,4.095,3.764,4.136],[-16.13,4.11,3.63,3.971],[-16.51,4.126,3.514,3.788],
+-    [-16.86,4.14,3.379,3.644],[-17.3,4.16,3.22,3.45],[-17.59,4.16,3.121,3.322],[-19.22,4.14,2.56,2.56],[-21.02,4.01,1.72,1.79],
+-    [-22.7,3.77,.97,1.02],[-23.64,3.65,.41,.45],[-24.1,3.61,0,0]
++    [-16.86,4.14,3.379,3.644],[-17.3,4.16,3.22,3.45],[-17.59,4.16,3.121,3.322],[-19.72,4.14,2.64,2.77],[-22.09,4.01,1.87,2.04],
++    [-24.23,3.77,1.03,1.16],[-25.41,3.65,.43,.49],[-26.01,3.61,0,0]
+   ],true);
+   half('Lower bill',jaw,[
+     [0,-.39,4.24,3.45],[-2.76,.04,4.13,3.25],[-4.8,.28,3.69,2.88],
+-    [-6.6,.29,3.18,2.31],[-8.32,.25,2.45,1.82],[-10.4,.04,1.57,1.05],
+-    [-11.89,-.104,.755,.464],[-12.56,-.193,0,0]
++    [-6.6,.29,3.18,2.31],[-8.86,.25,2.52,1.94],[-11.45,.04,1.68,1.21],
++    [-13.46,-.104,.79,.511],[-14.41,-.193,0,0]
+   ],false);
+   jaw.position.set(0,3.72,-11);
+   const seed=random(12110);
+diff --git a/src/visitor/cache.js b/src/visitor/cache.js
+index 7db1956a0cb179a6066b9002c6abdaa1a69125fc..a319e22e84c5ae83cb1f9a91ef0c3db90dd0a7b1 100644
+--- a/src/visitor/cache.js
++++ b/src/visitor/cache.js
+@@ -4,7 +4,7 @@ import {unpack} from '../base/unpack.js';
+ import {MeshoptDecoder as codec} from 'three/addons/libs/meshopt_decoder.module.js';
+ 
+ // The cached patch order must match the procedural feather coordinates.
+-export const RIG_VERSION=0x53504132;
++export const RIG_VERSION=0x53504133;
+ 
+ export async function decodeSkin(bytes){
+   const [plain]=await Promise.all([unpack(bytes),codec.ready]);
+diff --git a/src/visitor/contact.js b/src/visitor/contact.js
+index 2167c1ea61cc87e2e4e8ac8f90da011f05a27430..e49cbdf9fb321068121bcf9e7294f23c4967013c 100644
+--- a/src/visitor/contact.js
++++ b/src/visitor/contact.js
+@@ -71,7 +71,7 @@ function digitField(legs,geometry,parts){
+ }
+ 
+ // The room sun shadow follows the whole bird, but its texels are wider
+-// than the 1.8 mm tarsus. Supplement it over the flat part of the timber cap
++// than the 2 mm tarsus. Supplement it over the flat part of the timber cap
+ // by tracing a ray from each receiving pixel against the two thin segments.
+ export function railContact(legs,geometry,parts,light){
+   const field=digitField(legs,geometry,parts);
+@@ -86,7 +86,9 @@ export function railContact(legs,geometry,parts,light){
+       #include <common>
+       #include <logdepthbuf_pars_vertex>
+       varying vec2 cap;
++      varying vec3 toEye;
+       void main(){
++        toEye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
+         cap=(uv-.5)*vec2(96.,-54.9);
+         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+         #include <logdepthbuf_vertex>
+@@ -100,6 +102,24 @@ export function railContact(legs,geometry,parts,light){
+       uniform vec3 ray,heel0,heel1,joint0,joint1;
+       uniform float strength,heightMM,offsetMM;
+       varying vec2 cap;
++      varying vec3 toEye;
++      // Fraction of the rail's reflected light carried by the direct
++      // beam. At grazing incidence most of a glint can come from that
++      // one source. Use the same oak reflectance and mean microslope
++      // as the receiving surface, only where a toe crosses the ray.
++      float solarShare(){
++        vec3 eye=normalize(toEye);
++        eye.xz=mat2(heading.x,heading.y,-heading.y,heading.x)*eye.xz;
++        vec3 H=normalize(ray+eye);
++        float nv=max(.001,eye.y),nl=max(.001,ray.y);
++        float a2=.0544; // mean oak roughness 0.483 raised to the fourth
++        float b=1.+(a2-1.)*H.y*H.y;
++        float D=a2/(PI*b*b);
++        float vis=.5/(nl*sqrt(a2+(1.-a2)*nv*nv)+nv*sqrt(a2+(1.-a2)*nl*nl));
++        float F=.04+.96*pow(1.-clamp(dot(eye,H),0.,1.),5.);
++        float direct=strength*(1.+PI*F*vis*D/.097046);
++        return direct/(direct+1.-strength);
++      }
+       float tarsus(vec3 sampleAt,vec3 heel,vec3 joint){
+         vec3 axis=joint-heel;
+         vec3 d=heel-sampleAt;
+@@ -107,39 +127,42 @@ export function railContact(legs,geometry,parts,light){
+         float u=clamp((c*dot(ray,d)-dot(axis,d))/max(.01,dot(axis,axis)-c*c),0.,1.);
+         vec3 toLeg=d+axis*u;
+         float t=max(0.,dot(toLeg,ray));
+-        float radius=.83+.19*u+.29*smoothstep(.76,1.,u);
++        float radius=.95+.17*u+.23*smoothstep(.76,1.,u);
+         float penumbra=.174+.0063*t;
+         return 1.-smoothstep(radius-penumbra,radius+penumbra,length(toLeg-ray*t));
+       }
+       vec4 sampleFoot(vec2 p){
+         return texture2D(digitMap,.5+vec2(p.x,-p.y-1.8)/52.);
+       }
+-      float occlusion(vec2 p){
++      float occlusion(vec2 p,float share){
+         vec3 g=vec3(p.x,-heightMM,p.y);
+         vec2 slope=ray.xz/max(.068,ray.y);
+-        float toe=0.;
++        // Integrate the path through a digit. A thin edge transmits
++        // more of the low sun than the full width of the heel.
++        float path=0.;
+         for(int i=0;i<24;i++){
+           float h=.041+.109*float(i);
+           vec3 field=sampleFoot(p+slope*(heightMM+h)).rgb;
+           vec2 limits=3.*field.rg/max(.013,field.b);
+           float d=min(h-limits.x,limits.y-h);
+-          toe=max(toe,field.b*smoothstep(-.22,.23,d));
++          path+=field.b*smoothstep(-.22,.23,d);
+         }
++        float toe=1.-exp(-1.17*path*.109/max(.068,ray.y));
+         float shin=max(tarsus(g,heel0,joint0),tarsus(g,heel1,joint1));
+-        float beam=max(shin,.88*toe)*strength*(1.-smoothstep(15.3,27.42,abs(cap.y)));
+-        float ambient=sampleFoot(p).a*.79*exp(-.42*heightMM);
+-        return 1.-(1.-beam)*(1.-ambient);
++        float beam=max(shin,toe)*(1.-smoothstep(15.3,27.42,abs(cap.y)));
++        float ambient=sampleFoot(p).a*.87*exp(-.42*heightMM);
++        return mix(ambient,beam*min(1.,(22.-heightMM)/14.),share);
+       }
+       void main(){
+         #include <logdepthbuf_fragment>
+         vec2 p=mat2(heading.x,heading.y,-heading.y,heading.x)*(cap-vec2(0.,offsetMM));
+         vec2 dx=dFdx(p),dy=dFdy(p);
+         // At a grazing view, one pixel spans several millimetres of oak.
+-        float shade;
++        float shade,share=solarShare();
+         if(max(dot(dx,dx),dot(dy,dy))>.29){
+           vec2 a=(dx+3.*dy)*.125,b=(3.*dx-dy)*.125;
+-          shade=.25*(occlusion(p+a)+occlusion(p-a)+occlusion(p+b)+occlusion(p-b));
+-        }else shade=occlusion(p);
++          shade=.25*(occlusion(p+a,share)+occlusion(p-a,share)+occlusion(p+b,share)+occlusion(p-b,share));
++        }else shade=occlusion(p,share);
+         float edge=1.-smoothstep(24.4,27.42,abs(cap.y));
+         gl_FragColor=vec4(0.,0.,0.,edge*shade);
+       }
+@@ -165,8 +188,8 @@ export function railContact(legs,geometry,parts,light){
+       const sun=lamp.uSun.value;
+       locals.ray.value.set(C*sun.x-S*sun.z,sun.y,S*sun.x+C*sun.z);
+       const direct=Math.max(0,sun.y)*lamp.uFlux.value.g*(light.solar??1);
+-      const ambient=.055+lamp.uSkylight.value.g*1.19;
+-      locals.strength.value=clamp(.69*direct/(ambient+direct))*(1-clamp((y-8)/14));
++      const ambient=.09+lamp.uSkylight.value.g*2.21;
++      locals.strength.value=clamp(direct/(ambient+direct));
+     }
+   }
+   return {plane,update};
+diff --git a/src/visitor/flight.js b/src/visitor/flight.js
+index 6a429b6db53d6b1a72c0c0defb9f0359e0badb0e..eb4ddd90994db414278f1de1af6f22f6c80a43e2 100644
+--- a/src/visitor/flight.js
++++ b/src/visitor/flight.js
+@@ -56,14 +56,22 @@ function fan(skin,trunk,side,rng){
+   const pens=[];
+   const rel=([x,y,z])=>V(x*s,y,z).sub(joint.position);
+   const openNormal=V();
+-  function add(label,tile,width,bow,closed,tip,axis,root,sweep,rake,span,tint=1,flexible=false){
++  function add(label,tile,width,bow,closed,tip,axis,root,sweep,rake,span,tint=1,primary=null){
+     const bone=skin.bone(joint,label);
+     const a=rel(closed),b=rel(root);
+     const d=rel(tip).sub(a);
+     const L=d.length();
++    // The tapered, overlapping outer primaries lie a little below
++    // the inner shafts after the wrist closes. Keep each measured
++    // quill length and its fully extended direction unchanged.
++    if(primary!==null){
++      const row=primary;
++      d.x+=s*(3.16-3.62*row+.41*sin(23*row));
++      d.y+=2.31+2.24*row+1.03*sin(12.3*row-.92);
++    }
+     const q0=basis(d,V(s*cos(axis),sin(axis),0));
+     const q1=basis(V(s*cos(sweep),rake,sin(sweep)),openNormal.set(s*.035,1,.08));
+-    const bend=blade(skin,label,bone,tile,s,L,width,bow,tint*(.87+rng()*.21),rng,flexible);
++    const bend=blade(skin,label,bone,tile,s,L,width,bow,tint*(.87+rng()*.21),rng,primary!==null);
+     pens.push({bone,a,b,q0,q1,L,bend,span});
+   }
+ 
+@@ -76,7 +84,7 @@ function fan(skin,trunk,side,rng){
+       [18.4+.66*p,1.4+4.98*p*p,-10.9+4.36*p],
+       [5.17+1.33*p,9.02+4.68*p*p,lengths[i]],-.111+.37*p,
+       [52.25-13.34*p,10.54-.65*p,-19.3+4.63*p],
+-      -.104+1.158*p,.08-.149*p,1-.24*p,1,true);
++      -.104+1.158*p,.08-.149*p,1-.24*p,1,p);
+     add('Secondary '+(i+1),i<6?i%2+2:5,9.01,3.1-.96*p,
+       [19.03-7.38*p,6.28+10.44*p,-6.9+3.93*p],
+       [7.26-2.67*p,13.51+4.39*p,35-11.3*p],.252+.759*p,
+@@ -161,14 +169,18 @@ function tailFan(skin,trunk,rng){
+     const pen=skin.bone(base,'Rectrix '+(i+1));
+     // A shallow central notch, curved overlap and small differences in
+     // wear break the straight stair that twelve identical shafts make.
+-    const wear=.36*sin(i*19.53)+.24*cos(i*3.91);
++    const wear=.57*sin(i*19.53)+.44*cos(i*3.91);
+     pen.position.set(3.9*p,1.96-1.32*p*p+.33*wear,0);
+-    blade(skin,'Tail vane',pen,i===0||i===11?2:4,Math.sign(p),51.78+1.51*p*p+wear,8.14,.955,.936+rng()*.16,rng);
+-    tail.push({pen,p});
++    blade(skin,'Tail vane',pen,i===0||i===11?2:4,Math.sign(p),50.32+3.13*p*p+wear,8.14,.955,.936+rng()*.16,rng);
++    tail.push({pen,p,wear});
+   }
+   function set(open,lift,yaw){
+     base.rotation.set(-.148-lift,yaw,0);
+-    for(const {pen,p} of tail)pen.rotation.set(.009*p*p,(.081+.374*open)*p,-.137*p);
++    const folded=1-smooth(.15,.78,open);
++    for(const {pen,p,wear} of tail){
++      pen.rotation.set(.009*p*p+folded*(.017*wear+.006*p*p),
++        (.081+.374*open+.03*folded)*p,-.137*p);
++    }
+   }
+   return {base,tail,set};
+ }
+diff --git a/src/visitor/index.js b/src/visitor/index.js
+index 8491e88bece987f9fa1bf09cafed989e007fb783..35256e153a6f03158709a80fa9dd99a5c259b7bb 100644
+--- a/src/visitor/index.js
++++ b/src/visitor/index.js
+@@ -1,4 +1,4 @@
+-import {V,tau,clamp,mix,smooth,materials} from './skin.js';
++import {V,tau,clamp,mix,smooth,materials,coat} from './skin.js';
+ import {cachedSkin} from './cache.js';
+ import {buildVisitorRig} from './rig.js';
+ import {track,outbound,inbound,outEnd,inEnd,landingYaw} from './path.js';
+@@ -13,7 +13,7 @@ const pulse=(x,a,b,c,d)=>smooth(a,b,x)*smooth(d,c,x);
+ const scan=[
+   [0,-.484,-.052,.074],[.85,-.162,.193,-.081],[1.47,-.816,.21,-.151],
+   [2.36,.281,.104,.034],[2.918,.078,-.421,.104],[3.59,-.327,-.165,-.005],
+-  [4.55,-1.116,.24,-.044],[5.72,-.741,.11,.15],[6.051,-.773,-.077,.15],
++  [4.55,-.365,.139,.174],[5.72,-.741,.11,.15],[6.051,-.773,-.077,.15],
+   [6.66,.117,.191,.057],[7.813,.762,-.047,.163],[8.13,.823,.016,-.09],
+   [9.43,.266,.115,-.037],[10.01,-.688,.166,.097],[10.54,-.836,.295,-.154],
+   [11.86,-1.142,.027,.011],[12.59,-.74,-.103,.05],[12.859,-.43,-.463,.092],
+@@ -49,8 +49,17 @@ function glance(t,p,alert,viewer,travel){
+ const calls=[2.104,5.11,12.97,19.373,21.88];
+ function song(t,p){
+   const q=t%29.751;
+-  let age=Infinity;
+-  for(const call of calls)if(q>=call)age=q-call;
++  let age=Infinity,breath=0;
++  for(const call of calls){
++    if(q>=call)age=q-call;
++    breath+=pulse(q-call,-.179,-.025,.116,.334);
++  }
++  // Rise through the ankles before the two syllables. Both foot targets
++  // remain on the timber, and the tail balances the small shift forward.
++  p.hipY+=2.18*breath;
++  p.hipZ-=1.27*breath;
++  p.flick+=.106*breath;
++  p.fan+=.097*breath;
+   p.voice=pulse(age,0,.021,.048,.087)+.63*pulse(age,.127,.145,.176,.208);
+   p.tilt+=p.voice*.083;
+   return t-age;
+@@ -231,7 +240,13 @@ export function controller(model,light){
+     pose(p);
+     return sound;
+   }
+-  return {body,mesh:model.mesh,update};
++  function setLightField(room){
++    // The room finish is assembled after the geometry. Attach the live
++    // six-direction field before the first shader is compiled.
++    const local=model.mesh.material[coat].userData.local;
++    if(room?.movingLight)local.birdField=room.movingLight;
++  }
++  return {body,mesh:model.mesh,update,setLightField};
+ }
+ 
+ export async function createVisitor(assets,rig){
+diff --git a/src/visitor/legs.js b/src/visitor/legs.js
+index 5cba1909baaff0c9a9deffa5fbc704a44472ff6f..8d7de8b2746d297ad1c254b4993ff1a15874522e 100644
+--- a/src/visitor/legs.js
++++ b/src/visitor/legs.js
+@@ -32,8 +32,8 @@ function toes(skin,foot,s){
+       return [lateral,h,z*f,k*r,k*r*.858,tint];
+     }
+     for(const [f,h,r] of [
+-      [0,1.36,1.12],[.136,1.25,1.08],[.26,.99,1.14],[.33,.914,1.15],[.39,.956,.991],
+-      [.53,1.019,.906],[.62,.87,1.058],[.68,.863,1.096],[.74,.944,.97],[.831,1.03,.849],
++      [0,1.36,1.12],[.136,1.47,1.08],[.26,.99,1.14],[.33,.914,1.15],[.39,.956,.991],
++      [.53,1.335,.906],[.62,.87,1.058],[.68,.863,1.096],[.74,.944,.97],[.831,1.204,.849],
+       [.92,.924,1.038],[.969,.967,.971],[1,1.057,.655]
+     ])rows.push(center(f,h,r,pink));
+     const digitBase=skin.bone(foot,'Proximal '+digit);
+@@ -46,8 +46,8 @@ function toes(skin,foot,s){
+     flexors.push({digitBase,tip,pivot,axis,angle});
+     tube(skin,'Digit '+digit,digitBase,horn,rows,sides,uv,[0,1,0],tip);
+     const claw=[
+-      center(.964,1.033,.66,.807),center(1.038,1.241,.581,.685),center(1.134,1.385,.458,.53),
+-      center(1.221,1.23,.334,.446),center(1.271,.918,.221,.387),center(1.312,.557,.141,.306),
++      center(.964,1.033,.66,.807),center(1.038,1.31,.581,.685),center(1.134,1.62,.458,.53),
++      center(1.221,1.41,.334,.446),center(1.271,1.08,.221,.387),center(1.312,.621,.141,.306),
+       center(1.336,.03,0,.238)
+     ];
+     const clawStart=skin.p.length;
+@@ -111,15 +111,15 @@ function leg(skin,s){
+   const rows=[[-1.03,0],[-.74,.91],[-.34,1.33],[.25,1.47],[.89,1.44],[1.52,1.15]];
+   for(let j=0;j<7;j++){
+     const t=1.76+j*2.02;
+-    rows.push([t,1-.031*j],[t+.41,.957-.031*j],[t+1.68,.944-.032*j]);
++    rows.push([t,1.123-.026*j],[t+.41,1.079-.026*j],[t+1.68,1.065-.026*j]);
+   }
+-  rows.push([15.96,.82],[16.97,1.047],[17.81,1.19],[18.34,.88],[18.83,0]);
++  rows.push([15.96,.968],[16.97,1.091],[17.81,1.19],[18.34,.88],[18.83,0]);
+   tube(skin,'Scaled tarsus',hock,horn,rows.map(([y,r])=>[0,y,0,r,r*.939,[1.04,1.018,1.06]]),10,legUV);
+   const digits=toes(skin,foot,s);
+ 
+   // A flat cap supports a staggered stance. Set the right foot just
+   // ahead of the left and retain the same targets throughout each hop.
+-  const K=V(),H=V(),P=V(),pole=V(),along=V(),target=V(),rest=V(s*9.48,0,.49-3.49*s);
++  const K=V(),H=V(),P=V(),pole=V(),along=V(),target=V(),rest=V(s*9.92,0,.77-4.17*s);
+   function solve(trunk,tuck,reach,travel){
+     // Foot targets live outside the moving torso. The hock folds behind the
+     // knee, then swings up under the flank when the foot is off the rail.
+diff --git a/src/visitor/skin.js b/src/visitor/skin.js
+index 8deef19f1ccf13ace7481b850d1f4fc9700fa333..0772d4dabeded088aab5742054475afe474ec550 100644
+--- a/src/visitor/skin.js
++++ b/src/visitor/skin.js
+@@ -66,7 +66,7 @@ export function materials({loader,compact},rig){
+     // reflection follows the eye, the viewer and the outdoor illuminant.
+     for(const i of [coat,vane,horn,eye]){
+       const mat=list[i];
+-      mat.customProgramCacheKey=()=>`passer-${i}`;
++      mat.customProgramCacheKey=()=>`passer-${i}-${Number(!!local.birdField)}`;
+       mat.onBeforeCompile=shader=>{
+         if(i===coat||i===vane){
+           shader.vertexShader='attribute vec2 plume;varying vec2 vPlume;\n'+shader.vertexShader
+@@ -74,6 +74,28 @@ export function materials({loader,compact},rig){
+           shader.fragmentShader='varying vec2 vPlume;\n'+shader.fragmentShader;
+         }
+         Object.assign(shader.uniforms,local);
++        if(local.birdField){
++          // Apply the same directional irradiance as the moving plants.
++          // Read the normal after skinning and relief, including the
++          // reverse face of each flight feather. Beyond the last probe,
++          // hand back smoothly to the outdoor hemisphere.
++          shader.fragmentShader='uniform highp sampler3D birdField;\n'+shader.fragmentShader
++            .replace('#include <lights_fragment_end>',`
++              vec3 fieldPoint=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
++              vec3 fieldN=inverseTransformDirection(geometryNormal,viewMatrix);
++              vec3 cell=(fieldPoint-vec3(-4.,54.17,-6.25)+fieldN*.15)*2.;
++              vec3 where=clamp(cell,vec3(0.),vec3(16.,5.,20.));
++              float outside=length(cell-where);
++              vec3 localField=vec3(0.);
++              for(int j=0;j<3;j++){
++                vec3 index=where+vec3(.5);
++                index.y+=6.*(float(j)+3.*step(fieldN[j],0.));
++                localField+=fieldN[j]*fieldN[j]*texture(birdField,index/vec3(17.,36.,21.)).rgb;
++              }
++              irradiance=mix(localField*PI,irradiance,smoothstep(.82,2.62,outside));
++              #include <lights_fragment_end>
++            `);
++        }
+         shader.uniforms.wingOpen=spread;
+         shader.uniforms.birdSun=uniforms.uSun;
+         shader.uniforms.birdFlux=uniforms.uFlux;
+@@ -100,11 +122,19 @@ export function materials({loader,compact},rig){
+         float fr=.026+.94*pow(1.-clamp(dot(look,normal),0.,1.),5.);
+         float above=smoothstep(-.51,.69,mirrorDir.y);
+         float openSky=1.-smoothstep(-.59,.22,mirrorDir.z-.341*mirrorDir.y);
+-        float alignment=max(0.,dot(mirrorDir,birdSun));
+-        float haze=.16*pow(alignment,12.)+1.3*pow(alignment,118.);
++        // A cornea is only a few pixels across during a walk. Integrate
++        // the reflected lobe over the angular footprint of a pixel. Its
++        // solid angle increases by the same factor that lowers its peak.
++        vec3 qx=dFdx(mirrorDir),qy=dFdy(mirrorDir);
++        float variance=(dot(qx,qx)+dot(qy,qy))/24.;
++        float alignment=clamp(dot(mirrorDir,birdSun),0.,1.);
++        float softened=1.+118.*variance;
++        float haze=.16*pow(alignment,12.)+1.3*pow(alignment,118./softened)/softened;
+         float railZ=offset.z+height*mirrorDir.z/max(-mirrorDir.y,.0001);
+         float cap=step(mirrorDir.y,0.)*(1.-smoothstep(.031,.047,abs(railZ)));
+-        float vault=pow(max(0.,dot(mirrorDir,normalize(vec3(-.35,.93,.09)))),18.);
++        float arch=clamp(dot(mirrorDir,normalize(vec3(-.35,.93,.09))),0.,1.);
++        float width=1.+18.*variance;
++        float vault=pow(arch,18./width)/width;
+         outgoingLight+=fr*(birdSky*(.069+above*(.14+.87*openSky)+2.3*vault)+haze*incidentSun+cap*reflectedSun);`:`
+         vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+         vec2 lower=normalize(vec2(height,-.0395-offset.z));
+@@ -121,10 +151,10 @@ export function materials({loader,compact},rig){
+           float tissue=smoothstep(.66,.98,vColor.r);
+           float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+           float back=max(0.,dot(-mat3(viewMatrix)*birdSun,normalize(vViewPosition)));
+-          float chord=.55-.26*facing+.86*(1.-facing)*(1.-facing);
++          float chord=.63-.21*facing+.41*(1.-facing)*(1.-facing);
+           vec3 pigment=sqrt(max(vec3(0.),diffuseColor.rgb)*vec3(3.,6.,8.));
+           outgoingLight+=tissue*pigment*(.018*birdSky+
+-            incidentSun*vec3(.028,.013,.007)*back*back*chord);
++            incidentSun*vec3(.079,.033,.018)*back*back*chord);
+           outgoingLight+=(1.-tissue)*pigment*(.041*birdSky+
+             incidentSun*vec3(.011,.008,.005)*back*(1.-.68*facing));
+           // The pad masks its own return from the oak. A millimetre up,
+@@ -163,10 +193,10 @@ function featherLight(flight){
+     outgoingLight+=.043*birdSky*tint;
+     vec3 penFilter=mix(tint,vec3(1.,.88,.65),.17);
+     ${flight?`
+-    float edge=max(smoothstep(.82,.995,vPlume.y),smoothstep(.957,1.,vPlume.x));
++    float edge=max(smoothstep(.714,.978,vPlume.y),smoothstep(.884,.998,vPlume.x));
+     outgoingLight+=mainFlux*diffuseColor.rgb*.017*scatter*forward;
+     float transmit=mix(.017,.091,wingOpen)*scatter+
+-                   forward*(.039*edge+.083*margin);
++                   forward*(.129*edge+.089*margin);
+     `:`
+     float thin=smoothstep(.24,1.,vPlume.x)*vPlume.y;
+     diffuseColor.a=1.-.74*thin;

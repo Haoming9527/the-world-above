@@ -1,0 +1,86 @@
+diff --git a/README.md b/README.md
+index e7e5806932f7d017e58e9b6e4f1dbddda775f1fb..48442affa09cfb363fc448649da4f03d5ab47917 100644
+--- a/README.md
++++ b/README.md
+@@ -53,7 +53,7 @@ If performance drops, enable adaptive resolution or step down a graphics tier. T
+ 
+ ## Check a build
+ 
+-Run the deterministic tests first. The independent mechanics check uses Python 3.10 or later.
++Run `npm run verify` for the source tests, spatial audio tests, physical checks, asset notices and production build. The independent mechanics check uses Python 3.10 or later. To run just the checks separately, use
+ 
+ ```sh
+ npm test
+@@ -61,7 +61,9 @@ python3 tests/engineering.py
+ python3 scripts/credits/build.py --check
+ ```
+ 
+-For browser checks leave the development server running. The Playwright Core harness expects Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable. The following exercise the real scene. Touch checks use emulated browser input.
++After building, `npm run test:browser` opens the production build in fresh browser sessions for each desktop and touch journey. It writes to `../scratch/visits` by default. To capture the four 3840 × 2160 photographs from the same build, use `npm run photos -- ../Photographs`. These commands use Playwright Core with Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable.
++
++To test individual interactions during development, leave the development server running and run the commands below in a second terminal. Touch checks use emulated browser input.
+ 
+ ```sh
+ node tests/interface.mjs
+diff --git a/docs/peninsula.md b/docs/peninsula.md
+index c39c76f215e300855f2f334b65da5b448475b58c..48f33085ea69a38e1cc10fe4741ca5b0096f6b58 100644
+--- a/docs/peninsula.md
++++ b/docs/peninsula.md
+@@ -92,7 +92,7 @@ The full field uses 2,027,916 of 2,097,152 sample locations. Two sets of four ch
+ 
+ Load `loadPeninsula(depot)` alongside the other maps. Call `install(app)` after the static district materials have their local lighting hooks and before compiling. Call `update(rig,camera)` after the yard settings update. The nine-point sky meter measures roughly 1.6 m around the viewer. `exposure(worldPosition,solar)` returns a daylight correction in EV with a 1.86 EV ceiling in deep shade. It fades outside the field, on the apartment balcony and at night. The camera applies temporal adaptation separately. `uPenWeight.value=0` bypasses the field and meter for comparison.
+ 
+-All three installed solves used the same 22,890,010 nondegenerate triangles, with 50,983 emissive facets. This export includes the raised shelter, its inclined hangers, revised bank and rain gardens, station footings, trees, lamps and the sloping gangway. On an NVIDIA GB10, OptiX traced the neighbourhood field in 33.67 seconds including transfers, after building the acceleration structure. Its furniture correction retraced 19,164 directions in 5.62 seconds including preparation. These wall times include contention from concurrent work. Across the three solves and their corrections the tracer launched 4.12 billion primary paths. The sizes below include the metadata needed for each tier.
++All three installed solves used the same 22,890,010 nondegenerate triangles, with 50,983 emissive facets. This export includes the raised shelter, its inclined hangers, revised bank and rain gardens, the rim station, trees, lamps and the sloping gangway. On an NVIDIA GB10, OptiX traced the neighbourhood field in 33.67 seconds including transfers, after building the acceleration structure. Its furniture correction retraced 19,164 directions in 5.62 seconds including preparation. These wall times include contention from concurrent work. Across the three solves and their corrections the tracer launched 4.12 billion primary paths. The sizes below include the metadata needed for each tier.
+ 
+ | Lighting data | Full bytes | Compact bytes |
+ |---|---:|---:|
+@@ -103,7 +103,7 @@ All three installed solves used the same 22,890,010 nondegenerate triangles, wit
+ 
+ The packer decodes the compressed bytes and checks the light returned by the material. WebP block choices can make a higher quality setting less accurate on a particular atlas. On the full field, quality 90 gave an RMS sky error of 0.01201. The retry at quality 89, method 4 brought it to 0.00800. Compact passed at 90 with 0.00922. RMS lamp errors were 0.00288 and 0.00300. Under a bench the full sky response was 0.154, rising to 0.268 in the aisle and 0.894 in the open. At the roof it changed from 0.0432 underneath to 1.005 above. The corrected basin probe measured 0.156. In the station square the worst absolute error against the exact projected solid angle of 13 isolated polygonal lamp lenses was 0.00000342.
+ 
+-The installed WebGL interpolation test compared six responses at 18,400 sample records per tier against independent CPU lookups across all three systems. The maximum absolute discrepancy was 0.00249 or less at full quality and 0.00262 or less at compact quality. The developer capture pass linked 65 outdoor programs at a maximum of 18 of 32 texture units on desktop, 16 of 16 with a simulated limit and 15 of 16 in compact mode. Ten continuous walking and threshold paths tested the meter with high contrast, overcast sky, shops, trees, the basin and the apartment. Across 832 readings per tier the largest observed change of actual metered exposure over 50 ms was 0.075 EV on desktop and 0.083 EV in touch emulation.
++The installed WebGL interpolation test compared six responses at 18,400 sample records per tier against independent CPU lookups across all three systems. The maximum absolute discrepancy was 0.00242 or less at full quality and 0.00262 or less at compact quality. The developer capture pass linked 68 outdoor programs at a maximum of 18 of 32 texture units on desktop, 16 of 16 with a simulated limit and 15 of 16 in compact mode. Ten continuous walking and threshold paths tested the meter with high contrast, overcast sky, shops, trees, the basin and the apartment. Across 832 readings per tier the largest observed change of actual metered exposure over 50 ms was 0.0741 EV on desktop and 0.0817 EV in touch emulation. The installed files returned identical sensor records and exposure paths to the staged trial. Of 87 paired frames, 86 were byte-identical. The first balcony transition differed by one display level in 11 pixels.
+ 
+ The earlier 144-frame 1920×1080 ABBA comparison on the shared GB10 in Chrome 159 measured 60 fps on the dock, in the plots, at the station and in the Moon Room at night, and 46.9 fps in the apartment. Median GPU changes against bypass were −0.17, +0.49, +0.35, −0.07 and +0.17 ms in those views. The small negative values fall within scheduling variation. Touch emulation checks input, layout and shader budgets on a desktop GPU. It does not measure a phone's thermal or bandwidth limits. These are component regression measurements at a particular scene revision.
+ 
+diff --git a/package.json b/package.json
+index c542bc07ad01d4490f0872d9c2cd9b714a0ed594..1cac83cdc51dce19004f1e7ec732f83ca5d1dfc9 100644
+--- a/package.json
++++ b/package.json
+@@ -1,9 +1,28 @@
+ {
+-  "name":"the-world-above",
+-  "version":"1.0.0",
+-  "private":true,
+-  "type":"module",
+-  "scripts":{"dev":"vite --host 127.0.0.1","build":"vite build","preview":"vite preview --host 127.0.0.1","test":"node --test tests/*.test.mjs"},
+-  "dependencies":{"@fontsource-variable/newsreader":"6.0.1","@fontsource-variable/manrope":"6.0.0","three":"0.188.0","three-mesh-bvh":"0.10.1","meshoptimizer":"1.3.0"},
+-  "devDependencies":{"vite":"8.4.6","playwright-core":"1.66.1"}
++  "name": "the-world-above",
++  "version": "1.0.0",
++  "private": true,
++  "type": "module",
++  "scripts": {
++    "dev": "vite --host 127.0.0.1",
++    "build": "vite build",
++    "preview": "vite preview --host 127.0.0.1",
++    "test": "node --test tests/*.test.mjs scripts/audio/*.test.mjs",
++    "test:physical": "python3 tests/engineering.py",
++    "test:credits": "python3 scripts/credits/build.py --check",
++    "verify": "npm test && npm run test:physical && npm run test:credits && npm run build",
++    "test:browser": "node tests/visit.mjs",
++    "photos": "node tests/photographs.mjs"
++  },
++  "dependencies": {
++    "@fontsource-variable/newsreader": "6.0.1",
++    "@fontsource-variable/manrope": "6.0.0",
++    "three": "0.188.0",
++    "three-mesh-bvh": "0.10.1",
++    "meshoptimizer": "1.3.0"
++  },
++  "devDependencies": {
++    "vite": "8.4.6",
++    "playwright-core": "1.66.1"
++  }
+ }

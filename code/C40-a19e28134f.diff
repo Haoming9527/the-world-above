@@ -1,0 +1,119 @@
+diff --git a/README.md b/README.md
+index fc80f96825a4f503d97ded1fb0adbabc0a13ed71..135df7edb4b444018a4d794fc58cc57abc55d376 100644
+--- a/README.md
++++ b/README.md
+@@ -43,6 +43,8 @@ If performance drops, enable adaptive resolution or step down a graphics tier. T
+ 
+ ## A guide to the source
+ 
++Use the [field guide](docs/index.md) to look up an individual room, street, object or rendering technique.
++
+ - [Engineering](docs/engineering.md) and [photographic references](docs/photography.md) explain the rotating frame, light, weather and visual direction.
+ - [main.js](src/main.js) assembles the world. [space.js](src/base/space.js) converts rim arc, height and axial distance to Cartesian coordinates. Position and altitude are in metres, time intervals in seconds, angles in radians. The local clock uses decimal hours.
+ - [The bed](docs/bed.md), [breakfast](docs/breakfast.md), [the field cupboard](docs/arrival.md), [the chair](docs/chaircast.md), [the indoor tree](docs/botany.md), [sliding doors](docs/roller.md) and [the sparrow](docs/visitor.md) describe the first room.
+diff --git a/docs/index.md b/docs/index.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1e08dea96ca9726c92d990aab7ef9b83fd48800
+--- /dev/null
++++ b/docs/index.md
+@@ -0,0 +1,46 @@
++# Field guide to the source
++
++[Run the world](../README.md#run-the-world) · [Controls](../README.md#controls) · [Rebuild assets and check licenses](credits.md)
++
++The day starts in 17D. Beyond the apartment the documents contain spoilers. Follow the place names to see how an object fits into the world, then use the linked measurements, scripts and tests to change it.
++
++## Apartment 17D
++
++| Place | Details |
++| --- | --- |
++| By the bed | [Bedding](bed.md), [woven wool](loom.md), [the record by the bed](radio.md), [Lian’s bench](atelier.md) and the [field cupboard](arrival.md) |
++| Reading corner | [Books and prints](library.md), [chair and table](joinery.md), [pullover](chaircast.md), [cabinetwork](timber.md) and [wall finish](lacquer.md) |
++| Morning routine | [Kitchen](kitchen.md), [breakfast](breakfast.md), [rug](rug.md), [plants](botany.md) and [washroom](bath.md) |
++| Sliding doors | [Linen and rail](../scripts/linen/README.md), [door sill](roller.md), [oak lining](eaves.md), [laminated glass](laminate.md) and [wind bell](bell.md) |
++| Look out | [Sparrow](visitor.md), [telescope](scope.md) and the [survey airship](soundings.md) |
++
++## From the lift to the far bank
++
++| Place | Details |
++| --- | --- |
++| Tamarind Terrace | [Walks](quarter.md), [stairs](stairs.md), [canopy and ground cover](grove.md), [fallen leaves](fall.md) and [Pine Prospect](plummet.md) |
++| Shops | [Window displays](windows.md), [traders](cabinets.md), [Swift House](flowers.md), [Second Bloom](cafe.md) and [Loop Wheel Works](workshop.md) |
++| The working quay | [Residents](residents.md), [morning traffic](citylife.md), [Aster Works](civic.md), [cycles](cycles.md), [Quay Works](intake.md) and [the landing](harbour.md) |
++| The orchard | [Old Seed Garden](orchard.md), [the archive](archive.md), [Amberfall](pear.md), [the grafting room](grafts.md) and [Snyder 47](snyder.md) |
++| The water | [Canal](river.md), [ferries](flotilla.md), [East Lido](lido.md), [Spindle Bridge](bridge.md), [willows](north-bank.md), [reed beds](riparian.md) and [meadow](understory.md) |
++| North Strand | [Mill gardens](strand.md), [bridge approaches](strand-cut.md), [terraces](strand-terraces.md), [reservoir](waterworks.md), [planting](terrace-shrubs.md) and [Conduit Lane](conduit-steps.md) |
++| By train | [Passenger system](railtime.md), [vehicles](transit.md), [guideways](tracks.md), [running surfaces](rail-footprint.md) and [station visibility](station-culling.md) |
++
++## Around the cylinder
++
++| System | Details |
++| --- | --- |
++| Rotating frame | [Engineering](engineering.md), [sky lighting](sunline.md), [ring bearings](../scripts/sky/README.md) and [service decks](../scripts/sky/condition.md) |
++| Neighbourhoods | [Street network](network.md), [paving](ways.md), [doorways](frontages.md), [upper slopes](hillside.md), [settlements](estate.md) and [tower glass](curtain-wall.md) |
++| Survey | [Swiss terrain and imagery](../scripts/geography/README.md), [terrain visibility](terrain.md), [woodland](forest.md), [fields](cultivation.md) and [wheat](ears.md) |
++| Weather | [Air and extinction](air.md) and [clouds](clouds.md) |
++
++## Image, sound and performance
++
++| Task | Details |
++| --- | --- |
++| Frame a scene | [Reference photographs](photography.md), [focus](optics.md), [fine highlights](field.md) and [spatial sound](audio.md) |
++| Edit a surface | [Architectural finishes](surfaces.md) and [outdoor materials](fieldmats.md) |
++| Rebuild indoor lighting | [Transport solver](../scripts/transport/README.md), [17D](room-light.md), [plants](planter-light.md) and [compact devices](compact-light.md) |
++| Rebuild outdoor lighting | [Peninsula](peninsula.md), [cooperative housing](housing-light.md), [streets](estate-light.md) and [filter beds](waterworks.md) |
++| Test on a new device | [Startup](preflight.md), [GPU storage](memory.md), [compression](../scripts/portable/README.md), [browsers](browsers.md) and [full route tests](../README.md#check-a-build) |
+diff --git a/tests/guide.test.mjs b/tests/guide.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..85ec48ac8a5c8a62d335d67803561b99de984aff
+--- /dev/null
++++ b/tests/guide.test.mjs
+@@ -0,0 +1,48 @@
++import assert from 'node:assert/strict';
++import {test} from 'node:test';
++import {existsSync, readFileSync, readdirSync} from 'node:fs';
++import {fileURLToPath} from 'node:url';
++import {dirname, resolve, relative} from 'node:path';
++
++const base=fileURLToPath(new URL('../',import.meta.url));
++function chapters(dir) {
++  return readdirSync(resolve(base,dir),{recursive:true}).filter(p=>p.endsWith('.md')).map(p=>resolve(base,dir,p));
++}
++const homepage=resolve(base,'README.md');
++const links=file=>Array.from(readFileSync(file,'utf8').matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g),m=>m[1])
++  .filter(link=>!/^([a-z]+:|\/\/)/i.test(link));
++const name=file=>relative(base,file);
++
++test('Every field guide link leads to a local file and any named section exists',()=>{
++  const pages=[homepage,...chapters('docs'),...chapters('scripts')];
++  const missing=[],targets=new Map();
++  for(const file of pages) {
++    for(const url of links(file)) {
++      const [path,fragment]=url.split('#');
++      const point=path?resolve(dirname(file),decodeURIComponent(path)):file;
++      if(!existsSync(point)){
++        missing.push([name(file),url]);
++        continue;
++      }
++      if(!fragment||!point.endsWith('.md')) continue;
++      if(!targets.has(point)){
++        const headings=Array.from(readFileSync(point,'utf8').matchAll(/^#{1,6}\s+(.+)$/gm),
++          m=>m[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/ /g,'-'));
++        targets.set(point,new Set(headings));
++      }
++      if(!targets.get(point).has(decodeURIComponent(fragment))) missing.push([name(file),url]);
++    }
++  }
++  assert.deepEqual(missing,[]);
++});
++
++test('Chapters and generator notes are reachable from the project README',()=>{
++  const seen=new Set([homepage]);
++  for(const file of seen) {
++    for(const url of links(file)) {
++      const path=decodeURIComponent(url.split('#')[0]);
++      if(path.endsWith('.md')) seen.add(resolve(dirname(file),path));
++    }
++  }
++  assert.deepEqual([...chapters('docs'),...chapters('scripts')].filter(p=>!seen.has(p)).map(name),[]);
++});

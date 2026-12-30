@@ -1,0 +1,1532 @@
+diff --git a/docs/forest.md b/docs/forest.md
+index dff0d89db68af55e5d270358fb827488ccd4eddf..fa765ed4789c8a00f9f5cca90656d50858d1459c 100644
+--- a/docs/forest.md
++++ b/docs/forest.md
+@@ -22,6 +22,8 @@ Trees use the [grove’s meshes, bark and leaf sources](grove.md). The leaf litt
+ 
+ Each occupied 4 × 4 area of the 1,792 × 2,048 planting chart has a distant representation. Of 174,697 instances drawn across the whole rim, 91,046 retain a single tree’s measured size, root, rotation and nursery variant. These include cells holding up to three trees, or eight where a field boundary or orchard crosses the cell. This preserves gates and open ground in the spaces between crowns. Larger stands share twelve measured group shapes.
+ 
++Deep broadleaf, pine and mixed woods carry a second age variation on the scale of canopy gaps. A smooth field repeats across the angular seam and follows an oblique grain through the existing survey. Local younger growth has less height and spread and admits more light to the ground. The original planting and collision reservations stay fixed. Surveyed leaf age passes from the branch meshes to each projected crown. Distant groups retain the mean age of their actual members alongside the atlas row, without extra per-instance storage.
++
+ The shader uses the eye direction and local gravity to interpolate three side projections and one view from above. A software pass measures solar access through tree geometry and attenuates the light through neighbouring crown volumes. The renderer reconstructs the directional response under the moving relay, adds sky light and applies the habitat’s cloud and air models. It rejects stands outside the camera frustum before evaluating light transport. The bound includes the height of the tree, the farthest rotated corner of the projection and the rise of the terrain it spans.
+ 
+ Closer to the eye the groups resolve into individually rotated tree projections. Each gets its own elevation, width, height, tint, shadow and silhouette. A 64 × 64 cell cache retains recently used terrain sectors. A smaller pool streams the grove’s wind-responsive foliage and branch geometry in 32 × 16 cell patches. Understorey uses a separate 8 × 8 grid. The full and compact settings use the same stems. The two ends of each distance interval mark the limits of the transition.
+@@ -33,7 +35,7 @@ Closer to the eye the groups resolve into individually rotated tree projections.
+ | 2 | 138–190 | 784–1,176 | 48–72 |
+ | 3 | 162–223 | 987–1,460 | 54–83 |
+ 
+-The intermediate surveyed crown uses a 6 × 8 surface shared with the planted district. Its depth follows the same side and overhead views as the leaves. It flattens gradually before the next distance level. Directional shadow samples across this surface distinguish the lit shoulders of a tree from the darker foliage beneath. The zenith light transfer and leaf depth control diffuse sky access. At larger distances, irregular growth at the crown can shift the projected tips by up to 1.02 m without shifting the root. The vertical remapping of the skirt is monotonic and fixes both ends.
++The planted grove can use a 6 × 8 surface with depth sampled from the leaf views. The streamed survey projects its individual crowns on two triangles. Directional shadow samples distinguish the lit shoulders of a tree from the darker foliage beneath. The zenith light transfer and leaf depth control diffuse sky access. As individual crowns and wider groups turn from side to overhead projections, the angular light response accounts for the partial shade of neighbouring crowns. At larger distances, irregular growth at the crown can shift the projected tips by up to 1.02 m without shifting the root. The vertical remapping of the skirt is monotonic and fixes both ends.
+ 
+ Across open water inside the port survey, the existing shrubs under riverbank trees stay in a separate resident batch. Their outer fades are 234–320, 346–423, 444–534 and 509–618 m at levels 0 to 3 respectively. The screen size limit may fade a small shrub sooner. The ordinary close grass continues to stream from the smaller cells. No additional map or geometry download is required.
+ 
+@@ -67,7 +69,7 @@ shadows.update(camera)
+ 
+ ## Reproducing the assets
+ 
+-The five files under `public/forest` occupy 1,423,689 bytes. Their build uses the aligned rasters and source watercourses from the [geography generator](../scripts/geography/README.md), the [network masks](network.md), the installed survey, estate and grove. After installing the project’s Node dependencies, run these commands from the application root. A complete geographical rebuild needs the storage and network access described in the geography guide.
++The five survey files under `public/forest` occupy 1,423,689 bytes. The separate [north bank mesh](north-bank.md#reproduce-the-geometry-and-physical-checks) brings the total to 1,912,706 bytes. Their build uses the aligned rasters and source watercourses from the [geography generator](../scripts/geography/README.md), the [network masks](network.md), the installed survey, estate and grove. After installing the project’s Node dependencies, run these commands from the application root. A complete geographical rebuild needs the storage and network access described in the geography guide.
+ 
+ ```sh
+ python3.11 -m venv /tmp/forest-tools
+@@ -88,7 +90,7 @@ node scripts/forest/passages.mjs /tmp/passages.json /tmp/forest-build/plots.bin
+ 
+ Omitting `--out` writes to the published directory. Keep the unaugmented 1,047,487-root plan from `field.py` for regenerating the estate and road verges. Once these are in place, `margins.py` checks their reservations, crop codes and published path widths. It adds 27,175 positions to empty cells and verifies that every existing stem retains its age and species code. The two canopy atlases are generated from the 144-pixel tree projections. Individual trees reuse the existing nursery textures, saving four rows in each atlas. The litter maps are unchanged.
+ 
+-For checks against the installed runtime data alone, use the following commands. The last three need a development server at `WORLD_URL`, defaulting to `http://127.0.0.1:5178/`. GPU timing also requires the WebGL 2 disjoint timer query extension.
++For checks against the installed runtime data alone, use the following commands. The browser checks need a development server at `WORLD_URL`, defaulting to `http://127.0.0.1:5178/`. GPU timing also requires the WebGL 2 disjoint timer query extension.
+ 
+ ```sh
+ node scripts/forest/verify.mjs
+@@ -99,6 +101,7 @@ LOG_DEPTH=1 QUICK=1 node scripts/forest/profile.mjs /tmp/forest-log-depth
+ node scripts/forest/margins.mjs /tmp/field-web --limit --frames 19 --views loggia,east,west,farm,garden,walk
+ node scripts/forest/margins.mjs /tmp/field-compact --compact --limit
+ node scripts/forest/margins.mjs /tmp/field-canopy --coverage --limit --skip-images
++node scripts/forest/margins.mjs /tmp/field-stands --stands --limit --skip-images
+ ```
+ 
+ ## Validation and performance
+@@ -111,13 +114,20 @@ The new stems remain at least 5.136 m from the edge of a surveyed road, 10.903 m
+ 
+ The JavaScript passage test reconstructed the actual planting at the two quality extremes. It sampled the ground and checked trunk clearance 162,356 times. With a 0.12 m allowance for shrub movement the narrowest measured passage was 1.151 m. The player walked each passage and ran back at 30 simulation steps per second, completing 8,776 traversals. The maximum lateral drift was 7 mm. This is a local terrain, trunk and shrub check. Some slopes reach 53% grade and an opening through the hedge does not imply a surfaced path leading to it.
+ 
+-Twenty-four fixed views compare the intermediate crowns to the distant representation at 941 m. The instrument renders isolated crown coverage into a separate linear target and measures the central 360 × 280 pixels before film processing. Across eight plantings and three angles, median coverage intersection divided by union was 86.5%. The median distant-to-intermediate area ratio was 1.002. During the actual blend, the ratio ranged from 0.942 to 1.052. The lowest overlap was 54.2% looking down into a dense conifer stand.
++The [handoff test](../scripts/forest/silhouette.js) forces individual crowns, distant stands and the actual blend at a fixed 941 m range. It measures the central 360 × 280 pixels of an isolated linear render before film processing. The area ratio compares distant coverage to individual coverage. The green ratio compares mean green radiance per covered sample. The blend ratio divides blended area by the mean of both endpoints.
++
++| Test | Median mask intersection over union | Median area ratio | Median green ratio | Blend ratio range |
++|---|---:|---:|---:|---:|
++| Eight plantings, three angles each | 91.2% | 1.001 | 0.985 | 0.981–1.027 |
++| Twelve dense woods, three angles each | 58.4% | 1.003 | 0.976 | 0.953–1.108 |
++
++The denser plots include groups in early regrowth and exposed treetops. Viewed from above, one of these plots had 30.4% mask overlap and 24.2% more coverage at the far endpoint. At those angles the projection approximates the arrangement of individual gaps. The main contour and average light survive the transition more faithfully than the fine outlines.
+ 
+ The [sun transmission check](../scripts/forest/transmission.mjs) uses an isolated tree of 5 m crown radius on a tangent plane. It compares the paired sampling rule to an independent three-point Gaussian integral on each of the linear sections of the bilinear cover map. The product of cover and vertical density is at most fourth degree there, so the reference integral is exact up to rounding. Across 10,400 combinations of grid scale, heading, position and solar elevation, the absolute error in transmitted sunlight averaged 0.184 percentage points. The 95th percentile was 0.928 points and the maximum was 4.224. The test checks numerical integration of this model. It excludes actual foliage geometry, shadow map filtering, interpolation between mip levels and curved terrain.
+ 
+ Evaluating only the midpoint of each height interval overestimated leaf density on a uniformly covered site by up to 9.5%. The final formula integrates the weight of each interval and samples at its weighted centre. In the same uniform case the largest residual in double precision was below 4 × 10⁻¹⁶.
+ 
+-### Measuring the field margins
++### Earlier field margin measurements
+ 
+ Two matched Chrome builds on the same NVIDIA GB10 used a 16-unit texture cap, an open balcony door and fixed viewpoints. The test alternated 27 whole-scene WebGL timer queries with 27 frames timing the affected draws separately. The affected draws comprise the terrain, paths, intermediate crowns and distant canopy. The numbers are median GPU milliseconds. The whole scene can include driver stalls. Level 2 used 1920 × 1080 pixels and level 0 used a 390 × 844 touch emulation on the same desktop hardware.
+ 
+diff --git a/docs/north-bank.md b/docs/north-bank.md
+index d8971f816a7f6d3414235766dc0a91b04e1f60a9..cfbade1b35a8664664c3d971d65316cd085e93af 100644
+--- a/docs/north-bank.md
++++ b/docs/north-bank.md
+@@ -1,22 +1,35 @@
+ # The north bank willows
+ 
+-The wooded spit across the river uses the same roots, path reservations and collision radii as the surrounding survey. Of the 215 trees in its central tract (s −270 to 395, z −488 to −221), 140 are willows. Their management history varies from wet hollows with short new growth through mature standard trees to older pollards along the water.
++The wooded spit across the river uses the survey's original roots, path reservations and trunk collision radii. The [stewardship register](../src/forest/river.js) covers 226 trees between arc positions −190 and 138 m and axial positions −518 and −337 m. Their seasonal state and the course of a former channel are original planting decisions for this habitat.
+ 
+-## Photographic evidence
++## Reference photographs
+ 
+-The [Helmholtz Centre for Environmental Research's view of the Elbe](https://www.ufz.de/export/data/2/78446_elbe_luftbild.jpg) shows a dark, continuous lower tier interrupted by much taller light-facing shoots. The regrowth of white willow at Rohr has a distinct pattern of divided leaders and open ground below the canopy in [W. Lazowski’s field photograph, figure 105](https://www.interreg-athu.eu/fileadmin/be_user_uploads/WeCon/ATHU77_Endbericht_WeCon_Burgenland_2020_T2.3_.pdf#page=46). The [Cambridge willow charter](https://www.cambridge.gov.uk/media/3xih2kk5/charter-for-willows.pdf#page=1) documents old pollarded stems on the Cam with younger shoots spreading from raised pruning heads.
++The [Helmholtz Centre for Environmental Research's view of the Elbe](https://www.ufz.de/export/data/2/78446_elbe_luftbild.jpg) shows a dark, nearly continuous lower tier interrupted by taller light-facing shoots. The bank planting keeps a high canopy on the shoulders of two lower hollows. In [Trianel's view of woodland in low sun](https://www.trianel-erneuerbare.de/referenzen/trianel-windpark-sundern), the light picks out groups of fresh shoots together. Leaf age in the habitat follows the cut and water table. Mature upper crowns retain a cooler green.
+ 
+-All three photographs informed observation only. The new meshes, placement choices, branch histories and shadows are original. The bark and sprig textures are the existing [grove materials](grove.md), with creators, source links and CC0 terms in the [grove manifest](../scripts/grove/sources.json). The occupied sites come from the [woodland survey](forest.md), including landscape data ©swisstopo.
++White willow at Rohr shows divided leaders and open ground below the canopy in [W. Lazowski’s field photograph, figure 105](https://www.interreg-athu.eu/fileadmin/be_user_uploads/WeCon/ATHU77_Endbericht_WeCon_Burgenland_2020_T2.3_.pdf#page=46). The [Cambridge willow charter](https://www.cambridge.gov.uk/media/3xih2kk5/charter-for-willows.pdf#page=1) documents old pollarded stems on the Cam with younger shoots spreading from raised pruning heads.
++
++These photographs informed observation only. The meshes, placement choices, branch histories and shadows are original. The bark and sprig textures use the existing [grove materials](grove.md), with creators, source links and CC0 terms in the [grove manifest](../scripts/grove/sources.json). The occupied sites come from the [woodland survey](forest.md), including landscape data ©swisstopo.
+ 
+ ## Construction
+ 
+-[The stewardship register](../src/forest/river.js) assigns the leading groups to specific tree records. Smaller neighbours respond to a former low channel crossing the spit. The grade and current river surface stay fixed. The register modifies 226 trees in the wider area. The planted diameter stays within each existing reservation. The full-resolution ground map retains the original extent of litter and root competition. The directional shadows follow the new crowns.
++All stems in each hollow respond to the same cut, including named specimens. Loss of crown spread follows the amount of wood cut. Already short pollards retain their broad pruning heads, while older trees on the windward side keep large lateral branches. A group of taller, slender planes rises behind them. Broken light encourages patches of scrub below the younger trees. Seven root cells at the path fork have mown shoulders. Tree span stays within each reservation, and the full-resolution soil map retains the original litter and root extent in the park.
++
++The [branch generator](../scripts/forest/river.py) grows one asymmetrical white willow with a low spreading lateral branch and one pollard with four regrowth fans. [Two weeping forms](../scripts/forest/streamers.py) inherit their detailed and intermediate meshes from the grove. At their third level the same branch endpoints support folded sprays and trailing skirts. The five directional light coefficients on each simplified spray come from tracing the detailed tree with leaf cutouts. Existing raised planes complete the six families with physical branches at all three levels.
++
++| Form | First level triangles | Second | Third | Trees |
++|---|---:|---:|---:|---:|
++| White willow | 21,582 | 2,842 | 866 | 32 |
++| Pollard | 17,514 | 2,258 | 734 | 16 |
++| Weeping willow 0 | 29,368 | 3,998 | 1,170 | 4 |
++| Weeping willow 1 | 29,368 | 3,998 | 1,242 | 6 |
++| Plane 2 | 22,814 | 2,938 | 626 | 2 |
++| Plane 3 | 20,698 | 2,478 | 574 | 9 |
+ 
+-[The branch generator](../scripts/forest/river.py) grows one tall, asymmetrical white willow with a low spreading lateral branch and one pollarded tree with four regrowth fans. Forty-four instances carry connected geometry through three branch levels. The five solar directions on their most distant shoots come from a ray test against the detailed tree, including the leaf texture cutouts. The existing bank sunlight map receives their individual forked silhouettes. The simplified sprays use a broader lobe for reflected sunlight to represent variation in blade angles over a twig. The same animation as the other trees keeps the foot of each root fixed.
++The eight indexed meshes in `forks.bin` use 1,508,191 decoded bytes. The compressed file is 489,017 bytes, including 53,664 bytes for the two additional weeping silhouettes. They reuse the grove materials and texture bindings.
+ 
+-The first two levels contain 21,582 and 2,842 triangles on a white willow and 17,514 and 2,258 on a pollard. The third level contains 866 and 734 respectively. The two resident families share the grove shader and its texture bindings. Six indexed meshes use 1,377,239 bytes of decoded vertex and index arrays. The additional compressed file is 435,353 bytes. No new material images or texture units are required.
++The simplified sprays represent many blade angles. Their reflected solar lobe broadens with the variance of those angles, and their diffuse response includes a dispersed component. In the projected canopy, the stored directional sky and shadow data already account for exposure at the tips. Partial coverage controls the area contributing to a pixel. Bank shrubs use the measured surface footprint of each pixel to broaden the lobe between 1.4 and 6 cm, keeping the individual blade finish at close range. Atmospheric transmission, cloud shadows and the sun position stay common to the rest of the landscape.
+ 
+-The neighbouring gardens keep their surveyed stems and maximum dimensions. [Individual pruning schedules](../src/grove/avenue.js) select the previous winter's cuts and maturity of the spring leaves. The trees still share a finite number of branching habits. At long range, the individual trees pass to joined stand representations. This transition follows the same staggered windows as nearby woodland. It approximates canopy mass and the positions of bright and shaded groups. It cannot preserve the topology of each fork from kilometres away.
++At long range the branches and other projected crowns hand over together to the [woodland stands](forest.md). These preserve the main masses, gaps and mean leaf age. They lose the topology of each individual fork. Neighbouring urban trees retain their own [pruning schedules](../src/grove/avenue.js).
+ 
+ ## Reproduce the geometry and physical checks
+ 
+@@ -32,51 +45,48 @@ node scripts/forest/river.mjs
+ node scripts/forest/verify.mjs
+ ```
+ 
+-The [attachment check](../scripts/forest/forks.mjs) groups the decoded timber by welded mesh edges, then tests for intersections between the resulting surfaces. All 606 pieces form one connected structure per tree and level. The [street test](../scripts/forest/river.mjs) checks winding, closed branch surfaces, motion below ground, five-direction sunlight values, placement along local up and contact with the actual terrain. Conservative bounds on branch displacement and triangle clipping leave at least 0.608 m of lateral clearance across the tested pedestrian routes below 2.23 m. The exercise covers the added models on the existing street and entrance survey. It does not simulate a dynamic tree or a deformable body.
++The [attachment check](../scripts/forest/forks.mjs) welds timber edges and tests for intersections between the resulting surfaces. The 668 pieces form one connected structure in each of the eight meshes. The test also recovers the midpoints of the decoded weeping sprays and measures the distance from each hinge to the branch or spray that supports it. Across 288 spray bases and 424 hanging attachments, the largest gap at rest is 0.341 mm in the unscaled model. The [street test](../scripts/forest/river.mjs) checks winding, closed branch surfaces, motion below ground, lighting coefficients and alignment with local gravity. It plants both detailed levels for every tree in the register and the third level for each of the 69 retained trees. All 521 placements intersect the measured terrain.
+ 
+-The [projection chart](../scripts/forest/river-masks.py) shows the two forms side by side, with detailed, intermediate and simplified shoots left to right. Eight viewing directions include ground sight lines, oblique sun and overhead light. At these angles coverage on the coarser levels is 89.7–104.2% of coverage on the detailed tree. The overlap between consecutive masks is at least 65.9% by intersection over union.
++Below 2.23 m, clipped triangles leave at least 0.375 m of lateral clearance after allowing for branch motion. The 477 resident shrubs leave at least 0.345 m, using the widest radius across all three meshes plus a sway allowance. These are conservative bounds against surveyed paths. The test omits individual blades of grass.
++
++The [projection chart](../scripts/forest/river-masks.py) compares four willows from eight directions at ground level, oblique angles and overhead. Coverage at the coarser levels is 83.0–104.2% of the detailed tree. Intersection over union between consecutive masks is at least 65.8%.
+ 
+ ## Browser checks
+ 
+-Set `WORLD_URL` to the development server with a trailing slash. The optics fixture needs source modules. The opening walk also works with the bundled build.
++Set `WORLD_URL` to the development server with a trailing slash. The diagnostic fixtures use source modules. The opening walk also works with the bundled build.
+ 
+ ```sh
+ export WORLD_URL=http://127.0.0.1:5178/
+ node tests/opening.mjs "$C/opening"
++node scripts/forest/compartment.mjs "$C/trees" loggia glass
++node scripts/forest/compartment.mjs "$C/touch-trees" --compact track
+ node scripts/forest/margins.mjs "$C/north" --river --limit
+-node scripts/forest/margins.mjs "$C/touch" --river --compact --limit --views track,boat,edge
++node scripts/forest/margins.mjs "$C/touch" --river --compact --limit --views track,boat,edge,pollard
+ node scripts/forest/silver.mjs "$C/sun" glass polls later edge shade up
++node scripts/forest/silver.mjs "$C/shrubs" --brush
+ node scripts/forest/river.mjs "$C/sun/leases.json"
+-node scripts/forest/margins.mjs "$C/gpu" --river --views loggia,glass,boat,edge,pollard --frames 37 --skip-images
++node scripts/forest/margins.mjs "$C/gpu" --river --limit --views loggia,glass,boat,edge,pollard --frames 31 --skip-images
+ node scripts/forest/margins.mjs "$C/compact-gpu" --river --compact --limit --views track,glass,boat,edge,pollard --frames 31 --skip-images
+ QUICK=1 node scripts/forest/profile.mjs "$C/profile"
+ LOG_DEPTH=1 QUICK=1 node scripts/forest/profile.mjs "$C/log-depth"
+ ```
+ 
+-The [optical test](../scripts/forest/silver.mjs) isolates the new trees by switching only the leaf output between black and white in a diagnostic shader. Separate renders retain or remove the reflected lobe. It measures display luma at the same positions and exposure. On the narrow dawn view, 1,604 of 315,534 samples exceeded 187 on an 8-bit scale when the coarse sprays inherited the finish of individual blades. With the aggregate finish 278 exceeded that level. Median luma changed from 87.2 to 87.0. Looking up through the individual branches, the readings were unchanged. These values describe relative differences within the renderer, without a claim of photometric calibration.
++The [compartment test](../scripts/forest/compartment.mjs) first captures a settled view. It then holds the camera and exposure fixed and changes the light output of one group at a time between black and white. Green marks surveyed trees, purple marks the six resident families, orange marks urban planting and pink marks distant stands and blue marks the nearby branches and undergrowth. The map labels the strongest contribution at samples where the green channel moved by at least 26 levels out of 255. The [solar test](../scripts/forest/silver.mjs) additionally isolates the reflected and transmitted light on physical foliage. These tests compare results within the renderer.
+ 
+-## Measurements
++In the 8.82° dawn view, 1,908 of 435,235 tree samples exceeded a display luma of 187 on an 8-bit scale when each whole spray reflected light with the roughness of a single blade. With the aggregate lobe 32 exceeded that level. Median luma changed from 83.9 to 83.7. Looking upward through the close branches gave the same readings in both cases. Of 92,404 shrub samples in the narrow dawn view, the corresponding counts were 318 and zero. Median shrub luma was 72.5 in both.
+ 
+-The table reports milliseconds measured in Chromium on a GB10. Each column shows the previous planting followed by the version with the new trees. Two runs per build were interleaved in the order old, new, new, old. Entries are the mean of the two medians. Each desktop run took 37 whole-frame GPU timer samples at 1920 × 1080, alternating with 37 measurements of individual draws. The woodland sum includes the surveyed canopy, distant stands, branches, resident willows and understorey. The whole scene includes other rendering work, including the exposed gardens and their trained planes. Draw timing does not measure presentation rate, walking code or end-to-end input latency.
++The [isolated scene](../scripts/forest/browser.js) exercises compact and desktop paths in reversed and logarithmic depth modes. It compares sub-canopy light with and without the nearest shadow map, wind response, daylight, the chart seam, quality changes and release of the resident shadow batches.
+ 
+-| View | Full desktop | Surveyed woodland |
+-|---|---:|---:|
+-| Balcony | 15.25 → 15.40 | 0.64 → 0.75 |
+-| Narrow field of view | 14.63 → 14.90 | 0.93 → 1.35 |
+-| Surface of the river | 15.74 → 15.82 | 0.70 → 0.89 |
+-| Water’s edge | 19.22 → 18.02 | 6.58 → 4.73 |
+-| Beside the pollard | 18.48 → 17.97 | 7.07 → 6.08 |
++## Rendering cost
+ 
+-At the balcony the willow passes took 0.139 ms. Their branches replaced some of the distant directional tree projections. The scene submitted 730 draws compared with 726, including two new willow groups. Under the trees, rendering a full-resolution frame still exceeded 16.67 ms. The browser can adjust resolution when frame time rises.
++For the isolated planting revision, the desktop balcony view grew from 749 to 753 scene draws and from 5,461,261 to 5,485,985 submitted triangles. The touch opening grew from 536 to 540 draws and from 2,715,423 to 2,734,615 triangles. Both used the same original buildings, paving and sky.
+ 
+-The compact profile ran on the same GB10 in Chromium's touch emulation at 390 × 844. Both builds used the 16-unit compatibility path. Each pass took 31 samples of each kind. These measurements indicate rendering cost under the compact settings. They cannot establish a frame rate or a memory limit on a physical phone.
++The table gives the median GPU milliseconds for woodland draws in one run with 31 samples per view in Chromium on a shared NVIDIA GB10. The desktop used quality 2 at 1920 × 1080. The compact run used quality 0 with a 390 × 844 touch viewport and a 499 × 1080 drawing buffer. The tests capped each shader stage at 16 texture units. They time the branch, undergrowth, projected crown and stand draws on this hardware. They exclude terrain, simulation, presentation and the cost of loading the scene. Physical phone performance and whole-frame timing need separate measurements.
+ 
+-| View | Full compact | Surveyed woodland |
++| View | Desktop | Compact |
+ |---|---:|---:|
+-| Touch opening | 7.25 → 7.35 | 0.24 → 0.28 |
+-| Narrow field of view | 5.03 → 5.04 | 0.15 → 0.19 |
+-| Surface of the river | 3.50 → 3.66 | 0.21 → 0.25 |
+-| Water’s edge | 3.31 → 3.25 | 0.57 → 0.43 |
+-| Beside the pollard | 3.30 → 3.27 | 0.93 → 1.29 |
+-
+-The [isolated scene](../scripts/forest/browser.js) additionally exercises compact and desktop paths in reversed and logarithmic depth modes. It compares sub-canopy light with and without the nearest shadow map, the response to a wind time step and the change from day to night. It also checks the chart seam, the effect of quality changes on the solar texture and release of the resident shadow batches.
++| Opening at the balcony or track | 0.72 | 0.27 |
++| Narrow view over the water | 1.10 | 0.14 |
++| Surface of the river | 0.62 | 0.17 |
++| Water's edge | 5.03 | 0.29 |
++| Beside the pollard | 8.78 | 0.66 |
+diff --git a/scripts/forest/compartment.mjs b/scripts/forest/compartment.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a74d00394fc0d546c1fab9921789aacc3e20ce86
+--- /dev/null
++++ b/scripts/forest/compartment.mjs
+@@ -0,0 +1,156 @@
++/** Separate the sources of woodland detail at matched framing and exposure.
++ * Diagnostic instrumentation stays inside the fixture. Run against the dev site.
++ */
++import {readFile,writeFile,mkdir} from 'node:fs/promises'
++import {join} from 'node:path'
++import assert from 'node:assert/strict'
++import {launch} from '../../tests/browser.mjs'
++
++const [directory,...options]=process.argv.slice(2)
++if(!directory)throw Error('node scripts/forest/compartment.mjs OUT [--compact] [loggia glass ...]')
++const small=options.includes('--compact')
++await mkdir(directory,{recursive:true})
++const views=JSON.parse(await readFile(new URL('river-views.json',import.meta.url)))
++const names=options.filter(x=>x!=='--compact')
++if(!names.length)names.push(small?'track':'loggia','glass')
++const {page,browser,errors}=await launch({
++  width:small?390:1920,height:small?844:1080,touch:small,dpr:small?2:1,url:null
++})
++const observations={}
++try{
++  const url=new URL(process.env.WORLD_URL||'http://127.0.0.1:5178/')
++  url.searchParams.set('q',small?'0':'2')
++  url.searchParams.set('freeze','')
++  await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:80000})
++  await page.waitForFunction(()=>window.app||document.querySelector('.problem'),{},{timeout:120000})
++  // The frozen startup uses CSS pixels. Restore the native walking
++  // resolution without advancing the simulation clock.
++  if(small)await page.evaluate(()=>{
++    const {settings,display,renderer}=window.app
++    settings.freeze=false
++    settings.adaptive=false
++    display.resize()
++    if(renderer.domElement.width!==499||renderer.domElement.height!==1080)throw Error('Unexpected compact resolution')
++  })
++  for(const name of names){
++    assert(views[name])
++    const {images,reads,gl}=await page.evaluate(run,{...views[name],name})
++    assert.equal(gl,0)
++    observations[name]=reads
++    console.log(name,reads)
++    for(const [label,url] of Object.entries(images)){
++      await writeFile(join(directory,name+'-'+label+'.png'),Buffer.from(url.split(',')[1],'base64'))
++    }
++  }
++  assert.deepEqual(errors,[])
++  await writeFile(join(directory,'plots.json'),JSON.stringify(observations,null,2))
++}finally{await browser.close()}
++
++async function run(pose){
++  const {user,view,home,camera,renderer,draw,time,woods}=window.app
++  const space=await import('/src/base/space.js')
++  const gl=renderer.getContext()
++  if(pose.pose){
++    user.pose(...pose.pose)
++    user.align(0,true)
++    camera.position.fromArray(pose.xyz)
++  }else{
++    const [s,h,z]=pose.eye
++    user.pose([s,h-1.62,z],0,0)
++    space.upAt(s,camera.up)
++    camera.lookAt(space.toXYZ(...pose.at))
++  }
++  camera.fov=pose.fov
++  camera.updateProjectionMatrix()
++  camera.updateMatrixWorld(true)
++  Object.assign(time,pose.time,{freeze:true,snap:true})
++  if(pose.ev!==undefined){
++    view.u.uGain.value=2**pose.ev
++    time.meter=false
++  }
++  home.state.slide=1
++  draw(0);draw(0)
++  time.meter=false
++  const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight
++  const [x,y,w,h]=pose.name==='loggia'?[282,764,807,130]:pose.name==='track'?[0,650,218,72]:[0,0,width,height]
++  const labels=['gardens','survey','forks','stands','streamed']
++  const groups=[
++    woods.grove.group,woods.forest.group.getObjectByName('Woodland • trees'),
++    woods.forest.group.getObjectByName('Woodland • the north bank'),
++    woods.forest.group.getObjectByName('Distant woodland • ©swisstopo'),
++    woods.forest.group.getObjectByName('Woodland • under the canopy')
++  ]
++  const mats=new Map()
++  for(let id=0;id<groups.length;id++)groups[id].traverse(node=>{
++    const m=node.material
++    if(!(m?.fragmentShader&&m.colorWrite)||mats.has(m))return
++    const hook='#include <tonemapping_fragment>'
++    if(!m.fragmentShader.includes(hook))throw Error('Unknown leaf material '+m.name)
++    if(!m.uniforms.uWoodTest){
++      m.fragmentShader='uniform int uWoodTest;\n'+m.fragmentShader.replace(hook,`
++        if(uWoodTest>0)gl_FragColor.rgb=vec3(uWoodTest==2?1.:0.);
++        ${hook}
++      `)
++      m.uniforms.uWoodTest={value:0}
++      m.needsUpdate=true
++    }
++    mats.set(m,id)
++  })
++  const images={}
++  function capture(id){
++    const a=new Uint8Array(w*h*4)
++    for(const [m,key] of mats)m.uniforms.uWoodTest.value=id<0?0:key===id?2:1
++    draw(0)
++    gl.readPixels(x,height-h-y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a)
++    return a
++  }
++  time.snap=false
++  for(let i=0;i<16;i++)draw(width<600?1/30:1/60)
++  const steady=new Uint8Array(w*h*4)
++  gl.readPixels(x,height-h-y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,steady)
++  images.steady=renderer.domElement.toDataURL('image/png')
++  time.snap=true
++  const frame=capture(-1)
++  images.full=renderer.domElement.toDataURL('image/png')
++  const off=capture(labels.length)
++  const map=document.createElement('canvas')
++  map.width=w;map.height=h
++  const ctx=map.getContext('2d')
++  const colors=[[246,177,83],[83,192,147],[120,110,244],[252,110,136],[90,196,241]]
++  const pixels=ctx.createImageData(w,h)
++  const reads={}
++  function summarize(samples){
++    samples.sort((a,b)=>a-b)
++    const p=t=>samples.length?Math.round(samples[Math.floor(samples.length*t)]*10)/10:null
++    return {n:samples.length,q10:p(.1),q50:p(.50),q90:p(.9),q95:p(.95),q99:p(.99),bright:samples.filter(a=>a>131).length}
++  }
++  const owner=new Uint8Array(w*h)
++  for(let id=0;id<labels.length;id++){
++    const samples=[],on=capture(id)
++    for(let i=0;i<off.length;i+=4){
++      const a=on[i+1]-off[i+1]
++      if(a<26)continue
++      samples.push(.2126*frame[i]+.7152*frame[i+1]+.0722*frame[i+2])
++      const k=4*((h-1-Math.floor(i/(4*w)))*w)+(i%(4*w))
++      if(pixels.data[k+3]>a)continue
++      for(let c=0;c<3;c++)pixels.data[k+c]=colors[id][c]
++      pixels.data[k+3]=a
++      owner[i/4]=id+1
++    }
++    reads[labels[id]]=summarize(samples)
++  }
++  // Count once per finished sample in the strongest of the two woodland
++  // layers. Their separate, single-exposure readings can overlap.
++  const settled=[]
++  for(let j=0;j<owner.length;j++){
++    if(owner[j]!==2&&owner[j]!==3)continue
++    const k=4*j
++    settled.push(.2126*steady[k]+.7152*steady[k+1]+.0722*steady[k+2])
++  }
++  reads.settledTrees=summarize(settled)
++  for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=255
++  ctx.putImageData(pixels,0,0)
++  images.map=map.toDataURL('image/png')
++  for(const m of mats.keys())m.uniforms.uWoodTest.value=0
++  return {images,reads,gl:gl.getError()}
++}
+diff --git a/scripts/forest/forks.mjs b/scripts/forest/forks.mjs
+index 87e5f59c138ca013af272256bca273dce1ea65ca..21302c36ab9f9b3a3553f1efddffddfeb45a8a03 100644
+--- a/scripts/forest/forks.mjs
++++ b/scripts/forest/forks.mjs
+@@ -52,10 +52,42 @@ for(const [name,m] of meshes){
+       if(b.shape.intersectsGeometry(a.g,identity))parent[root(a.key)]=root(b.key)
+     }
+   }
++  if(/^willow[01]-2$/.test(name))attachments(m,parts)
+   const trees=[...new Set(parts.map(t=>root(t.key)))]
+   const main=root(parts[0].key)
+   const floating=parts.filter(t=>root(t.key)!==main)
+   console.log(name,pieces.size,trees.length,'groups and',floating.length,'unjoined')
+   assert.equal(floating.length,0,'Disconnected bough in '+name)
+ }
+-assert.equal(meshes.size,6)
++assert.equal(meshes.size,8)
++
++// Streamers inherit a living branch end in the grove's nursery stock.
++// Each two-triangle spray has one constant-v edge per triangle. Their
++// midpoints are the hinges even when texture coordinates are mirrored.
++function attachments(m,parts){
++  const {position,twig,uv}=m.attributes
++  const roots=[],elbows=[],skirts=[]
++  for(let i=0;i<m.index.count;i+=3){
++    const ids=[0,1,2].map(j=>m.index.getX(i+j))
++    if((twig.array[ids[0]*4+2]&7)<4)continue
++    ids.sort((a,b)=>uv.getY(a)-uv.getY(b))
++    const [a,b,c]=ids
++    const start=uv.getY(c)===uv.getY(b)
++    const long=uv.getY(c)-uv.getY(a)>.20
++    if(!start&&long)continue
++    const centre=new Vector3().fromBufferAttribute(position,start?c:a)
++    centre.lerp(p.fromBufferAttribute(position,b),.5)
++    if(long)skirts.push(centre)
++    else if(start)roots.push(centre)
++    else elbows.push(centre)
++  }
++  assert(roots.length>0&&skirts.length>=roots.length)
++  assert.equal(roots.length,elbows.length)
++  const anchorage=Math.max(...roots.map(x=>Math.min(...parts.map(part=>part.shape.closestPointToPoint(x).distance))))
++  const joint=Math.max(...skirts.map(x=>Math.min(...elbows.map(y=>y.distanceTo(x)))))
++  // The edge midpoints can move by one quantization cell in the
++  // compressed asset. Check both ends within a millimetre at rest.
++  assert(anchorage<.001&&joint<.001)
++  assert(elbows.every(x=>skirts.some(y=>y.distanceTo(x)<.001)))
++  console.log('attachments',roots.length,skirts.length,anchorage,joint)
++}
+diff --git a/scripts/forest/margins.mjs b/scripts/forest/margins.mjs
+index 0a9643dd6f99510e5f50a4af34824f2b8a06daf8..e6de3875c7856697148727b255649a5d18fce580 100644
+--- a/scripts/forest/margins.mjs
++++ b/scripts/forest/margins.mjs
+@@ -11,12 +11,13 @@ const {values,positionals}=parseArgs({
+   options:{
+     views:{type:'string'},frames:{type:'string'},
+     'skip-images':{type:'boolean'},compact:{type:'boolean'},
+-    coverage:{type:'boolean'},limit:{type:'boolean'},river:{type:'boolean'},ultra:{type:'boolean'}
++    stands:{type:'boolean'},coverage:{type:'boolean'},limit:{type:'boolean'},river:{type:'boolean'},ultra:{type:'boolean'}
+   }
+ })
+ const directory=positionals[0],frames=Number(values.frames||0),q=values.compact?0:values.ultra?3:2
++if(values.stands)values.coverage=true
+ if(!directory||!Number.isInteger(frames)||frames<0||values.compact&&values.coverage)
+-  throw Error('node scripts/forest/margins.mjs OUT [--compact | --coverage] [--limit] [--views east,west] [--frames 21] [--skip-images]')
++  throw Error('node scripts/forest/margins.mjs OUT [--compact | --coverage | --stands] [--limit] [--views east,west] [--frames 21] [--skip-images]')
+ const all=values.coverage?coverageViews():JSON.parse(await readFile(new URL(values.river?'river-views.json':'field-views.json',import.meta.url),'utf8'))
+ if(values.river&&values.ultra)all.loggia.ev=.9442060745866971
+ const names=values.views?values.views.split(','):Object.keys(all)
+@@ -40,6 +41,15 @@ try{
+   url.searchParams.set('q',String(q))
+   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:75000})
+   await page.waitForFunction(()=>window.app||document.querySelector('.problem'),{},{timeout:120000})
++  // The frozen startup uses CSS pixels. Restore the native walking
++  // resolution without advancing the simulation clock.
++  if(values.river&&q===0)await page.evaluate(()=>{
++    const {settings,display,renderer}=window.app
++    settings.freeze=false
++    settings.adaptive=false
++    display.resize()
++    if(renderer.domElement.width!==499||renderer.domElement.height!==1080)throw Error('Unexpected compact resolution')
++  })
+   const data={q,width,height,setup:Date.now()-start,errors,shots:{}}
+   console.log('Ready',data.setup,'ms')
+   for(const name of names){
+@@ -124,7 +134,22 @@ function programs(){
+ // Force close and distant canopy representations at a fixed 941 m radius.
+ // A true vertical in the unwrapped survey is also vertical on the cylinder.
+ function coverageViews(){
+-  const subjects={
++  // Twelve denser stands complement the more isolated field trees.
++  // Each has at least 100 surveyed stems in the surrounding 12×12 cells.
++  const subjects=values.stands?{
++    "ridgeA": [-2944, 113, -2570, 7.34], // 139 trees, 69% pine, -0.48 age
++    "ridgeB": [1014, 50, -1870, 7.34], // 115 trees, 64% pine, 0.16 age
++    "ridgeC": [5098, 51, 1280, 7.34], // 119 trees, 66% pine, 0.33 age
++    "planeA": [-1813, 63, -1800, 7.34], // 108 trees, 16% pine, -0.36 age
++    "planeB": [1957, 49, -1030, 7.34], // 142 trees, 23% pine, 0.45 age
++    "planeC": [3842, 33, 510, 7.34], // 104 trees, 19% pine, 0.45 age
++    "woodA": [-2944, 59, 1420, 7.34], // 114 trees, 58% pine, -0.30 age
++    "woodB": [2774, 104, 3590, 7.34], // 125 trees, 44% pine, 0.56 age
++    "woodC": [-4138, 169, -610, 7.34], // 105 trees, 37% pine, 0.09 age
++    "regenA": [-3070, 100, -820, 7.34], // 132 trees, 28% pine, 0.75 age
++    "regenB": [2585, 17, -3200, 7.34], // 113 trees, 51% pine, 0.66 age
++    "regenC": [-2630, 51, 2190, 7.34], // 105 trees, 30% pine, 0.25 age
++  }:{
+     "solo": [3306.691, 20.394, -2954.888, 2.556879240291458],
+     "group": [3380.037, 19.659, -3036.638, 2.556879240291458],
+     "sapling": [3333.534, 17.071, -3074.222, 2.556879240291458],
+diff --git a/scripts/forest/profile.mjs b/scripts/forest/profile.mjs
+index 969fbcb279cfbeb6215b03c1e6e0b9f3cce7cdb6..3ab0258dd090b047f32f614112127e268945d803 100644
+--- a/scripts/forest/profile.mjs
++++ b/scripts/forest/profile.mjs
+@@ -21,13 +21,13 @@ try{
+       isMobile:compact,hasTouch:compact
+     })
+     const errors=[]
+-    page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());if(process.env.DEBUG_RUN)console.log(msg.text())})
++    page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.location().url+' '+msg.text());if(process.env.DEBUG_RUN)console.log(msg.text())})
+     page.on('pageerror',err=>errors.push(err.message))
+     const routes={
+       'deps/':'node_modules/','src/':'src/','scripts/':'scripts/forest/',
+       'clouds/':'public/clouds/','grove/':'public/grove/','forest/':'public/forest/',
+       'river/':'public/river/','geography/':'public/geography/','fieldmats/':'public/fieldmats/',
+-      'understory/':'public/understory/','surfaces/':'public/surfaces/'
++      'understory/':'public/understory/','surfaces/':'public/surfaces/','sky/':'public/sky/'
+     }
+     await page.route('**/*',route=>{
+       const {hostname,pathname}=new URL(route.request().url())
+diff --git a/scripts/forest/river-masks.py b/scripts/forest/river-masks.py
+index a4e01428182dd3978f32169cde239d14eda50158..42bbdfb58c7956584fae832f15279e027cc87874 100644
+--- a/scripts/forest/river-masks.py
++++ b/scripts/forest/river-masks.py
+@@ -31,7 +31,7 @@ def inspect(cache,output):
+     leaf=cv2.imread(str(ROOT/'public/grove/sprigs.webp'),cv2.IMREAD_UNCHANGED)
+     angles=np.deg2rad([(0,0),(46,0),(107,0),(210,9),(265,23),(49,43),(110,66),(45,90)])
+     boards=[]
+-    for variant in (2,3):
++    for variant in (2,3,0,1):
+         levels=[]
+         for lod in (0,1,2):
+             prefix=cache/f'willow{variant}-{lod}'
+diff --git a/scripts/forest/river.mjs b/scripts/forest/river.mjs
+index 249fe49d692b793c8164b14ecfb367e0aa996b98..8a785cf5fab73e1da4adb54e2fc6f11cfd97d474 100644
+--- a/scripts/forest/river.mjs
++++ b/scripts/forest/river.mjs
+@@ -3,16 +3,18 @@ import assert from 'node:assert/strict'
+ import {readFile} from 'node:fs/promises'
+ import {gunzipSync} from 'node:zlib'
+ import {Matrix4,Quaternion,Vector3} from 'three'
+-import {readPlan,plot,NX,NZ} from '../../src/forest/plan.js'
++import {readPlan,plot,NX,NZ,species} from '../../src/forest/plan.js'
+ import {groundQuat,toXYZ,toSHZ,Y,upAt} from '../../src/base/space.js'
+ import {decodeGrove} from '../../src/grove/decode.js'
+ import {indexStreets} from '../../src/ways/survey.js'
+ import {survey} from '../tracks/survey.mjs'
++import {border} from '../../src/forest/nursery.js'
+ 
+ const load=name=>readFile(new URL('../../public/'+name,import.meta.url))
+ const raw=async name=>Uint8Array.from(await load(name)).buffer
+ const plots=readPlan(gunzipSync(await load('forest/plots.bin')))
+ const meshes=await decodeGrove(await raw('forest/forks.bin'))
++const grove=await decodeGrove(await raw('grove/grove.bin'))
+ const field=survey()
+ const walk=indexStreets(await raw('network/streets.bin'),[],await raw('estate/steps.bin'))
+ const lanes=new Map()
+@@ -22,7 +24,7 @@ for(const ref of walk.addresses.subarray(512*640)){
+   if(s>390||s< -290||z< -555||z> -220)continue
+   lanes.set(id,{s,z,a,b,inverse:1/(a*a+b*b),width:((ref>>>20)&255)*.05})
+ }
+-const result={layouts:[],rooted:0,bytes:0,instances:0,spread:[],lanes:lanes.size}
++const result={layouts:[],rooted:0,bytes:0,instances:0,families:{},updated:0,spread:[],lanes:lanes.size}
+ assert(lanes.size>24)
+ const arms=new Set()
+ for(const [key,g] of meshes){
+@@ -95,8 +97,8 @@ for(const [key,g] of meshes){
+   if(level==='2')assert(skyHi-skyLo>.69&&lit/total>.18&&lit/total<.9)
+   result.layouts.push({key,vertices:n,triangles:g.index.count/3,y0,y1,r,sky:total?lit/total:null,aoLo,aoHi})
+ }
+-assert.equal(meshes.size,6)
+-assert.deepEqual(arms,new Set(['willow2','willow3']))
++assert.equal(meshes.size,8)
++assert.deepEqual(arms,new Set(['willow0','willow1','willow2','willow3']))
+ const body=2.23
+ let clearance=Infinity,opening=Infinity,swing=0,under=0,planted=0,growth=0
+ let separation=Infinity,wedges=0
+@@ -136,6 +138,35 @@ function clearanceBelow(xyz,index,lanes,id,lod){
+   }
+ }
+ const pos=new Vector3(),qy=new Quaternion()
++// A coarse shrub can project beyond the branch radius of a detailed
++// one. Include the widest extent at every level and the sway envelope.
++const extents=[0,1].map(v=>{
++  let reach=0,amplitude=0
++  for(let lod=0;lod<3;lod++){
++    const {position,twig}=grove.get('shrub'+v+'-'+lod).attributes
++    for(let i=0;i<position.count;i++){
++      reach=Math.max(reach,Math.hypot(position.getX(i),position.getZ(i)))
++      amplitude=Math.max(amplitude,.21*twig.getX(i)+.119*twig.getY(i))
++    }
++  }
++  return {reach,amplitude}
++})
++let shrubs=0,verge=Infinity
++const brush={add(kind,point,q,size,variant){
++  assert.equal(kind,'shrub')
++  const {x:s,y:h,z}=toSHZ(point)
++  assert(Math.abs(h-field.height(s,z)+.038)<1e-7)
++  assert(pos.set(0,1,0).applyQuaternion(q).distanceTo(upAt(s))<1e-9)
++  const {reach,amplitude}=extents[variant]
++  const spread=Math.max(size.x,size.z)*reach+amplitude
++  for(const l of lanes.values()){
++    const x=s-l.s,y=z-l.z,t=Math.max(0,Math.min(1,(x*l.a+y*l.b)*l.inverse))
++    const margin=Math.hypot(x-t*l.a,y-t*l.b)-l.width-spread-.03
++    assert(margin>.18,'Shrub near path at '+[s,z,margin])
++    verge=Math.min(verge,margin)
++  }
++  shrubs++
++}}
+ for(let j=NZ/2-54;j<NZ/2-29;j++){
+   for(let i=NX/2-24;i<NX/2+20;i++){
+     const id=j*NX+i
+@@ -144,9 +175,13 @@ for(let j=NZ/2-54;j<NZ/2-29;j++){
+     assert(p.width>0&&p.width<=p.w&&p.height<25)
+     if(p.width<p.w)growth++
+     if(p.z> -361&&p.z< -337&&p.s>=-107&&p.s<=132)result.spread.push([id,p.height,p.fork])
+-    if(!p.fork)continue
+-    assert.equal(p.kind,2)
+-    assert.equal(p.zone,5)
++    if(p.zone!==5||p.s< -190||p.s>138||p.z< -518||p.z> -337)continue
++    border(p,field,brush,2,true)
++    const fork=p.fork!=null
++    if(fork)assert(p.kind===2||p.kind===0)
++    const model=species[p.kind]+(p.fork??p.variant)
++    if(fork)result.families[model]=(result.families[model]??0)+1
++    result.updated++
+     const level=field.height(p.s,p.z)
+     const q=groundQuat(p.s,new Quaternion()).multiply(qy.setFromAxisAngle(Y,p.angle))
+     const point=toXYZ(p.s,level-.018,p.z)
+@@ -160,8 +195,11 @@ for(let j=NZ/2-54;j<NZ/2-29;j++){
+       const d=Math.hypot(x-t*lane.a,z-t*lane.b)-lane.width
+       if(d<p.radius+2)lanesHere.push(lane)
+     }
+-    for(let lod=0;lod<3;lod++){
+-      const g=meshes.get('willow'+p.fork+'-'+lod)
++    // Test both actual branch meshes of every stem inside the cuts.
++    // A retained standard also has a third, simplified 3D silhouette.
++    for(let lod=0;lod<(fork?3:2);lod++){
++      const name=model+'-'+lod
++      const g=meshes.get(name)??grove.get(name)
+       const {position,twig}=g.attributes
+       const xyz=new Float64Array(position.count*4)
+       let deep=0,above=0
+@@ -186,11 +224,14 @@ for(let j=NZ/2-54;j<NZ/2-29;j++){
+       if(lanesHere.length)clearanceBelow(xyz,g.index.array,lanesHere,id,lod)
+       planted++
+     }
+-    result.instances++
++    if(fork)result.instances++
+   }
+ }
+-console.log(JSON.stringify({...result,planted,growth,clearance,opening,swing,under,separation,wedges},null,2))
+-assert(result.instances>30&&planted===3*result.instances)
++console.log(JSON.stringify({...result,planted,growth,clearance,opening,swing,under,separation,wedges,shrubs,verge},null,2))
++assert.equal(result.updated,226)
++assert(shrubs>0&&Number.isFinite(verge))
++assert.deepEqual(Object.keys(result.families).sort(),['plane2','plane3','willow0','willow1','willow2','willow3'])
++assert.equal(planted,2*result.updated+result.instances)
+ assert(clearance>.26&&opening>body)
+ assert(result.bytes<1600000)
+ 
+@@ -198,7 +239,6 @@ assert(result.bytes<1600000)
+ // approved trained forms that happen to be installed in this build.
+ if(process.argv[2]){
+   const list=JSON.parse(await readFile(process.argv[2],'utf8'))
+-  const grove=await decodeGrove(await raw('grove/grove.bin'))
+   let min=Infinity,bad=[]
+   for(const {s,z,id,matrix} of list){
+     const m=new Matrix4().fromArray(matrix)
+diff --git a/scripts/forest/river.py b/scripts/forest/river.py
+index ec813456c56a113153f6f2d701489f1998ed6e1f..4ee79d2da049353358419a3cf2049e8ccc974f3c 100644
+--- a/scripts/forest/river.py
++++ b/scripts/forest/river.py
+@@ -1,4 +1,4 @@
+-"""Grow two riverside Salix forms using the existing calibrated bark and twig atlas.
++"""Grow two riverside willows and coarse branch levels for two weeping forms.
+ 
+ Run with the dependencies of scripts/grove and the released sprigs.webp.
+ The single additional TGR2 does not change any original geometry or images.
+@@ -22,6 +22,7 @@ sys.path.insert(0, str(GROVE))
+ from geometry import UP, along, direction, unit
+ from trees import Tree, shape_light
+ from trained import Trained, STOCK
++from streamers import Streamers
+ 
+ 
+ # The few old polls were cut back above the path and now carry a fan of
+@@ -135,6 +136,7 @@ def produce(cache, out):
+     assert frame.shape == (2048, 2048, 4)
+     frame[:, :, 3].tofile(cache/'sprigs.mask')
+     plans = [RiverWillow('willow', k).export(cache) for k in (2, 3)]
++    plans.extend(Streamers(k).export(cache) for k in (0, 1))
+     (cache/'plants.json').write_text(json.dumps(plans, indent=2)+'\n')
+     subprocess.run(['node', str(GROVE/'pack.mjs'), str(cache), str(cache)], check=True)
+     out.write_bytes((cache/'grove.bin').read_bytes())
+diff --git a/scripts/forest/silver.mjs b/scripts/forest/silver.mjs
+index 6fe58e381459bc614181285fb89788c19b331366..3ac0c641c2a2469f5116ceb98e9110359209e485 100644
+--- a/scripts/forest/silver.mjs
++++ b/scripts/forest/silver.mjs
+@@ -1,4 +1,4 @@
+-/** Validate optical response on the very same willows, camera and solar time. */
++/** Validate optical response on the same bank trees or shrubs, camera and solar time. */
+ import {readFile,mkdir,writeFile} from 'node:fs/promises'
+ import {join} from 'node:path'
+ import assert from 'node:assert/strict'
+@@ -8,8 +8,9 @@ const directory=process.argv[2]
+ if(!directory)throw Error('node scripts/forest/silver.mjs OUT')
+ await mkdir(directory,{recursive:true})
+ const views=JSON.parse(await readFile(new URL('river-views.json',import.meta.url)))
+-const names=process.argv.slice(3)
+-if(!names.length)names.push('glass','later','edge','shade','up')
++const brush=process.argv.includes('--brush')
++const names=process.argv.slice(3).filter(k=>k!=='--brush')
++if(!names.length)names.push(...(brush?['glass','polls']:['glass','later','edge','shade','up']))
+ const {page,browser,errors}=await launch({width:1920,height:1080,url:null})
+ const data={}
+ try{
+@@ -42,7 +43,7 @@ try{
+   },views.loggia)
+   await writeFile(join(directory,'leases.json'),JSON.stringify(records,null,2))
+   for(const name of names){
+-    const {images,stats,gl}=await page.evaluate(capture,{...views[name],name})
++    const {images,stats,gl}=await page.evaluate(capture,{...views[name],name,brush})
+     assert(!gl)
+     data[name]=stats
+     console.log(name,stats)
+@@ -67,7 +68,7 @@ async function capture(pose){
+   if(pose.ev!==undefined){view.u.uGain.value=2**pose.ev;time.meter=false}
+   draw(0);draw(0)
+   time.meter=false
+-  const trees=woods.forest.group.getObjectByName('Woodland • the north bank')
++  const trees=woods.forest.group.getObjectByName(pose.brush?'Woodland • bank shrubs':'Woodland • the north bank')
+   const m=trees.children[0].material
+   if(!m.uniforms.uRead){
+     // Validation only. These toggles are absent from production code.
+diff --git a/scripts/forest/streamers.py b/scripts/forest/streamers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae46c26fee710a7a79b8ccd4b686ad4387781225
+--- /dev/null
++++ b/scripts/forest/streamers.py
+@@ -0,0 +1,60 @@
++"""Coarse hanging shoots attached to the survey's two open-grown willows.
++
++Inherit both close meshes from the grove. Reading their generated attachment
++points here keeps wind, spread, and the folding habits at every scale.
++"""
++import numpy as np
++
++from geometry import Shape, UP, unit
++from trees import Tree, shape_light
++
++
++class Streamers(Tree):
++    def __init__(self, variant):
++        self.low = Shape(2)
++        super().__init__('willow', variant)
++
++    def trunk(self):
++        near, mid = super().trunk()
++        radii = self.foot*np.array([1.51, 1.39, 1.25, 1.04, 1.03, .99, 1.19, 1.07, .70])
++        self.low.stem(mid, radii, self.bark, 5, base=True, seed=.882)
++        return near, mid
++
++    def arm(self, start, end, r, width, depth):
++        near, mid = super().arm(start, end, r, width, depth)
++        if depth == 0:
++            self.low.stem(mid, np.linspace(1.19*r, width, len(mid)), self.bark, 4)
++        elif depth == 1:
++            self.low.stem(mid[[0, -1]], [r*1.19, width], self.bark, 3)
++            self.origin = mid[-1]
++        return near, mid
++
++    def lashes(self, twig, midroot, dest, outward, central):
++        first = len(self.mid.positions)
++        super().lashes(twig, midroot, dest, outward, central)
++        a, cap, b, second, c = self.mid.positions[first:]
++        assert [len(x) for x in (a, cap, b, second, c)] == [4, 6, 4, 6, 4]
++        # Each original spray runs horizontally towards a bright elbow,
++        # then bends down into three trailing clusters. Keep the actual
++        # longest skirt and the second plane of leaves behind it.
++        top = .5*(cap[-2:,:3].mean(axis=0) + second[-2:,:3].mean(axis=0))
++        tangent = unit(top - self.origin)
++        tip = top + .34*unit(tangent + .08*UP)
++        fan = unit(np.cross(UP,tangent)) + .26*unit(cap[1, :3]-cap[0, :3])
++        self.low.leaflet('willowCap', self.origin, tip, fan, self.vigour*2.65,
++                         outward+.2*UP, rows=2, cols=2, shade=.94, shade_tip=.16,
++                         flutter=.23, fold=0.)
++        shape_light(self.low.positions[-1], midroot, .35)
++        curtains = sorted([a, b, c], key=lambda x:x[-2:, 1].mean())
++        for i, blade in enumerate(curtains[:2]):
++            skirt = blade[-2:, :3].mean(axis=0)
++            if i and top[1]-skirt[1]<1.65:
++                continue
++            side = unit(blade[1, :3]-blade[0, :3])
++            self.low.leaflet('willowM', tip, skirt, side, self.vigour*(1.34-.21*i),
++                             blade[:, 3:6].mean(axis=0), rows=2, cols=2,
++                             shade=float(blade[0, 9]), flip=bool(i), fold=0.,
++                             flutter_start=.23, flutter=.61)
++
++    def export(self, cache):
++        return {**super().export(cache), 'trained':True, 'coarseOnly':True}
+diff --git a/scripts/forest/verify.mjs b/scripts/forest/verify.mjs
+index 015892c16d75c22250ef1e468213fdf61dc8a405..a8cb6ba8b218e3b29cdeca4cbda1bd69e9413ff7 100644
+--- a/scripts/forest/verify.mjs
++++ b/scripts/forest/verify.mjs
+@@ -57,6 +57,8 @@ for(let i=0;i<plots.length;i++){
+   if(p.deep)deep++
+   assert(p.zone>=1&&p.zone<=7&&p.variant>=0&&p.variant<=1)
+   assert(Math.abs(p.s)<ARC/2&&Math.abs(p.z)<LENGTH/2)
++  assert(Math.abs(p.flush)<=1&&p.width>0&&p.width<=p.w)
++  if(p.deep&&p.zone!==5)assert(Math.abs(p.radius-p.width*GROVE[id].radius)<1e-6)
+   assert(p.radius>0&&p.radius<12&&p.height>0&&p.height<32)
+   assert(body>0&&body<.57&&p.shade>.55&&p.shade<1.2)
+   largest=Math.max(largest,p.height)
+@@ -89,27 +91,58 @@ assert(precision<.042)
+ assert(rangeError<1.e-8&&checks>10000&&seamChecks>100)
+ assert.equal(Object.values(counts).reduce((sum,v)=>sum+v,0),full.trees)
+ assert(full.trees>900000&&deep>250000)
++// Walk the surveyed cells independently. Each far instance represents
++// either a whole occupied block or exactly one of its component stems.
++function* blocks({tx,tz,block}){
++  const root={}
++  for(let j=tz;j<tz+block;j+=4)for(let i=tx;i<tx+block;i+=4){
++    const origin=j*NX+i
++    let n=0,sum=0
++    for(let y=0;y<4;y++)for(let x=0;x<4;x++){
++      const id=origin+y*NX+x
++      if(!plots[id])continue
++      sum+=plot(id,plots[id],root).flush
++      n++
++    }
++    if(n)yield {origin,n,mean:sum/n}
++  }
++}
+ let patches=0
+ const rows=Array(20).fill(0)
+ let singles=0
+ for(let j=0;j<full.tiles.length;j++){
+   const {data}=full.tiles[j]
++  const records=blocks(full.tiles[j])
++  let block,left=0
+   assert.deepEqual(data,compact.tiles[j].data)
+   assert.equal(data.length%8,0)
+   for(let i=0;i<data.length;i+=8){
+     patches++
+-    const [s,z,h,t,w,l,row,shade]=data.subarray(i,i+8)
++    const [s,z,h,t,w,l,pigment,shade]=data.subarray(i,i+8)
++    const row=Math.floor(pigment),flush=(pigment-row-.5)/.46
++    assert(Math.abs(flush)<=1.00001)
++    if(!left){
++      block=records.next().value
++      left=block.n
++    }
+     assert(Math.abs(s)<ARC/2+6&&Math.abs(z)<LENGTH/2+6)
+     assert(h>0&&h<32&&Math.abs(t)<=1&&shade>.55&&shade<1.2)
+     assert(w>0&&w<92)
+     assert(Number.isInteger(row)&&row>=0&&row<20)
+-    if(row<12)assert(l>0&&l<92)
+-    else{
++    if(row<12){
++      assert(l>0&&l<92)
++      assert.equal(left,block.n)
++      assert(Math.abs(flush-block.mean)<.00001)
++      left=0
++    }else{
++      left--
+       singles++
+       const index=Math.floor(NX*.5+s/DX)+NX*Math.floor(NZ*.5+z/DZ)
+       assert(plots[index])
++      assert.equal((Math.floor(index/NX)&~3)*NX+((index%NX)&~3),block.origin)
+       const q=plot(index,plots[index])
+       assert.equal(row,12+2*q.kind+q.variant)
++      assert(Math.abs(flush-(q.flush??0))<.00001)
+       assert(Math.hypot(s-q.s,z-q.z)<.0008)
+       assert(Math.abs(l-q.angle)<1e-6)
+       assert(Math.abs(h-q.height)<2e-6)
+@@ -117,6 +150,8 @@ for(let j=0;j<full.tiles.length;j++){
+     }
+     rows[row]++
+   }
++  assert.equal(left,0)
++  assert(records.next().done)
+ }
+ assert.equal(patches,full.stands)
+ // Small pear orchards now remain distinct at range. The small joined
+diff --git a/scripts/grove/pack.mjs b/scripts/grove/pack.mjs
+index 62fedace64526c84d644b4949a72c3285963b881..1c3f0985fb707a7dda34917dcdd5fe7d5391cfc2 100644
+--- a/scripts/grove/pack.mjs
++++ b/scripts/grove/pack.mjs
+@@ -190,7 +190,15 @@ function encode(plan,level){
+   return [{id:plan.id,variant:plan.variant,level,n,m:index.length,q:quant,
+            v:verts.length,i:inds.length,...(drive?{sun:true}:{})},verts,inds,solar]
+ }
+-const chunks=plans.flatMap(plan=>plan.files.map((_,level)=>encode(plan,level)))
++const chunks=plans.flatMap(plan=>{
++  if(plan.coarseOnly){
++    // Reuse the installed grove for both closer tiers. The detailed
++    // geometry still supplies sky exposure and five solar directions.
++    if(preview!=='reuse')encode(plan,0)
++    return [encode(plan,2)]
++  }
++  return plan.files.map((_,level)=>encode(plan,level))
++})
+ const json=Buffer.from(JSON.stringify(chunks.map(c=>c[0])))
+ const header=Buffer.alloc(8)
+ header.write('TGR2')
+diff --git a/src/forest/nursery.js b/src/forest/nursery.js
+index 59b765158be160e9bcee716a616a30787495a8e4..327f77a6bc236648098f4e49c806439a4dbd22c6 100644
+--- a/src/forest/nursery.js
++++ b/src/forest/nursery.js
+@@ -20,12 +20,15 @@ function persistent(p){
+ export function border(p,survey,layer,quality,bank=false){
+   const seed=hash32(p.key+54263)
+   const {s,z,angle,zone,deep}=p
++  const coppice=p.coppice??0
++  if(coppice<0)return
+   const margin=zone===5||zone===7
+   const wet=.5+.5*Math.sin(s*.088+z*.036)*Math.sin(z*.103-s*.034)
+   const patch=(seed&255)/255
+   const orchard=zone===4
+   const lush=margin?.96:deep?.73:.52
+-  if(patch>lush+.34*(wet-.5))return
++  if(patch>lush+.34*(wet-.5)+.24*coppice)return
++  const woody=1+Math.floor(3*wet+3.3*coppice)
+   const n=orchard?3:Math.round((quality<1?4.8:8.7)*(.51+.76*wet))
+   const h0=survey.height(s,z),onBank=persistent(p)
+   const opening=angle+((seed>>>8)&1023)/1023*3.6
+@@ -34,11 +37,12 @@ export function border(p,survey,layer,quality,bank=false){
+     const u=(v&1023)/1023
+     const r=((v>>>10)&1023)/1023
+     const tall=((v>>>20)&1023)/1023
+-    const shrub=!orchard&&k<1+Math.floor(3*wet)
++    const shrub=!orchard&&k<woody
+     if((shrub&&onBank)!==bank)continue
+     const a=opening+k*.88+u*1.55
+-    const size=(shrub?.48+.96*tall:.38+.64*tall)*(orchard?.55:1.)
+-    const distance=(shrub?1.15:.73)+(deep?4.68:1.13)*r
++    const wild=shrub?coppice:0
++    const size=(shrub?.48+.96*tall:.38+.64*tall)*(orchard?.55:1.+.67*wild)
++    const distance=(shrub?1.15:.73)+(deep?4.68:1.13+2.36*wild)*r
+     const x=s+Math.cos(a)*distance
+     const y=z+Math.sin(a)*distance
+     const h=survey.height(x,y)
+@@ -61,48 +65,31 @@ function embankment({plots},survey,layer,willows){
+     if(((code>>4)&7)!==5)continue
+     const p=plot(i,code,out)
+     if(persistent(p))border(p,survey,layer,2,true)
+-    if(p.fork){
++    if(p.fork!=null){
+       const g=(z&~3)*NX+((i%NX)&~3)
+       const stagger=((hash32(g+6623)>>>8)&65535)/32768-1
+       groundQuat(p.s,fromRim).multiply(yaw.setFromAxisAngle(Y,p.angle))
+       toXYZ(p.s,survey.height(p.s,p.z)-.018,p.z,point)
+-      willows.add('willow',point,fromRim,scale.set(p.width,p.h,p.width),p.fork,p.shade,1,0,stagger)
++      willows.add(species[p.kind],point,fromRim,scale.set(p.width,p.h,p.width),p.fork,p.shade,1,0,stagger,p.flush)
+     }
+   }
+   layer.commit()
+   willows.commit()
+-  darkenRoots(willows.group)
++  forestSurface(willows.group)
++  forestSurface(layer.group)
+ }
+ 
+-function darkenRoots(group){
+-  // The forest owns its own material even when it shares the survey's
+-  // meshes. Shield the bole under its crown, especially near damp soil.
++function forestSurface(group){
++  // The forest owns its own material when sharing the grove meshes.
++  // Use wet bark on trees and aggregate blade response on distant sprays.
+   for(const {material:m} of group.children){
+     if(m.uniforms?.canopy&&!m.defines.SURVEY_TREE){
+       m.defines.SURVEY_TREE=1
+       m.needsUpdate=true
+     }
+-    if(!m.uniforms?.sprigs||m.userData.rootShadow)continue
+-    const mark='float occlusion=vCondition.y;'
+-    if(!m.fragmentShader.includes(mark))throw Error('Incompatible grove surface')
+-    m.fragmentShader=m.fragmentShader.replace(mark,mark+/*glsl*/`
+-      if(!tissue){
+-        float altitude=dot(vStem,up);
+-        float wet=1.-smoothstep(.065,.87+1.23*(finish.r-.5),altitude);
+-        albedo*=mix(vec3(1.),vec3(.53,.61,.41),wet);
+-        occlusion*=.49+.51*smoothstep(.1,7.75,altitude);
+-      }
+-    `)
+-    // On the remote mesh a single leaf spray covers differently folded
+-    // blades. Its unresolved slopes broaden the reflected sun, particularly
+-    // at grazing angles. The first two meshes still carry separate blades.
+-    const roughness='float rough=clamp(finish.b,.32,.99);'
+-    if(!m.fragmentShader.includes(roughness))throw Error('Incompatible leaf surface')
+-    m.fragmentShader=m.fragmentShader.replace(roughness,roughness+/*glsl*/`
+-      if(vParams.x>4.5)rough=sqrt(sqrt(min(.965,rough*rough*rough*rough+.283)));
+-    `)
++    if(!m.uniforms?.sprigs||m.defines.WOODLAND)continue
++    m.defines.WOODLAND=1
+     m.defines.SURVEY_TREE=1
+-    m.userData.rootShadow=true
+     m.needsUpdate=true
+   }
+ }
+@@ -161,15 +148,15 @@ function grid(layers,sizeX,sizeZ,range,brush,field){
+       const p=plot(k,code,out)
+       if(brush){
+         border(p,survey,layer,quality)
+-      }else if(!p.fork){
++      }else if(p.fork==null){
+         const h=survey.height(p.s,p.z)
+         groundQuat(p.s,fromRim).multiply(yaw.setFromAxisAngle(Y,p.angle))
+         toXYZ(p.s,h-.018,p.z,point)
+-        layer.add(species[p.kind],point,fromRim,scale.set(p.width,p.h,p.width),p.variant,p.shade)
++        layer.add(species[p.kind],point,fromRim,scale.set(p.width,p.h,p.width),p.variant,p.shade,1,0,null,p.flush)
+       }
+     }
+     layer.commit()
+-    if(!brush)darkenRoots(layer.group)
++    if(!brush)forestSurface(layer.group)
+     field.group.add(layer.group)
+     patch.layer=layer
+     active.set(patch.id,patch)
+@@ -248,7 +235,8 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
+   const edge=await Promise.all(Array.from({length:28},()=>layer(under,1.48)))
+   const bankRange=[444,534]
+   const bank=await layer(bankRange,1.48)
+-  const plantings={meshes:await forks,rows:{willow2:0,willow3:0},castRange:731}
++  bank.group.name='Woodland • bank shrubs'
++  const plantings={meshes:await forks,rows:{willow0:0,willow1:1,willow2:0,willow3:1},castRange:731}
+   const forkRange=[784,1176]
+   const willows=await createGrove(assets,rig,{source,clouds,shadows:shadowView,quality,range:forkRange,detail:.748,plantings})
+   willows.group.name='Woodland • the north bank'
+@@ -267,7 +255,7 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
+   }
+   sample(trees[0].surface)
+   for(const crown of trees[0].crowns)sample(crown.material,crown.geometry)
+-  darkenRoots(seed)
++  forestSurface(seed)
+   // Outlying brush has neither the damp stems of surveyed trees nor
+   // the building radiance used for the resident embankment shrubs.
+   sample(edge[0].surface)
+diff --git a/src/forest/plan.js b/src/forest/plan.js
+index 321caa480823604f1ab766513c1f1c4a085d6f28..ec90487254232ec8b620df08ad845c3e0dfab4e1 100644
+--- a/src/forest/plan.js
++++ b/src/forest/plan.js
+@@ -30,6 +30,39 @@ export function hash32(x){
+   x=Math.imul(x^(x>>>15),0x846ca68b)
+   return (x^(x>>>16))>>>0
+ }
++
++// Bud break and years since a cut are shared across a compartment. Its
++// grain runs obliquely through the woods. Repeat the first column at
++// the chart seam. Leave the cultivated plots on their own schedules.
++const columns=NX/16,rows=NZ/16,pitch=columns+1
++const ages=new Float32Array(pitch*(rows+1))
++for(let z=0;z<=rows;z++)for(let x=0;x<=columns;x++)
++  ages[x+pitch*z]=hash32(x%columns+z*columns+95131)/2147483648-1
++
++function cohort(p,index,seed){
++  const z=(Math.floor(index/NX)+p.fz)/16
++  const x=((index%NX+p.fx)/16+.483*z)%columns
++  const i=Math.floor(x)+pitch*Math.floor(z)
++  let u=x-Math.floor(x),v=z-Math.floor(z)
++  u*=u*(3-2*u)
++  v*=v*(3-2*v)
++  const a=ages[i]+u*(ages[i+1]-ages[i])
++  const b=ages[i+pitch]+u*(ages[i+pitch+1]-ages[i+pitch])
++  const tender=a+v*(b-a)
++  // Retain occasional veterans at the edges and let the lowest
++  // regrowth admit light down to the understorey.
++  const rank=((seed>>>10)&1023)/1023
++  const cut=Math.max(0,Math.min(1,1.85*(tender-.21)-.39*rank))
++  const reach=1-.48*cut
++  const stretch=1-.07*tender-.51*cut
++  p.height*=stretch
++  p.h*=stretch
++  p.width*=reach
++  p.radius*=reach
++  p.flush=Math.max(-.99,Math.min(.99,1.25*tender+.53*(rank-.5)))
++  p.shade=Math.max(.565,p.shade*(1+.137*tender))
++}
++
+ export function plot(index,code,out={}){
+   const key=hash32(index+104729)
+   const variant=hash32(index+533113)
+@@ -74,8 +107,11 @@ export function plot(index,code,out={}){
+   const filtered=juvenile?.71:code>127?.865:zone===6?.87:.98
+   out.shade=(.90+.19*((stock>>>21)&1023)/1023)*filtered
+   out.width=w
+-  out.fork=0
++  out.coppice=0
++  out.fork=null
++  out.flush=hash32(index+370933)/2147483648-1
+   if(zone===5)riverGrowth(index,out)
++  else if(out.deep&&(zone===1||zone===2||zone===6))cohort(out,index,stock)
+   return out
+ }
+ 
+@@ -108,7 +144,7 @@ export function expand(plots,compact=false){
+     buffer[k++]=((seed>>>8)&65535)/32768-1
+     buffer[k++]=1.4*p.width*heights[p.kind]
+     buffer[k++]=p.angle
+-    buffer[k++]=12+2*p.kind+p.variant
++    buffer[k++]=12+2*p.kind+p.variant+.5+.46*p.flush
+     buffer[k++]=p.shade
+     return k
+   }
+@@ -118,7 +154,7 @@ export function expand(plots,compact=false){
+     for(let z=tz;z<tz+block;z+=4)for(let x=tx;x<tx+block;x+=4){
+       let n=0,pine=0,willow=0,pear=0,border=false
+       let loS=Infinity,hiS=-Infinity,loZ=Infinity,hiZ=-Infinity
+-      let total=0,tallest=0,tone=0
++      let total=0,tallest=0,tone=0,buds=0,surplus=0
+       for(let j=z;j<z+4;j++)for(let i=x;i<x+4;i++){
+         const id=i+NX*j,code=plots[id]
+         if(!code)continue
+@@ -130,6 +166,8 @@ export function expand(plots,compact=false){
+         if(p.zone===4||p.zone===7)border=true
+         total+=p.height
+         tone+=p.shade
++        buds+=p.flush
++        if(p.deep)surplus+=1.-p.width/p.w
+         tallest=Math.max(tallest,p.height)
+         const spread=radii[p.kind]*p.width
+         loS=Math.min(loS,p.s-spread)
+@@ -170,7 +208,7 @@ export function expand(plots,compact=false){
+         continue
+       }
+       const row=family(n,pine,willow,pear,seed)
+-      const spread=n<7?1.27:1.18
++      const spread=(n<7?1.27:1.18)*(1.-.53*surplus/n)
+       const drift=Math.min(1,(n-1)/7)
+       buffer[k++]=(loS+hiS)*.5+((seed&255)/255-.5)*1.36*DX*drift
+       buffer[k++]=(loZ+hiZ)*.5+((seed>>>24)/255-.5)*1.36*DZ*drift
+@@ -178,7 +216,9 @@ export function expand(plots,compact=false){
+       buffer[k++]=((seed>>>8)&65535)/32768-1
+       buffer[k++]=(hiS-loS)*spread
+       buffer[k++]=(hiZ-loZ)*spread
+-      buffer[k++]=row
++      // Keep row in the integer part and mean leaf age in the
++      // fraction. This replaces an unrelated random tint per patch.
++      buffer[k++]=row+.5+.46*buds/n
+       buffer[k++]=tone/n
+       trees+=n
+       stands++
+diff --git a/src/forest/river.js b/src/forest/river.js
+index 1b90c4a53aaf15c2d75a2e73efccf147da581f32..5655aa50fb09e690971b42bea98cea028f7dacbc 100644
+--- a/src/forest/river.js
++++ b/src/forest/river.js
+@@ -1,9 +1,9 @@
+ // North channel stewardship register. Keys are tree record numbers in the
+ // existing survey. Width is a fraction of the reserved diameter, not a new
+-// clearance. Heights are in metres. Numbers 2 and 3 have persistent 3D forks.
++// clearance. Heights are in metres. Codes 2 and 3 are silver and pollard forms.
+ // The other specimens keep their individual nursery identity and azimuth.
+ const register=new Map([
+-  // Open grown white willows along the head of the wooded spit.
++  // Open grown planes and white willows along the head of the wooded spit.
+   [1746286,[0,21.6,.97,.92]], [1746287,[0,17.6,.89,.82]],
+   [1748078,[0,19.4,.91,.94]], [1749871,[0,22.9,.98,.93]],
+   [1751666,[0,12.5,.76,.77]], [1751667,[0,15.5,.84,.92]],
+@@ -18,6 +18,10 @@ const register=new Map([
+   [1755252,[2,17.1,.89,.79]], [1757048,[2,18.5,.85,.91]],
+   [1758832,[2,14.3,.82,.92]], [1760624,[2,17.4,.88,.88]],
+   [1762420,[2,19.2,.87,.82]], [1764214,[2,19.2,.85,.95]],
++  // Pruned standards at the western path bend. Long hanging skirts
++  // from the previous planting encroached on the pedestrian clearance.
++  [1755254,[3,8.7,.68,.86]], [1755256,[2,15.6,.82,.95]],
++  [1757042,[3,9.4,.69,.86]], [1757044,[2,12.8,.53,.94]],
+   // The tallest neighbouring planes form a high broken roof above a
+   // coppiced stand. A storm-damaged elbow near the gate lets sky through.
+   [1767796,[2,15.5,.92,1.04]], [1767798,[0,18.3,.92,.86]],
+@@ -39,8 +43,8 @@ const register=new Map([
+   [1771392,[2,16.1,.91,.81]], [1771393,[3,6.9,.73,.79]],
+   [1771394,[2,12.5,.76,.89]], [1771395,[0,20.2,.96,.93]],
+   [1771396,[0,15.9,.94,.89]], [1771397,[0,11.8,.84,.74]],
+-  [1773177,[3,10.1,.68,.78]], [1773178,[0,14.4,.93,1.07]],
+-  [1773179,[3,6.8,.59,.82]], [1773180,[3,8.2,.71,.9]],
++  [1773177,[3,10.1,.68,.78]], [1773178,[0,16.6,.98,.98]],
++  [1773179,[3,6.8,.59,.82]], [1773180,[3,8.2,.56,.9]],
+   [1773182,[2,15.9,.87,1.08]], [1773184,[0,14.7,.88,.85]],
+   [1773187,[0,21.6,.94,1.02]], [1773188,[3,11.6,.72,.98]],
+   [1773189,[0,17.8,.91,.93]],
+@@ -49,28 +53,82 @@ const register=new Map([
+   [1771405,[3,9.6,.78,.95]], [1773198,[0,15.1,.87,.91]]
+ ])
+ 
++// The footpath forks through these root cells. Keep its shoulders mown.
++const shoulders=new Set([1755254,1755255,1755256,1757043,1757044,1758831,1758832])
++
+ export function riverGrowth(id,p){
+   const {s,z,key}=p
+   if(p.zone!==5||s< -190||s>138||z< -518||z> -337)return
+   const record=register.get(id)
+   if(record){
+     const [fork,height,span,value]=record
+-    p.fork=fork
++    p.fork=fork||null
+     p.h*=height/p.height
+     p.height=height
+     p.width*=span
+     p.shade=value
+-    return
++  }else{
++    // Young and mature stems mix on unrecorded sections of the bank.
++    const vigor=((key>>>5)&1023)/1023
++    const veteran=p.height>11.5&&vigor>.53
++    const factor=veteran?1.12+.28*(vigor-.53):.74+.47*vigor
++    p.height*=factor
++    p.h*=factor
++    p.width*=Math.min(.99,.34+.55*factor+.09*vigor)
++    p.shade=Math.max(.565,Math.min(1.119,p.shade*(.81+.28*vigor)))
++  }
++  nurseryCut(p)
++  if(shoulders.has(id))p.coppice=-1
++  // Keep full branch levels on standards above 9/8 of the nursery
++  // reference height. The two hanging willows retain
++  // the grove's first and second tiers, the planes reuse its raised stock.
++  if(p.h>1.125){
++    if(p.kind===2&&p.fork==null)p.fork=p.variant
++    if(p.kind===0)p.fork=2+p.variant
+   }
+-  // The younger ground is a former flood channel. Suppressed whips on
+-  // its low benches leave windows into the older stand behind.
+-  const x=s+47-(z+372)*.68
+-  const stool=Math.exp(-x*x/276)
+-  const vigor=((key>>>5)&1023)/1023
+-  const veteran=p.height>11.5&&vigor>.53
+-  const factor=(veteran?1.12+.28*(vigor-.53):.74+.47*vigor)*(1.-.43*stool)
+-  p.height*=factor
+-  p.h*=factor
+-  p.width*=Math.min(.99,.34+.55*factor+.09*vigor)
+-  p.shade=Math.max(.565,Math.min(1.119,p.shade*(.81+.28*vigor)*(1.-.19*stool)))
++}
++
++// The regrowth along the silted channel gets cut lower than the pollards
++// on its shoulders. Follow the swale right through the named trees, where
++// the last winter's cuts erased most of the old upper canopy. A second
++// hollow behind the field station opens the crown line facing the river.
++function nurseryCut(p){
++  const {s,z,key}=p
++  const fraction=((key>>>9)&1023)/1023
++  const bend=s+34-.127*(z+347)+3.1*Math.sin(.089*(z+359))
++  const channel=1.-ramp(4.1,15.2,Math.abs(bend))
++  const head=(s+118-.23*(z+455))/21.
++  const west=1.-ramp(.34,1.36,Math.hypot(head,(z+460)/65))
++  const lee=1.-ramp(.39,1.21,Math.hypot((s-19)/13,(z+372)/55))
++  const cut=Math.max(channel*(.93-.21*ramp(6.,36.,-z-349)),west,lee*.72)
++  // Slender leaders behind the windward edge. Open-grown trees on the
++  // river side keep long lateral branches where they have room for them.
++  const row=(s+79-.31*(z+365))/9.1
++  const rise=Math.exp(-row*row-((z+379)/41)**2)
++  const stretch=1.+.175*rise
++  const target=3.28+3.64*fraction
++  const height=Math.min(24.75,p.height*stretch)
++  const top=height-cut*Math.max(0.,height-target)
++  p.h*=top/p.height
++  p.height=top
++  // The short, established pollards keep their broad old pruning heads.
++  // Restrict the loss of spread to the wood actually cut this season.
++  const reduction=Math.min(cut,1.48*(height-top)/height)
++  p.width*=(1.-.22*rise)*(1.-reduction*(.39+.22*fraction))
++  // After cutting, broken light lets scrub invade the longer grass.
++  // Keep the meadow edges and station approaches clear.
++  const brake=.5+.5*Math.sin(.164*s+.177*z+2.3*Math.sin(.196*z))
++  const margin=ramp(-467.,-433.,z)*(1.-ramp(-361.,-349.,z))
++  p.coppice=margin*cut*(.25+.75*brake)
++  // Spring progress follows the water table. Young pollards in the
++  // opening break bud together. The mature upper belt is cooler.
++  const warm=Math.max(cut,.82*rise)
++  const offset=(p.kind===2?.13:-.13)+.34*(fraction-.5)
++  p.flush=Math.max(-.99,Math.min(.99,1.62*warm-.78+offset))
++  p.shade=Math.max(.565,Math.min(1.15,p.shade*(.965+.13*warm)))
++}
++
++function ramp(a,b,v){
++  const t=Math.max(0,Math.min(1,(v-a)/(b-a)))
++  return t*t*(3.-2.*t)
+ }
+diff --git a/src/forest/stands.js b/src/forest/stands.js
+index 775f6deb7b7820db9ba4d37fc23961fbd4407f4f..998a962a17ed8f53a7d8a84fd10963133ce89efa 100644
+--- a/src/forest/stands.js
++++ b/src/forest/stands.js
+@@ -57,7 +57,7 @@ void main(){
+   vec3 eye=delta/distanceToEye;
+   vec2 bearing=vec2(dot(eye,east),eye.z);
+   bearing=length(bearing)<1.e-5?vec2(0.,1.):normalize(bearing);
+-  float row=shapeData.z;
++  float row=floor(shapeData.z);
+   bool single=row>=12.;
+   float narrow=.57*step(7.,row);
+   float incidence=dot(up,eye);
+@@ -65,10 +65,10 @@ void main(){
+   // grouped slope the incidence includes the fall of the ground. A single
+   // tree always keeps the local gravity axis and its own aspect.
+   float elevation;
+-  if(single)elevation=smoothstep(.50,.841,incidence);
++  if(single)elevation=smoothstep(.31,.815,incidence);
+   else{
+     incidence+=(datum-highPoint(sz+bearing*18.))*.041;
+-    elevation=smoothstep(.158+.297*narrow,.516+.317*narrow,incidence);
++    elevation=smoothstep(.202+.216*narrow,.616+.199*narrow,incidence);
+   }
+   float yaw=single?shapeData.y:fract(centreData.w*41.739)*2.*PI;
+   mat2 turn=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+@@ -117,7 +117,7 @@ void main(){
+   float openSky=solarAccess(projectSurvey(sz),up,light)*cloudVisibility(base+up*height*.69,uAperture,uTime);
+   vec2 band=mix(uCanopyBands.zz,uCanopyBands.ww,vec2(.31,.69)+.31*centreData.w);
+   vAppearance=vec4(-smoothstep(band.x,band.y,distanceToEye),
+-                     single?.0:centreData.w,shapeData.w,openSky);
++                     (fract(shapeData.z)-.5)*2.12,shapeData.w,openSky);
+   vHaze=lightThroughAir(vec3(0.),vP);
+   vTrans=lightThroughAir(vec3(1.),vP)-vHaze;
+   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+@@ -144,11 +144,15 @@ vec4 sampleWood(vec2 st,vec2 sun,float level) {
+     float y=(.94-fract(uv.y*8.))/.88;
+     float reach=smoothstep(.19,.99,mix(y,1.,vWeight.y));
+     float openLeaf=mix(.57,1.36,smoothstep(.47,.71,finish.b));
+-    float openness=mix(.946,openLeaf*(.53+.4*reach+1.06*sky),smoothstep(.05,.31,y+vWeight.y));
+-    float e=vCapSun.z,gain=1.+vCapSun.w;
++    float openness=mix(.91,(.70+.26*reach+.59*sky)*mix(1.,openLeaf,.48),smoothstep(.05,.31,y+vWeight.y));
++    float gain=1.+vCapSun.w*(1.-.67*vWeight.y);
++    float e=vCapSun.z;
+     vec3 ambient=uSkylight*(.81+.065*e)*openness;
+-    vec3 direct=uFlux*light*vAppearance.w*(.74+.45*reach)*gain/hPi;
+-    return vec4(paint.rgb*(ambient+direct)*paint.a*(.925+.116*e),paint.a);
++    vec3 direct=uFlux*light*vAppearance.w*mix(.88,1.,reach)*gain/hPi;
++    // Match the projected crown’s interpolated height gradient. A
++    // side view has two rows of vertices, both exposed in the cap.
++    float shoulder=mix(.06+.88*y,1.,.91*vWeight.y);
++    return vec4(paint.rgb*(ambient+direct)*paint.a*mix(.46,1.02,shoulder),paint.a);
+   }
+   // The common projection above uses a row pitch of 1/16. The joined
+   // atlas has twelve rows, both nursery plates have eight.
+@@ -161,18 +165,23 @@ vec4 sampleWood(vec2 st,vec2 sun,float level) {
+   // shoulder sees more open sky than the shaded skirt. The atlas already
+   // contains attenuation by the neighbouring crowns.
+   float e=vCapSun.z;
+-  float shoulder=smoothstep(.624,.905,e);
++  float shoulder=smoothstep(.542,.83,e);
+   float openLeaf=clamp((light.a*255.-64.)/191.,0.,1.);
+   float side=vCapSun.w*(1.-.33*smoothstep(.367,.573,e));
+-  vec3 diffuse=uSkylight*(.81+.065*e)*(1.+shoulder*(.216+.744*openLeaf));
+-  vec3 incident=uFlux*(drive*vAppearance.w/hPi)*(1.+side+.451*shoulder);
++  vec3 diffuse=uSkylight*(.79+.05*e)*(1.+shoulder*(.12+.41*openLeaf));
++  vec3 incident=uFlux*(drive*vAppearance.w/hPi)*(.93+side+.195*shoulder);
++  // Seen obliquely, the top of the stand still has crowns in front
++  // of it. Account for shade until each tree also shows its cap.
++  float overlapCap=vWeight.y*(1.-smoothstep(.394,.691,e));
++  diffuse*=1.-.095*overlapCap;
++  incident*=1.-.38*overlapCap;
+   return vec4(colour.rgb*(diffuse+incident)*colour.a,colour.a);
+ }
+ void main(){
+   #include <logdepthbuf_fragment>
+   float footprint=length(fwidth(vViews.xy)*vec2(512.,2048.));
+   float level=clamp(log2(max(.5,footprint))-.24,0.,4.9);
+-  if(vWeight.w>11.5)level=clamp(log2(max(.5,1.125*footprint)*mix(.34,1.,smoothstep(5.33,16.,footprint))),0.,4.9);
++  if(vWeight.w>11.5)level=clamp(log2(max(.5,1.125*footprint)*mix(.56,1.,smoothstep(5.33,16.,footprint))),0.,4.9);
+   if(vAppearance.x>=-.0001)discard;
+   // The fine crown and an isolated tree share their coverage. Make the
+   // matching silhouette opaque before the individual crown gives up any
+@@ -197,6 +206,12 @@ void main(){
+   }else if(colour.a<edge)discard;
+   float age=vAppearance.y;
+   vec3 tint=vec3(1.+.18*age,1.+.039*age,1.-.16*age)*vAppearance.z;
++  if(vWeight.w>11.5){
++    float willow=step(15.5,vWeight.w)*(1.-step(17.5,vWeight.w));
++    tint*=mix(vec3(1.01,.974,.904),vec3(.90,.924,1.02),willow);
++    tint*=1.+.235*age*(.69+.31*willow);
++    if(abs(vWeight.w-16.)<.5)tint*=vec3(.83,.97,1.14);
++  }
+   gl_FragColor=vec4(colour.rgb*tint/colour.a*vTrans+vHaze,reveal);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+diff --git a/src/forest/stream.js b/src/forest/stream.js
+index b2d907ec530e2c59175fb19f8d8eb8ada15f2c1e..ad5e532ad2b4480d91206ff801a45b1df47eb3d6 100644
+--- a/src/forest/stream.js
++++ b/src/forest/stream.js
+@@ -20,14 +20,6 @@ function repose(root,survey){
+   return h
+ }
+ 
+-// Match the surface variation applied by the shared grove library.
+-function age(p){
+-  let h=Math.imul(Math.floor(p.x*1000),1597334677)^Math.imul(Math.floor(p.y*1000),3812015801)^Math.imul(Math.floor(p.z*1000),2798796415)
+-  h=Math.imul(h^(h>>>15),0x85ebca6b)
+-  h=Math.imul(h^(h>>>13),0xc2b2ae35)
+-  return ((h^(h>>>16))>>>7)/16777216-1
+-}
+-
+ function sectors(survey,plots){
+   const regions=[]
+   for(let z=0;z<NZ;z+=tile)for(let x=0;x<NX;x+=tile){
+@@ -67,7 +59,7 @@ function populate(region,plots,survey,crowns){
+       const code=plots[i]
+       if(!code)continue
+       const p=plot(i,code,out)
+-      if(p.fork)continue
++      if(p.fork!=null)continue
+       repose(p,survey)
+       box.expandByPoint(point)
+       const details=GROVE[species[p.kind]]
+@@ -76,7 +68,7 @@ function populate(region,plots,survey,crowns){
+       mesh.setMatrixAt(n,model)
+       const g=(j&~3)*NX+((i%NX)&~3)
+       const jitter=((hash32(g+6623)>>>8)&65535)/32768-1
+-      mesh.instanceColor.setXYZ(n,jitter,details.row+p.variant+.5+.46*age(point),p.shade)
++      mesh.instanceColor.setXYZ(n,jitter,details.row+p.variant+.5+.46*p.flush,p.shade)
+       n++
+     }
+   }
+diff --git a/src/grove/canopy.js b/src/grove/canopy.js
+index 63219334b0083025f1463e4e38d35b040607e8de..8bc3a4244f6aa43b315cdeed3fb3bddcde2c1f10 100644
+--- a/src/grove/canopy.js
++++ b/src/grove/canopy.js
+@@ -63,7 +63,11 @@ void main(){
+   vec3 eye=normalize(cameraPosition-base-B*.53);
+   vec2 bearing=vec2(dot(east,eye),dot(north,eye));
+   bearing=length(bearing)<1.e-6?vec2(0.,1.):normalize(bearing);
+-  float elevation=smoothstep(.50,.841,dot(up,eye));
++  #ifdef STREET_TREE
++    float elevation=smoothstep(.50,.841,dot(up,eye));
++  #else
++    float elevation=smoothstep(.31,.815,dot(up,eye));
++  #endif
+   float row=floor(instanceColor.y);
+   vec2 st=position.xy;
+   vec3 point;
+@@ -137,7 +141,13 @@ void main(){
+   vP+=tilt*side*min(.071*length(B),.72)*lift*mix(.49,1.,willow);
+   vLights=vec4(instanceColor.x,tint,instanceColor.z,
+                cloudVisibility(base+B*.65,uAperture,uTime)*visibility);
+-  vLights.z*=mix(.31,1.108,min(1.,st.y+.91*elevation));
++  #ifdef STREET_TREE
++    vLights.z*=mix(.31,1.108,min(1.,st.y+.91*elevation));
++  #else
++    // The forest plate already carries sky transfer and self-shadow on
++    // its growing tips. Reserve the extra shelter for the lower branch.
++    vLights.z*=mix(.46,1.02,min(1.,st.y+.91*elevation));
++  #endif
+   vec4 mvPosition=viewMatrix*vec4(vP,1.);
+   gl_Position=projectionMatrix*mvPosition;
+   #include <logdepthbuf_vertex>
+@@ -150,7 +160,11 @@ vec4 bough(sampler2D mapField,vec2 st){
+   float size=length((abs(dx)+abs(dy))*vec2(textureSize(canopy,0)));
+   // Preserve separate gaps between shoots, returning to the full
+   // filter width once a pixel covers several twigs.
+-  float f=.339+.661*smoothstep(6.,18.,size);
++  #ifdef STREET_TREE
++    float f=.339+.661*smoothstep(6.,18.,size);
++  #else
++    float f=.56+.44*smoothstep(6.,18.,size);
++  #endif
+   return textureGrad(mapField,st,dx*f,dy*f);
+ }
+ float transfer(vec2 st,vec4 weights,float zenith){
+@@ -236,6 +250,11 @@ void main(){
+   float gain=1.+mix(grazing,side,smoothstep(.23,.57,dot(light,up)));
+   float skyRay=clamp((finish.a*255.-64.)/191.,0.,1.);
+   float roof=vCap.w;
++  #ifndef STREET_TREE
++    // As the tree reveals the top projection it no longer needs
++    // the full side view compensation for sunlit upper foliage.
++    gain=mix(gain,1.,.67*roof);
++  #endif
+   float skyHeight=smoothstep(.19,.99,mix(height,1.,roof));
+   // A patch of sunlit upper foliage can also see the bright zenith
+   // while a skirt of hanging shoots screens the concave volume behind.
+@@ -244,9 +263,17 @@ void main(){
+   albedo*=mix(vec3(1.01,.974,.904),vec3(.90,.924,1.02),willow);
+   albedo*=mix(1.,varied,.69+.31*willow);
+   float mass=smoothstep(.05,.31,height+roof);
+-  openness*=mix(.946,openLeaf*(.53+.40*skyHeight+1.06*skyRay),mass);
+-  float plume=1.-smoothstep(.5,.97,pigment.a);
+-  direct*=(.74+.45*skyHeight)*(1.+.35*plume*skyHeight);
++  #ifdef STREET_TREE
++    openness*=mix(.946,openLeaf*(.53+.40*skyHeight+1.06*skyRay),mass);
++    float plume=1.-smoothstep(.5,.97,pigment.a);
++    direct*=(.74+.45*skyHeight)*(1.+.35*plume*skyHeight);
++  #else
++    // Thin ends already carry the unoccluded solar integral. Coverage
++    // controls area only. Use the zenith coefficient for the diffuse sky
++    // and a broad distribution of side light through the canopy.
++    openness*=mix(.91,(.70+.26*skyHeight+.59*skyRay)*mix(1.,openLeaf,.48),mass);
++    direct*=mix(.88,1.,skyHeight);
++  #endif
+   if(row>=4.&&row<5.){
+     albedo*=vec3(.83,.97,1.14);
+   }
+diff --git a/src/grove/index.js b/src/grove/index.js
+index bfb7b10ea3d16a59840c5369460abe6f47dcd30a..eda8e2e16030f14745c8569a9e084df2c72f5a2b 100644
+--- a/src/grove/index.js
++++ b/src/grove/index.js
+@@ -156,7 +156,7 @@ export async function createGrove(assets,rig,{
+   const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
+   const stats={total:0,primed:0,depthTriangles:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
+   let dirty=false,invalidate=true,shadowsDirty=true
+-  function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0,stand=null){
++  function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0,stand=null,flush=null){
+     const spec=GROVE[id]
+     if(!spec)throw Error('Unknown grove species '+id)
+     const h=hash(position)
+@@ -172,9 +172,14 @@ export async function createGrove(assets,rig,{
+     const tree=spec.row>=0
+     let family=families.get(key)
+     if(!family){
+-      const stock=local!=null?plantings.meshes:meshes
+-      const shapes=[stock.get(key+'-0'),stock.get(key+'-1')]
+-      if(!tree||trained)shapes.push(stock.get(key+'-2'))
++      // Some surveyed trees add only a distant fork mesh to the
++      // nursery. Their close shoots stay shared with the street grove.
++      const shape=lod=>{
++        const name=key+'-'+lod
++        return (local!=null?plantings.meshes.get(name):null)??meshes.get(name)
++      }
++      const shapes=[shape(0),shape(1)]
++      if(!tree||trained)shapes.push(shape(2))
+       const box=new T.Box3()
+       for(const g of shapes){
+         if(!g.boundingBox)g.computeBoundingBox()
+@@ -204,7 +209,7 @@ export async function createGrove(assets,rig,{
+       cell={rows:[],sphere:new T.Sphere(),trained:false}
+       cells.set(folder,cell)
+     }
+-    const tint=trimmed?trimmed[2]:((h>>>7)/33554432)*2-1-(bronze?3:0)
++    const tint=flush??(trimmed?trimmed[2]:((h>>>7)/33554432)*2-1-(bronze?3:0))
+     // Carry low bank vegetation farther across open water, retaining the
+     // same close geometry thresholds, fade width, frustum and shadow culling.
+     const outer=trained?Infinity:(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?517*Math.max(1,reach):517
+diff --git a/src/grove/material.js b/src/grove/material.js
+index 4fbec60e2109ed5cae1ccb1778206751c36f13a1..542fd4d47e7a911a9d9409c329f4ab5e468f6c67 100644
+--- a/src/grove/material.js
++++ b/src/grove/material.js
+@@ -256,6 +256,15 @@ void main(){
+   vec3 light=dirLight(vWorld);
+   float ao=vParams.z;
+   float occlusion=vCondition.y;
++  #ifdef WOODLAND
++    // Root darkening from the crown's own shade and damp bark.
++    if(!tissue&&vRow>=0.){
++      float altitude=dot(vStem,up);
++      float wet=1.-smoothstep(.065,.87+1.23*(finish.r-.5),altitude);
++      albedo*=mix(vec3(1.),vec3(.53,.61,.41),wet);
++      occlusion*=.49+.51*smoothstep(.1,7.75,altitude);
++    }
++  #endif
+   float age=vCondition.x;
+   float tint=tissue?age:age*.16;
+   albedo*=vParams.y*vec3(1.+.18*tint,1.+.039*tint,1.-.16*tint);
+@@ -285,6 +294,19 @@ void main(){
+   if(tissue){
+     float fwd=pow(max(0.,-dot(light,eye)),4.);
+     response+=vec3(.71,.82,.49)*max(0.,-cosI)*(.72+.46*fwd);
++    #ifdef WOODLAND
++      // An unresolved spray contains both oriented and dispersed blades.
++      // The mean positive cosine of isotropic normals is one quarter.
++      // Unresolved slopes also broaden the reflected solar lobe.
++      // Small bank shrubs lack a dedicated transfer channel. Their
++      // leaves become unresolved over a 1.4–6 cm surface footprint.
++      float blur=vRow<0.?smoothstep(.0002,.0036,min(dot(dp,dp),dot(dq,dq))):step(4.5,vParams.x);
++      if(blur>0.){
++        vec3 rear=vec3(.71,.82,.49)*(.72+.46*fwd);
++        response=mix(response,.25*(vec3(1.)+rear),.51*blur);
++        rough=sqrt(sqrt(min(.965,rough*rough*rough*rough+.541*blur)));
++      }
++    #endif
+     response=.111+.87*response;
+     diffuseSky=uSkylight*(.69+.235*abs(dot(n,up)));
+   }

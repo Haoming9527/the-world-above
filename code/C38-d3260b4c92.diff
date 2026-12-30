@@ -1,0 +1,773 @@
+diff --git a/docs/lacquer.md b/docs/lacquer.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..378e855dcd2ee579027ef30d5f0c1a9b14cc770c
+--- /dev/null
++++ b/docs/lacquer.md
+@@ -0,0 +1,44 @@
++# The window seat and skim coat
++
++The [window seat at Pensaer’s Clay House](https://clay-works.com/wp-content/uploads/2025/08/Adys-Rd-portrait-1-768x960.jpg) shows a quiet field of uneven plaster, a long continuous figure in the timber and a dark recess beneath. The [seating at Kinuta Terrace](https://normcph.com/wp-content/uploads/2023/12/NORM_ARCHITECTS_KINUTA_TERRACE_WEB_47-2.jpg) shows short folds running in from the front welt. [Bauwerk’s limewash technique](https://www.bauwerkcolour.com/en-eu/lime-paint-surface-guides-plaster) informed the overlapping brush directions. A [wool bench cushion](https://i.etsystatic.com/6183240/r/il/32ab6a/6617208678/il_794xN.6617208678_6rg1.jpg) informed the muted contrast between the check and the ground. The existing [project materials](surfaces.md) supply the substrate. The new maps were generated locally and contain no reference pixels.
++
++The [finish shader](../src/library/lacquer.js) reads one shared red channel. Its upper half records variations in lime coverage across 9.6 × 3.6 m. It changes colour and roughness together. The drawer strip follows a single veneer cut through three fronts. Repeated use polishes the upper grip, especially on the centre drawer. A separate height field on the loose pillow, pad and boxing tilts the existing wool and linen normals. The windowpane repeats every 133 mm, eight times across each bolster. The shader integrates the yarn bands over the pixel footprint. The stripe placement uses the arc length around the pad to match the cover and the boxing along the front. The silhouette, cushion supports and baked receivers stay in place.
++
++The full and compact maps are 79,934 and 32,244 bytes. Each visit loads one. The drawer fronts use one additional material batch. The library has 75,614 triangles and 14 colour draws. Its baked face positions, receiver layout and average material inputs are unchanged.
++
++## Vertical stripes
++
++A bare wall acquired the stripes during contact shading. The contact buffer has a different resolution from the nearest-filtered depth buffer. A fractional sample ray could be half a texel away from the depth it used. At a grazing angle, the resulting position could sit above the plane and darken it. The [contact shader](../src/view/contact.js) now reconstructs each position through its own depth texel centre. It keeps the original radius, sample count and bilateral reconstruction.
++
++The [plane test](../scripts/lacquer/horizon.mjs) uses two orientations, four quality settings, reversed depth and logarithmic depth. Across 2,931,296 samples the free planes had unit visibility. Adding a 12 cm step brought the minimum to 0.42–0.51 depending on the view. This test uses single-sample depth. Edge coverage in the running application can still mix surfaces, and the screen-space pass cannot see hidden blockers.
++
++At the desktop opening the visibility of 8,344 bare wall samples rose from 0.98718 to 0.999999, with a standard deviation of 0.000056. Looking back from the window, the bare patch reached 1.000 and the shelf region averaged 0.951, up from 0.950. Returning to the original camera after night preserved its position. Close views of the threshold, deck tiles, chair cuff and sparrow retained their small contact shadows.
++
++The median GPU time change in 31 alternating pairs on an NVIDIA GB10 under Chrome was as follows. Both rows use the same hardware. The second row checks the lighter quality setting and touch viewport.
++
++| View | Opening | Seat | Looking back |
++| --- | ---: | ---: | ---: |
++| Desktop | +0.003 ms | +0.035 ms | +0.092 ms |
++| Emulated touch | −0.002 ms | +0.032 ms | +0.024 ms |
++
++## Repeat the checks
++
++Run from the project root with the Vite server on port 5178. Use `WORLD_URL` for another origin. The map generator uses NumPy, SciPy and Pillow with WebP support. Its optional output directory keeps the shipped maps intact.
++
++```sh
++export WORLD_URL="${WORLD_URL:-http://127.0.0.1:5178/}"
++OUT=$(mktemp -d)
++python3 scripts/lacquer/stock.py "$OUT"
++cmp "$OUT/rub.webp" public/library/rub.webp
++cmp "$OUT/rub-small.webp" public/library/rub-small.webp
++node scripts/lacquer/cuts.mjs
++node scripts/library/check.mjs
++node scripts/joinery/check.mjs
++node scripts/lacquer/horizon.mjs
++node tests/opening.mjs "$OUT/opening"
++git show ec2d198:src/view/contact.js > "$OUT/original.js"
++CONTROL="$OUT/original.js" COUNT=31 PICTURES=1 node scripts/lacquer/room.mjs "$OUT/seat"
++CONTROL="$OUT/original.js" COUNT=31 PICTURES=1 node scripts/lacquer/room.mjs "$OUT/seat" --touch
++```
++
++The paired control uses the earlier contact shader on identical geometry, with the additional finish sample disabled. The measured draws include the contact pass, plaster, three drawer fronts, wool and ticking. They exclude startup, texture uploads and the cost of changing the draw grouping. The close views use a frozen clock. The opening test drives the actual controls at the two simulation rates.
+diff --git a/scripts/lacquer/cuts.mjs b/scripts/lacquer/cuts.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f448273e1c2772417aed04e5c35ec18236439bc0
+--- /dev/null
++++ b/scripts/lacquer/cuts.mjs
+@@ -0,0 +1,78 @@
++// Validate the relief atlas against the actual cut parts in local metres.
++import assert from 'node:assert/strict'
++import * as T from 'three'
++import {createSurfaces} from '../../src/surfaces/index.js'
++import {finishes} from '../../src/home/shell.js'
++import {createLibrary} from '../../src/library/index.js'
++import {layout,surfaceSet} from '../../src/light/layout.js'
++
++let signature
++for(const compact of [false,true]){
++  const maps=[]
++  const loader={load(url){
++    const texture=new T.Texture()
++    if(url.startsWith('/library/rub'))maps.push({url,texture})
++    return texture
++  }}
++  const surface=createSurfaces(loader,{compact}),m=finishes(surface)
++  const seat=await createLibrary({loader,surface,compact},m)
++  seat.updateMatrixWorld(true)
++  const {records,hash}=layout(surfaceSet(seat),58)
++  signature??=hash
++  assert.equal(signature,hash)
++  assert.equal(maps.length,1)
++  const [{texture,url}]=maps
++  assert.equal(url,compact?'/library/rub-small.webp':'/library/rub.webp')
++  assert.equal(texture.format,T.RedFormat)
++  assert.equal(texture.colorSpace,T.NoColorSpace)
++  assert.equal(texture.flipY,false)
++  const pulls=records.filter(r=>r.m.name==='Through pull')
++  assert.equal(pulls.length,3)
++  let minArea=Infinity,fronts=0
++  const p=[0,1,2].map(()=>new T.Vector3()),uv=p.map(()=>new T.Vector2())
++  for(const {m:drawer,g,mat} of pulls){
++    assert.equal(mat.map,m.oak.map)
++    assert.deepEqual(mat.userData.albedo,m.oak.userData.albedo)
++    const {position,normal,uv:st}=g.attributes
++    for(let j=0;j<g.index.count;j+=3){
++      for(let k=0;k<3;k++){
++        const i=g.index.getX(j+k)
++        p[k].fromBufferAttribute(position,i)
++        uv[k].fromBufferAttribute(st,i)
++        if(normal.getZ(i)>.995){
++          fronts++
++          assert.ok(Math.abs(.32-uv[k].x-p[k].y)<1.e-6)
++          assert.ok(Math.abs(uv[k].y-.43-(p[k].x+drawer.position.x))<1.e-6)
++        }
++      }
++      const area=p[1].sub(p[0]).cross(p[2].sub(p[0])).length()
++      if(area>1e-12)minArea=Math.min(minArea,Math.abs(uv[1].sub(uv[0]).cross(uv[2].sub(uv[0])))/area)
++    }
++    const ray=new T.Raycaster(new T.Vector3(drawer.position.x,.251,.84),new T.Vector3(0,0,-1))
++    assert.equal(ray.intersectObject(drawer).length,0)
++    ray.ray.origin.y+=.015
++    const [hit]=ray.intersectObject(drawer)
++    assert.ok(hit&&Math.abs(hit.point.z-.6615)<.00001)
++  }
++  assert.ok(minArea>.04&&fronts>0)
++  // On the long straight edge the cut cover must meet the boxing thread
++  // for thread. The local U coordinate on the latter is arc length.
++  const {position:points,uv:arc}=records.find(r=>r.m.name==='Boxing').g.attributes
++  let joined=0
++  for(let i=0;i<points.count;i++){
++    const x=points.getX(i)
++    if(points.getZ(i)<.65||Math.abs(x+.172)>.97)continue
++    assert.ok(Math.abs(x-(arc.getX(i)-1.21071087))<1.e-6)
++    joined++
++  }
++  assert.ok(joined>900)
++  const shaders=new Set([m.plaster,...records.map(r=>r.mat).filter(m=>m.customProgramCacheKey().includes('-lacquer-'))])
++  assert.equal(shaders.size,4)
++  for(const mat of shaders){
++    const s={...T.ShaderLib.standard,uniforms:{}}
++    mat.onBeforeCompile.call(mat.clone(),s)
++    assert.equal(s.uniforms.uRub.value,texture)
++    assert.equal(s.fragmentShader.match(/texture2D\(uRub/g)?.length,1)
++  }
++  console.log({compact,hash,fronts,joined,minArea,programs:shaders.size})
++}
+diff --git a/scripts/lacquer/horizon.mjs b/scripts/lacquer/horizon.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b72a65a595bfbdd2081990f7145fef01910b35c
+--- /dev/null
++++ b/scripts/lacquer/horizon.mjs
+@@ -0,0 +1,64 @@
++// Depth rays on a tilted plane alone, then an exposed 12 cm step in front of it.
++import {strict as assert} from 'node:assert'
++import {launch} from '../../tests/browser.mjs'
++const url=process.env.WORLD_URL||'http://127.0.0.1:5178/'
++const {page,browser,errors}=await launch({width:800,height:600,url:null})
++try{
++  await page.route('**/lacquer-test.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="data:,">'}))
++  await page.goto(new URL('lacquer-test.html',url).href)
++  const report=await page.evaluate(async()=>{
++    const T=await import('/tests/engine.js')
++    const {screenPass,hdrTarget}=await import('/src/view/film.js')
++    const {contacts}=await import('/src/view/contact.js')
++    const {lens}=await import('/src/view/rays.js')
++    const rows=[]
++    for(const reversed of [true,false]){
++      const canvas=document.createElement('canvas')
++      const gl=canvas.getContext('webgl2',{antialias:false})
++      if(reversed&&!gl.getExtension('EXT_clip_control'))continue
++      const r=new T.WebGLRenderer({canvas,context:gl,reversedDepthBuffer:reversed,logarithmicDepthBuffer:!reversed})
++      const d=lens(),contact=contacts(r,screenPass,d,2)
++      const width=839,height=517,frame=hdrTarget(r,width,height,0)
++      const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,width/height,.015,12000)
++      const material=new T.MeshBasicMaterial()
++      const plane=new T.Mesh(new T.PlaneGeometry(180,180),material)
++      const step=new T.Mesh(new T.BoxGeometry(.34,.38,.12),material)
++      plane.add(step);scene.add(plane);step.position.z=.06;plane.position.z=-1.87
++      function sample(tier,angle){
++        plane.rotation.set(.14,angle,0)
++        r.setRenderTarget(frame);r.render(scene,camera)
++        d.update(camera,frame);contact.render(frame,tier)
++        const {target:t}=contact,fp=t.texture.type===T.HalfFloatType
++        const count=t.width*t.height,bytes=fp?new Uint16Array(2*count):new Uint8Array(4*count)
++        r.readRenderTargetPixels(t,0,0,t.width,t.height,bytes)
++        let min=1,dark=0,total=0
++        for(let i=0;i<count;i++){
++          const value=fp?T.DataUtils.fromHalfFloat(bytes[2*i]):bytes[4*i]/255
++          if(!Number.isFinite(value))throw Error('Invalid contact value')
++          min=Math.min(min,value)
++          if(value<.99)dark++
++          total+=value
++        }
++        if(gl.getError())throw Error('WebGL failure')
++        return {min,dark,mean:total/count,count}
++      }
++      for(const angle of [-.78,.84])for(let tier=0;tier<4;tier++){
++        step.visible=false
++        const flat=sample(tier,angle)
++        step.visible=true
++        const solid=sample(tier,angle)
++        rows.push({reversed,tier,angle,flat,solid})
++      }
++      frame.dispose();contact.target.dispose();step.geometry.dispose();plane.geometry.dispose()
++      material.dispose();r.dispose()
++    }
++    return rows
++  })
++  assert.deepEqual(errors,[])
++  assert.ok(report.length>=8)
++  for(const {reversed,tier,angle,flat,solid} of report){
++    console.log(reversed?'reversed':'log',tier,angle,flat,solid)
++    assert.equal(flat.min,1,'A free plane must not occlude itself')
++    assert.ok(solid.min<.9&&solid.dark>0,'Raised blocker must still occlude its support')
++  }
++}finally{await browser.close()}
+diff --git a/scripts/lacquer/room.mjs b/scripts/lacquer/room.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..be60e96f5a5274c772d3020b357b117ca150cfbc
+--- /dev/null
++++ b/scripts/lacquer/room.mjs
+@@ -0,0 +1,198 @@
++// Probe local contact in the live room. CONTROL optionally names an earlier
++// src/view/contact.js to compare in alternating GPU timer pairs.
++import {launch} from '../../tests/browser.mjs'
++import assert from 'node:assert/strict'
++import {readFile,writeFile,mkdir} from 'node:fs/promises'
++import {resolve} from 'node:path'
++const url=process.env.WORLD_URL||'http://127.0.0.1:5178/'
++const touch=process.argv.includes('--touch')
++const out=resolve(process.argv.slice(2).find(a=>!a.startsWith('--'))||'../private/checks/lacquer',touch?'touch':'desktop')
++const count=Number(process.env.COUNT||0)
++const control=process.env.CONTROL?await readFile(process.env.CONTROL,'utf8'):null
++const shader=control?.match(/const evaluate=screenPass\(uniforms,\/\*glsl\*\/\x60([\s\S]*?)\x60\);/)?.[1]
++if(control)assert.ok(shader,'Expected the earlier contact shader')
++const {page,browser,errors}=await launch({url:new URL('?freeze&q='+(touch?0:2),url).href,touch,
++  width:touch?390:1920,height:touch?844:1080,dpr:touch?2:1})
++try{
++  await mkdir(out,{recursive:true})
++  const meta=await page.evaluate(async({touch,shader})=>{
++    const {rays}=await import('/src/view/rays.js')
++    const T=await import('/tests/engine.js')
++    const {view,renderer:r,settings,time,camera,user,home,visitor,draw,indirect}=app
++    settings.freeze=settings.adaptive=settings.reduce=false
++    app.display.resize()
++    time.freeze=time.snap=time.meter=true
++    user.reset();time.choose(6.3,0)
++    const gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
++    const {target}=view.relief
++    let material=null
++    const render=r.render
++    r.render=function(mesh,...args){
++      if(r.getRenderTarget()===target)material=mesh.material
++      return render.call(this,mesh,...args)
++    }
++    draw(0)
++    r.render=render
++    const source=material.fragmentShader
++    const reference=shader&&'varying vec2 vT;'+shader.replace('$'+'{rays}',rays)
++    const baseFov=camera.fov
++    const variants=[],meters=[]
++    let jobs=null,active=null
++    function watch(name,object){
++      const start=object.onBeforeRender,end=object.onAfterRender
++      object.onBeforeRender=function(...args){
++        start.apply(this,args)
++        if(jobs&&args[2]===camera&&args[4]===object.material){
++          active=gl.createQuery()
++          gl.beginQuery(ext.TIME_ELAPSED_EXT,active)
++          jobs.push({name,q:active})
++        }
++      }
++      object.onAfterRender=function(...args){
++        if(active){gl.endQuery(ext.TIME_ELAPSED_EXT);active=null}
++        end.apply(this,args)
++      }
++    }
++    const contactPass=view.relief.render
++    view.relief.render=(...args)=>{
++      if(!jobs)return contactPass(...args)
++      const q=gl.createQuery()
++      gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
++      contactPass(...args)
++      gl.endQuery(ext.TIME_ELAPSED_EXT)
++      jobs.push({name:'contact',q})
++    }
++    for(const o of indirect.fixed.group.children){
++      const m=o.material
++      if(!m?.customProgramCacheKey().includes('-lacquer-'))continue
++      const old=m.clone()
++      old.onBeforeCompile=m.onBeforeCompile
++      old.defines={...m.defines,LACQUER_OFF:1}
++      old.customProgramCacheKey=()=>m.customProgramCacheKey()+'-control'
++      variants.push({o,m,old})
++      watch(m.name,o);meters.push(m.name)
++    }
++    function toggle(mode){
++      const selected=mode===0&&reference?reference:source
++      if(selected!==material.fragmentShader){material.fragmentShader=selected;material.needsUpdate=true}
++      for(const {o,m,old} of variants)o.material=mode===1?m:old
++    }
++    function chair([x,y,z]){
++      const c=Math.cos(-.75),s=Math.sin(-.75)
++      return [2.336+c*x+s*z,.0095+y,-2.2-s*x+c*z]
++    }
++    const origin=visitor.body.getWorldPosition(new T.Vector3())
++    const poses={
++      seat:[[2.68,1.5,-1.48],[3.85,.56,-1.69]],
++      return:[[1.423,1.545,-2.915],[4.2,1.17,-1.4]],
++      step:[[-.768,1.62,-1.36],[0,.02,-3.8]],
++      deck:[[.145,.652,-6.168],[0,.019,-3.77]],
++      cuff:[chair([.712,.643,.693]),chair([.401,.461,.281]),touch?36.92:26],
++      sparrow:[[origin.x+.032,origin.y-54+.41,origin.z+.67],[origin.x,origin.y-54+.047,origin.z],touch?41:29],
++      pulls:[[2.675,.57,-.722],[3.57,.24,-1.296]],
++      night:[[1.423,1.545,-2.915],[4.2,1.17,-1.4],baseFov,22.12]
++    }
++    window.lacquerPose=key=>{
++      home.state.slide=key==='deck'?1:.789
++      camera.fov=poses[key]?.[2]||baseFov;camera.updateProjectionMatrix()
++      time.choose(poses[key]?.[3]||6.3,0);time.snap=true
++      if(key==='bed'||key==='again')user.reset()
++      else{
++        const [[x,y,z],[a,b,c]]=poses[key]
++        user.pose([x,54,z],Math.atan2(x-a,z-c),Math.atan2(b-y,Math.hypot(a-x,c-z)),y)
++      }
++      user.align(0,true);toggle(1);draw(0)
++      const p=user.p.clone();user.barriers.resolve(p)
++      return {eye:camera.position.toArray(),fov:camera.fov,blocked:user.p.distanceTo(p)}
++    }
++    window.lacquerShot=(key,mode,keep)=>{
++      toggle(mode);draw(0)
++      const {width:w,height:h}=target
++      const fp=target.texture.type===T.HalfFloatType
++      const pixels=fp?new Uint16Array(2*w*h):new Uint8Array(4*w*h)
++      r.readRenderTargetPixels(target,0,0,w,h,pixels)
++      const sample=(x,y)=>{
++        const i=(h-y-1)*w+x
++        return fp?T.DataUtils.fromHalfFloat(pixels[i*2]):pixels[i*4]/255
++      }
++      function read(l,t,bottom,right){
++        let n=0,s=0,v=0,min=1
++        for(let y=Math.ceil(t*h/1080);y<Math.floor(bottom*h/1080);y++)
++          for(let x=Math.ceil(l*w/1920);x<Math.floor(right*w/1920);x++){
++            const a=sample(x,y)
++            if(!(a>=0&&a<=1))throw Error('Nonfinite contact')
++            s+=a;v+=a*a;min=Math.min(min,a);n++
++          }
++        const mean=s/n
++        return {n,min,mean,sd:Math.sqrt(Math.max(0,v/n-mean*mean))}
++      }
++      const stats={frame:read(0,0,1080,1920)}
++      if(!touch&&key==='bed'){
++        stats.bare=read(1680,166,400,1770)
++        stats.shelf=read(1834,205,250,1919)
++        stats.floor=read(780,700,850,970)
++      }
++      if(!touch&&key==='return'){
++        stats.bare=read(290,200,450,608)
++        stats.shelf=read(700,350,450,955)
++      }
++      if(gl.getError())throw Error('Invalid contact results')
++      return {stats,image:keep?r.domElement.toDataURL().split(',')[1]:null}
++    }
++    window.lacquerTime=async n=>{
++      const pairs=[]
++      for(const mode of [1,0,1,0,0,1]){toggle(mode);draw(0)}
++      gl.finish();gl.getParameter(ext.GPU_DISJOINT_EXT)
++      for(let i=0;i<n;i++)for(const mode of i%2?[1,0]:[0,1]){
++        toggle(mode)
++        jobs=[];draw(0);pairs.push({mode,i,jobs});jobs=null
++      }
++      gl.finish()
++      const waiting=()=>pairs.some(p=>p.jobs.some(e=>!gl.getQueryParameter(e.q,gl.QUERY_RESULT_AVAILABLE)))
++      for(let i=0;i<180&&waiting();i++)await new Promise(resolve=>requestAnimationFrame(resolve))
++      if(waiting()||gl.getParameter(ext.GPU_DISJOINT_EXT))throw Error('GPU interval unavailable')
++      const result={sum:[Array(n).fill(0),Array(n).fill(0)]}
++      for(const {mode,i,jobs} of pairs)for(const {name,q} of jobs){
++        const t=gl.getQueryParameter(q,gl.QUERY_RESULT)*1.e-6
++        result[name]??=[Array(n).fill(0),Array(n).fill(0)]
++        result[name][mode][i]+=t;result.sum[mode][i]+=t
++        gl.deleteQuery(q)
++      }
++      if(active||gl.getError())throw Error('Invalid timer queries')
++      toggle(1);return result
++    }
++    const debug=gl.getExtension('WEBGL_debug_renderer_info')
++    return {device:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'',timer:!!ext,hash:indirect.hash,stale:!!indirect.stale,
++      touch,control:!!reference,meters,frame:[view.target.width,view.target.height],contact:[target.width,target.height]}
++  },{touch,shader})
++  console.log(meta)
++  assert.ok(meta.hash&&!meta.stale)
++  assert.equal(meta.meters.length,4)
++  const shots={},median=a=>a.toSorted((a,b)=>a-b)[a.length>>1]
++  const poses=(process.env.POSES||'bed,seat,return,step,deck,cuff,sparrow,pulls,night,again').split(',')
++  for(const key of poses){
++    const shot=shots[key]=await page.evaluate(k=>lacquerPose(k),key)
++    assert.ok(shot.blocked<1.e-6,key+" overlaps a collision barrier")
++    for(const mode of control?[0,1]:[1]){
++      const {stats,image}=await page.evaluate(args=>lacquerShot(...args),[key,mode,!!process.env.PICTURES])
++      if(image)await writeFile(resolve(out,key+'-'+mode+'.png'),Buffer.from(image,'base64'))
++      shot[mode]=stats
++    }
++    if(shot[1].bare){
++      assert.ok(shot[1].bare.mean>.999&&shot[1].bare.sd<.001)
++      assert.ok(shot[1].shelf.min<.9)
++    }
++    console.log(key,shot.eye,shot.blocked,shot[1].bare||shot[1].frame)
++    if(count&&['seat','return','bed'].includes(key)){
++      assert.ok(meta.timer)
++      const times=shot.times=await page.evaluate(n=>lacquerTime(n),count)
++      for(const [name,[a,b]] of Object.entries(times)){
++        const t=[median(a),median(b),median(b.map((v,i)=>v-a[i]))]
++        console.log(key,name,t.map(v=>v.toFixed(5)))
++      }
++    }
++  }
++  if(shots.bed&&shots.again)assert.deepEqual(shots.bed.eye,shots.again.eye)
++  await writeFile(resolve(out,'report.json'),JSON.stringify({meta,shots,errors},null,2))
++  assert.deepEqual(errors,[])
++}finally{await browser.close()}
+diff --git a/scripts/lacquer/stock.py b/scripts/lacquer/stock.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f7eeaedaf6b2c20d20babbe787a5c2df6b353a8
+--- /dev/null
++++ b/scripts/lacquer/stock.py
+@@ -0,0 +1,143 @@
++"""Unlit finishing marks in metres. One scalar per texel, centred on 128."""
++from pathlib import Path
++import sys
++import numpy as np
++from scipy.ndimage import gaussian_filter
++from PIL import Image
++
++rng = np.random.default_rng(38113)
++def field(width, height, spacing, ox, oy):
++    x = ox + (np.arange(width)+.5)*spacing
++    y = oy + (np.arange(height)+.5)*spacing
++    def noise(radius, ry=None):
++        scale = ((ry or radius)/spacing,radius/spacing)
++        a = gaussian_filter(rng.normal(size=(height,width)),scale)
++        return (a-a.mean())/a.std()
++    return (*np.meshgrid(x, y), noise)
++
++def bell(x):
++    return np.exp(-x*x)
++
++def blend(t):
++    t=np.clip(t,0,1)
++    return t*t*(3-2*t)
++
++def wash():
++    # Work a damp edge with overlapping fans of a wide brush. A stroke
++    # has a long sweep, the pressure of a heel and a feathered trailing end.
++    h,w=384,1024
++    pitch=9.6/w
++    x,y,noise=field(w,h,pitch,-.8,-.18)
++    shift=.015*noise(.044)+.005*noise(.017)
++    f=.42*noise(.21)+.19*noise(.071)
++    for side in [-1,1]:
++        for _ in range(1170):
++            i,j=rng.integers(w),rng.integers(h)
++            q=np.s_[max(0,j-60):j+61,max(0,i-60):i+61]
++            u=x[q]-x[j,i];v=y[q]-y[j,i]
++            angle=side*rng.normal(.98,.34)
++            c,s=np.cos(angle),np.sin(angle)
++            t=(u*c+v*s)/rng.uniform(.16,.38)
++            across=(v*c-u*s+rng.normal(.051,.035)*t*t+shift[q]) /rng.uniform(.047,.124)
++            pressure=(.78-.26*t)*blend((1.-np.abs(t))*2)
++            edge=blend((1.1-np.abs(across))*2.6)
++            tone=rng.normal(0,.46)+.10*np.sin(across*13.)+.15*bell((across+.79)/.16)
++            f[q]+=pressure*edge*(tone-.67*f[q])
++    f=gaussian_filter(f,.76)+.12*noise(.019)+.067*noise(.0063)
++    return .28*(f-f.mean())/f.std()
++
++def pulls():
++    x,y,noise=field(1024,128,2.65/1024,-1.325,-.165625)
++    # Repeated grasp at the top of the inside bevel. Follow the curved
++    # corners of the slots, with more pressure on the two middle fingers.
++    f=.12*noise(.139,.040)+.084*noise(.048,.008)+.044*noise(.013,.0028)
++    grain=noise(.038,.004)
++    dry=bell((y+.104)/.008)
++    f-=.19*dry*(1+.31*grain)
++    for cx,side,weight in [(-.835,-1,.82),(0,1,1),(.835,1,.47)]:
++        u=x-cx;v=y-.061
++        edge=np.hypot(np.maximum(np.abs(u)-.046,0),v)-.011
++        finger=bell((u-.007*side)/.052)
++        polish=bell((edge-.0008)/.008)*finger
++        palm=bell((v-.02+u*.1)/.013)*bell((u-.011*side)/.039)
++        f+=weight*(.88*polish+.34*palm)*(1+.15*grain)
++        # A soft rub just below the opening where the thumb rests.
++        f+=weight*.24*bell((u+.028*side)/.017)*bell((v+.02)/.011)
++    return f-f.mean()
++
++def fabric(piece):
++    if piece=='top':
++        x,y,noise=field(768,224,2.216/768,-1.28,-.6911666667)
++        edge=np.minimum(1.048-np.abs(x+.172), .290-np.abs(y+.368))
++    elif piece=='box':
++        x,y,noise=field(1024,32,5.47/1024,-.045,-.03046875)
++        edge=np.minimum(y,.11-y)
++    else:
++        x,y,noise=field(256,224,.564/256,-.0555,-.02475)
++        edge=np.minimum(.2265-np.abs(x-.2265),.222-np.abs(y-.222))
++    # A shallow ridge of surplus cloth forms wherever a seam arrests
++    # strain. Folds taper under tension towards a person's sitting place.
++    f=.035*noise(.007,.011)
++    def crease(a,b,angle,length,width,lift,curve):
++        c,s=np.cos(angle),np.sin(angle)
++        t=((x-a)*c+(y-b)*s)/length
++        v=((y-b)*c-(x-a)*s+curve*length*t*t)/width
++        f[:]+=lift*(.58*bell((v+1.38)/1.24)-bell(v)+.34*bell((v-1.7)/1.17))*bell(t)
++    def fan(a,b,angle,length,splay):
++        for k in [-1,0,1]:
++            offset=rng.normal(k*.036,.005)
++            r=angle+splay*k+rng.normal(0,.13)
++            l=length*rng.uniform(.54,1.12)
++            crease(a+.45*l*np.cos(r)-offset*np.sin(angle),b+.45*l*np.sin(r)+offset*np.cos(angle),
++                   r,l*.69,rng.uniform(.005,.011),rng.uniform(.42,.92),rng.normal(0,.105))
++    if piece=='top':
++        for u,w in [(-.69,1),(.31,.73)]:
++            for side in [-1,1]:
++                fan(u+.19*side,-.657,1.57+side*.59,.155*w,-.18)
++                fan(u+.27*side,-.212,-1.57-side*.76,.107*w,.155)
++            crease(u+.008,-.596,.136,.132,.012,.43,.135)
++        fan(-1.187,-.425,-.59,.148,.25)
++        f+=.27*bell((edge-.018)/.010)
++    elif piece=='box':
++        for x0 in [.504,.691,1.42,1.688]:
++            fan(x0,.103,-1.61,.057,.12)
++        f+=.19*bell((edge-.024)/.008)-.16*bell((edge-.015)/.007)
++    else:
++        fan(.053,.012,.91,.142,-.216)
++        fan(.377,.005,2.06,.153,-.22)
++        fan(.44,.265,2.47,.069,.19)
++        crease(.214,.081,.141,.071,.011,.46,-.169)
++    return f*blend(edge/.014)
++
++def generate(root):
++    root.mkdir(parents=True,exist_ok=True)
++    stock=np.zeros((768,1024))
++    stock[:384]=wash()
++    stock[384:512]=pulls()
++    stock[512:736,:768]=fabric('top')
++    stock[512:736,768:]=fabric('tick')
++    stock[736:]=fabric('box')
++    assert np.isfinite(stock).all()
++    assert (np.abs(stock)>1).mean()<.002
++    full=Image.fromarray(np.clip(np.rint(128+stock*127),0,255).astype('u1'))
++    for name,image in [('rub',full),('rub-small',full.resize((512,384),Image.Resampling.LANCZOS))]:
++        p=root/(name+'.webp')
++        image.save(p,format='WebP',quality=84,method=6)
++        samples=np.asarray(Image.open(p).convert('L')).astype(float)
++        print(name,p.stat().st_size,'bytes', 'decoded wall mean',round(samples[:len(samples)//2].mean(),3))
++        assert abs(samples[:len(samples)//2].mean()-128)<.6
++        # Test the actual filtered values on the 7 mm band above each
++        # milled opening and on untouched timber beside it.
++        v,u=np.indices(samples.shape)
++        scale=2.65/samples.shape[1]
++        dx=(u+.5-samples.shape[1]*.5)*scale
++        dy=(v+.5-samples.shape[0]*(448/768))*scale
++        for centre in [-.835,0,.835]:
++            du=np.abs(dx-centre)
++            grip=samples[(du<.045)&(dy>=.072)&(dy<.079)].mean()
++            face=samples[(du>.09)&(du<.37)&(np.abs(dy)<.075)].mean()
++            assert grip>face>0
++            print('drawer',centre,'roughness change',round(-.195*(grip-face)/127,4))
++
++if __name__=='__main__':
++    generate(Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[2]/'public/library')
+diff --git a/src/library/index.js b/src/library/index.js
+index bb77fe6bf83444eb80e957ea2c86d2ea12539681..0342927d97cf7a90e61bdb4471873284df6b9316 100644
+--- a/src/library/index.js
++++ b/src/library/index.js
+@@ -1,3 +1,4 @@
++import {lacquer} from './lacquer.js'
+ import * as T from 'three'
+ import {finishes} from './finishes.js'
+ import {banquette,shelves,LEDGE,LOWER,UPPER} from './structure.js'
+@@ -10,6 +11,7 @@ export async function createLibrary(assets,m){
+   const root=new T.Group()
+   root.name='The reading corner'
+   const palette=finishes(assets,m)
++  palette.pull=lacquer(assets,palette)
+   banquette(root,palette)
+   upholstery(root,palette)
+   shelves(root,palette)
+diff --git a/src/library/lacquer.js b/src/library/lacquer.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b1988ec875374d92d5f9e300059746ae9aaf7c5
+--- /dev/null
++++ b/src/library/lacquer.js
+@@ -0,0 +1,105 @@
++import * as T from 'three'
++
++// Unlit marks on the cut parts, generated by scripts/lacquer/stock.py.
++// The drawer face is cut across the veneer. +Y in the room is -U in it.
++const cuts={
++  // Hidden edge caps and the rolled pillow seam extend beyond the faces.
++  wash:'return (vec2(uv.x,min(uv.y,3.35))+vec2(.8,.18))/vec2(9.6,7.2);',
++  pull:'return vec2((uv.y-.43)/2.65+.5,(448.+(.32-uv.x)*(1024./2.65))/768.);',
++  linen:'return (vec2(768.,512.)+(vec2(min(uv.x,.453),uv.y)+vec2(.0555,.02475))*(256./.564))/vec2(1024.,768.);',
++  wool:`
++    if(uv.y<-.03)return (vec2(0.,512.)+(uv+vec2(1.28,.69116667))*(768./2.216))/vec2(1024.,768.);
++    if(uv.y<.166)return (vec2(0.,736.)+(uv+vec2(.045,.03046875))*(1024./5.47))/vec2(1024.,768.);
++    return vec2(4./1024.,560./768.);
++  `
++}
++const wash=/*glsl*/`
++  // More lime over the pigmented skim raises the diffuse reflectance
++  // and leaves a rougher, paler finish. The fine trowel normals remain.
++  diffuseColor.rgb=min(vec3(1.),diffuseColor.rgb*(1.+vec3(.107,.138,.174)*rub));
++  roughnessFactor=clamp(roughnessFactor+.118*rub,.64,1.);
++`
++const pullEffect=/*glsl*/`
++  // Darker pores in the oiled veneer. Repeated finger contact polishes
++  // high spots inside the rounded bevel. The lower rail stays drier.
++  diffuseColor.rgb=min(vec3(1.),diffuseColor.rgb*(1.-vec3(.174,.235,.271)*rub));
++  roughnessFactor=clamp(roughnessFactor-.195*rub,.17,.94);
++  normal=normalize(mix(normal,nonPerturbedNormal,.36*rub));
++`
++const folds=/*glsl*/`
++  // Reconstruct a surface gradient from the metre-scale positions and
++  // the signed relief. The existing pile lobe sees the tilted thread.
++  vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
++  vec3 coX=cross(dy,nonPerturbedNormal),coY=cross(nonPerturbedNormal,dx);
++  float area=dot(dx,coX);
++  vec3 gradient=(coX*dFdx(rub)+coY*dFdy(rub))*(sign(area)*.0024/max(1.e-12,abs(area)));
++  normal=normalize(normal-gradient*inversesqrt(1.+4.*dot(gradient,gradient)));
++  roughnessFactor=clamp(roughnessFactor+.083*rub,.56,.99);
++`
++// A windowpane woven through the cloth. Cut the two bolster fronts from
++// eight repeats each. Follow the boxing around the pad, keeping the warp
++// registered along the long part of the front seam.
++const join=/*glsl*/`
++  varying vec2 vCheck;
++  vec2 setWeave(vec2 uv){
++    if(uv.y<-.03)return uv+vec2(.171,.322);
++    if(uv.y<.166)return uv+vec2(.171-1.21071087,-.053);
++    return uv+(uv.x<.3865?vec2(.149,-.27):vec2(-.922,-.582));
++  }
++`
++const lines=/*glsl*/`
++  varying vec2 vCheck;
++  vec2 wovenBand(vec2 x,float width){
++    vec2 cycles=(x+.5*width)/.133;
++    return floor(cycles)*width+min(fract(cycles)*.133,vec2(width));
++  }
++  float bandCoverage(vec2 u,vec2 w,float width){
++    vec2 xy=(wovenBand(u+.5*w,width)-wovenBand(u-.5*w,width))/w;
++    return xy.x+xy.y-2.*width/.133;
++  }
++`
++const windowpane=/*glsl*/`
++  vec2 w=max(fwidth(vCheck),vec2(.0002));
++  float tanBand=bandCoverage(vCheck,w,.008);
++  float umber=bandCoverage(vCheck-.002,w,.0018);
++  float white=bandCoverage(vCheck+.007,w,.0024);
++  vec3 dye=1.-vec3(.11,.142,.158)*tanBand-vec3(.166,.178,.174)*umber+vec3(.267,.258,.221)*white;
++  diffuseColor.rgb=min(vec3(1.),diffuseColor.rgb*dye);
++`
++function apply(m,key,texture,effect){
++  const before=m.onBeforeCompile,base=m.customProgramCacheKey()
++  m.customProgramCacheKey=()=>base+'-lacquer-'+key
++  m.onBeforeCompile=function(shader,renderer){
++    before.call(this,shader,renderer)
++    if(shader.defines?.UNTREATED||shader.defines?.LACQUER_OFF)return
++    shader.uniforms.uRub={value:texture}
++    if(key==='wool'){
++      shader.vertexShader=join+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvCheck=setWeave(uv);')
++      shader.fragmentShader=lines+shader.fragmentShader
++    }
++    shader.vertexShader='varying vec2 vRub;\nvec2 cutMarks(vec2 uv){'+cuts[key]+'}\n'+
++      shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvRub=cutMarks(uv);')
++    shader.fragmentShader='varying vec2 vRub;\nuniform sampler2D uRub;\n'+
++      shader.fragmentShader.replace('#include <lights_physical_fragment>',`
++        {
++          float rub=(texture2D(uRub,vRub).r*255.-128.)/127.;
++          ${effect}
++        }
++        #include <lights_physical_fragment>
++      `)
++  }
++}
++export function lacquer({loader,compact},{plaster,oak,wool,linen}){
++  const stock=loader.load(compact?'/library/rub-small.webp':'/library/rub.webp')
++  stock.name='Limewash, oil and cushion relief'
++  stock.format=T.RedFormat
++  stock.flipY=false
++  stock.anisotropy=compact?2:4
++  const pull=oak.clone()
++  pull.name='Oiled drawer fronts'
++  apply(plaster,'wash',stock,wash)
++  apply(pull,'pull',stock,pullEffect)
++  apply(wool,'wool',stock,folds+windowpane)
++  apply(linen,'linen',stock,folds)
++  return pull
++}
+diff --git a/src/library/structure.js b/src/library/structure.js
+index 988d983ef79c898026122d9979a983336d247845..93d86a6f7f603bcf219b8b85ff83c268cf659dbb 100644
+--- a/src/library/structure.js
++++ b/src/library/structure.js
+@@ -7,7 +7,7 @@ export const LOWER=1.580
+ export const UPPER=2.026
+ 
+ /** Mill a real slot through each drawer. Preserve chart identifiers across the eased edges. */
+-function front(parent,m,x,w,offset){
++function front(parent,m,x,w){
+   const h=.220,thickness=.021,r=.0016
+   const face=roundShape(w-2*r,h-2*r,.004)
+   const slot=roundShape(.112,.022,.010)
+@@ -24,12 +24,15 @@ function front(parent,m,x,w,offset){
+   for(let i=0;i<position.count;i++){
+     const z=normal.getZ(i)
+     ids[i]=z>.995?4:z<-.995?5:0
+-    if(Math.abs(z)>.995)uv.setXY(i,offset-position.getY(i),x+position.getX(i)+.43)
++    // Keep the figured veneer continuous through all three cuts. The small
++    // transverse slope carries the grain onto the inside of the slot.
++    const depth=.5*thickness-position.getZ(i)
++    uv.setXY(i,.32-position.getY(i)+.10*depth,x+position.getX(i)+.43+.35*depth)
+   }
+   g.setAttribute('chartFace',new T.BufferAttribute(ids,1))
+   const indexed=mergeVertices(g,1e-6)
+   indexed.userData.lmBox=[w,h,thickness]
+-  add(parent,indexed,m.oak,[x,.19,.651],null,'Through pull')
++  add(parent,indexed,m.pull,[x,.19,.651],null,'Through pull')
+   panel(parent,m.oil,[x,.251,.623],[.140,.041,.004],.014,.0007)
+   box(parent,m.champagne,[x,.259,.638],[.088,.0025,.009],.001)
+ }
+@@ -45,7 +48,7 @@ export function banquette(parent,m){
+     box(b,m.fumed,[side*1.257,.312,.35],[.048,.011,.63],.001)
+   }
+   for(let i=0;i<3;i++){
+-    front(b,m,(i-1)*.835,.831,.39+i*.016)
++    front(b,m,(i-1)*.835,.831)
+   }
+   box(b,m.fumed,[0,.312,.341],[2.466,.011,.607],.001,{swap:'x'})
+   box(b,m.oak,[0,.33075,.346],[2.590,.0265,.683],.0055,{swap:'x',u:.86,v:.14})
+diff --git a/src/view/contact.js b/src/view/contact.js
+index 36f38098ededf836a3263999a7a479ca44202e22..c306c7ccdb87ce95ffa771ad929864733e84bcc5 100644
+--- a/src/view/contact.js
++++ b/src/view/contact.js
+@@ -19,18 +19,26 @@ export function contacts(renderer,screenPass,ray,quality){
+ 
+     // Resolve the derivatives against the side which belongs to this
+     // surface. A foreground outline must not inherit the normal behind it.
+-    vec3 along(vec3 p,vec2 d){
+-      vec3 a=viewPos(vT+d)-p;
+-      vec3 b=p-viewPos(vT-d);
++    vec3 along(vec2 uv,vec3 p,vec2 d){
++      vec3 a=viewPos(uv+d)-p;
++      vec3 b=p-viewPos(uv-d);
++      if(any(greaterThanEqual(uv+d,vec2(1.))))return b;
++      if(any(lessThan(uv-d,vec2(0.))))return a;
+       return abs(a.z)<abs(b.z)?a:b;
+     }
+     void main(){
+-      vec3 p=viewPos(vT);
++      // Depth uses nearest filtering. The contact target is smaller than
++      // the scene, so its centres usually fall between depth samples.
++      // Follow each sampled ray through its own depth texel centre, or
++      // an oblique plane casts stripes of shadow onto itself.
++      vec2 s=1./uSize;
++      vec2 center=floor(vT*uSize)+.5;
++      vec2 uv=center*s;
++      vec3 p=viewPos(uv);
+       float z=-p.z;
+       float hint=log2(z+1.)/15.;
+       if(z>1410.){gl_FragColor=vec4(1.,hint,0.,1.);return;}
+-      vec2 s=1./uSize;
+-      vec3 n=cross(along(p,vec2(s.x,0.)),along(p,vec2(0.,s.y)));
++      vec3 n=cross(along(uv,p,vec2(s.x,0.)),along(uv,p,vec2(0.,s.y)));
+       n*=inversesqrt(max(dot(n,n),1.e-23));
+       float radius=mix(min(uRadius,z*.19),min(13.,.073*z),smoothstep(1.6,14.,z));
+       float pitch=max(z,.1)*uLens.y*2.*s.y;
+@@ -43,8 +51,8 @@ export function contacts(renderer,screenPass,ray,quality){
+       for(int i=0;i<24;i++){
+         if(i==uCount)break;
+         float fraction=(float(i)+.17+.61*increment)/float(uCount);
+-        vec2 uv=vT+dir*(1.67+reach*fraction*fraction)*s;
+-        vec3 q=viewPos(uv)-p;
++        vec2 pixel=center+round(dir*(1.67+reach*fraction*fraction));
++        vec3 q=viewPos(clamp(pixel,vec2(.5),uSize-.5)*s)-p;
+         float ds=dot(q,q)+.00000001;
+         float soft=min(1.,ds/(pitch*pitch*5.));
+         float c=max(.0,(dot(n,q)-pitch*.075)*inversesqrt(ds)-.079);

@@ -1,0 +1,945 @@
+diff --git a/docs/river.md b/docs/river.md
+index 18011f03f48b0af48f28b07fcf186564df09ba04..59824c7cb09bc99187b33ca80fc3154441d974d3 100644
+--- a/docs/river.md
++++ b/docs/river.md
+@@ -92,3 +92,31 @@ The integrated habitat was measured on the same shared GB10 in Chromium using We
+ | Night bank | 2.468 | 2.948 | 3.624 |
+ 
+ Across 17 high-quality views the median change in per-view medians was +0.344 ms. Additional runs used 54 pairs per view. Median increases were 0.012 ms across seven compact portrait views at 446 × 920, 0.042 ms across seven compact landscape views at 920 × 446, 0.122 ms across eight balanced views at 1,366 × 768 and 0.453 ms across ten cinematic views at 1,920 × 1,080. The mobile dimensions were emulated on desktop. None of the 49 comparisons reported a disjoint timer or a WebGL error.
++
++## Reflections below the crossings
++
++Aerial photographs of the [Liniebrug at Nigtevecht](https://www.nationalestaalprijs.nl/project/liniebrug-nigtevecht) and the [Vechtroute](https://www.hollandsewaterlinies.nl/nl/routes/2613325421/vechtroute) show how the water breaks up the dark response under a pale cycle deck. The angle of the view and the position of the sun can move the reflection and the shadow in quite different directions. These were study references only.
++
++A camera high above the water sees timber and paving where a reflection needs the lower surface. A depth buffer can carry the former yet lose the latter. The [crossing profiles](../src/river/crossings.js) address this by projecting each reflected beam into the construction frame of a bridge. Ten rows of 257 stations store the height of the steel floor, the upper shoulder and the height and width of both bowed girders. The data is generated at startup from the alignment, grade and bow functions used by the mesh builders. Its 16-bit channels occupy 20,560 bytes. It requires no additional file downloads.
++
++The viewing ray first intersects the curved canal and the wave field determines how it turns. The projected width of the water’s unresolved slopes determines how much of the deck or girder the beam sees. A nearer depth return can shorten the ray, for instance at the hull of a boat. Sun occlusion comes from the orbital relay’s depth map. Changing the camera angle leaves the shadow in place. The foreground sample and the reflection both pass through the existing film response.
++
++
++Diffuse light reaches the water from many different directions. The projected corners of a bridge give the [fraction of the upper hemisphere](https://fchartsoftware.com/ees/heat_transfer_library/shape_factors/hs301.htm) covered at the water surface, weighted by the cosine of incidence. The plate uses the bottom of the beam above that station, with the deeper girder and the tapered webs projected onto it. A small part of the intercepted light returns as diffuse reflection from the underside.
++
++The profile is an approximation. It interpolates between stations, treats the plate as level when estimating sky coverage and uses an average paint and steel response. Thin stays, small fittings and piers still depend on the visible scene. The local correction fades out between 218 and 315 m along a reflected ray, and between 1,140 and 1,530 m between eye and water. Distant reflection continues through the habitat survey.
++
++### Verification
++
++`node scripts/river/reflect.mjs` sends rays to a WebGL 2 draw of the crossing shader. The independent reference uses triangle intersections on the actual ten bridges. With the default seed of 51843, the results were
++
++| Ray test | Samples | Classification agreement |
++| --- | ---: | ---: |
++| Deck | 23,287 | 99.68% |
++| Bowed girders | 6,239 | 99.66% |
++| Open water | 22,963 | 99.19% |
++| A closer obstruction on the path | 1,342 | 100% |
++
++Median spatial errors along returned rays were 0.108 m on a deck and 0.391 m on a girder. Coverage of 1,821 beams differed from a 128-ray reference by 2.27 percentage points on average. At 480 water locations the mean absolute error in the fraction of diffuse light blocked was 0.74 percentage points against 1,536 cosine-weighted directions per location. Repeats with `RIVER_SEED=300918` and `RIVER_SEED=1214` also passed. These are geometric tests. They do not validate paint reflectance or the accuracy of an inferred screen obstruction.
++
++After `npm run build`, run `node scripts/river/motion.mjs` and repeat with `--touch` for the portrait camera. This holds the eye at a balcony position and draws each wave time twice, reversing the order of the pair on alternating frames. Its control sets the number of active crossings to zero in the same shader. The test compares the three regions from the final displayed canvas and reports GPU query timings when available.
+diff --git a/scripts/river/measure.js b/scripts/river/measure.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d23d57fd3688a76c8b330f2c3e9dd7c284b609a1
+--- /dev/null
++++ b/scripts/river/measure.js
+@@ -0,0 +1,42 @@
++import * as T from 'three';
++import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
++import {airGLSL} from '../../src/land/haze.js';
++import {crossingsGLSL,riverSections} from '../../src/river/crossings.js';
++
++export async function evaluate(){
++  const bridges=await (await fetch('/network/bridges.json')).json();
++  const field=riverSections({bridges}),u=field.uniforms;
++  const n=bridges.length+1;
++  u.canalSpanCount.value=n;
++  for(let i=0;i<n;i++)u.canalOrder.value[i]=i;
++  const rays=new Float32Array(await (await fetch('/rays.bin')).arrayBuffer());
++  const width=256,h=Math.ceil(rays.length/(width*8));
++  const entries=new Float32Array(width*h*8);entries.set(rays);
++  const chart=new T.DataTexture(entries,width*2,h,T.RGBAFormat,T.FloatType);chart.needsUpdate=true;
++  const output=new T.WebGLRenderTarget(width,h,{depthBuffer:false,type:T.FloatType});
++  const renderer=new T.WebGLRenderer();
++  const mat=new T.ShaderMaterial({
++    uniforms:{...u,chart:{value:chart},uAperture:{value:new T.Vector3(1000,2000,-10240)},uDay:{value:1},uSkylight:{value:new T.Color(.42,.56,.8)},uFlux:{value:new T.Color(5,4,3)}},
++    depthTest:false,depthWrite:false,blending:T.NoBlending,toneMapped:false,
++    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
++    fragmentShader:`
++      uniform highp sampler2D chart;
++      ${airGLSL}
++      ${crossingsGLSL}
++      void main(){
++        ivec2 uv=ivec2(gl_FragCoord.xy)*ivec2(2,1);
++        vec4 a=texelFetch(chart,uv,0),b=texelFetch(chart,uv+ivec2(1,0),0);
++        float t;vec4 shade=crossed(a.xyz,b.xyz,groundUp(a.xyz),a.w,b.w,t);
++        gl_FragColor=vec4(shade.w,t,overhead(a.xyz,100.),shade.g);
++      }
++    `
++  });
++  const pass=new FullScreenQuad(mat);
++  const data=new Float32Array(width*h*4);
++  try{
++    renderer.setRenderTarget(output);pass.render(renderer);
++    renderer.readRenderTargetPixels(output,0,0,width,h,data);
++    if(renderer.getContext().getError())throw Error('Failed to read projection');
++    return data;
++  }finally{pass.dispose();mat.dispose();chart.dispose();field.dispose();output.dispose();renderer.dispose()}
++}
+diff --git a/scripts/river/motion.mjs b/scripts/river/motion.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea9a8771d1249e7cba949e79bfe03c1420da6268
+--- /dev/null
++++ b/scripts/river/motion.mjs
+@@ -0,0 +1,164 @@
++// Measure the contribution of the bridge profiles in the running world.
++// The control uses the same render targets, lens, sky, vessel geometry,
++// solar-depth maps and wave time. Only the active profile count changes.
++import {preview} from 'vite';
++import {resolve} from 'node:path';
++import {mkdir,writeFile} from 'node:fs/promises';
++import {strict as assert} from 'node:assert';
++import {launch} from '../../tests/browser.mjs';
++import {channel} from '../../tests/soil-fixtures.mjs';
++
++const touch=process.argv.includes('--touch');
++const out=resolve(process.env.OUT||'../scratch/river-light',touch?'touch':'desktop');
++await mkdir(out,{recursive:true});
++const frames=+(process.env.FRAMES||32),q=touch?0:2;
++assert(Number.isInteger(frames)&&frames>=2&&frames<=256);
++const server=process.env.WORLD_URL?null:await preview({configFile:false,build:{outDir:resolve(process.env.DIST||'dist')},
++  preview:{host:'127.0.0.1',port:0,open:false}});
++const base=process.env.WORLD_URL||'http://127.0.0.1:'+server.httpServer.address().port+'/';
++const {page,browser,errors}=await launch({width:touch?390:1920,height:touch?844:1080,dpr:touch?2:1,touch,unlimited:true,url:base+'?freeze&q='+q});
++const shots={
++  first:touch?{pose:[[-.798211,54,-3.55214],-.1080465,.09996],hour:6.301185,elapsed:5.89167,ev:1.21844}:
++    {pose:[[-.19952,53.9905,-4.72858],-.07403146,.17561771],hour:6.30142,elapsed:6.74167,ev:.94},
++  landing:channel.pier,shallows:channel.board,arch:channel.arch,amber:channel.amber,
++  west:{pose:[[12,6,-210],-1.87,-.132],hour:6.31},
++  swimmer:{pose:[[68,-2.14,-298],-.404,-.14],hour:6.32},
++  east:{pose:[[312,10.3,-120],-3.056,-.147],hour:8.7},
++  cross:{pose:[[105,.8,-256],1.384,-.285],hour:7.87},
++  lights:{pose:[[34,2,-230],-1.583,-.196],hour:19.49}
++};
++const opts=process.env.VIEWS?.split(',')??Object.keys(shots);
++try{
++  const setup=await page.evaluate(({touch,shot})=>{
++    const {view,renderer:r,user,camera,time,home}=app;
++    app.settings.adaptive=false;time.meter=false;time.snap=true;time.rate=0;
++    home.state.slide=1;
++    const width=touch?499:1920,height=1080;
++    view.resize(width,height);
++    const gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
++    const river=view.river,draw=r.render.bind(r),original=river.render;
++    let active=true,measure=null,seen=0,count=0;
++    // The second pass of the river draws a screen quad. Its existing
++    // uniforms let us switch off the local geometry without recompiling.
++    r.render=(mesh,c)=>{
++      const label=mesh.material?.name;
++      const param=label?.startsWith('Tamarind River')&&mesh.material.uniforms.canalSpanCount;
++      if(!param)return draw(mesh,c);
++      const n=param.value;
++      count=n;seen++;
++      if(!active)param.value=0;
++      try{return draw(mesh,c)}finally{param.value=n}
++    };
++    river.render=(...args)=>{
++      if(!ext||!measure)return original(...args);
++      const query=gl.createQuery();
++      measure.push([active?1:0,query]);
++      gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
++      try{return original(...args)}finally{gl.endQuery(ext.TIME_ELAPSED_EXT)}
++    };
++    function frame(on){active=on;app.draw(0)}
++    function stage(cfg){
++      time.choose(cfg.hour,0);time.elapsed=cfg.elapsed||12.04;time.snap=true;
++      user.pose(...cfg.pose);
++      home.state.slide=1;
++      camera.fov=touch?79:57.7911866118;camera.updateProjectionMatrix();
++      view.u.uGain.value=2**(cfg.ev??0);
++      frame(true);frame(false);frame(true);
++    }
++    function observe(n){
++      const areas=touch?[[358,753,123,78],[218,754,76,73],[116,733,140,10]]:
++        [[1155,907,185,88],[1010,925,106,66],[690,1032,470,36]];
++      const report={bridge:[],light:[],rail:[]};
++      const pairs=areas.map(([x,y,w,h])=>[new Uint8Array(w*h*4),new Uint8Array(w*h*4)]);
++      const read=on=>{
++        frame(on);
++        areas.forEach(([x,y,w,h],i)=>gl.readPixels(x,height-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pairs[i][+on]));
++      };
++      let previous;
++      const decorrelation=[];
++      for(let k=0;k<n;k++){
++        time.elapsed+=touch?1/30:1/60;
++        read(k%2===0);read(k%2!==0);
++        pairs.forEach(([a,b],i)=>{
++          let total=0,dark=0,peak=0,square=0,motion=0;
++          const diff=new Float32Array(a.length/4);
++          for(let x=0;x<a.length;x+=4){
++            const v=.2126*(a[x]-b[x])+.7152*(a[x+1]-b[x+1])+.0722*(a[x+2]-b[x+2]);
++            diff[x/4]=v;total+=v;dark+=v>12;peak=Math.max(peak,Math.abs(v));square+=v*v;
++            if(!i&&previous)motion+=Math.abs(previous[x/4]-v);
++          }
++          if(!i){if(previous)decorrelation.push(motion/diff.length);previous=diff}
++          const which=['bridge','light','rail'][i];
++          report[which].push({mean:total/diff.length,rms:Math.sqrt(square/diff.length),dark,peak});
++        });
++      }
++      return {report,decorrelation,areas,error:gl.getError()};
++    }
++    async function timed(n){
++      for(let j=0;j<5;j++){frame(false);frame(true)}
++      if(!ext)return {error:gl.getError(),timer:false};
++      const pause=ms=>new Promise(ok=>setTimeout(ok,ms));
++      await pause(5);
++      gl.getParameter(ext.GPU_DISJOINT_EXT);
++      measure=[];
++      for(let i=0;i<n;i++){
++        time.elapsed+=touch?1/30:1/60;
++        frame(i%2!==0);frame(i%2===0);
++        if(i%5===4)await pause(2);
++      }
++      const queries=measure;measure=null;
++      let tries=0;
++      while(!gl.getQueryParameter(queries.at(-1)[1],gl.QUERY_RESULT_AVAILABLE)&&++tries<950)await pause(6);
++      if(tries>=950)throw Error('River queries did not finish');
++      const values=[[],[]];
++      for(const [idx,q] of queries){
++        values[idx].push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q);
++      }
++      const metrics=values.map(v=>{
++        const a=[...v].sort((x,y)=>x-y);
++        return {median:a[Math.floor(a.length*.5)],p95:a[Math.floor(a.length*.95)]};
++      });
++      return {values,metrics,error:gl.getError(),timer:true,disjoint:gl.getParameter(ext.GPU_DISJOINT_EXT)};
++    }
++    window.beamCheck={stage,observe,timed};
++    stage(shot);
++    return {seen,count,width:app.canvas.width,height:app.canvas.height,touch,gl:gl.getError()};
++  },{touch,shot:shots.first});
++  assert(setup.seen>0&&setup.count>0);assert.equal(setup.gl,0);
++  assert.equal(setup.width,touch?499:1920);assert.equal(setup.height,1080);
++  console.log(setup);
++  const images=await page.evaluate(n=>beamCheck.observe(n),Math.min(28,frames));
++  assert.equal(images.error,0);
++  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
++  const motion=mean(images.decorrelation);
++  const averages={};
++  for(const [k,v] of Object.entries(images.report)){
++    averages[k]={dark:mean(v.map(r=>r.dark)),rms:mean(v.map(r=>r.rms)),mean:mean(v.map(r=>r.mean)),peak:Math.max(...v.map(r=>r.peak))};
++  }
++  console.table(averages);
++  console.log('Mean absolute frame difference of the reflection signal',motion);
++  const rows=[];
++  const save=()=>writeFile(out+'/results.json',JSON.stringify({setup,images,averages,motion,rows},null,2)+'\n');
++  await save();
++  // A persistent dark response must move with the waves. The test
++  // regions on the sun and handrail allow for rounding and film grain.
++  assert(images.report.bridge.every(a=>a.dark>500&&a.mean>3));
++  assert(motion>.06,'Reflection signal is stationary');
++  assert(averages.light.rms<1.5&&averages.rail.rms<1.5);
++  for(const name of opts){
++    assert(shots[name]);
++    const result=await page.evaluate(async({shot,frames})=>{
++      beamCheck.stage(shot);return await beamCheck.timed(frames);
++    },{shot:shots[name],frames});
++    rows.push({name,...result});await save();
++    console.log(name,result.metrics?.map(row=>[row.median.toFixed(4),row.p95.toFixed(4)]));
++    assert.equal(result.error,0);
++    if(result.timer){
++      assert.equal(result.disjoint,false);
++      for(const values of result.values){
++        assert.equal(values.length,frames);assert(values.every(t=>Number.isFinite(t)&&t>0));
++      }
++    }
++  }
++  assert.deepEqual(errors,[]);
++}finally{await browser.close();if(server)await server.close()}
+diff --git a/scripts/river/reflect.mjs b/scripts/river/reflect.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3f61c298531b5068c0941b63f1f541b17312506
+--- /dev/null
++++ b/scripts/river/reflect.mjs
+@@ -0,0 +1,185 @@
++// Exercise the production crossing shader independently of screen depth.
++// The reference intersections use the actual triangles rendered in the
++// long view, including the vertical edges of the deck and both ribs.
++import {readFileSync} from 'node:fs';
++import assert from 'node:assert/strict';
++import {createServer} from 'vite';
++import * as T from 'three';
++import {MeshBVH} from 'three-mesh-bvh';
++import {launch} from '../../tests/browser.mjs';
++import {fixture} from '../fold/fixture.mjs';
++import {survey} from '../fold/survey.mjs';
++import {S,Z,LENGTH,grade,arcStart,arcEnd} from '../../src/fold/route.js';
++import {ribHeight,ribOffset} from '../../src/fold/span.js';
++import {alignment} from '../../src/ways/alignment.js';
++import {archForm} from '../../src/ways/arch.js';
++import {structure} from '../../src/ways/crossing.js';
++import {finishes} from '../../src/ways/surfaces.js';
++import {WATER,toXYZ,toSHZ,upAt,tangentAt,rng} from '../../src/base/space.js';
++
++const app=fixture(survey()),f=finishes(app);
++const roads=JSON.parse(readFileSync('public/network/bridges.json'));
++const spindle={
++  id:'spindle',length:LENGTH,ds:0,dz:-1,S:(t,x=0)=>S+x,Z,radius:3.598,grade,
++  from:(s,z)=>[Z(0)-z,s-S],
++  arch:{start:arcStart,end:arcEnd,h:ribHeight,q:t=>ribOffset(ribHeight(t))},
++  mesh:app.bridge.group.getObjectByName('Long span')
++};
++const crossings=[spindle];
++for(const road of roads){
++  const r=alignment(road,()=>-5.5);
++  const a=archForm(r);
++  if(a)r.arch={...a,h:t=>r.grade(t)+a.reach(t),q:t=>a.line(a.reach(t))};
++  r.mesh=structure(app,app.scene,r,f).basic[0];
++  crossings.push(r);
++}
++const seed=Number(process.env.RIVER_SEED||51843);
++const rand=rng(seed);
++const records=[],tests=[];
++const target=new T.Vector3(),chart=new T.Vector3();
++const beam=new T.Ray(),above=new T.Vector3(),arm=new T.Vector3();
++function reference(r,p){
++  toSHZ(p,chart);
++  const [t,q]=r.from(chart.x,chart.z),y=r.grade(t),a=r.arch;
++  if(a&&t>=a.start-.04&&t<=a.end+.04&&Math.abs(chart.y-a.h(t))<.56&&
++    Math.abs(Math.abs(q)-a.q(t))<.72)return 'arch';
++  if(chart.y-y>.86)return 'rail';
++  return 'deck';
++}
++for(const r of crossings){
++  const bvh=new MeshBVH(r.mesh.geometry);
++  const hit=ray=>bvh.raycastFirst(ray,T.DoubleSide,.001,315);
++  const {length:l,arch}=r;
++  for(const mode of ['through','deck','arch','oblique','skip']){
++    if(mode==='arch'&&!arch)continue;
++    for(let j=0;j<1200;j++){
++      const side=rand()<.5?-1:1;
++      const t=mode==='arch' ? rand(arch.start+1,arch.end-1):rand(7,l-7);
++      const q=mode==='arch'?side*arch.q(t):rand(-.93,.93)*r.radius;
++      let h=r.grade(t)-(r===spindle ? .224 : 1.48);
++      if(mode==='arch')h=arch.h(t);
++      if(mode==='through'||mode==='oblique')h+=rand(-3.6,7.4);
++      if(mode==='skip')h+=rand(4.5,12.5);
++      toXYZ(r.S(t,q),h,r.Z(t,q),target);
++      const dist=rand(6,96),skew=mode==='oblique'?rand(1.8,15.6):rand(.0,1.8);
++      const cross=dist/Math.hypot(1,skew)*side;
++      const station=t+(rand()<.5?-1:1)*cross*skew;
++      const s=r.S(station,cross),z=r.Z(station,cross);
++      toXYZ(s,WATER,z,beam.origin);
++      beam.direction.subVectors(target,beam.origin).normalize();
++      upAt(s,above);
++      if(beam.direction.dot(above)<.021)continue;
++      const truth=hit(beam);
++      const kind=truth?reference(r,truth.point):'water';
++      if(kind==='rail')continue;
++      const distance=truth?truth.distance:315;
++      const finite=[...beam.origin.toArray(),0,...beam.direction.toArray(),315];
++      records.push(...finite);
++      tests.push({name:r.id,mode,kind,distance});
++      if(mode==='deck'&&truth&&j%8===0){
++        finite[7]=.3*distance;
++        records.push(...finite);
++        tests.push({name:r.id,mode:'blocked',kind:'water',distance:315});
++      }
++      // Compare partial angular coverage with a deterministic integral of
++      // the triangle visibility over a Gaussian distribution of facet slopes.
++      if(j%16!==1||mode==='oblique'||mode==='skip')continue;
++      const old=beam.direction.clone(),incidence=old.clone().reflect(above),normal=new T.Vector3();
++      const sigma=rand(.009,.043),N=128;
++      tangentAt(s,arm);
++      let visible=0;
++      for(let k=0;k<N;k++){
++        const angle=k*2.399963229728653;
++        const radius=sigma*Math.sqrt(-Math.log((k+.5)/N));
++        normal.copy(above).addScaledVector(arm,Math.cos(angle)*radius);
++        normal.z+=Math.sin(angle)*radius;
++        beam.direction.copy(incidence).reflect(normal.normalize());
++        const cross=hit(beam);
++        if(cross&&reference(r,cross.point)!=='rail')visible++;
++      }
++      finite[7]=315;finite[3]=sigma;
++      records.push(...finite);tests.push({name:r.id,mode:'rough',kind,distance,coverage:visible/N});
++    }
++  }
++  // Distributed cosine-weighted sky rays over the hemisphere above the
++  // water. Test near the ends, at the crown, under and beyond the edges.
++  for(const a of [.092,.23,.434,.52,.76,.895])for(const across of [-2.2,-1,-.5,0,.33,.86,1.1,2.3]){
++    const t=a*l,s=r.S(t,across*r.radius),z=r.Z(t,across*r.radius);
++    toXYZ(s,WATER,z,beam.origin);upAt(s,above);tangentAt(s,arm);
++    let blocked=0;
++    const n=1536;
++    for(let k=0;k<n;k++){
++      const angle=k*2.399963229728653,radial=Math.sqrt((k+.5)/n);
++      beam.direction.copy(above).multiplyScalar(Math.sqrt(1-radial*radial));
++      beam.direction.addScaledVector(arm,radial*Math.cos(angle));
++      beam.direction.z+=radial*Math.sin(angle);
++      const cross=hit(beam);
++      if(cross&&reference(r,cross.point)!=='rail')blocked++;
++    }
++    records.push(...beam.origin.toArray(),0,...above.toArray(),315);
++    tests.push({name:r.id,mode:'sky',kind:'water',distance:315,coverage:blocked/n});
++  }
++}
++
++const server=await createServer({server:{host:'127.0.0.1',port:0,strictPort:false,hmr:false},logLevel:'error'});
++await server.listen();
++const {page,browser,errors}=await launch({url:null,wait:false});
++try{
++  const base='http://127.0.0.1:'+server.httpServer.address().port+'/';
++  await page.route('**/canal-probe',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8>'}));
++  await page.route('**/rays.bin',r=>r.fulfill({contentType:'application/octet-stream',body:Buffer.from(new Float32Array(records).buffer)}));
++  await page.goto(base+'canal-probe');
++  const output=await page.evaluate(async()=>{
++    const {evaluate}=await import('/scripts/river/measure.js');
++    const fields=await evaluate();
++    let binary='';
++    const u=new Uint8Array(fields.buffer);
++    for(let j=0;j<u.length;j+=49152)binary+=String.fromCharCode(...u.subarray(j,j+49152));
++    return btoa(binary);
++  });
++  assert.deepEqual(errors,[]);
++  const file=Buffer.from(output,'base64');
++  const raw=new Float32Array(file.buffer,file.byteOffset,file.length/4);
++  const group={};
++  for(const [i,t] of tests.entries()){
++    const cover=t.mode==='sky'?Math.max(0,(1-raw[4*i+2])/.945):raw[4*i],range=raw[4*i+1];
++    assert(cover>=0&&cover<=1.001&&Number.isFinite(range)&&Number.isFinite(raw[4*i+2])&&Number.isFinite(raw[4*i+3]));
++    const key=t.mode==='sky'||t.mode==='rough'||t.mode==='blocked'?t.mode:t.kind;
++    const ok=t.kind==='water'?cover<.5:cover>=.5;
++    for(const name of [t.name,'*']){
++      const rows=group[name]??={};
++      const row=rows[key]??={n:0,ok:0,near:0,error:0,deltas:[]};
++      row.n++;row.ok+=ok;
++      if(range<315&&t.kind!=='water'){
++        const err=Math.abs(range-t.distance);
++        row.near+=err<Math.max(1,t.distance*.10);
++        row.deltas.push(err);
++      }
++      row.error+=Math.abs(cover-(t.coverage??Number(t.kind!=='water')));
++    }
++  }
++  const percent=r=>r?+(100*r.ok/r.n).toFixed(2):'—';
++  const mae=r=>+(r.error/r.n).toFixed(5);
++  console.log('Visibility agreement in percent and mean absolute coverage error by bridge. Seed',seed);
++  console.table(Object.entries(group).map(([name,s])=>({name,deck:percent(s.deck),arch:percent(s.arch),
++    open:percent(s.water),occluder:percent(s.blocked),rough:mae(s.rough),sky:mae(s.sky)})));
++  const all=group['*'];
++  for(const [name,r] of Object.entries(all)){
++    console.log(name,r.n,'tests');
++    if(name!=='deck'&&name!=='arch')continue;
++    const d=r.deltas.sort((a,b)=>a-b);
++    console.log(name,'median absolute distance error',d[Math.floor(d.length/2)],'m');
++    assert(r.near>.93*r.n);
++  }
++  assert.equal(Object.keys(group).length,11);
++  assert.equal(all.blocked.ok,all.blocked.n);
++  assert.equal(all.sky.n,480);
++  assert(all.rough.n>1550&&all.arch.n>5700&&all.deck.n>20500&&all.water.n>19500);
++  assert(percent(all.deck)>99&&percent(all.arch)>99&&percent(all.water)>98.5);
++  assert(mae(all.rough)<.036&&mae(all.sky)<.017);
++  for(const r of Object.values(group)){
++    assert(percent(r.deck)>97.6&&percent(r.water)>97);
++    assert(!r.arch||percent(r.arch)>97);
++    assert(mae(r.rough)<.065&&mae(r.sky)<.029);
++  }
++}finally{await browser.close();await server.close()}
+diff --git a/src/main.js b/src/main.js
+index c1d12877e07c05dccba1152089bfc12aaa4cac27..86e2c36d93e8ccf76fecec9e1029d4198f4f3b97 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -100,7 +100,7 @@ async function enter(){
+   const forestry=roots(scene,depot,land,rig,clouds,shadows,quality,barriers,sun,renderer);
+   visitor.body.position.set(-.6,HOME+1.094,-6.465);scene.add(visitor.body);
+   view.clouds=clouds;
+-  const river=createRiver({renderer,rig,survey:land.survey,clouds,landMap:land.ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms});
++  const river=createRiver({renderer,rig,network:land.network,survey:land.survey,clouds,landMap:land.ground.uniforms.uLand.value,shadowGLSL,shadowUniforms:shadows.uniforms});
+   const reflection=silver(renderer,scene,home,quality);
+   const studio=studioProbe(renderer,scene,rig,home,camera,time);
+   let indirect;
+diff --git a/src/river/crossings.js b/src/river/crossings.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd555899c7d80f5c5b2c75adec8afa684d240b3c
+--- /dev/null
++++ b/src/river/crossings.js
+@@ -0,0 +1,294 @@
++import {DataTexture,Vector4,LinearFilter,DataUtils,RGBAFormat,HalfFloatType} from 'three';
++import {R,toXYZ,smooth} from '../base/space.js';
++import {S,Z,LENGTH,grade,arcStart,arcEnd} from '../fold/route.js';
++import {rise} from '../fold/deck.js';
++import {ribHeight,ribOffset} from '../fold/span.js';
++import {alignment} from '../ways/alignment.js';
++import {archForm} from '../ways/arch.js';
++
++const maximum=10,bins=256;
++const spindle={
++  id:'spindle',length:LENGTH,ds:0,dz:-1,S:()=>S,Z,radius:3.598,
++  grade,arch:{start:arcStart,end:arcEnd,width:.476,depth:.594}
++};
++
++// Two horizontal coordinates and a height in a rigid frame at midspan.
++// Retain the true bend of the orbital band in the height samples.
++export function riverSections(network,spindlePresent=!!network){
++  const routes=[];
++  if(spindlePresent)routes.push(spindle);
++  for(const road of network?.bridges??[]){
++    const r=alignment(road,()=>0);
++    r.arch=archForm(r);
++    routes.push(r);
++  }
++  if(routes.length>maximum)throw Error('Bridge survey is full');
++  const vectors=()=>Array.from({length:maximum},()=>new Vector4());
++  const centre=vectors(),axes=vectors(),form=vectors(),ribs=vectors();
++  const rows=Math.max(1,routes.length);
++  const packed=new Uint16Array((bins+1)*rows*4);
++  for(const [i,r] of routes.entries()){
++    const {length,ds,dz,radius,arch}=r;
++    const mid=length/2,theta=r.S(mid)/R,special=r===spindle;
++    const v=toXYZ(r.S(mid),0,r.Z(mid));
++    centre[i].set(v.x,v.y,v.z,mid);
++    axes[i].set(Math.cos(theta),Math.sin(theta),ds,dz);
++    const sag=t=>R*(1-Math.cos(ds*(t-mid)/R));
++    const w=radius+(special?0:.091);
++    const crown=t=>smooth(-.38,1,1-Math.abs(2*t-r.clear[0]-r.clear[1])/(r.clear[1]-r.clear[0]));
++    const upper=t=>special ? .151+.294*rise(t) : Math.max(0,(arch ? .57 : 1.038)*crown(t)-.216);
++    let roof=0;
++    for(let j=0;j<=bins;j++){
++      const t=length*j/bins,y=r.grade(t)+sag(t),index=(i*(bins+1)+j)*4;
++      const top=y+upper(t),base=y-(special ? .224 : 1.50);
++      let bow=top,side=w;
++      if(arch){
++        if(special){bow=ribHeight(t);side=ribOffset(bow)}
++        else {
++          const h=arch.reach(t);
++          bow=y+h;side=arch.line(h);
++        }
++      }
++      roof=Math.max(roof,top,bow);
++      for(const [k,f] of [base,top,bow,side].entries())packed[index+k]=DataUtils.toHalfFloat(f);
++    }
++    form[i].set(w,roof+.61,special?1:0,(i+.5)/rows);
++    if(arch)ribs[i].set(arch.start-mid,arch.end-mid,arch.width*.5,arch.depth*.5);
++    else ribs[i].set(0,0,0,0);
++  }
++  const atlas=new DataTexture(packed,bins+1,rows,RGBAFormat,HalfFloatType);
++  atlas.name='Bridge stations · soffit, shoulder and bow';
++  atlas.magFilter=atlas.minFilter=LinearFilter;
++  atlas.needsUpdate=true;
++  const spans={value:0},active=new Int32Array(maximum);
++  const uniforms={canalSections:{value:atlas},canalSpanCount:spans,canalOrder:{value:active},
++    canalCentre:{value:centre},canalAxis:{value:axes},canalForm:{value:form},canalRibs:{value:ribs}};
++  function update(eye){
++    let n=0;
++    for(let i=0;i<routes.length;i++){
++      const c=centre[i];
++      const d2=(c.x-eye.x)**2+(c.y-eye.y)**2+(c.z-eye.z)**2;
++      if(d2<(1920+c.w)**2)active[n++]=i;
++    }
++    spans.value=n;
++  }
++  return {uniforms,update,dispose:()=>atlas.dispose()};
++}
++
++// A screen ray cannot see a soffit obscured by the deck itself. Intersect
++// its reflected beam with two swept profiles in a local tangent frame.
++export const crossingsGLSL=/*glsl*/`
++uniform sampler2D canalSections;
++uniform int canalSpanCount;
++uniform int canalOrder[${maximum}];
++uniform vec4 canalCentre[${maximum}],canalAxis[${maximum}];
++uniform vec4 canalForm[${maximum}],canalRibs[${maximum}];
++
++vec3 bridgeAxes(vec3 v,vec4 a) {
++  float east=dot(v.xy,a.xy);
++  return vec3(v.z*a.z-east*a.w,dot(v.xy,vec2(-a.y,a.x)),east*a.z+v.z*a.w);
++}
++vec4 sectionAt(float t,float halfLength,float row){
++  float u=(.5+.5*t/halfLength)*${bins}.;
++  return textureLod(canalSections,vec2((u+.5)/${bins+1}.,row),0.);
++}
++vec2 clipLine(float pos,float d,float radius) {
++  float inv=1./(abs(d)>.00001?d:.00001);
++  vec2 v=(vec2(-radius,radius)-pos)*inv;
++  return vec2(min(v.x,v.y),max(v.x,v.y));
++}
++float falls(float h,float sigma) {
++  float x=h/max(.001,sigma);
++  return smoothstep(-1.9,1.9,x);
++}
++
++// Sample the irradiance and water colour on the side facing the facet.
++// Directional light on the exposed flange is separate from light returned
++// to the lower surface by diffuse sky and the water below it.
++vec3 bridgeRadiance(vec3 p,vec3 r,float t,float sideLight,float rim,float red,float bow){
++  vec3 hit=p+r*t;
++  vec3 edge=mix(vec3(.037,.084,.061),vec3(.235,.046,.023),red);
++  vec3 paint=mix(edge,vec3(.48,.433,.319),.38*bow);
++  vec3 wall=paint*(uSkylight*.55+uFlux*sideLight/hPi);
++  vec3 steel=mix(vec3(.039,.054,.046),vec3(.083,.074,.053),red);
++  vec3 bottom=steel*(uSkylight*.126+uFlux*.012);
++  vec3 lamp=vec3(1.,.659,.365)*uNight*mix(.003,.024,rim);
++  return lightThroughAir(mix(bottom,wall,rim)+lamp,hit);
++}
++
++// Find the point on the bowed girder closest to this ray, projected
++// perpendicular to it. Width is the projection of the real cross-section.
++// The unresolved slope variance is transformed by the reflection Jacobian.
++vec2 bowBeam(vec3 a,vec3 d,vec3 n,float slope,float side,float seed,float halfLength,
++             float row,vec4 wing,float last) {
++  float station=clamp(seed,wing.x,wing.y);
++  vec3 delta,axis;
++  float t;
++  for(int j=0;j<3;j++){
++    vec4 f=sectionAt(station,halfLength,row);
++    float b=halfLength*(2./${bins}.);
++    vec4 ahead=sectionAt(station+b,halfLength,row),behind=sectionAt(station-b,halfLength,row);
++    axis=vec3(side*(ahead.w-behind.w),ahead.z-behind.z,2.*b);
++    delta=vec3(side*f.w,f.z,station)-a;
++    t=dot(delta,d);
++    delta-=d*t;
++    if(j==2)break;
++    vec3 v=axis-d*dot(axis,d);
++    station=clamp(station-2.*b*dot(delta,v)/max(.003,dot(v,v)),wing.x,wing.y);
++  }
++  if(t<.01||t>last)return vec2(0.);
++  float cosine=max(.008,dot(d,n));
++  float err=length(delta);
++  vec3 crossDir=cross(d,axis);
++  vec3 normal=err>.0001?delta/err:crossDir/max(.0001,length(crossDir));
++  float width=dot(wing.zw,abs(normal.xy));
++  float dev=1.414214*slope*t*length(cosine*normal-dot(normal,n)*d);
++  float cover=falls(width-err,dev)-falls(-width-err,dev);
++  return vec2(cover,t);
++}
++
++// Elevation across a skew bridge is measured radially. The table
++// includes the sag of its centreline. Subtract the mixed and transverse
++// terms from each returned height. The road surface drains to each kerb.
++float overDeck(vec3 q,vec4 axis,float district) {
++  float east=q.x*axis.w;
++  return q.y+east*(q.z*axis.z-.5*east)/worldR+district*.005*abs(q.x);
++}
++// Fraction of cosine-weighted skylight intercepted by a level plate.
++// Each corner contributes a signed differential-to-rectangle view factor.
++float quarterCover(float x,float z,float h) {
++  vec2 cosines=vec2(x,z)*inversesqrt(vec2(x*x,z*z)+h*h);
++  vec2 phi=atan(vec2(z,x)*inversesqrt(vec2(x*x,z*z)+h*h));
++  return dot(cosines,phi)*(.5/hPi);
++}
++float coverOf(vec2 u,vec2 v,float h) {
++  return quarterCover(u.x,v.x,h)-quarterCover(u.y,v.x,h)
++        -quarterCover(u.x,v.y,h)+quarterCover(u.y,v.y,h);
++}
++
++float overhead(vec3 p,float metres) {
++  if(metres>1530.)return 1.;
++  for(int k=0;k<${maximum};k++){
++    if(k>=canalSpanCount)break;
++    int i=canalOrder[k];
++    vec4 span=canalCentre[i];
++    vec3 rel=p-span.xyz;
++    float reach=span.w+47.;
++    if(dot(rel,rel)>reach*reach)continue;
++    vec3 q=bridgeAxes(rel,canalAxis[i]);
++    vec4 b=canalForm[i];
++    float width=b.x;
++    float gap=max(abs(q.x)-width,abs(q.z)-span.w);
++    if(gap>38.)continue;
++    vec4 beam=sectionAt(clamp(q.z,-span.w,span.w),span.w,b.w);
++    float h=max(.24,beam.x-overDeck(q,canalAxis[i],1.-b.z));
++    vec2 a=q.x+vec2(-width,width),z=q.z+vec2(-span.w,span.w);
++    // Project the top and lower corners onto the soffit plane.
++    // The silhouette of the nearer web changes as the eye passes it.
++    vec2 crown=a*(h/(h+beam.y-beam.x));
++    if(b.z<.5){
++      vec2 base=q.x+(width-.091)*vec2(-.624,.624);
++      a*=h/(h+.96);
++      a=vec2(min(a.x,base.x),max(a.y,base.y));
++    }
++    a=vec2(min(a.x,crown.x),max(a.y,crown.y));
++    float shade=coverOf(a,z,h);
++    // A low-albedo soffit returns a small fraction of the intercepted
++    // ambient power. Direct sun and wind reflection have independent paths.
++    return 1.-.945*clamp(shade,0.,1.)*(1.-smoothstep(25.,38.,gap))*(1.-smoothstep(1140.,1530.,metres));
++  }
++  return 1.;
++}
++
++vec4 crossed(vec3 p,vec3 r,vec3 up,float slope,float farLimit,out float range) {
++  vec4 result=vec4(0.);
++  range=640.;
++  for(int k=0;k<${maximum};k++){
++    if(k>=canalSpanCount)break;
++    int i=canalOrder[k];
++    vec4 span=canalCentre[i];
++    vec3 rel=p-span.xyz;
++    float reach=span.w+315.;
++    if(dot(rel,rel)>reach*reach)continue;
++    vec4 axis=canalAxis[i],form=canalForm[i];
++    vec3 a=bridgeAxes(rel,axis),d=bridgeAxes(r,axis);
++    // Clip to the bridge and to the reflection in front of the closest
++    // known intervening vessel or pier. All ranges are along the ray.
++    vec2 ts=clipLine(a.z,d.z,span.w);
++    vec2 qs=clipLine(a.x,d.x,form.x);
++    float lo=max(0.,max(ts.x,qs.x)),hi=min(min(farLimit,315.),min(ts.y,qs.y));
++    if(hi<=lo||a.y+d.y*lo>form.y+lo*slope*4.)continue;
++    vec3 A=a+d*lo,B=a+d*hi;
++    A.y=overDeck(A,axis,1.-form.z);
++    B.y=overDeck(B,axis,1.-form.z);
++    vec4 start=sectionAt(A.z,span.w,form.w),finish=sectionAt(B.z,span.w,form.w);
++    // The tilted deck changes height along the width of the ray footprint.
++    float rate=(finish.x-start.x)/max(.001,hi-lo);
++    float vertical=(B.y-A.y)/max(.001,hi-lo)-rate;
++    float cosine=max(.01,dot(up,r));
++    float stretch=cosine*vertical/max(.045,abs(d.x));
++    float sigma=1.41421356*slope*sqrt(1.+stretch*stretch);
++    vec2 alpha=vec2(falls(A.y-start.x,lo*sigma),falls(A.y-start.y,lo*sigma));
++    vec2 beta=vec2(falls(B.y-finish.x,hi*sigma),falls(B.y-finish.y,hi*sigma));
++    float along=lo+clamp((start.x-A.y)/max(.0001,vertical),0.,hi-lo);
++    float edgeGain=alpha.x;
++    float bottom=max(alpha.x,beta.x);
++    if(form.z<.5){
++      // The district sections taper below the two kerbs. Test the
++      // lower return of each web at the corner of its flat soffit.
++      float width=form.x-.091,base=width*.624;
++      float rise=.96/max(.05,width-base);
++      float e0=min(.96,max(0.,rise*(abs(A.x)-base)));
++      float e1=min(.96,max(0.,rise*(abs(B.x)-base)));
++      float f0=falls(A.y-start.x-e0,sigma*lo),f1=falls(B.y-finish.x-e1,sigma*hi);
++      edgeGain=f0;
++      vec2 lower=clipLine(a.x,d.x,base);
++      float mid=clamp(vertical>0.?lower.y:lower.x,lo,hi);
++      vec3 center=a+mid*d;
++      float fm=falls(overDeck(center,axis,1.)-sectionAt(center.z,span.w,form.w).x,mid*sigma);
++      bottom=max(f0,f1);
++      if(abs(center.x)<=base+.01)bottom=max(bottom,fm);
++      float pitch=rise*abs(d.x);
++      // The ray can strike a sloped plate before it has crossed the
++      // horizontal soffit. Correct the hit distance on each web plane.
++      float web=lo+clamp((start.x+e0-A.y)/max(.0001,vertical+pitch),0.,hi-lo);
++      along=max(along,web);
++      if(e1>.0&&vertical>pitch){
++        float back=lo+clamp((start.x-A.y+e1-pitch*(hi-lo))/(vertical-pitch),0.,hi-lo);
++        along=max(along,back);
++      }
++    }
++    float coverage=clamp(bottom-min(alpha.y,beta.y),0.,1.);
++    float edge=clamp((edgeGain-alpha.y)/max(.00001,coverage),0.,1.);
++    float bow=0.;
++    float face=-sign(d.x);
++    vec4 wing=canalRibs[i];
++    if(wing.z>0.&&coverage<.992&&max(A.z,B.z)>wing.x-3.&&min(A.z,B.z)<wing.y+3.){
++      vec3 n=bridgeAxes(up,axis);
++      float extra=0.,rib=0.;
++      for(int side=0;side<2;side++){
++        float dir=side==0?-1.:1.;
++        float z=clamp((dir*form.x-a.x)/(abs(d.x)>.001?d.x:.001),lo,hi);
++        vec2 impact=bowBeam(a,d,n,slope,dir,a.z+z*d.z,span.w,form.w,wing,farLimit);
++        float add=impact.x*(1.-extra);
++        extra+=add;
++        rib+=impact.y*add;
++      }
++      float hit=extra*(1.-coverage);
++      if(hit>.001){
++        coverage+=hit;
++        bow=hit/coverage;
++        edge=mix(edge,.594,bow);
++        along=mix(along,rib/extra,bow);
++      }
++    }
++    if(coverage<.001||along>=range)continue;
++    coverage*=1.-smoothstep(218.,315.,along);
++    float sun=bridgeAxes(dirLight(p),axis).x;
++    float light=max(0.,sun*face);
++    result=vec4(bridgeRadiance(p,r,along,light,edge,form.z,bow),coverage);
++    range=along;
++  }
++  return result;
++}
++`;
+diff --git a/src/river/index.js b/src/river/index.js
+index a1814344b806912c62360e0a1931ed020c4f4ff0..b9dc52be846a1b43b1ffd69b94db358ea33d210d 100644
+--- a/src/river/index.js
++++ b/src/river/index.js
+@@ -3,6 +3,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+ import { toXYZ, WATER, L, smooth, clamp } from '../base/space.js';
+ import { lens } from '../view/rays.js';
+ import { current, turbulence, waves, wakeField, span } from './fields.js';
++import { riverSections } from './crossings.js';
+ import { maxVessels } from './surface.js';
+ import { waterVertex, waterFragment, radianceFragment } from './light.js';
+ 
+@@ -52,12 +53,14 @@ export function relativeSpeed(flow,s,z,ds,dz){
+   return Math.hypot(ds-k*vx,dz-k*vz);
+ }
+ 
+-export async function createRiver({renderer,rig,survey,clouds,landMap,shadowGLSL,shadowUniforms}){
++export async function createRiver({renderer,rig,survey,network,clouds,landMap,shadowGLSL,shadowUniforms}){
+   const volumePromise=Promise.all([waves(),wakeField()]);
+   const flow=current(survey.river),grain=turbulence();
+   const [volume,wake]=await volumePromise;
+   const cameraRay=lens(),visible=visibleWater(survey.river);
++  const spans=riverSections(network);
+   const uniform={
++    ...spans.uniforms,
+     ...cameraRay.uniforms,...rig.uniforms,...clouds.shadowUniforms,...shadowUniforms,
+     uDEM:{value:survey.land.map},uPort:{value:survey.quay.map},uHorizon:{value:survey.horizon},
+     canalFrame:{value:null},canalSoft:{value:null},uClouds:{value:null},
+@@ -142,6 +145,7 @@ export async function createRiver({renderer,rig,survey,clouds,landMap,shadowGLSL
+     uniform.uClouds.value=cloudMap;
+     uniform.canalQuality.value=quality;
+     updateVessels(camera,quality);
++    spans.update(camera.position);
+     const previous=renderer.getRenderTarget();
+     const scale=quality===0 ? .25 : .5;
+     softTarget.setSize(Math.ceil(source.width*scale),Math.ceil(source.height*scale));
+@@ -162,7 +166,7 @@ export async function createRiver({renderer,rig,survey,clouds,landMap,shadowGLSL
+     return output.texture;
+   }
+   function dispose(){
+-    softTarget.dispose();softMaterial.dispose();filter.dispose();
++    spans.dispose();softTarget.dispose();softMaterial.dispose();filter.dispose();
+     target.dispose();water.dispose();pass.dispose();flow.dispose();volume.dispose();grain.dispose();wake.dispose();
+   }
+   return {render,setVessels,dispose};
+diff --git a/src/river/light.js b/src/river/light.js
+index 707ab60eede63e07d30ae1d893dca2bfa6df818c..17c58b72419674f261a140477633c143959a440c 100644
+--- a/src/river/light.js
++++ b/src/river/light.js
+@@ -85,7 +85,7 @@ vec3 throughWater(vec3 source, float projectedDepth, float range, vec3 p, vec3 u
+   sediment+=.12*(textureLod(canalGrain,bed*.00234,0.).r-.5);
+   vec3 scatter=mix(vec3(.008,.034,.044),vec3(.026,.053,.047),sediment);
+   vec3 direct=uFlux*(access*sunLevel/hPi)*(1.-fresnelWater(dot(n,dirLight(p))));
+-  vec3 ambient=uSkylight*.83;
++  vec3 ambient=uSkylight*(.83*overhead(p,range));
+   vec3 foam=vec3(.67,.72,.72)*(ambient+direct);
+   float weight=(1.-smoothstep(16.,36.,range))*(1.-smoothstep(1.3,2.28,min(depthM,projectedDepth)));
+   vec3 body=vec3(0.);
+diff --git a/src/river/reflection.js b/src/river/reflection.js
+index 1cda1441afb8ca32202326012661902137d38b77..cc2af30bcdf7e26bc4f2118d449305cd27d77f49 100644
+--- a/src/river/reflection.js
++++ b/src/river/reflection.js
+@@ -1,3 +1,5 @@
++import {crossingsGLSL} from './crossings.js';
++
+ export const projectionGLSL=/*glsl*/`
+ vec2 canalProject(vec3 p){
+   return .5+.5*(p.xy/(-p.z*uLens.xy)-uLens.zw);
+@@ -46,7 +48,10 @@ vec3 outsideView(vec3 p,vec3 r) {
+   return lightThroughAir(c,hit);
+ }
+ 
+-vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
++${crossingsGLSL}
++
++vec3 sceneMirror(vec3 p,vec3 r,vec3 up,float metres,float rough,out float stopRay) {
++  stopRay=640.;
+   float spread=rough*uSize.y*.85/uLens.y;
+   // Attenuate directions blocked by a neighbouring facet.
+   float elevation=dot(up,r);
+@@ -98,6 +103,7 @@ vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
+       float margin=.037+.146*nearField*smoothstep(2.5,14.,b);
+       confidence*=smoothstep(0.,margin,screenEdge(uv))*clear;
+       if(confidence>.001){
++        if(confidence>.48)stopRay=b+.18+.007*b;
+         result=sceneRay(uv,distanceZ,normalize(ray),spread*b/distanceZ);
+         if(confidence>.996)return result*(.52+.48*mask);
+         break;
+@@ -123,6 +129,17 @@ vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
+   }
+   return mix(env,result,confidence)*(.52+.48*mask);
+ }
++vec3 reflected(vec3 p,vec3 r,vec3 up,float metres,float rough) {
++  float limit;
++  vec3 frame=sceneMirror(p,r,up,metres,rough,limit);
++  if(metres>1530.||canalSpanCount==0)return frame;
++  float alt=dot(up,r);
++  r=normalize(r+up*max(0.,.008-alt));
++  float range;
++  vec4 span=crossed(p,r,up,rough,limit,range);
++  float f=span.w*(1.-smoothstep(1140.,1530.,metres));
++  return mix(frame,span.rgb*(.52+.48*smoothstep(-.12,.029,alt)),f);
++}
+ `;
+ 
+ export const localShadow=/*glsl*/`
+diff --git a/tests/crossings.test.mjs b/tests/crossings.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a11960be6b75658754bb8a76e7b9d90d09943b36
+--- /dev/null
++++ b/tests/crossings.test.mjs
+@@ -0,0 +1,75 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {DataUtils,LinearFilter,Vector3} from 'three';
++import {R,WATER,toXYZ} from '../src/base/space.js';
++import {S,Z,LENGTH,grade,arcStart,arcEnd} from '../src/fold/route.js';
++import {ribHeight,ribOffset} from '../src/fold/span.js';
++import {alignment} from '../src/ways/alignment.js';
++import {riverSections} from '../src/river/crossings.js';
++
++const bridges=JSON.parse(readFileSync(new URL('../public/network/bridges.json',import.meta.url)));
++const profile={bridges};
++
++test('Soffit and girder profiles sample the existing span in metres',()=>{
++  const packageData=riverSections(profile);
++  const {canalSections:{value:map},canalForm:{value:form}}=packageData.uniforms;
++  assert.equal(map.minFilter,LinearFilter);
++  assert.equal(map.magFilter,LinearFilter);
++  assert.equal(map.generateMipmaps,false);
++  const {width,height,data}=map.image;
++  assert.equal(height,10);
++  assert.equal(data.byteLength,20560);
++  const sample=(i,j,k)=>DataUtils.fromHalfFloat(data[(i*width+j)*4+k]);
++  for(let j=0;j<width;j++){
++    const t=LENGTH*j/(width-1);
++    assert(Math.abs(sample(0,j,0)-grade(t)+.221)<.008);
++    assert(sample(0,j,1)>grade(t));
++    if(t<arcStart||t>arcEnd)continue;
++    const y=ribHeight(t);
++    assert(Math.abs(sample(0,j,2)-y)<.009);
++    assert(Math.abs(sample(0,j,3)-ribOffset(y))<.003);
++  }
++  for(const [row,b] of bridges.entries()){
++    const r=alignment(b,()=>0);
++    const middle=r.S(r.length/2);
++    assert.equal(form[row+1].w,(row+1.5)/height);
++    for(let j=0;j<width;j++){
++      const t=r.length*j/(width-1);
++      const dy=R*(1-Math.cos((r.S(t)-middle)/R));
++      const lower=sample(row+1,j,0);
++      assert(Number.isFinite(lower)&&Math.abs(lower-r.grade(t)-dy+1.5)<.008);
++      assert(lower<sample(row+1,j,1));
++      for(let k=1;k<4;k++)assert(Number.isFinite(sample(row+1,j,k)));
++    }
++  }
++  packageData.dispose();
++});
++
++test('A physically reachable reflected ray keeps its casting bridge resident',()=>{
++  const spans=riverSections(profile),p=new Vector3();
++  const list=spans.uniforms.canalOrder.value,count=spans.uniforms.canalSpanCount;
++  const ranges=bridges.map(b=>alignment(b,()=>-5.5));
++  ranges.unshift({S:()=>S,Z,length:LENGTH});
++  const dirs=[new Vector3(0,1,0),new Vector3(0,0,-1),new Vector3(0,0,1),new Vector3(-.8,.6,0)];
++  for(const [i,r] of ranges.entries()){
++    for(const t of [.04,.29,.46,.71,.95])for(const dir of dirs){
++      toXYZ(r.S(t*r.length),WATER,r.Z(t*r.length),p);
++      p.addScaledVector(dir,1530+315);
++      spans.update(p);
++      assert(list.slice(0,count.value).includes(i));
++    }
++  }
++  spans.update(new Vector3(0,R,0));
++  assert.equal(count.value,0);
++  spans.dispose();
++});
++
++test('River-only scenes omit any bridge they did not build',()=>{
++  const alone=riverSections(),bank=riverSections({bridges:[]}),eye=toXYZ(S,5,Z(100));
++  alone.update(eye);bank.update(eye);
++  assert.equal(alone.uniforms.canalSpanCount.value,0);
++  assert.equal(bank.uniforms.canalSpanCount.value,1);
++  assert.throws(()=>riverSections({bridges:[...bridges,bridges[0]]}),/survey is full/);
++  alone.dispose();bank.dispose();
++});

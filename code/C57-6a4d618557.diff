@@ -1,0 +1,50 @@
+diff --git a/docs/frontcourt.md b/docs/frontcourt.md
+index 64518b181131b1d63214017ee2a765c2f3b52b21..309f4a9bad4ffef9789f7462a34fe5dd38720d47 100644
+--- a/docs/frontcourt.md
++++ b/docs/frontcourt.md
+@@ -52,11 +52,11 @@ The old four-bit ray count would overflow in a cell with 17 casters. The count n
+ The opening at 28536 removes the first section of wall 27685. In an earlier light field the blocked sky from the old wall left dark dots across clean paving. Check the new field on the paved approach between the folded gates. The camera stands at (170.474, −374.094), looks toward (169.61, −382.031) and uses pitch 0.027 for the entrance and −0.564 for its paving at local hour 9.117.
+ 
+ ```sh
+-node scripts/estate/strand/gate-light.mjs public/estate/basin.bin --profile
++node scripts/estate/strand/gate-light.mjs public/estate/basin.bin --profile --check
+ VIEWS=gardenGateE,gateFloor OUT="$OUT/portal" node scripts/estate/strand/watch.mjs
+ ```
+ 
+-The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. After regenerating the bank light, add `--check` to flag a median below half the adjacent values. The street view should also be inspected for any remaining individual marks.
++The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. With the rebuilt bank light the median is 1.003 and the minimum is 0.950. At the same position the three readings are 0.631 at the centre and 0.561 and 0.646 on either side. The gate and paving views show the joints between the flags continuing across the former wall without a line of dark marks. The `--check` flag tests for a median below half the adjacent values.
+ 
+ ## Same-camera measurements
+ 
+diff --git a/docs/waterworks.md b/docs/waterworks.md
+index e36a3780d3e8e36a885595ad624e862db946d459..b014a0233b81e10be8b4cc20d6852e0019ce3adc 100644
+--- a/docs/waterworks.md
++++ b/docs/waterworks.md
+@@ -31,20 +31,20 @@ The [same solver as the peninsula](peninsula.md) traces a diffuse sky, local lam
+ 
+ The [housing charts](housing-light.md) add the actual front and return faces of each wedge stone, its soffit and its spandrel. A sample on a tapered face follows the indexed triangle under its texture coordinates. The integration weights follow the area on each side of that diagonal. Clamping the filter to each chart keeps adjacent blocks separate. The signed sun coordinate weights the small reflected sunrise signal to keep it visible in the shadow of the railway. Each lighting basis has its own shader program cache key.
+ 
+-| Quantity | Measurement with the gallery houses |
++| Quantity | Measurement with the gallery houses and front courts |
+ | --- | ---: |
+-| Exported triangles including 187 degenerate faces skipped by the solver | 9,806,768 |
+-| Lamp triangles | 1,224 |
++| Exported triangles including 187 degenerate faces skipped by the solver | 10,109,342 |
++| Lamp triangles | 1,480 |
+ | Soil and street receivers | 720,896 |
+ | Building charts | 10,467 |
+ | Building receivers | 1,095,589 |
+ | Largest position error at the triangle, cylinder or box | 0.022 mm |
+-| Largest area-weighted discrepancy over six building signals | 0.50% |
+-| Quantized ground sky RMS error | 0.00197 |
++| Largest area-weighted discrepancy over six building signals | 0.49% |
++| Quantized ground sky RMS error | 0.00196 |
+ | Clipped ground coefficients | 0 |
+-| Ground and building payload together | 1,907,973 bytes |
++| Ground and building payload together | 1,900,897 bytes |
+ 
+-Two exports matched for all geometry, metadata and sample coordinates. The reconstructed building bytes agreed between Python and JavaScript at every receiver. The GPU check read back 1,536 bank locations at each of seven conditions including distance transitions and the four solar anchors. The maximum linear RGB or coverage error was 0.0000195. With the WebGL texture limits set to 16 per stage on the touch run, the busiest checked shader used 15 slots. The waterworks used at most nine in its building pass.
++Two exports matched for all geometry, metadata and sample coordinates. The reconstructed building bytes agreed between Python and JavaScript at every receiver. The GPU check read back 1,536 bank locations at each of seven conditions including distance transitions and the four solar anchors. The maximum linear RGB or coverage error was less than 0.00001951. With the WebGL texture limits set to 16 per stage on the touch run, the busiest checked shader used 15 slots. The waterworks used at most nine in its building pass.
+ 
+ ## Rebuild and verify
+ 

@@ -1,0 +1,1209 @@
+diff --git a/docs/compact-light.md b/docs/compact-light.md
+index 642bb456a81da4a1ac6632768b774bd5abb30e3f..1818e4a29e0b3a2fd669cd08d16cc22068d16f6c 100644
+--- a/docs/compact-light.md
++++ b/docs/compact-light.md
+@@ -4,7 +4,7 @@ The apartment, gallery, café, archive, grafting room and cycle workshop share t
+ 
+ ## Rebuild
+ 
+-Use the [apartment bake and installation steps](planter-light.md) for a complete apartment rebuild, including the anchored pottery records. For the other interiors the standard pack step writes both sizes directly. Supply the corresponding raw light response, settings and chart metadata. The example below refreshes the apartment compact plates only and rebuilds both archive sizes.
++Use the [apartment bake and installation steps](planter-light.md) for a complete apartment rebuild, including the anchored pottery records. [Gallery 17](gallery-light.md) also needs an additional pass for its planter pairs. For the four shops the standard pack step writes both sizes directly. Supply the corresponding raw light response, settings and chart metadata. The example below refreshes the apartment compact plates only and rebuilds both archive sizes.
+ 
+ ```sh
+ python3 scripts/light/pack.py "$D/corrected" public/light --compact-only
+@@ -29,6 +29,8 @@ python3 scripts/light/validate_plates.py --shots ../private/peninsula/plates
+ 
+ The numerical tests check odd and even origins, one-pixel charts, competing neighbouring colours and linear averaging. The browser pair uses the same touch profile and render settings with a temporary route override to load the full-resolution control. It verifies the 24 fetches, uploaded widths, retained upload callback and WebGL errors. Both bitmap paths remain available for context recovery through the original source image.
+ 
++The following matched timing study predates the gallery plant stands and the second upholstery pass.
++
+ | Measured on Chrome, Linux ARM64, NVIDIA GB10 | Control | Compact |
+ |---|---:|---:|
+ | Downloads for 24 plates | 4,919,086 bytes | 2,403,688 bytes |
+diff --git a/docs/gallery-light.md b/docs/gallery-light.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5679c4720b05ac381bf3be175247eb8270345a05
+--- /dev/null
++++ b/docs/gallery-light.md
+@@ -0,0 +1,32 @@
++# The windows of Gallery 17
++
++The long window lights the lift landing, a pair of pots on the floor and the two stands beside the return walls. The red pots sit higher, each on a sealed ash riser with a turned catch dish. A visitor can approach either stand from the front or from the end facing the bench. The tile joints run underneath the larger tree.
++
++## Contact survey
++
++The geometry collector uses [the stands and plant placements](../src/quay/stands.js) and the [decoded botany](botany.md). The earlier two cylindrical approximations left the end walls unshaded. Now all six rigid assemblies enter the gallery solve. The rendered plants share their geometry buffers with the apartment. A local coordinate signature gives each pot and its soil a separate record in the vertex lighting stream. The signature includes the positions and normals, plant visibility and the entire local transform. A changed fixture or incomplete packet leaves the ordinary ambient fallback active.
++
++There are 764 charts at a nominal 56 sites per metre. The resin drip surface uses 1.65 times that density. The full atlas measures 2,048 × 1,296 pixels, the compact atlas 1,024 × 648. Both have layout signature `be777c12`. Of 96,527 exported triangles, 389 are degenerate. The solver measures 1,726,290 chart sites and 48,780 vertex sites using 1,024 paths per site and up to five bounces. It measures another 18,745 rigid garden vertices at 4,096 paths each. The largest RMS encoding error across the twelve stored components is below 0.00063.
++
++The sky coefficient below 8 mm at the base of the tree by the window averages 0.00204. Above 25 mm it averages 0.07626. For the second tree on the east stand these values are 0.00127 and 0.02596. The lower sky level on the stand follows from the nearby walls. Both red pots have wall shade and extra occlusion from the edge of the dish.
++
++## Rebuild
++
++Start Vite and build the transport executable as described in [the apartment guide](planter-light.md#build-the-apartment). Use an empty working directory `D` outside the source tree. This rebuild is independent of the apartment solver.
++
++```sh
++D=../work/gallery
++EXE=../work/transport
++node --test tests/gallery-plants.test.mjs
++node scripts/botany/verify.mjs
++bash scripts/light/vessels/gallery.sh "$D" "$EXE"
++GALLERY_STAGE="$D/finished" node scripts/light/vessels/gallery-views.mjs "$D/stage-desktop"
++TOUCH=1 GALLERY_STAGE="$D/finished" node scripts/light/vessels/gallery-views.mjs "$D/stage-touch"
++python scripts/light/vessels/install.py "$D/finished" public/light/gallery --report "$D/installed.json"
++node scripts/light/vessels/gallery-views.mjs "$D/live-desktop"
++TOUCH=1 node scripts/light/vessels/gallery-views.mjs "$D/live-touch"
++```
++
++The first test casts into the rendered dish, mat and paver triangles at every bearing vertex. It checks the visitor against the exposed slab edges and approaches each rim from 4,096 directions. The botany test conservatively expands the full leaf geometry for wind travel. Air gaps between the two plants on each mount exceed 30 mm on the east stand, 19 mm on the west stand and 75 mm at the window. Moving leaves stay more than 17 mm from the nearest trim.
++
++For each lighting tier, the browser checks 21 views covering morning, high sun, evening and electric light. The three local fields must differ from each other, follow the changes of hour and reproduce the original morning values on return. The automatic camera stays active. Only the six gallery requests are intercepted during staging. The final two passes load everything directly.
+diff --git a/public/light/gallery/index.json b/public/light/gallery/index.json
+index 84b3025e5442424a28079bb8db7af7644d3d1239..52e6cdfd3f79a034d7c009c477c887bbb83ae97f 100644
+--- a/public/light/gallery/index.json
++++ b/public/light/gallery/index.json
+@@ -1 +1 @@
+-{"width":2048,"height":1288,"density":56,"hash":"e271d134","vertexCount":44424,"totalPixels":1708450,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":59330,"samples":384,"bounces":5}
+\ No newline at end of file
++{"width":2048,"height":1296,"density":56,"hash":"be777c12","vertexCount":48780,"totalPixels":1726290,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":96527,"samples":1024,"bounces":5,"anchors":{"start":657936,"count":18745,"samples":4096,"table":{"calathea-1072668798":{"signature":1072668798,"count":1620,"offset":0},"heart-1924601147":{"signature":1924601147,"count":2196,"offset":1620},"pachira-2799959115":{"signature":2799959115,"count":4542,"offset":3816},"heart-1483854347":{"signature":1483854347,"count":2196,"offset":8358},"pachira-728195967":{"signature":728195967,"count":4542,"offset":10554},"tomato-2327570455":{"signature":2327570455,"count":3649,"offset":15096}},"field":{"boxes":[[[-5.286,0.398,4.445],[-4.385,1.371,5.811]],[[4.335,0.398,4.445],[5.286,2.277,6.028]],[[-4.991,0.151,6.512],[-3.357,2.303,8.016]]],"dims":[6,8,7],"count":6048,"samples":4096}}}
+\ No newline at end of file
+diff --git a/scripts/botany/gallery-check.mjs b/scripts/botany/gallery-check.mjs
+index f9f3a143bb16925f5d04bf9b038ea63a5caaa2f4..04c6a458231b855b9d0d4fb50c5609bf867091ee 100644
+--- a/scripts/botany/gallery-check.mjs
++++ b/scripts/botany/gallery-check.mjs
+@@ -1,7 +1,7 @@
+ import assert from 'node:assert/strict'
+ import {BufferGeometry,Matrix4} from 'three'
+ import {MeshBVH} from 'three-mesh-bvh'
+-import {galleryPlants} from '../../src/quay/gallery.js'
++import {galleryPlants} from '../../src/quay/stands.js'
+ 
+ // Use the complete decoded sheets, including any transparent texels. The
+ // shader displaces vertices before scaling. A point inside a triangle moves
+@@ -25,8 +25,8 @@ function place(collection,bound,side,[id,centre,yaw,size]){
+     const along=side?Math.min(z-4.391,6.2-z):Math.min(8.1095-z,z-6.2)
+     const across=side?side*x-4.05:-x
+     trim=Math.min(trim,Math.min(5.3295-Math.abs(x),2.895-y,along,across)-travel)
+-    // The side plinths recess the rigid pot bases into the resin top.
+-    if(travel>0||garden.getZ(i)>0)trim=Math.min(trim,y-(side?.471:0)-travel)
++    // Test moving tissue above the full bearing surface and dish rim.
++    if(travel>0||garden.getZ(i)>0)trim=Math.min(trim,y-(side?.359:0)-travel)
+   }
+   g.boundsTree=new MeshBVH(g,{indirect:true})
+   return {g,reach,trim}
+diff --git a/scripts/light/capture.html b/scripts/light/capture.html
+index 6508d4540ef0951b0ccb469594498c130fb1cd8d..bf9faeadc3fbdede91a5be77e216623b6312ec2a 100644
+--- a/scripts/light/capture.html
++++ b/scripts/light/capture.html
+@@ -32,6 +32,7 @@ window.collect=async density=>{
+    result.meta.section=section;window.baked=result;return result.meta;
+  }
+  if(section==='gallery'){
++   const {fixtures}=await import('/scripts/light/vessels/fixtures.js');
+    const {topDeck,topLayout,topMasks}=await import('/src/quay/top.js');
+    const {createFieldSurfaces}=await import('/src/fieldmats/index.js');
+    const {architecture}=await import('/src/quay/finish.js');
+@@ -40,7 +41,7 @@ window.collect=async density=>{
+    depot.field=createFieldSurfaces(depot.loader);
+    const {roots}=topDeck(new T.Scene(),architecture(depot),await createBotany(depot),liftDrive([.119,54]));
+    await depot.ready();
+-   const result=acquire(null,density,topLayout(roots,density),topMasks());
++   const result=acquire(null,density,topLayout(roots,density),[...topMasks(),...fixtures(roots[0])]);
+    result.meta.section=section;window.baked=result;return result.meta;
+  }
+  const h=await createHome(new T.Scene(),depot,lightRig(),new Barriers());
+diff --git a/scripts/light/vessels/anchors.mjs b/scripts/light/vessels/anchors.mjs
+index 3eadc8a4feb2e707a1bfedb118be95b6090f8781..622269b5af90eb052f385f1e54ac72e8d50b9baa 100644
+--- a/scripts/light/vessels/anchors.mjs
++++ b/scripts/light/vessels/anchors.mjs
+@@ -64,7 +64,9 @@ for(const f of meta.fixtures){
+     n.applyNormalMatrix(normalMatrix);
+     all.push(...p.toArray(),...n.toArray());
+   }
+-  table[f.id]={signature,count:ids.length,offset};
++  const key=meta.section==='gallery'?f.id+'-'+signature:f.id;
++  assert.ok(!table[key]);
++  table[key]={signature,count:ids.length,offset};
+   const mean=visibility.slice(offset).reduce((x,y)=>x+y,0)/ids.length;
+   console.log(f.id,'vertices',ids.length,'of',mask.length,'mixed triangles',mixed,'retained',mean.toFixed(5));
+ }
+diff --git a/scripts/light/vessels/anchors.py b/scripts/light/vessels/anchors.py
+index 46fb55efbbf6c2a3bba6bfd50260a93cc982a859..d02c96aacbb3070c308b40a535363801a10019bc 100644
+--- a/scripts/light/vessels/anchors.py
++++ b/scripts/light/vessels/anchors.py
+@@ -1,4 +1,4 @@
+-"""Trace rigid pottery, append its transfer bytes to the existing apartment stream."""
++"""Trace rigid pottery, append its transfer bytes to a room stream."""
+ from pathlib import Path
+ import argparse
+ import gzip
+@@ -30,6 +30,8 @@ def bake(root,exe,output):
+     args=[str(exe),str(root/'tri.bin'),str(root/'anchors.bin'),str(root/'anchors.lit'),
+           '--spp',str(spp),'--bounces',str(settings['bounces']),'--batch','8388608',
+           '--portal','-3.85','0.055','3.85','2.692','-3.786']
++    gallery=meta.get('section')=='gallery'
++    if gallery:args=args[:args.index('--portal')]
+     if os.getenv('VESSEL_CPU')=='1':
+         args+=['--cpu']
+     for sun in meta['suns']:
+@@ -49,10 +51,18 @@ def bake(root,exe,output):
+     if output.resolve()!=base.resolve():
+         shutil.copytree(base,output,dirs_exist_ok=True)
+     payload=gzip.decompress((base/'details.bin').read_bytes())
+-    grid=17*6*21*6
++    if gallery:
++        from gallery import volume
++        assert len(payload)==meta['vertexCount']*12
++        field,light=volume(root,meta,args,spp)
++        payload+=light
++        grid=field['count']
++    else:
++        grid=17*6*21*6
+     start=(meta['vertexCount']+grid)*12
+     assert len(payload)==start
+     index['anchors']=dict(start=start,count=len(entries),samples=spp,table=table)
++    if gallery:index['anchors']['field']=field
+     (output/'details.bin').write_bytes(gzip.compress(payload+entries.tobytes(),compresslevel=6,mtime=0))
+     (output/'index.json').write_text(json.dumps(index,separators=(',',':')))
+     for name,item in table.items():
+diff --git a/scripts/light/vessels/canopy.mjs b/scripts/light/vessels/canopy.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b4251e9877ea96f99e6b3b90c75d3b43fa6973c
+--- /dev/null
++++ b/scripts/light/vessels/canopy.mjs
+@@ -0,0 +1,49 @@
++// Compare irradiance on real leaf blades with a solve against the room
++// shell. The packed plant visibility is applied afterwards, on both sides.
++import * as T from 'three';
++import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
++import assert from 'node:assert/strict';
++import {readFileSync,writeFileSync} from 'node:fs';
++import {resolve} from 'node:path';
++import {execFileSync} from 'node:child_process';
++import {decodePlants} from '../../../src/botany/index.js';
++
++const root=resolve(process.argv[2]),solver=resolve(process.argv[3]);
++const name=key=>resolve(root,key);
++const meta=JSON.parse(readFileSync(name('meta.json')));
++const gallery=meta.section==='gallery';
++assert.ok(gallery||!meta.section);
++const settings=JSON.parse(readFileSync(name('settings.json')));
++const per=Number(process.env.BLADES||192),spp=Number(process.env.BLADE_SPP||8192);
++await MeshoptDecoder.ready;
++const models=decodePlants(Uint8Array.from(readFileSync('public/botany/botany.bin')).buffer);
++const all=[],sets=[];
++for(const f of meta.fixtures){
++  const g=models.get(f.id).geometry;
++  const {position,normal,garden}=g.attributes;
++  const m=new T.Matrix4().fromArray(f.matrix);
++  const turn=new T.Matrix3().getNormalMatrix(m);
++  const ids=[];
++  for(let i=0;i<position.count;i++)if(garden.getZ(i)>.4)ids.push(i);
++  if(ids.length<per)continue;
++  const item={name:f.id,offset:all.length/6,count:2*per};
++  for(let j=0;j<per;j++){
++    const id=ids[Math.floor((j+.5)*ids.length/per)];
++    const p=new T.Vector3().fromBufferAttribute(position,id).applyMatrix4(m);
++    const n=new T.Vector3().fromBufferAttribute(normal,id).applyNormalMatrix(turn);
++    assert.ok(n.lengthSq()>.999);
++    for(const sign of [1,-1])all.push(...p.toArray(),...n.toArray().map(q=>sign*q));
++  }
++  sets.push(item);
++}
++const sites=all.length/6;
++assert.ok(sites>0);
++writeFileSync(name('blades.pts'),Float32Array.from(all));
++writeFileSync(name('blades.json'),JSON.stringify({spp,sites,sets}));
++const args=[name('shell.bin'),name('blades.pts'),name('blades.lit'),
++  '--spp',String(spp),'--bounces',String(settings.bounces),'--batch','8388608','--seed','68617'];
++if(process.env.VESSEL_CPU==='1')args.push('--cpu');
++if(!gallery)args.push('--portal','-3.85','0.055','3.85','2.692','-3.786');
++for(const sun of meta.suns)args.push('--sun',...sun.map(String));
++console.log({sites,spp,sets});
++execFileSync(solver,args,{stdio:'inherit'});
+diff --git a/scripts/light/vessels/canopy.py b/scripts/light/vessels/canopy.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..dddfdc5da78e1ebb64038b367a262be879302013
+--- /dev/null
++++ b/scripts/light/vessels/canopy.py
+@@ -0,0 +1,112 @@
++"""Measure the light approximation on both sides of real leaves.
++
++Pass the output of canopy.mjs. Evaluate at exact rest positions before
++local foliage visibility, directed sunlight and any curtain contribution.
++"""
++import argparse
++import gzip
++import itertools
++import json
++from pathlib import Path
++
++import numpy as np
++
++
++def read(p):
++    return json.loads(p.read_text())
++
++
++def field(root, directory, points):
++    index = read(directory/'index.json')
++    info = index['anchors']
++    grid = info.get('field')
++    spec = grid or dict(dims=[17, 6, 21], boxes=[[[-4, .17, -6.25], [4, 2.67, 3.75]]])
++    nx, ny, nz = spec['dims']
++    begin = index['vertexCount'] * 12
++    end = info['start']
++    data = gzip.decompress((directory/'details.bin').read_bytes())[begin:end]
++    codes = np.frombuffer(data, np.uint8).reshape(-1, nx, ny, nz, 6, 12)
++    assert len(codes) == len(spec['boxes'])
++    samples = (codes.astype(float)/255.)**2
++    samples[..., 3:6] /= 5.
++    samples[..., 6:9] /= 2.5
++    samples[..., 9:] /= 6.
++    # Keep all three sky and lamp channels, and the dawn bounce.
++    # The other three sun positions share the red-luminance approximation.
++    corner, end = np.array(spec['boxes']).transpose(1, 0, 2)
++    if grid:
++        parcel = np.where(points[:, 2] > 6.2, 2, (points[:, 0] > 0).astype(int))
++    else:
++        parcel = np.zeros(len(points), dtype=int)
++    lo = corner[parcel]
++    scale = 1./(end[parcel]-lo)
++
++    def sample(p):
++        x = np.clip((p-lo)*scale, 0, 1) * np.subtract([nx, ny, nz], 1)
++        origin = np.minimum(np.floor(x).astype(int), np.subtract([nx, ny, nz], 2))
++        t = x-origin
++        result = np.zeros((len(points), 6, 12))
++        for side in itertools.product(range(2), repeat=3):
++            i, j, k = (origin+side).T
++            w = np.prod(np.where(side, t, 1-t), axis=1)
++            result += samples[parcel, i, j, k] * w[:, None, None]
++        return result
++
++    return sample, bool(grid)
++
++
++def interpolate(s, points, n, offset, mix):
++    v = s(points + offset*n)
++    plus, minus = v[:, :3], v[:, 3:]
++    # The even part has a unique diagonal quadratic fit. For the odd
++    # part compare octant interpolation with a continuous linear fit.
++    even = np.sum(n[:, :, None]**2 * (plus+minus), axis=1)
++    nw = n*(np.abs(n)*(1-mix)+mix)
++    odd = np.sum(nw[:, :, None] * (plus-minus), axis=1)
++    return .5 * np.maximum(0, even+odd)
++
++
++def compare(root, directory):
++    report = read(root/'blades.json')
++    p, n = np.split(np.fromfile(root/'blades.pts', '<f4').reshape(-1, 6), 2, 1)
++    assert report['sites'] == len(p)
++    np.testing.assert_allclose(np.sum(n*n, axis=1), 1., atol=3e-7)
++    np.testing.assert_array_equal(p[::2], p[1::2])
++    np.testing.assert_array_equal(n[::2], -n[1::2])
++    actual = np.fromfile(root/'blades.lit', '<f4').reshape(-1, 18)
++    assert len(actual) == len(p) and np.isfinite(actual).all() and actual.min() >= 0.
++    truth = np.c_[actual[:, :9], actual[:, 9::3]]
++    sample, gallery = field(root, directory, p)
++    def y(v):
++        return np.c_[v[:, :9].reshape(len(p), 3, 3)@np.array([.2126, .7152, .0722]), v[:, 9:]]
++    target = y(truth)
++    rms = lambda x: np.sqrt(np.mean(x*x, axis=0))
++
++    def errors(v, i=slice(None)):
++        return rms((v-target)[i])/np.maximum(1e-7, rms(target[i]))
++
++    reference = interpolate(sample, p, n, .068 if gallery else .15, 0.)
++    reference = y(reference)
++    print('root', root, 'rms', rms(target).round(6))
++    print('offset, odd mix and relative RMS by sky, dawn, lamps, morning, noon and evening')
++    def show(label, v, i=slice(None)):
++        print(label, np.round(100*errors(v, i), 3))
++    show('octant    ', reference)
++    for d in [0., .036, .068, .095, .15]:
++        for weight in [0, .5, .8, 1.]:
++            result = y(interpolate(sample, p, n, d, weight))
++            show('%4d %4.2f ' % (round(d*1000), weight), result)
++    candidate = y(interpolate(sample, p, n, 0., 1.))
++    for plant in report['sets']:
++        index = slice(plant['offset'], plant['offset']+plant['count'])
++        print(plant['name'])
++        show('before', reference, index)
++        show('after ', candidate, index)
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser()
++    parser.add_argument('scratch', type=Path)
++    parser.add_argument('--cache', type=Path)
++    args = parser.parse_args()
++    compare(args.scratch, args.cache or args.scratch/'finished')
+diff --git a/scripts/light/vessels/check.mjs b/scripts/light/vessels/check.mjs
+index 31229235ef71684724bf4206c378ba308db720df..b209f6ea5e66e82eba117d471abc35510b7c9e6a 100644
+--- a/scripts/light/vessels/check.mjs
++++ b/scripts/light/vessels/check.mjs
+@@ -1,4 +1,4 @@
+-// Decode and bind actual apartment records independently of the capture
++// Decode and bind actual room records independently of the capture
+ // process. Check fallback atomicity with a changed anchor and a short upload.
+ import * as T from 'three';
+ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+@@ -27,9 +27,12 @@ for(const f of geometry.fixtures){
+   room.add(m);
+ }
+ const last=room.children.at(-1);
++const gallery=geometry.section==='gallery',flag=gallery?'GALLERY_LIGHTS':'ANCHOR_LIGHTS';
++const sorted=Object.entries(records.anchors.table).sort(([,a],[,b])=>a.offset-b.offset);
++assert.equal(sorted.length,room.children.length);
+ function untouched(){
+   for(const m of room.children){
+-    assert.equal(m.material.defines.ANCHOR_LIGHTS,undefined);
++    assert.equal(m.material.defines[flag],undefined);
+     assert.equal(m.geometry.attributes.gardenGI0,undefined);
+   }
+ }
+@@ -38,21 +41,28 @@ const diagnostic=[];
+ console.warn=message=>diagnostic.push(message);
+ try{
+   last.position.z+=.001;
+-  assert.equal(anchorGardens(room,values,records),null);untouched();
++  assert.equal(anchorGardens(room,values,records,gallery),null);untouched();
+   last.position.z-=.001;
+-  assert.equal(anchorGardens(room,values.subarray(0,-12),records),null);untouched();
++  assert.equal(anchorGardens(room,values.subarray(0,-12),records,gallery),null);untouched();
+   const broken=structuredClone(records);
+-  broken.anchors.table[last.geometry.name].offset=0;
+-  assert.equal(anchorGardens(room,values,broken),null);untouched();
+-  assert.equal(anchorGardens(room,values,{}),null);untouched();
++  broken.anchors.table[sorted.at(-1)[0]].offset=0;
++  assert.equal(anchorGardens(room,values,broken,gallery),null);untouched();
++  assert.equal(anchorGardens(room,values,{},gallery),null);untouched();
+   assert.equal(diagnostic.length,3);
+ }finally{console.warn=warn}
+-const binding=anchorGardens(room,values,records);
++const binding=anchorGardens(room,values,records,gallery);
+ let count=0,checked=0;
+ for(const m of room.children){
+-  assert.equal(m.material.defines.ANCHOR_LIGHTS,1);
++  assert.equal(m.material.defines[flag],1);
+   const {attributes:a}=m.geometry;
+-  const e=records.anchors.table[m.geometry.name];
++  const e=sorted[room.children.indexOf(m)][1];
++  if(gallery){
++    const master=plants.get(m.geometry.name).geometry;
++    assert.equal(master.attributes.gardenGI0,undefined);
++    assert.equal(a.position,master.attributes.position);
++    assert.equal(m.material.defines.ANCHOR_LIGHTS,undefined);
++    assert.equal(room.children.filter(o=>o.geometry===m.geometry).length,1);
++  }
+   let off=records.anchors.start+12*e.offset;
+   for(let i=0;i<a.garden.count;i++){
+     const fixed=a.garden.getX(i)===0&&a.garden.getY(i)===0&&a.garden.getZ(i)===0;
+diff --git a/scripts/light/vessels/fixtures.js b/scripts/light/vessels/fixtures.js
+index 3f04e2429c9fa48ec690722a2e49e022e437f41b..f7664558313c5b56d0bb77e65b44005bcc0f378a 100644
+--- a/scripts/light/vessels/fixtures.js
++++ b/scripts/light/vessels/fixtures.js
+@@ -1,6 +1,6 @@
+ // Use the same dequantized positions, world transforms, wind weights and sRGB
+ // atlases as the garden shader. The tracer takes one linear albedo per face.
+-// This module runs only when exporting the apartment from the local browser.
++// This module runs only when exporting the apartment or gallery from the local browser.
+ import * as T from 'three';
+ 
+ const linear=Float64Array.from({length:256},(_,i)=>{
+diff --git a/scripts/light/vessels/gallery-views.mjs b/scripts/light/vessels/gallery-views.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..eed46c51bcf38f504e7a9e36125a09a62d90e37b
+--- /dev/null
++++ b/scripts/light/vessels/gallery-views.mjs
+@@ -0,0 +1,119 @@
++// Read all three GL irradiance volumes and exercise both galleries with
++// the active wind and camera. Optional staging replaces just six requests.
++import assert from 'node:assert/strict';
++import {mkdir,writeFile} from 'node:fs/promises';
++import {resolve} from 'node:path';
++import {launch,capture} from '../../../tests/browser.mjs';
++
++const output=resolve(process.argv[2]);
++const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const stage=process.env.GALLERY_STAGE;
++const touch=!!process.env.TOUCH;
++await mkdir(output,{recursive:true});
++const {browser,page,errors,requests,log}=await launch({
++  url:null,touch,width:touch?414:1920,height:touch?896:1080,dpr:touch?2:1
++});
++function look([x,y,z],[a,b,c],hour){
++  return {pose:[[x,54,z],Math.atan2(x-a,z-c),Math.atan2(b-y,Math.hypot(a-x,c-z)),y],
++    time:{hour,elapsed:7.32,meter:true,snap:true}};
++}
++const views={
++  cross:[[.22,1.62,5.04],[-.73,1.34,9.11]],
++  door:[[-2.53,1.62,6.31],[-4.94,.949,5.006]],
++  ledge:[[-4.04,.784,5.451],[-4.956,.399,4.924]],
++  east:[[3.766,1.61,6.08],[4.968,1.14,5.024]],
++  riser:[[4.134,.692,5.292],[4.991,.39,4.883]],
++  glass:[[-3.076,1.52,6.682],[-4.26,.71,7.437]],
++  foot:[[-4.205,.422,6.58],[-4.257,.132,7.412]]
++};
++try{
++  if(stage)await page.route('**/light/gallery/**',route=>{
++    const key=new URL(route.request().url()).pathname.split('/light/gallery/')[1];
++    return route.fulfill({path:resolve(stage,key)});
++  });
++  await page.goto(base+'?q='+(touch?0:3)+'&freeze',{waitUntil:'domcontentloaded'});
++  await page.waitForFunction(()=>window.app,null,{timeout:90000});
++  const info=await page.evaluate(()=>{
++    const {plants,gallery,transfer}=app.quay;
++    const rooms=[];
++    app.home.room.traverse(o=>{if(o.userData.botanical)rooms.push(o.geometry)});
++    const seen=[];
++    gallery.root.traverse(o=>{
++      if(!o.userData.botanical)return;
++      if(!o.material.defines?.GALLERY_LIGHTS||o.material.defines.ANCHOR_LIGHTS)throw Error('Missing independent garden light');
++      if(rooms.includes(o.geometry)||seen.includes(o.geometry))throw Error('Lighting aliases another mesh');
++      seen.push(o.geometry);
++    });
++    return {count:seen.length,anchors:plants.anchors,meta:transfer.meta};
++  });
++  assert.equal(info.count,6);
++  assert.equal(info.anchors.count,info.meta.anchors.count);
++  const report={info,touch,states:{}};
++  for(const hour of [6.3,11.8,17.7,22.3,6.3]){
++    const state={shots:{}};
++    const label=report.states[hour]?'return':hour;
++    for(const [id,view] of Object.entries(views)){
++      if(label==='return'&&id!=='cross')continue;
++      if((hour===11.8||hour===17.7)&&!['cross','east','glass'].includes(id))continue;
++      state.shots[id]=await capture(page,resolve(output,label+'-'+id+'.png'),look(...view,hour));
++    }
++    state.grids=await page.evaluate(()=>{
++      const {renderer,quay}=app;
++      const gl=renderer.getContext();
++      const framebuffer=gl.createFramebuffer();
++      const old=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
++      const hdr=gl.getExtension('EXT_color_buffer_float');
++      const data=quay.plants.grids.map(g=>{
++        const tex=g.map,buf=tex.image.data;
++        const handle=renderer.properties.get(tex).__webglTexture;
++        if(!handle)throw Error('Missing uploaded grid');
++        if(hdr){
++          const {width:w,height:h,depth:d}=tex.image;
++          gl.bindFramebuffer(gl.READ_FRAMEBUFFER,framebuffer);
++          const slice=new Float32Array(w*h*4);
++          for(let z=0;z<d;z++){
++            gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,handle,0,z);
++            if(gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
++              throw Error('Missing irradiance layer');
++            gl.readPixels(0,0,w,h,gl.RGBA,gl.FLOAT,slice);
++            for(let i=0;i<slice.length;i++){
++              const v=buf[z*slice.length+i],e=v>>10;
++              const linear=((v&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
++              if(Math.abs(slice[i]-linear)>1e-7)throw Error('Uploaded texel mismatch at '+[z,i]);
++            }
++          }
++        }
++        let digest=2166136261,energy=0;
++        for(let i=0;i<buf.length;i++){
++          digest=Math.imul(digest^buf[i],16777619);
++          if(i%4!==3){
++            if(buf[i]>=31744)throw Error('Invalid half-float');
++            const e=buf[i]>>10;
++            energy+=((buf[i]&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
++          }
++        }
++        return {digest,energy:energy/(buf.length*.75)};
++      });
++      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,old);
++      gl.deleteFramebuffer(framebuffer);
++      if(gl.getError()!==0)throw Error('GL error');
++      return data;
++    });
++    for(const row of state.grids)assert.ok(row.energy>0);
++    assert.equal(new Set(state.grids.map(g=>g.digest)).size,3);
++    report.states[label]=state;
++    console.log(label,state.grids.map(g=>Number(g.energy.toPrecision(6))));
++  }
++  const states=report.states;
++  for(let i=0;i<3;i++){
++    assert.equal(new Set([6.3,11.8,17.7,22.3].map(h=>states[h].grids[i].digest)).size,4);
++    assert.ok(states[11.8].grids[i].energy>states[22.3].grids[i].energy);
++  }
++  assert.deepEqual(states.return.grids,states[6.3].grids);
++  const calls=requests.filter(s=>s.includes('/light/gallery/'));
++  assert.equal(calls.length,6);
++  assert.equal(calls.filter(s=>s.includes('/compact/')).length,touch?4:0);
++  assert.ok(!log.some(s=>/out of date|Check the anchored/.test(s)));
++  assert.deepEqual(errors,[]);
++  await writeFile(resolve(output,'report.json'),JSON.stringify(report,null,2));
++}finally{await browser.close()}
+diff --git a/scripts/light/vessels/gallery.py b/scripts/light/vessels/gallery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..26a80fef91703be385497cb08fb3aeef7a3f2b6f
+--- /dev/null
++++ b/scripts/light/vessels/gallery.py
+@@ -0,0 +1,45 @@
++"""Local sky, beam and lamp probes for the three pairs of gallery planters."""
++from pathlib import Path
++import subprocess
++
++import numpy as np
++
++from pack import compress, encode
++
++
++def volume(root: Path, meta, args, spp):
++    # Inset from the wall battens, glazing, deck and post room. Leave
++    # daylight below the leaves. Save the dimensions with the coefficients.
++    boxes = [[[-5.286, .398, 4.445], [-4.385, 1.371, 5.811]],
++             [[4.335, .398, 4.445], [5.286, 2.277, 6.028]],
++             [[-4.991, .151, 6.512], [-3.357, 2.303, 8.016]]]
++    dims = [6, 8, 7]
++    knots = []
++    for lower, upper in boxes:
++        axes = [np.linspace(a, b, n) for a, b, n in zip(lower, upper, dims)]
++        knots.append(np.stack(np.meshgrid(*axes, indexing='ij'), axis=-1))
++    p = np.array(knots).reshape(-1, 3)
++    directions = np.r_[np.eye(3), -np.eye(3)]
++    pts = np.empty((len(p), 6, 6), dtype='<f4')
++    pts[:, :, :3] = p[:, None, :]
++    pts[:, :, 3:] = directions
++    pts.tofile(root/'canopy.bin')
++    # The botany asset supplies the moving leaves' local occlusion. Remove
++    # the rigid vessels from this one pass to avoid counting them twice
++    # and to keep interpolation knots out of opaque porcelain.
++    triangles = np.memmap(root/'tri.bin', '<f4', 'r').reshape(-1, 15)
++    first = meta['fixtures'][0]['start']
++    assert len(meta['fixtures']) == 6
++    assert first + sum(x['count'] for x in meta['fixtures']) == len(triangles)
++    triangles[:first].tofile(root/'shell.bin')
++    command = [args[0], str(root/'shell.bin'), str(root/'canopy.bin'), str(root/'canopy.lit'), *args[4:]]
++    subprocess.run(command, check=True)
++    data = np.fromfile(root/'canopy.lit', '<f4').reshape(-1, 18)
++    assert len(data) == len(p)*6 and np.isfinite(data).all() and data.min() >= 0.
++    raw = compress(data)
++    result = encode(raw)
++    delta = (result.astype('f')/255.)**2-raw
++    err = float(np.sqrt(np.mean(delta*delta)))
++    print(f'{len(p)} gallery knots, {len(data)} receivers, RMS encoding error {err:.6g}')
++    assert err < .005
++    return dict(boxes=boxes, dims=dims, count=len(data), samples=spp), result.tobytes()
+diff --git a/scripts/light/vessels/gallery.sh b/scripts/light/vessels/gallery.sh
+new file mode 100644
+index 0000000000000000000000000000000000000000..4140bfe7357261ee89aa307adc091ec81b231dda
+--- /dev/null
++++ b/scripts/light/vessels/gallery.sh
+@@ -0,0 +1,17 @@
++#!/usr/bin/env bash
++# Solve Gallery 17 in its own frame, keeping 17D and the shops independent.
++set -euo pipefail
++cd "$(dirname "$0")/../../.."
++D=${1:?Provide a fresh scratch directory}
++EXE=${2:?Provide the offline transport binary}
++HERE=scripts/light/vessels
++export PYTHON=${PYTHON:-python3}
++mkdir -p "$D"
++node scripts/light/capture.mjs "$D" "${GALLERY_DENSITY:-56}" gallery
++"$PYTHON" scripts/light/solve.py "$D" "$EXE" "${GALLERY_SPP:-1024}" "${GALLERY_BOUNCES:-5}"
++"$PYTHON" scripts/light/pack.py "$D" "$D/packed" --denoise 1 --quality 96
++node "$HERE"/anchors.mjs "$D"
++"$PYTHON" "$HERE"/anchors.py "$D" "$EXE" "$D/finished"
++"$PYTHON" scripts/light/validate_plates.py --root "$D/finished"
++node "$HERE"/check.mjs "$D"
++"$PYTHON" "$HERE"/install.py "$D/finished" --report "$D/verified.json"
+diff --git a/scripts/light/vessels/install.py b/scripts/light/vessels/install.py
+index 3381a2e3460507c574f37d08f59eae311279eee5..f74f1ca19efd3bb43588694db896aced6cb22821 100644
+--- a/scripts/light/vessels/install.py
++++ b/scripts/light/vessels/install.py
+@@ -1,4 +1,4 @@
+-"""Validate and optionally install only the ten apartment plates and records."""
++"""Validate and optionally install only the ten room plates and records."""
+ from pathlib import Path
+ from tempfile import NamedTemporaryFile
+ from hashlib import sha256
+@@ -13,7 +13,7 @@ def files(root):
+     index=json.loads((root/'index.json').read_text())
+     assert index['width']%2==0 and index['height']%2==0 and index['hash']
+     spec=index['anchors']
+-    start=(index['vertexCount']+17*6*21*6)*12
++    start=(index['vertexCount']+spec.get('field',{}).get('count',17*6*21*6))*12
+     assert spec['start']==start and spec['samples']>0
+     payload=gzip.decompress((root/'details.bin').read_bytes())
+     assert len(payload)==start+12*spec['count']
+@@ -54,7 +54,7 @@ def install(root,destination):
+             finally:
+                 Path(tmp.name).unlink(missing_ok=True)
+         assert files(destination)==blobs
+-        print('Verified',len(blobs),'installed apartment files')
++        print('Verified',len(blobs),'installed room files')
+     return report
+ 
+ 
+diff --git a/src/botany/leaf.js b/src/botany/leaf.js
+index 4fc8e4588cb5308f1eb39f8aaae97682fbbcf8b4..d79abd6cf71007e33bf57514bfb09e892ec42003 100644
+--- a/src/botany/leaf.js
++++ b/src/botany/leaf.js
+@@ -442,7 +442,7 @@ export function botanicalMaterials([map, normalMap], uniforms, species=null) {
+         `vec3 shadowWorldNormal = transformNormalByInverseViewMatrix( transformedNormal, viewMatrix );
+          if (garden.z > .22 && dot(gardenSun, shadowWorldNormal)<0.) shadowWorldNormal *= -1.;`));
+     shader.fragmentShader = `centroid varying vec2 leafData;
+-      #ifdef ANCHOR_LIGHTS
++      #if defined(ANCHOR_LIGHTS) || defined(GALLERY_LIGHTS)
+         centroid varying float gardenRigid;
+       #endif
+     ` + shader.fragmentShader
+@@ -460,7 +460,7 @@ export function botanicalMaterials([map, normalMap], uniforms, species=null) {
+         // Covered samples of a subpixel blade can miss the pixel center. Keep
+         // ambient visibility bounded even with centroid interpolation.
+         float ambient = clamp(leafData.y,0.,1.);
+-        #ifdef ANCHOR_LIGHTS
++        #if defined(ANCHOR_LIGHTS) || defined(GALLERY_LIGHTS)
+           // Rigid transfer already contains the vessel, its supporting
+           // surface and the foliage visibility measured at the vertex.
+           reflectedLight.indirectDiffuse *= mix(ambient,1.,clamp(gardenRigid,0.,1.));
+diff --git a/src/light/civic.js b/src/light/civic.js
+index 99673c519bb8efd6022df5f097f36356bd962646..9a38ed15cc00233fa48a231804028f5bb9bba5ce 100644
+--- a/src/light/civic.js
++++ b/src/light/civic.js
+@@ -2,7 +2,7 @@ import * as T from 'three';
+ import {lightOnQuay} from './quay.js';
+ import {yardGLSL} from './yard.js';
+ import {tenancy} from '../quay/tenancy.js';
+-import {normalHorizon} from './lobes.js';
++import {normalHorizon,leafIncidence} from './lobes.js';
+ import {airGLSL} from '../land/haze.js';
+ import {shadowGLSL} from './blocks.js';
+ import {HOME,clamp} from '../base/space.js';
+@@ -65,6 +65,7 @@ function hook(material,u){
+   const key=material.customProgramCacheKey(),before=material.onBeforeCompile;
+   const window=!!material.userData.civicGlass;
+   const fx=material.userData.transport;
++  const plant=material.defines?.GALLERY_LIGHTS;
+   const pad=!!material.userData.pavingYard;
+   const occupied=!!material.userData.inhabited&&!!u.uDwLayout;
+   // Glazing supplies its own outgoing light. Unused volume samplers can
+@@ -89,7 +90,7 @@ function hook(material,u){
+       vec3 ray=reflect(wEye,wNor);
+       vec3 reflected=sampleLane(place,wNor,ray,material.roughness);
+       radiance=reflected;
+-      irradiance=PI*${fx?'irradianceAt()':yard?'receiveYard(place,wNor,ambientAt(place,wNor))':'ambientAt(place,wNor)'};
++      ${plant?leafIncidence:`irradiance=PI*${fx?'irradianceAt()':yard?'receiveYard(place,wNor,ambientAt(place,wNor))':'ambientAt(place,wNor)'};`}
+       ${normalHorizon('uLocalKey')}
+       #include <lights_fragment_end>
+       float available=${pier?(pad?'crossingLight(place,groundUp(place))':'crossingLight(place,wNor)'):'shadowVisibility(place,wNor)'};
+diff --git a/src/light/gallery.js b/src/light/gallery.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..0c9377c2fbea86890ea1488b0ce2924a81d7c058
+--- /dev/null
++++ b/src/light/gallery.js
+@@ -0,0 +1,91 @@
++import * as T from 'three';
++import {probeGrid,relight} from './lobes.js';
++import {anchorGardens} from './vessels.js';
++
++// These plants have a view of a different window than those in the
++// apartment. Keep the ceramic on the same diffuse basis as the floor.
++// Wind moves the two faces of the tissue through a local irradiance grid.
++const varying='centroid varying vec3 giOpposite;\n';
++const vs=/*glsl*/`
++  attribute vec4 gardenGI0;
++  attribute vec4 gardenGI1;
++  attribute vec4 gardenGI2;
++  centroid varying float gardenRigid;
++  uniform highp sampler3D canopyField;
++  uniform vec3 canopyCorner,canopyScale;
++  vec3 canopy(vec3 point,vec3 N){
++    vec3 size=vec3(textureSize(canopyField,0));
++    size.y/=6.;
++    vec3 offset=clamp((point+.068*N-canopyCorner)*canopyScale,0.,1.);
++    vec3 uvw=(offset*(size-1.)+.5)/size;
++    vec3 s=step(vec3(0.),-N);
++    vec3 sum=vec3(0.);
++    for(int j=0;j<3;j++){
++      vec3 index=uvw;
++      index.y=(index.y+float(j)+3.*s[j])/6.;
++      sum+=N[j]*N[j]*texture(canopyField,index).rgb;
++    }
++    return sum;
++  }
++`;
++const field=/*glsl*/`
++  gardenRigid=all(equal(garden.xyz,vec3(0.)))?1.:0.;
++  if(gardenRigid>.5){
++    giAmbient=integrateDiffuse(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
++      vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw);
++    giOpposite=giAmbient;
++  }else{
++    vec3 p=(modelMatrix*vec4(transformed,1.)).xyz;
++    vec3 n=normalize((vec4(transformedNormal,0.)*viewMatrix).xyz);
++    giAmbient=canopy(p,n);
++    giOpposite=garden.z>0.?canopy(p,-n):giAmbient;
++  }
++`;
++
++function bind(m,grid,u,height){
++  const before=m.onBeforeCompile,key=m.customProgramCacheKey();
++  m.userData.transport=true;
++  m.customProgramCacheKey=()=>key+'-gallery';
++  const [lo,hi]=grid.box;
++  const corner=new T.Vector3(...lo);
++  const scale=new T.Vector3(1,1,1).divide(new T.Vector3(...hi).sub(corner));
++  corner.y+=height;
++  m.onBeforeCompile=function(s,r){
++    before.call(this,s,r);
++    Object.assign(s.uniforms,u,{canopyField:{value:grid.map},canopyCorner:{value:corner},canopyScale:{value:scale}});
++    s.vertexShader=relight+vs+varying+s.vertexShader.replace('#include <project_vertex>',
++      field+'\n#include <project_vertex>');
++    s.fragmentShader='centroid varying vec3 giAmbient;\n'+varying+s.fragmentShader;
++  };
++}
++
++export function galleryLight(root,transfer,cache,height){
++  const {meta,u}=transfer;
++  const spec=meta?.anchors?.field;
++  if(!spec)return null;
++  const {dims,boxes,count}=spec;
++  const rows=dims.reduce((a,b)=>a*b,6);
++  if(rows*3!==count||boxes.length!==3)throw Error('Bad gallery light grid');
++  const bytes=cache[1],anchors=anchorGardens(root,bytes,meta,true);
++  if(!anchors)return null;
++  const grids=boxes.map((box,i)=>({box,...probeGrid(bytes,12*(meta.vertexCount+rows*i),...dims)}));
++  root.traverse(o=>{
++    if(!o.userData.botanical)return;
++    const index=o.position.z>6.2?2:o.position.x>0?1:0;
++    bind(o.material,grids[index],u,height);
++  });
++  const a=new T.Color(-1,-1,-1),b=new T.Color(-1,-1,-1);
++  const weights=new T.Vector4();
++  let lamps=-1;
++  function update(){
++    const sky=u.skyEnergy.value,sun=u.directEnergy.value,w=u.positionWeights.value,gain=u.lampGain.value;
++    if(Math.abs(gain-lamps)<.005&&
++       Math.abs(w.x-weights.x)+Math.abs(w.y-weights.y)+Math.abs(w.z-weights.z)+Math.abs(w.w-weights.w)<.012&&
++       Math.abs(sky.r-a.r)+Math.abs(sky.g-a.g)+Math.abs(sky.b-a.b)<.006&&
++       Math.abs(sun.r-b.r)+Math.abs(sun.g-b.g)+Math.abs(sun.b-b.b)<.048)return;
++    a.copy(sky);b.copy(sun);weights.copy(w);lamps=gain;
++    for(const grid of grids)grid.update(a,b,weights,gain);
++  }
++  update();
++  return {update,anchors,grids};
++}
+diff --git a/src/light/lobes.js b/src/light/lobes.js
+index 8c5b36172b5fc0041c9ac8c6eb3620ad0d425072..8d1f7f7f691aea7272f5ae6b2490c3f437baf24d 100644
+--- a/src/light/lobes.js
++++ b/src/light/lobes.js
+@@ -35,6 +35,14 @@ void applyVeil(inout ReflectedLight c,vec3 point){
+ }
+ `;
+ 
++export const leafIncidence=/*glsl*/`
++  // The two sides of the leaf see different things. Refract the
++  // pigment-weighted fraction of the diffuse field on the far side.
++  vec3 frontField = gl_FrontFacing ? giAmbient : giOpposite;
++  vec3 reverseField = gl_FrontFacing ? giOpposite : giAmbient;
++  irradiance=PI*(frontField+reverseField*leafAbsorption*(.68*clamp(leafData.x,0.,1.)));
++`;
++
+ export const relight=/*glsl*/`
+ uniform vec3 skyEnergy;
+ uniform vec3 directEnergy;
+@@ -166,11 +174,7 @@ export function attachDiffuse(mat,uniforms,dynamic){
+         radiance=sampleStudio(reflect(rEye,rNor),localPos,material.roughness);
+         irradiance = PI*${dynamic?'giAmbient':'irradianceAt()'};
+         #ifdef LEAF_SHEET
+-          // The two sides of the leaf see different things. Refract the
+-          // pigment-weighted fraction of the diffuse field on the far side.
+-          vec3 frontField = gl_FrontFacing ? giAmbient : giOpposite;
+-          vec3 reverseField = gl_FrontFacing ? giOpposite : giAmbient;
+-          irradiance=PI*(frontField+reverseField*leafAbsorption*(.68*clamp(leafData.x,0.,1.)));
++          ${leafIncidence}
+         #endif
+         ${normalHorizon('sunInRoom')}
+         #include <lights_fragment_end>
+@@ -205,9 +209,9 @@ export function attachDiffuse(mat,uniforms,dynamic){
+   };
+   mat.needsUpdate=true;
+ }
+-export function probeGrid(bytes,offset){
+-  const buf=new Uint16Array(17*36*21*4);
+-  const map=new T.Data3DTexture(buf,17,36,21);
++export function probeGrid(bytes,offset,nx=17,ny=6,nz=21){
++  const buf=new Uint16Array(nx*ny*6*nz*4);
++  const map=new T.Data3DTexture(buf,nx,ny*6,nz);
+   map.type=T.HalfFloatType;map.format=T.RGBAFormat;
+   map.magFilter=map.minFilter=T.LinearFilter;
+   map.needsUpdate=true;
+@@ -216,8 +220,8 @@ export function probeGrid(bytes,offset){
+   const pack=T.DataUtils.toHalfFloat;
+   const update=(sky,sun,wt,gain)=>{
+     const a=sky.toArray(),b=sun.toArray();
+-    for(let x=0,i=offset;x<17;x++)for(let y=0;y<6;y++)for(let z=0;z<21;z++)for(let f=0;f<6;f++,i+=12){
+-      const out=4*(x+(y+6*f+z*36)*17);
++    for(let x=0,i=offset;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++)for(let f=0;f<6;f++,i+=12){
++      const out=4*(x+(y+ny*(f+6*z))*nx);
+       const extra=(wt.y*sq[bytes[i+9]]+wt.z*sq[bytes[i+10]]+wt.w*sq[bytes[i+11]])/6;
+       for(let j=0;j<3;j++){
+         buf[out+j]=pack(a[j]*sq[bytes[i+j]]+b[j]*(.2*wt.x*sq[bytes[i+j+3]]+extra)+.4*gain*sq[bytes[i+j+6]]);
+diff --git a/src/light/vessels.js b/src/light/vessels.js
+index fb6e5fc3fdaf35409be3a1011565593b7b73eac6..a6e0397fb3164a85fd63f12b3cacd0ece507f1c3 100644
+--- a/src/light/vessels.js
++++ b/src/light/vessels.js
+@@ -24,14 +24,14 @@ export function vesselBinding(g,matrix){
+ // Moving leaves and fixed ceramic share a draw. A zero motion and tissue
+ // mask selects a twelve-byte light record at the rigid vertices only.
+ // The gallery can still use the same source geometry with its own material.
+-export function anchorGardens(room,values,meta){
++export function anchorGardens(room,values,meta,gallery=false){
+   const spec=meta.anchors;
+   if(!spec)return null;
+-  const grids=17*6*21*6;
++  const grids=gallery?spec.field?.count:17*6*21*6;
+   const begin=(meta.vertexCount+grids)*12;
+   const pending=[],seen=new Set();
+   const fallback=()=>{
+-    console.warn('Using the apartment probe grid for the garden. Check the anchored light data.');
++    console.warn('Using general light for the garden. Check the anchored light data.');
+     return null;
+   };
+   if(spec.start!==begin||spec.count*12+begin!==values.length||!spec.table)return fallback();
+@@ -49,10 +49,11 @@ export function anchorGardens(room,values,meta){
+   let count=0,bytes=0;
+   room.traverse(m=>{
+     if(!m.userData.botanical)return;
+-    const g=m.geometry,key=g.name;
++    const g=m.geometry;
+     if(!g?.attributes.garden||!g.attributes.normal||!m.material?.defines?.LEAF_SHEET)return;
+     const local=inverse.clone().multiply(m.matrixWorld);
+     const {ids,signature}=vesselBinding(g,local);
++    const key=gallery?g.name+'-'+signature:g.name;
+     pending.push({m,g,key,ids,signature});
+   });
+   for(const {key,ids,signature} of pending){
+@@ -70,9 +71,18 @@ export function anchorGardens(room,values,meta){
+       for(let j=0;j<12;j++)storage[dst+j]=values[src++];
+     }
+     const stream=new T.InterleavedBuffer(storage,12);
++    // Gallery copies share the mesh buffers with 17D. Keep the transfer
++    // attributes separate so that repeated species can face different light.
++    if(gallery){
++      const local=new T.BufferGeometry();
++      local.attributes={...g.attributes};
++      local.index=g.index;local.name=g.name;
++      local.boundingSphere=g.boundingSphere;
++      m.geometry=local;
++    }
+     for(let j=0;j<3;j++)
+-      g.setAttribute('gardenGI'+j,new T.InterleavedBufferAttribute(stream,4,4*j,true));
+-    m.material.defines.ANCHOR_LIGHTS=1;
++      m.geometry.setAttribute('gardenGI'+j,new T.InterleavedBufferAttribute(stream,4,4*j,true));
++    m.material.defines[gallery?'GALLERY_LIGHTS':'ANCHOR_LIGHTS']=1;
+   }
+   return {count,bytes};
+ }
+diff --git a/src/quay/address.js b/src/quay/address.js
+index 8a1ff61d28cbaa718f8ccd1e4c4640f93c1efa46..d94f23616da3880467b44e134069165da88fe791 100644
+--- a/src/quay/address.js
++++ b/src/quay/address.js
+@@ -1,4 +1,5 @@
+ import * as T from 'three';
++import {galleryGuards} from './stands.js';
+ import {HOME} from '../base/space.js';
+ import {connectLift} from '../controls/drive.js';
+ 
+@@ -15,8 +16,8 @@ export function connectGallery({user,barriers,actions,sound,world}){
+   for(const side of [-1,1]){
+     top(side*4.82,4.261,1.29,.223);
+     top(AXIS+side*3.73,8.197,4.5,.109);
+-    top(side*5.177,5.163,.546,1.572);
+   }
++  galleryGuards(barriers,HALL);
+   top(-2.86,4.549,2.333,.381);
+   top(3.672,7.911,2.574,.608);
+   world.wells.push(well);world.lift=well.motor;
+diff --git a/src/quay/gallery.js b/src/quay/gallery.js
+index b65ca4eca11dfbe95745d52398eaaa008f6201e3..ca682335f1eb9bb5c57bcbbb17e924d8bfd01ecc 100644
+--- a/src/quay/gallery.js
++++ b/src/quay/gallery.js
+@@ -3,6 +3,7 @@ import {group,box,cyl,ring,ball,peg,wire,panel,leaf,quad,paper} from '../base/fo
+ import {HOME,rng} from '../base/space.js';
+ import {paint,label,arrow,line,disk,flower,plaque} from './wayfinding.js';
+ import {join,sides} from './finish.js';
++import {galleryPlants,planterStand} from './stands.js';
+ import {HALL,FRONT,AXIS} from './address.js';
+ 
+ const half=Math.PI/2;
+@@ -76,23 +77,6 @@ function parcels(root,m){
+   box(unit,m.lamp,[0,2.666,.094],[2.207,.012,.043],.003);
+ }
+ 
+-const plinth=4.994;
+-
+-// The leaves move relative to their mounts. Keep these same transforms for
+-// the full-travel clearance test. Zero selects the pair beside the glazing.
+-export function galleryPlants(side){
+-  if(side===0)return [
+-    ['pachira',[-4.45,.001,7.393],1.439,1.076],
+-    ['tomato',[-3.913,.001,7.58],-1.047,.899]
+-  ];
+-  const x=plinth*side,east=side===1;
+-  return [
+-    // Turn the long shoot into the gallery and the vines clear of their neighbours.
+-    [east?'pachira':'calathea',[x,.291,5.218],east?-1.73:-1.3,east?.954:1.14],
+-    ['heart',[x,.345,4.728],east?.441:-2.166,.857]
+-  ];
+-}
+-
+ function gardenHall(root,m,plant){
+   // The sprung bench is carried by the balustrade uprights.
+   const rest=group(root,'Waiting bench',[3.672,0,7.911]);
+@@ -113,33 +97,35 @@ function gardenHall(root,m,plant){
+   }
+   // Small scars of denser, darker stone cap each anchored head.
+   for(const side of sides){
+-    const x=plinth*side;
+-    box(root,m.cinder,[x,.227,5.15],[.671,.458,1.448],.016);
+-    box(root,m.resin,[x,.459,5.15],[.556,.024,1.324],.011);
++    planterStand(root,m,side);
+     for(const placement of galleryPlants(side))plant(root,...placement);
+-    box(root,m.powder,[x,.096,5.15],[.708,.085,1.471],.008);
+   }
+   for(const placement of galleryPlants(0))plant(root,...placement);
+ }
+ 
++export function galleryPavers(root,m){
++  const rand=rng(546);
++  const z0=4.376;
++  const w=10.8/18,d=(8.22-z0)/6;
++  for(let k=0;k<6;k++)for(let i=0;i<18;i++){
++    const x=(i-8.5)*w,z=z0+(k+.5)*d;
++    box(root,m.tread,[x,-.012,z],[w-.002,.024,d-.002],.0012,{u:rand(0,1.99),v:rand(0,1.99)});
++  }
++}
++
+ export function createGallery(parent,m,plants,keep=false){
+   const root=group(parent,'The gallery',[0,HALL,0]);
+-  const rand=rng(546);
+   const plant=(g,id,xyz,yaw,size=1)=>{
+     const p=plants.plant(id);const original=p.material;
+     p.material=original.clone();p.material.onBeforeCompile=original.onBeforeCompile;
+     p.material.customProgramCacheKey=original.customProgramCacheKey;
++    p.material.defines.LEAF_SHEET=1;
+     p.position.set(...xyz);p.rotation.y=yaw;p.scale.setScalar(size);
+     g.add(p);
+   };
+   box(root,m.concrete,[0,-.193,6.368],[11.145,.317,4.015],.009);
+   box(root,m.cinder,[0,-.023,6.313],[10.84,.022,3.995]);
+-  const z0=4.376;
+-  const w=10.8/18,d=(8.22-z0)/6;
+-  for(let k=0;k<6;k++)for(let i=0;i<18;i++){
+-    const x=(i-8.5)*w,z=z0+(k+.5)*d;
+-    box(root,m.tread,[x,-.012,z],[w-.002,.024,d-.002],.0012,{u:rand(0,1.99),v:rand(0,1.99)});
+-  }
++  galleryPavers(root,m);
+   for(const s of sides){
+     const x=s*5.47;
+     box(root,m.concrete,[x,1.47,6.37],[.14,3.081,4.054],.003);
+diff --git a/src/quay/index.js b/src/quay/index.js
+index 7cb25a66f236c1f41a2a56b2870b282110054d75..e2c8d441b517c298133d1fe227f16037f635acfe 100644
+--- a/src/quay/index.js
++++ b/src/quay/index.js
+@@ -5,7 +5,8 @@ import {architecture,join} from './finish.js';
+ import {connectGallery,AXIS,FRONT,COURT,HALL} from './address.js';
+ import {topDeck,topLayout} from './top.js';
+ import {streetIntegral} from '../light/street-bake.js';
+-import {createGallery,galleryActions} from './gallery.js';
++import {galleryActions} from './gallery.js';
++import {galleryLight} from '../light/gallery.js';
+ 
+ export function createQuay(app,quality,cache){
+   const {scene,depot,home,shadows,rig,renderer,sun,user,camera,world,time,actions,barriers}=app;
+@@ -16,10 +17,9 @@ export function createQuay(app,quality,cache){
+   const root=group(scene,'Tamarind Quay');
+   const {shaft,gallery,roots}=topDeck(root,m,home.plants,well.motor);
+   const transfer=streetIntegral(roots,topLayout,cache,rig,{base:.316,gain:1.06});
++  const plants=galleryLight(gallery.root,transfer,cache,HALL);
+   galleryActions(actions);
+   const base=group(root,'Under the house');
+-  barriers.post(-4.45,7.393,.27,HALL-.1,HALL+1);
+-  barriers.post(-3.913,7.58,.214,HALL-.1,HALL+1);
+   light.decorate(root);
+   home.room.traverse(node=>{if(node.material?.userData.outdoor)light.decorate(node)});
+   shadows.register(shaft.plant.posts,o=>!o.material.transparent);
+@@ -35,6 +35,7 @@ export function createQuay(app,quality,cache){
+     shaft.group.visible=building&&(!indoors||entry);
+     if(shaft.group.visible)shaft.update();
+     light.update(well);transfer.update();
++    if(gallery.root.visible)plants?.update();
+   };
+-  return {well,shaft,gallery,m,light,root,transfer,base,update,setQuality:light.setQuality};
++  return {well,shaft,gallery,m,light,root,transfer,plants,base,update,setQuality:light.setQuality};
+ }
+diff --git a/src/quay/stands.js b/src/quay/stands.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd7a80bfc3729409eec7a634a2e5d416da5886d3
+--- /dev/null
++++ b/src/quay/stands.js
+@@ -0,0 +1,44 @@
++import {box,cyl,turn,ring} from '../base/form.js';
++
++const plinth=4.994,centre=5.15,deck=.291,risen=.345;
++
++// The leaves move relative to their mounts. Keep these same transforms for
++// the full-travel clearance test. Zero selects the pair beside the glazing.
++export function galleryPlants(side){
++  if(side===0)return [
++    ['pachira',[-4.45,0,7.393],1.439,1.076],
++    ['tomato',[-3.913,0,7.58],-1.047,.899]
++  ];
++  const x=plinth*side,east=side===1;
++  return [
++    // Turn the long shoot into the gallery and the vines clear of their neighbours.
++    [east?'pachira':'calathea',[x,deck,5.218],east?-1.73:-1.3,east?.954:1.14],
++    ['heart',[x,risen,4.728],east?.441:-2.166,.857]
++  ];
++}
++
++// Keep the tile free beneath the drip edge. A sealed ash riser and a
++// turned catch dish lift the smaller pot so its vines clear the curb.
++export function planterStand(parent,m,side){
++  const x=plinth*side;
++  box(parent,m.powder,[x,.037,centre],[.601,.074,1.341],.006);
++  box(parent,m.cinder,[x,.17,centre],[.658,.192,1.412],.011);
++  box(parent,m.sable,[x,.271,centre],[.605,.010,1.352],.003);
++  const mat=box(parent,m.resin,[x,.2835,centre],[.596,.015,1.339],.007);
++  mat.geometry.userData.lmScale=1.65;
++  const [,,z]=galleryPlants(side)[1][1];
++  cyl(parent,m.ash,[x,deck+.021,z],.134,.042,68,.139);
++  ring(parent,m.guard,[x,deck+.032,z],.1385,.00165,undefined,72);
++  turn(parent,m.powder,[x,risen,z],[
++    [0,-.012],[.143,-.012],[.152,-.01],[.161,-.002],[.166,.007],[.166,.013],
++    [.164,.014],[.162,.013],[.16,.008],[.15,.002],[.141,0],[0,0]
++  ],80);
++}
++
++export function galleryGuards(barriers,height){
++  // Cover the 0.658 m slab and the narrow service gap behind each plinth.
++  for(const side of [-1,1])
++    barriers.box(side*(plinth+.043),centre,.8,1.47,height-.1,height+1.31);
++  for(const [id,[x,,z]] of galleryPlants(0))
++    barriers.post(x,z,id==='pachira'?.307:.216,height-.1,height+1.32);
++}
+diff --git a/src/quay/top.js b/src/quay/top.js
+index 0ce27a649a1cf7cf1e7605b736110a488ff3f187..9509db97e0e30a8fb29ff83853c9315ae71ae1b3 100644
+--- a/src/quay/top.js
++++ b/src/quay/top.js
+@@ -26,8 +26,6 @@ export function topMasks(){
+   return [
+     add(new T.BoxGeometry(1.268,2.391,.149),[AXIS,1.153,4.287],[.212,.119,.069]),
+     add(new T.BoxGeometry(1.27,2.30,.134),[AXIS,1.153,FRONT+.061],[.146,.124,.094]),
+-    add(new T.CylinderGeometry(.186,.15,.369,24),[-4.45,.186,7.393],[.34,.251,.18]),
+-    add(new T.CylinderGeometry(.142,.107,.261,24),[-3.913,.131,7.58],[.32,.149,.064]),
+     add(new T.BoxGeometry(60,.368,16),[0,3.236,.47],[.34,.332,.301]),
+     add(new T.BoxGeometry(60,.368,16),[0,-.2,.436],[.34,.332,.301]),
+     add(new T.BoxGeometry(52,14,.41),[0,10.118,7.776],[.32,.33,.311]),
+diff --git a/tests/compact-plates.mjs b/tests/compact-plates.mjs
+index 4846a70d3268db60c19f3f7624b3adec3b313c4e..8bac6adfa8901051f83814e969f7e7f9666cf43a 100644
+--- a/tests/compact-plates.mjs
++++ b/tests/compact-plates.mjs
+@@ -61,7 +61,14 @@ async function run(compact){
+     assert.equal(report.error,0);
+     for(const entry of report.plateTime)assert.equal(entry.w,compact?1024:2048);
+     const miB=report.plateTime.reduce((s,e)=>s+e.w*e.h*4,0)/2**20;
+-    assert.equal(miB,compact?93.125:372.5);
++    // Measure all six local atlas sizes against the exact build's
++    // metadata, including the odd chart shelf heights at Gallery 17.
++    const expected=await page.evaluate(async compact=>{
++      const all=await Promise.all(['','/gallery','/cafe','/archive','/workshop','/grafts']
++        .map(section=>fetch('/light'+section+'/index.json').then(r=>r.json())));
++      return all.reduce((sum,{width,height})=>sum+width*height,0)*(compact?4:16)/2**20;
++    },compact);
++    assert.equal(miB,expected);
+     const uploadMS=report.plateTime.reduce((s,e)=>s+e.call,0);
+     console.log(name,{miB,uploadMS,worstMS:Math.max(...report.plateTime.map(e=>e.call)),draw:report.draw});
+     const images=requests.filter(u=>/\/light\/(?:\w+\/)?(?:compact\/)?(?:sky|sun|lamp|aux)\.webp/.test(u));
+diff --git a/tests/gallery-plants.test.mjs b/tests/gallery-plants.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d8b8f8e314e281c7cb7297ff74d6295f84226f8e
+--- /dev/null
++++ b/tests/gallery-plants.test.mjs
+@@ -0,0 +1,80 @@
++// Use the same floor, dish profile and decoded pot feet as the browser.
++import {strict as assert} from 'node:assert';
++import test from 'node:test';
++import {readFileSync} from 'node:fs';
++import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
++import {DoubleSide,Group,MeshStandardMaterial,Raycaster,Vector3} from 'three';
++import {decodePlants} from '../src/botany/index.js';
++import {galleryPlants,galleryGuards,planterStand} from '../src/quay/stands.js';
++import {galleryPavers} from '../src/quay/gallery.js';
++import {Barriers,BODY} from '../src/controls/physics.js';
++
++await MeshoptDecoder.ready;
++const file=readFileSync(new URL('../public/botany/botany.bin',import.meta.url));
++const models=decodePlants(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
++const m=new MeshStandardMaterial({side:DoubleSide});
++const finish={powder:m,cinder:m,sable:m,resin:m,ash:m,guard:m};
++const ray=new Raycaster();
++const down=new Vector3(0,-1,0),origin=new Vector3();
++const guards=new Barriers();
++galleryGuards(guards,54);
++const gapTolerance=.00005;
++
++for(const side of [-1,1,0]){
++  const group=new Group();
++  if(side)planterStand(group,finish,side);
++  else{
++    galleryPavers(group,{tread:m});
++    for(const tile of [...group.children])if(tile.position.x>-3.2||tile.position.z<6.55)group.remove(tile);
++  }
++  group.updateMatrixWorld(true);
++  for(const [id,[x,y,z],angle,scale] of galleryPlants(side))test('Gallery '+side+' supports the '+id+' foot and guards its rim',()=>{
++    const {position,garden}=models.get(id).geometry.attributes;
++    const c=Math.cos(angle),s=Math.sin(angle);
++    let feet=0,bearing=0,outer=0;
++    for(let i=0;i<position.count;i++){
++      if(garden.getX(i)||garden.getY(i)||garden.getZ(i))continue;
++      const u=position.getX(i)*scale,v=position.getZ(i)*scale;
++      const h=position.getY(i)*scale;
++      outer=Math.max(outer,Math.hypot(u,v));
++      if(h>.085)continue;
++      origin.set(x+c*u+s*v,y+.1,z-s*u+c*v);
++      ray.set(origin,down);
++      const hit=ray.intersectObjects(group.children)[0];
++      const d=y+h-(hit?.point.y??-.012);
++      assert.ok(d>=-gapTolerance,'solid penetrates stand by '+(-d)+'m');
++      if(h<.00001){
++        feet++;
++        if(d<=gapTolerance)bearing++;
++        else if(side)assert.fail('gap at bearing ring '+d+'m');
++      }
++    }
++    assert.ok(feet>=80);
++    assert.ok(bearing>=.95*feet,'Only '+bearing+'/'+feet+' points on tile tops or stands');
++    let clearance=1;
++    for(let j=0;j<4096;j++){
++      const a=j*Math.PI/2048;
++      origin.set(x+Math.cos(a)*(BODY+outer-.0001),54,z+Math.sin(a)*(BODY+outer-.0001));
++      guards.resolve(origin);
++      clearance=Math.min(clearance,Math.hypot(origin.x-x,origin.z-z)-outer-BODY);
++    }
++    assert.ok(clearance>=.025,'body to rim '+clearance+'m');
++    assert.ok(clearance<(side?.22:.035),'visitor cannot approach');
++  });
++  if(side)test('The gallery stand has no exposed ledge inside the walking envelope '+side,()=>{
++    let checked=0;
++    for(const mesh of group.children){
++      const p=mesh.geometry.attributes.position;
++      for(let i=0;i<p.count;i++){
++        const q=new Vector3().fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);
++        for(const [u,v] of [[-side,0],[0,1],[0,-1]]){
++          origin.set(q.x+.2*u,54,q.z+.2*v);
++          guards.resolve(origin);
++          assert.ok(Math.hypot(origin.x-q.x,origin.z-q.z)>=BODY+.022);
++          checked++;
++        }
++      }
++    }
++    assert.ok(checked>2400);
++  });
++}

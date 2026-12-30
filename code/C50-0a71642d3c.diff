@@ -1,0 +1,1174 @@
+diff --git a/docs/botany.md b/docs/botany.md
+index 854556731d34656e4aa1fa8810d39521062c8d06..9b95ef2b5501435aa3b93c5ffe422ef5ed0b59bc 100644
+--- a/docs/botany.md
++++ b/docs/botany.md
+@@ -77,7 +77,7 @@ At close range the [backlit money tree photographed by Devin Cunningham](https:/
+ 
+ The finer networks use irregular cell spacing in millimetres measured along and across the blade. Their scale follows the range of tertiary and smaller veins in [Sack and Frole’s study of ten tropical tree species](https://esapubs.org/archive/ecol/E087/026/appendix-A.htm). This is an analogy across broadleaf species. The living arrangement also contains blind endings and smaller structures below the scale resolved here. Only the larger loops and a subset of their fine connecting channels are explicit. The remaining tissue contributes to the average attenuation.
+ 
+-The room probes supply ordinary indirect light. An additional [aperture estimate](../scripts/botany/flax.mjs) accounts for sunlight scattered by the west linen. At each vertex, 222 rays sample two parts of that curtain from the front and back of the sheet. The ray tests include the trunk, overlapping leaves and one partially transmitting layer. Runtime light follows incident solar power, elevation and curtain position. The visibility is baked at rest, so it follows the moving surface without tracing new paths for individual wrinkles or millimetres of leaf movement. The gallery copies use their own light. Recompute the aperture if the curtain, tree location or branching changes. The room's rigid lighting signatures can stay in place while only the terminal canopy changes within its current 5,784 vertices.
++The [room probes](leaf-field.md) supply indirect light to both sides of the plant. An additional [aperture estimate](../scripts/botany/flax.mjs) accounts for sunlight scattered by the west linen. At each vertex, 222 rays sample two parts of that curtain from the front and back of the sheet. The ray tests include the trunk, overlapping leaves and one partially transmitting layer. Runtime light follows incident solar power, elevation and curtain position. The visibility is baked at rest, so it follows the moving surface without tracing new paths for individual wrinkles or millimetres of leaf movement. The gallery copies use their own light. Recompute the aperture if the curtain, tree location or branching changes. The room's rigid lighting signatures can stay in place while only the terminal canopy changes within its current 5,784 vertices.
+ 
+ ## Validation
+ 
+diff --git a/docs/gallery-light.md b/docs/gallery-light.md
+index 5679c4720b05ac381bf3be175247eb8270345a05..1274ec83c3c3b603e452c78b4ed8a6185d9d085b 100644
+--- a/docs/gallery-light.md
++++ b/docs/gallery-light.md
+@@ -8,7 +8,7 @@ The geometry collector uses [the stands and plant placements](../src/quay/stands
+ 
+ There are 764 charts at a nominal 56 sites per metre. The resin drip surface uses 1.65 times that density. The full atlas measures 2,048 × 1,296 pixels, the compact atlas 1,024 × 648. Both have layout signature `be777c12`. Of 96,527 exported triangles, 389 are degenerate. The solver measures 1,726,290 chart sites and 48,780 vertex sites using 1,024 paths per site and up to five bounces. It measures another 18,745 rigid garden vertices at 4,096 paths each. The largest RMS encoding error across the twelve stored components is below 0.00063.
+ 
+-The sky coefficient below 8 mm at the base of the tree by the window averages 0.00204. Above 25 mm it averages 0.07626. For the second tree on the east stand these values are 0.00127 and 0.02596. The lower sky level on the stand follows from the nearby walls. Both red pots have wall shade and extra occlusion from the edge of the dish.
++The sky coefficient below 8 mm at the base of the tree by the window averages 0.00204. Above 25 mm it averages 0.07626. For the second tree on the east stand these values are 0.00127 and 0.02596. The lower sky level on the stand follows from the nearby walls. Both red pots have wall shade and extra occlusion from the edge of the dish. The moving leaves sample three separate [directional volumes](leaf-field.md), one above each stand and one at the window.
+ 
+ ## Rebuild
+ 
+diff --git a/docs/leaf-field.md b/docs/leaf-field.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..110d0ac0c5a2d2df7eaaa6cdc234d62c444a4a8c
+--- /dev/null
++++ b/docs/leaf-field.md
+@@ -0,0 +1,75 @@
++# Light on both sides of a leaf
++
++At sunrise the brightest strip behind the two window pots is the open door. A leaf tilted toward that strip receives more sky than one tilted toward the side wall. Keeping separate samples for up, down, left, right, forward and back misses part of this difference. In particular, a sum of squared direction cosines cannot represent the three cross terms of a quadratic.
++
++## A solve in free air
++
++The [apartment](planter-light.md) and [gallery](gallery-light.md) solves retain the opaque pots, trunks and soil for contact with the room. For the moving blades the tracer uses the room shell without those objects. The plant mesh already carries visibility measured against the plant. The two estimates meet in the shader. This separates the room response from local self-shadowing and keeps a displaced tip from looking up light inside the ceramic.
++
++The six apartment volumes have 6 × 6 × 6 knots each. The window tree and the arrowhead below it share one volume. The two balcony troughs stand well above the tile, so the tomato uses its own volume on the lower side of the shelf. The three gallery volumes each have 6 × 8 × 7 knots. The [placement check](../scripts/light/vessels/check.mjs) uses the decoded meshes and expands both independent wind displacements over their full ranges. All 57,233 moving or transmitting vertices in the room and 39,794 in the gallery stay inside their fields. The smallest respective margins are 6.27 and 9.75 mm.
++
++At every knot the [tracer](../scripts/transport/README.md) integrates 4,096 cosine-weighted paths per direction, up to five diffuse bounces. Each path contributes to RGB transfer for sky, lamps and four solar positions. Fourteen directions give 132,120,576 paths across both rooms. The six axis directions have weight 1/15 each. The eight cube corners normalized to unit length have weight 3/40 each. The [test](../scripts/light/vessels/canopy.py) integrates all monomials of degree five or less against analytic sphere moments.
++
++[Ramamoorthi and Hanrahan](https://graphics.stanford.edu/papers/envmap/) show how nine low-order spherical harmonic coefficients reduce diffuse irradiance to a quadratic on the sphere. Here the [fit](../scripts/light/vessels/field.py) uses the equivalent Cartesian basis at each knot. For a unit normal with components x, y and z, the constant term is available as x² + y² + z². The terms x², y², z², xy, yz and zx are shared by the front and back. Only x, y and z change sign. The vertex shader therefore evaluates both sides from nine filtered texture reads. A negative transfer is clamped after summation.
++
++Every chamber and illuminant has its own common scale for RGB. Signed square-root encoding stores 18 components per term as bytes. The shader’s inputs are signed half-float 3D textures updated with the clock, weather and local lights. The static anchor records and the original general-purpose moving grid remain independent. The [tests](../tests/canopy.test.mjs) check the six inputs separately all the way from compressed byte order to the layer and colour of each texel.
++
++## Reproduce the comparison
++
++Complete the two room builds first. Let `D` point to either scratch directory and `EXE` to the same tracer. The comparison requires the shell, uncompressed raw integration records and finished room stream.
++
++```sh
++node scripts/light/vessels/check.mjs "$D"
++node scripts/light/vessels/canopy.mjs "$D" "$EXE"
++python scripts/light/vessels/canopy.py "$D"
++```
++
++With the installed rooms and a development server running, check the sampled vertex shader output on the GPU.
++
++```sh
++node --test tests/canopy.test.mjs
++node scripts/light/vessels/readback.mjs
++TOUCH=1 node scripts/light/vessels/readback.mjs
++```
++
++The [readback](../scripts/light/vessels/readback.mjs) binds all nine actual textures from the renderer. It evaluates both faces of a unit normal at every knot and 1,024 additional positions per volume. Transform feedback captures the vertex results before interpolation by the rasterizer. The reference decodes each half-float and interpolates the eight surrounding estimates on the CPU.
++
++## Reference leaves
++
++For each room, 192 real mesh normals from each of six transmitting plants are measured on both sides. This gives 1,152 pairs per room. Each of the 2,304 directional estimates uses a separate seed and 8,192 paths through the shell. Direct light and local leaf occlusion are separate effects. For a controlled comparison, use the same spatial interpolation in both fits. The six-axis control retains the full precision of the original RGB samples. The nine-term estimate includes the error of the stored signed bytes.
++
++The table gives relative RMS error in the linear luminance of the incoming field, expressed as a percentage of the RMS reference.
++
++| Room and method | Sky | Dawn | Lamps | Morning | Noon | Evening |
++|---|---:|---:|---:|---:|---:|---:|
++| 17D, six axes | 19.23 | 16.60 | 26.42 | 14.71 | 18.48 | 44.76 |
++| 17D, quadratic | 2.08 | 2.95 | 14.68 | 2.26 | 6.00 | 28.85 |
++| Gallery, six axes | 20.62 | 29.55 | 18.95 | 26.40 | 29.58 | 21.16 |
++| Gallery, quadratic | 2.69 | 12.94 | 3.89 | 13.65 | 12.87 | 3.08 |
++
++The room faces away from the evening sun. Its evening transfer has RMS 0.0000015, compared with 0.2085 for the sky. A small absolute error therefore makes a large relative one. Likewise, the gallery sees little early sun. This experiment checks the directional reconstruction at a fixed set of sites. It does not measure errors in pigment, material scattering or every position of the moving foliage.
++
++The new field costs 180,474 extra compressed bytes in 17D and 92,966 in the gallery relative to the previous transfer streams. The four plates and coefficient records needed on a full-resolution visit occupy 4,404,401 and 966,737 bytes respectively. Their compact equivalents occupy 3,949,787 and 683,561 bytes. A single room can be rebuilt independently. The two 3D texture sets occupy a total of 165,888 bytes, with an additional 1,492,992 bytes of unpacked CPU coefficients.
++
++In the two Chrome fixtures, each of the nine volumes stayed below 0.035% relative RMS disagreement with the CPU calculation. This covered 11,520 locations per fixture. The staging and installed versions agreed to within one display code in all 14 apartment and 21 gallery views per fixture. These checks use one desktop graphics card with two browser profiles.
++
++## Cost in the browser
++
++The measurements below used Chrome 159 on one NVIDIA GB10. Four fresh sessions per version and profile alternated in the orders ABBA and BAAB. A used six axis samples and B used the quadratic field. Each session sampled 60 wind frames per pose using the WebGL disjoint timer. The plant column sums the median forward draws of the two plants when present. The frame column comes from separate whole-frame queries that include shadow refreshes but exclude browser presentation. Each cell is the median of four session results in milliseconds.
++
++| Camera | Plant A | Plant B | Frame A | Frame B |
++|---|---:|---:|---:|---:|
++| Desktop at the bed | 0.135 | 0.129 | 15.50 | 12.84 |
++| Desktop at the pots | 0.468 | 0.464 | 13.13 | 10.51 |
++| Desktop near a blade | 0.279 | 0.278 | 10.58 | 10.81 |
++| Desktop close detail | 0.497 | 0.496 | 10.38 | 11.15 |
++| Touch at the bed | 0.035 | 0.032 | 9.73 | 10.85 |
++| Touch at the pots | 0.264 | 0.250 | 8.70 | 8.86 |
++| Touch near a blade | 0.380 | 0.369 | 6.37 | 6.14 |
++
++The largest change in isolated plant time was 0.014 ms. Whole frames varied substantially even in the same build. The desktop control at the bed ranged from 12.2 to 18.8 ms across four sessions. The calculation improved directional accuracy with similar drawing cost. These timings precede the separate survey of the curtains. Repeat with a local development server using the commands below.
++
++```sh
++SAMPLES=60 node scripts/botany/timing.mjs --sway --pots --frames --macro --aperture
++SAMPLES=60 node scripts/botany/timing.mjs --sway --pots --frames --touch
++```
+diff --git a/docs/planter-light.md b/docs/planter-light.md
+index 40836ad5b84aefac0cde2d0683fd1fd878eed36f..77f5f9c9f52a73692e21ace6e6aff54f3f94ca7c 100644
+--- a/docs/planter-light.md
++++ b/docs/planter-light.md
+@@ -108,7 +108,7 @@ The collector in `src/light/export.js` uses the garden weights to select triangl
+ 
+ The contact survey uses the complete scene. Movable materials have a coarser field at 50 cm spacing. One knot lay inside the tall planter at (−3, 0.17, −2.75) m. It reported no sky in all directions. Its separate air solve measured a mean sky response of 0.0807. The correction retraces six directions at 49 nearby knots without the botanical solids and fades between the shader's 15 cm sampling offset and the botanical visibility radius of 35.5 cm. This removes duplicate self-occlusion in the local air estimate. The floor and shelves keep the full geometric shadow.
+ 
+-The final pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices continue to sample the moving field, including the opposite hemisphere of a leaf. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
++The final pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices use six [local volumes](leaf-field.md). The shader samples the light arriving at both faces of each blade. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
+ 
+ ## Physical checks and limitations
+ 
+@@ -132,7 +132,7 @@ The projected-area test compared 42 sites, each with 65,536 rays, against indepe
+ 
+ The coarse filter darkens narrow herb and flower supports beyond their physical contact. The fully resolved sky gradient is clearest on the tree's floor. At 4, 13, 38, 90 and 250 mm beyond its saucer, the measured fractions were 0.190, 0.255, 0.479, 0.720 and 0.876 respectively. In linear units the lower 8 mm of the pot received a mean of 0.00298 against 0.04250 above 25 mm. The red pot measured 0.00357 and 0.04511 at those heights.
+ 
+-The GB10 OptiX trace at 3,549,263 points took 149.97 s including transfers. The knitwear refinement took 4.37 s and the upholstery refinement 16.90 s. Tracing the 18,045 anchored points took 4.71 s. None of the twelve coefficients clipped. The largest per-channel RMS encoding error was 0.000619. The additional stream costs 111,109 gzip bytes and 903,336 bytes of interleaved GPU data, including empty records at the moving vertices.
++The GB10 OptiX trace at 3,549,263 points took 149.97 s including transfers. The knitwear refinement took 4.37 s and the upholstery refinement 16.90 s. Tracing the 18,045 anchored points took 4.71 s. None of the twelve coefficients clipped. The largest per-channel RMS encoding error was 0.000619. The anchor stream alone costs 111,109 gzip bytes and 903,336 bytes of interleaved GPU data, including empty records at the moving vertices.
+ 
+ ### Historical reference solve
+ 
+diff --git a/docs/room-light.md b/docs/room-light.md
+index d05e6eca2b4df95a059d4bf006ea4a79893b12d9..cdd9f2d1da812da76e8de52b9c9f263391ab3bf9 100644
+--- a/docs/room-light.md
++++ b/docs/room-light.md
+@@ -2,7 +2,7 @@
+ 
+ The [room model](../src/light/interior.js) relights fixed geometry from a sky field, four sun directions and the practical lamps. Direct occlusion still comes from the current scene. At full detail the four baked maps and the per-vertex coefficients share a common chart signature. The [compact version](compact-light.md) retains the placement of the charts. A geometry change must match a new set of lighting samples before a production build can load the room.
+ 
+-A 17 × 6 × 21 grid holds six directional values per location. Moving leaves and cloth use these data and a normal-dependent weighting. A passing cloud attenuates the direct and bounced sunlight. Moving the curtains changes both the sky and sunlight gains. The grid updates within a small radiance tolerance to avoid a complete texture upload on every animation frame.
++A 17 × 6 × 21 grid holds six directional values per location. Moving cloth and other mobile objects use these data and a normal-dependent weighting. The plants use smaller [directional volumes](leaf-field.md) that follow both sides of the blades. A passing cloud attenuates the direct and bounced sunlight. Moving the curtains changes both the sky and sunlight gains. The grid updates within a small radiance tolerance to avoid a complete texture upload on every animation frame.
+ 
+ For reflections, two six-sided [radiance probes](../src/light/reflection.js) see the rooms from separate centres. Three.js filters a 256-pixel cubemap per room at six GGX roughness levels. Sharp rays intersect the nominal walls before they enter the probe. At high roughness, the lookup tends towards the original reflected direction. This approximation does not provide exact parallax on every object. The [washstand mirror](bath.md) uses a planar pass and its own virtual eye for that reason.
+ 
+diff --git a/public/light/gallery/index.json b/public/light/gallery/index.json
+index 52e6cdfd3f79a034d7c009c477c887bbb83ae97f..118792c063832312b8ba5f1cf2c69cca564fa9c5 100644
+--- a/public/light/gallery/index.json
++++ b/public/light/gallery/index.json
+@@ -1 +1 @@
+-{"width":2048,"height":1296,"density":56,"hash":"be777c12","vertexCount":48780,"totalPixels":1726290,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":96527,"samples":1024,"bounces":5,"anchors":{"start":657936,"count":18745,"samples":4096,"table":{"calathea-1072668798":{"signature":1072668798,"count":1620,"offset":0},"heart-1924601147":{"signature":1924601147,"count":2196,"offset":1620},"pachira-2799959115":{"signature":2799959115,"count":4542,"offset":3816},"heart-1483854347":{"signature":1483854347,"count":2196,"offset":8358},"pachira-728195967":{"signature":728195967,"count":4542,"offset":10554},"tomato-2327570455":{"signature":2327570455,"count":3649,"offset":15096}},"field":{"boxes":[[[-5.286,0.398,4.445],[-4.385,1.371,5.811]],[[4.335,0.398,4.445],[5.286,2.277,6.028]],[[-4.991,0.151,6.512],[-3.357,2.303,8.016]]],"dims":[6,8,7],"count":6048,"samples":4096}}}
+\ No newline at end of file
++{"width":2048,"height":1296,"density":56,"hash":"be777c12","vertexCount":48780,"totalPixels":1726290,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":96527,"samples":1024,"bounces":5,"anchors":{"start":748656,"count":18745,"samples":4096,"table":{"calathea-1072668798":{"signature":1072668798,"count":1620,"offset":0},"heart-1924601147":{"signature":1924601147,"count":2196,"offset":1620},"pachira-2799959115":{"signature":2799959115,"count":4542,"offset":3816},"heart-1483854347":{"signature":1483854347,"count":2196,"offset":8358},"pachira-728195967":{"signature":728195967,"count":4542,"offset":10554},"tomato-2327570455":{"signature":2327570455,"count":3649,"offset":15096}},"field":{"kind":"quadratic","boxes":[[[-5.303,0.398,4.397],[-4.385,1.371,5.811]],[[4.335,0.398,4.432],[5.312,2.277,6.028]],[[-4.991,0.151,6.512],[-3.357,2.303,8.016]]],"dims":[6,8,7],"scales":[[8.501439015847888e-06,4.695228131064007e-09,2.712830427949303e-06,4.5925731542185266e-09,2.6112590270161736e-08,5.914270768128117e-06],[7.845776132378683e-06,5.569614765511138e-09,5.2893250529086785e-06,5.328639827714964e-09,3.055671105441272e-08,6.377720936621935e-06],[2.0805274910282034e-05,6.954546740535096e-08,4.974437268471992e-06,1.079098987076366e-07,3.894870918520363e-07,1.4006256758894179e-06]],"bytes":163296,"samples":4096,"roomGrid":false}}}
+\ No newline at end of file
+diff --git a/public/light/index.json b/public/light/index.json
+index 6c9bdebbcab38f3d9a89f9d46d92075713d6bf95..a2c213bcd8f177eb624e97ad4a54268e338251f1 100644
+--- a/public/light/index.json
++++ b/public/light/index.json
+@@ -1 +1 @@
+-{"width":2048,"height":2344,"density":58,"hash":"1d810e0f","vertexCount":595665,"totalPixels":2940746,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":895341,"samples":1024,"bounces":5,"refinements":[{"start":435772,"count":10150,"samples":8192}],"anchors":{"start":7302204,"count":18045,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":1522308421,"count":4542,"offset":2944},"heart":{"signature":3848234571,"count":2196,"offset":7486},"herbs":{"signature":663262629,"count":1547,"offset":9682},"flower":{"signature":224739768,"count":1547,"offset":11229},"tomato":{"signature":3683894717,"count":3649,"offset":12776},"calathea":{"signature":2505557350,"count":1620,"offset":16425}}}}
+\ No newline at end of file
++{"width":2048,"height":2344,"density":58,"hash":"1d810e0f","vertexCount":595665,"totalPixels":2940746,"suns":[[0.16114029045583964,0.17861927254999072,-0.9706332789810577],[0.0038406001847097857,0.42030813936202643,-0.9073733067355755],[0,0.9999843856665174,-0.005588239719072501],[-0.161140290455841,0.17861927254999224,0.9706332789810572]],"total":895341,"samples":1024,"bounces":5,"refinements":[{"start":435772,"count":10150,"samples":8192}],"anchors":{"start":7512156,"count":18045,"samples":4096,"table":{"succulent":{"signature":3299632705,"count":2944,"offset":0},"pachira":{"signature":1522308421,"count":4542,"offset":2944},"heart":{"signature":3848234571,"count":2196,"offset":7486},"herbs":{"signature":663262629,"count":1547,"offset":9682},"flower":{"signature":224739768,"count":1547,"offset":11229},"tomato":{"signature":3683894717,"count":3649,"offset":12776},"calathea":{"signature":2505557350,"count":1620,"offset":16425}},"field":{"kind":"quadratic","boxes":[[[-3.994,0.147,-3.234],[-2.089,2.02,-2.175]],[[2.852,0.215,-3.287],[3.523,0.876,-2.532]],[[-4.153,1.039,-6.089],[-3.591,1.634,-4.45]],[[3.564,1.046,-6.012],[4.153,1.694,-4.513]],[[3.95,1.646,-2.026],[4.135,1.841,-1.828]],[[-3.675,0.175,-6.311],[-2.893,1.452,-5.392]]],"dims":[6,6,6],"scales":[[1.1310422836568295e-05,2.2328135168464078e-06,1.8184198620281364e-06,2.7465396063857652e-06,2.11327817958578e-07,4.702306490538605e-11],[9.38664588487572e-06,1.584277507346161e-06,7.081837555165729e-07,2.910345929041778e-06,1.5120938257982634e-07,5.040464297142725e-11],[2.653599831687517e-05,2.8295826822356705e-06,3.040133495768039e-07,2.604136865345143e-06,3.0186656244425733e-06,4.01228404699025e-09],[2.592630733803013e-05,7.328665901618252e-07,3.431048771712123e-07,2.335356452865335e-06,2.5400545779389063e-06,4.755421336228309e-11],[5.0509059281441274e-06,6.51826492288833e-07,8.567546417392636e-07,9.226060111367356e-07,9.949479715812482e-08,4.371813996439881e-11],[2.9703528769912506e-05,1.0861060519306797e-06,2.674914664610291e-07,1.8328369501394966e-06,3.4646824234620212e-06,9.08186786811932e-10]],"bytes":209952,"samples":4096,"roomGrid":true}}}
+\ No newline at end of file
+diff --git a/scripts/light/vessels/anchors.py b/scripts/light/vessels/anchors.py
+index d02c96aacbb3070c308b40a535363801a10019bc..efba378b40a5765908c70b9adf7321cf70a10ebb 100644
+--- a/scripts/light/vessels/anchors.py
++++ b/scripts/light/vessels/anchors.py
+@@ -36,7 +36,9 @@ def bake(root,exe,output):
+         args+=['--cpu']
+     for sun in meta['suns']:
+         args+=['--sun',*map(str,sun)]
++    from field import solve
+     subprocess.run(args,check=True)
++    solve(root,args,meta)
+     raw=np.fromfile(root/'anchors.lit','<f4').reshape(-1,18)
+     assert len(raw)==len(visibility) and np.isfinite(raw).all() and (raw>=0).all()
+     transfer=compress(raw)*visibility[:,None]
+@@ -51,18 +53,11 @@ def bake(root,exe,output):
+     if output.resolve()!=base.resolve():
+         shutil.copytree(base,output,dirs_exist_ok=True)
+     payload=gzip.decompress((base/'details.bin').read_bytes())
+-    if gallery:
+-        from gallery import volume
+-        assert len(payload)==meta['vertexCount']*12
+-        field,light=volume(root,meta,args,spp)
+-        payload+=light
+-        grid=field['count']
+-    else:
+-        grid=17*6*21*6
+-    start=(meta['vertexCount']+grid)*12
+-    assert len(payload)==start
+-    index['anchors']=dict(start=start,count=len(entries),samples=spp,table=table)
+-    if gallery:index['anchors']['field']=field
++    from field import project
++    assert len(payload)==(meta['vertexCount']+(0 if gallery else 17*6*21*6))*12
++    field,light=project(root,gallery,spp)
++    payload+=light
++    index['anchors']=dict(start=len(payload),count=len(entries),samples=spp,table=table,field=field)
+     (output/'details.bin').write_bytes(gzip.compress(payload+entries.tobytes(),compresslevel=6,mtime=0))
+     (output/'index.json').write_text(json.dumps(index,separators=(',',':')))
+     for name,item in table.items():
+diff --git a/scripts/light/vessels/canopy.py b/scripts/light/vessels/canopy.py
+index dddfdc5da78e1ebb64038b367a262be879302013..7437772113117016f9984d1397e1babea4f0cec7 100644
+--- a/scripts/light/vessels/canopy.py
++++ b/scripts/light/vessels/canopy.py
+@@ -1,107 +1,123 @@
+-"""Measure the light approximation on both sides of real leaves.
+-
+-Pass the output of canopy.mjs. Evaluate at exact rest positions before
+-local foliage visibility, directed sunlight and any curtain contribution.
+-"""
++"""Compare the delivered RGB leaf field with independently traced leaf sites."""
+ import argparse
+ import gzip
+ import itertools
+ import json
+ from pathlib import Path
+-
+ import numpy as np
+ 
+ 
++def test_moments():
++    from field import rule
++    directions, matrix = rule()
++    weights = np.array([1/15]*6 + [3/40]*8)
++    assert matrix.shape == (9, 14)
++    for exponents in itertools.product(range(6), repeat=3):
++        if sum(exponents) > 5:
++            continue
++        value = weights @ (directions**exponents).prod(axis=1)
++        power = sorted(exponents, reverse=True)
++        expected = 0 if any(v % 2 for v in power) else (
++            1 if power[0] == 0 else 1/5 if power[0] == 4 else 1/15 if power[1] == 2 else 1/3)
++        assert abs(value-expected) < 2e-15
++
++
+ def read(p):
+     return json.loads(p.read_text())
+ 
+ 
+-def field(root, directory, points):
++def decode(root, directory):
+     index = read(directory/'index.json')
+     info = index['anchors']
+-    grid = info.get('field')
+-    spec = grid or dict(dims=[17, 6, 21], boxes=[[[-4, .17, -6.25], [4, 2.67, 3.75]]])
+-    nx, ny, nz = spec['dims']
+-    begin = index['vertexCount'] * 12
++    spec = info['field']
++    assert spec['kind'] == 'quadratic'
++    shape = [len(spec['boxes']), *spec['dims']]
+     end = info['start']
+-    data = gzip.decompress((directory/'details.bin').read_bytes())[begin:end]
+-    codes = np.frombuffer(data, np.uint8).reshape(-1, nx, ny, nz, 6, 12)
+-    assert len(codes) == len(spec['boxes'])
+-    samples = (codes.astype(float)/255.)**2
+-    samples[..., 3:6] /= 5.
+-    samples[..., 6:9] /= 2.5
+-    samples[..., 9:] /= 6.
+-    # Keep all three sky and lamp channels, and the dawn bounce.
+-    # The other three sun positions share the red-luminance approximation.
+-    corner, end = np.array(spec['boxes']).transpose(1, 0, 2)
+-    if grid:
+-        parcel = np.where(points[:, 2] > 6.2, 2, (points[:, 0] > 0).astype(int))
+-    else:
+-        parcel = np.zeros(len(points), dtype=int)
+-    lo = corner[parcel]
+-    scale = 1./(end[parcel]-lo)
+-
+-    def sample(p):
+-        x = np.clip((p-lo)*scale, 0, 1) * np.subtract([nx, ny, nz], 1)
+-        origin = np.minimum(np.floor(x).astype(int), np.subtract([nx, ny, nz], 2))
+-        t = x-origin
+-        result = np.zeros((len(points), 6, 12))
+-        for side in itertools.product(range(2), repeat=3):
+-            i, j, k = (origin+side).T
+-            w = np.prod(np.where(side, t, 1-t), axis=1)
+-            result += samples[parcel, i, j, k] * w[:, None, None]
+-        return result
+-
+-    return sample, bool(grid)
+-
+-
+-def interpolate(s, points, n, offset, mix):
+-    v = s(points + offset*n)
+-    plus, minus = v[:, :3], v[:, 3:]
+-    # The even part has a unique diagonal quadratic fit. For the odd
+-    # part compare octant interpolation with a continuous linear fit.
+-    even = np.sum(n[:, :, None]**2 * (plus+minus), axis=1)
+-    nw = n*(np.abs(n)*(1-mix)+mix)
+-    odd = np.sum(nw[:, :, None] * (plus-minus), axis=1)
+-    return .5 * np.maximum(0, even+odd)
++    data = gzip.decompress((directory/'details.bin').read_bytes())
++    codes = np.frombuffer(data[end-spec['bytes']:end], np.uint8)
++    signed = codes.reshape(*shape, 9, 6, 3).astype(float) - 128.
++    scales = np.array(spec['scales'])[:, None, None, None, None, :, None]
++    values = signed*abs(signed)*scales
++    assert np.isfinite(values).all()
++    directions = np.fromfile(root/'field.pts', '<f4').reshape(*shape, 14, 6)
++    samples = np.fromfile(root/'field.lit', '<f4').reshape(*shape, 14, 6, 3)
++    assert np.isfinite(samples).all() and samples.min() >= 0
++    from field import rule
++    normals = rule()[0].astype('<f4')
++    for i, (lo, hi) in enumerate(spec['boxes']):
++        p = [np.linspace(a, b, n) for a, b, n in zip(lo, hi, spec['dims'])]
++        sites = np.stack(np.meshgrid(*p, indexing='ij'), axis=-1).astype('<f4')
++        np.testing.assert_array_equal(directions[i, ..., :3], np.repeat(sites[..., None, :], 14, -2))
++        np.testing.assert_array_equal(directions[i, ..., 3:], np.broadcast_to(normals, directions[i, ..., 3:].shape))
++    return values, samples, spec
++
++
++def transport(data, bounds, points):
++    lo, hi = np.array(bounds)
++    dims = np.array(data.shape[:3])
++    x = np.clip((points-lo)/(hi-lo), 0, 1) * (dims-1)
++    origin = np.minimum(np.floor(x).astype(int), dims-2)
++    t = x-origin
++    result = np.zeros((len(points), *data.shape[3:]))
++    for side in itertools.product(range(2), repeat=3):
++        i, j, k = (origin+side).T
++        w = np.prod(np.where(side, t, 1-t), axis=1)
++        result += data[i, j, k] * w[:, None, None, None]
++    return result
+ 
+ 
+ def compare(root, directory):
++    test_moments()
+     report = read(root/'blades.json')
+     p, n = np.split(np.fromfile(root/'blades.pts', '<f4').reshape(-1, 6), 2, 1)
+     assert report['sites'] == len(p)
+     np.testing.assert_allclose(np.sum(n*n, axis=1), 1., atol=3e-7)
+     np.testing.assert_array_equal(p[::2], p[1::2])
+     np.testing.assert_array_equal(n[::2], -n[1::2])
+-    actual = np.fromfile(root/'blades.lit', '<f4').reshape(-1, 18)
+-    assert len(actual) == len(p) and np.isfinite(actual).all() and actual.min() >= 0.
+-    truth = np.c_[actual[:, :9], actual[:, 9::3]]
+-    sample, gallery = field(root, directory, p)
+-    def y(v):
+-        return np.c_[v[:, :9].reshape(len(p), 3, 3)@np.array([.2126, .7152, .0722]), v[:, 9:]]
+-    target = y(truth)
+-    rms = lambda x: np.sqrt(np.mean(x*x, axis=0))
++    expected = np.fromfile(root/'blades.lit', '<f4').reshape(-1, 6, 3)
++    assert len(expected) == len(p) and np.isfinite(expected).all() and expected.min() >= 0.
++    values, axial, spec = decode(root, directory)
++    new, old = np.empty_like(expected), np.empty_like(expected)
+ 
+-    def errors(v, i=slice(None)):
+-        return rms((v-target)[i])/np.maximum(1e-7, rms(target[i]))
++    def error(y, indices=slice(None)):
++        ybar = np.array([.2126, .7152, .0722])
++        target = expected[indices] @ ybar
++        rms = lambda x: np.sqrt(np.mean(x*x, axis=0))
++        return rms(target - y[indices] @ ybar) / np.maximum(1e-7, rms(target))
+ 
+-    reference = interpolate(sample, p, n, .068 if gallery else .15, 0.)
+-    reference = y(reference)
+-    print('root', root, 'rms', rms(target).round(6))
+-    print('offset, odd mix and relative RMS by sky, dawn, lamps, morning, noon and evening')
+-    def show(label, v, i=slice(None)):
+-        print(label, np.round(100*errors(v, i), 3))
+-    show('octant    ', reference)
+-    for d in [0., .036, .068, .095, .15]:
+-        for weight in [0, .5, .8, 1.]:
+-            result = y(interpolate(sample, p, n, d, weight))
+-            show('%4d %4.2f ' % (round(d*1000), weight), result)
+-    candidate = y(interpolate(sample, p, n, 0., 1.))
+     for plant in report['sets']:
+-        index = slice(plant['offset'], plant['offset']+plant['count'])
+-        print(plant['name'])
+-        show('before', reference, index)
+-        show('after ', candidate, index)
++        i = slice(plant['offset'], plant['offset']+plant['count'])
++        pos, normal = p[i], n[i]
++        x, y, z = pos.mean(axis=0)
++        if spec['roomGrid']:
++            k = 5 if plant['name'] == 'tomato' else (
++                4 if y > 1.6 and z > -2.2 else (2 if z < -4.1 else 0)+int(x > 0))
++        else:
++            k = 2 if z > 6.2 else int(x > 0)
++        bounds = spec['boxes'][k]
++        outside = np.maximum(bounds[0]-pos, pos-bounds[1]).max()
++        assert outside < 0, (plant['name'], outside)
++        # Fair control with identical positions, full-precision axis samples
++        # and all three colour channels for every lighting contribution.
++        ref = transport(axial[k], bounds, pos)
++        direction = np.concatenate([np.maximum(normal, 0), np.maximum(-normal, 0)], axis=1)
++        old[i] = np.einsum('nm,nmij->nij', direction**2, ref[:, :6])
++        coefficients = transport(values[k].astype('f2').astype('f4'), bounds, pos)
++        vector = np.c_[normal**2, normal, normal*np.roll(normal, -1, axis=1)]
++        new[i] = np.maximum(0, np.einsum('nm,nmij->nij', vector, coefficients))
++        print(plant['name'], 'sky RMS %.2f%% to %.2f%%' % (100*error(old, i)[0], 100*error(new, i)[0]))
++    print('Relative RMS in percent by sky, dawn, lamps, morning, noon and evening')
++    before, after = error(old), error(new)
++    print('Six axial samples', (100*before).round(3))
++    print('Delivered field  ', (100*after).round(3))
++    rms = np.sqrt(np.mean((expected @ np.array([.2126, .7152, .0722]))**2, axis=0))
++    print('Reference RMS', rms.round(7))
++    assert np.isfinite(new).all()
++    assert after[0] < .08 and after[0] < .55*before[0]
++    assert after[2] < before[2]
++    result = dict(samples=report['spp'], count=len(p), before=before.tolist(),
++                  after=after.tolist(), rms=rms.tolist())
++    (root/'field-check.json').write_text(json.dumps(result, indent=2))
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/scripts/light/vessels/check.mjs b/scripts/light/vessels/check.mjs
+index b209f6ea5e66e82eba117d471abc35510b7c9e6a..3b9167b7e087c6fec58e90b978d159857271f09d 100644
+--- a/scripts/light/vessels/check.mjs
++++ b/scripts/light/vessels/check.mjs
+@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
+ import {gunzipSync} from 'node:zlib';
+ import {resolve} from 'node:path';
+ import {decodePlants} from '../../../src/botany/index.js';
++import {canopyVolumes} from '../../../src/light/canopy.js';
+ import {anchorGardens} from '../../../src/light/vessels.js';
+ 
+ const root=resolve(process.argv[2]),folder=resolve(process.argv[3]||root+'/finished');
+@@ -77,3 +78,34 @@ for(const m of room.children){
+ }
+ assert.deepEqual(binding,{count,bytes:checked});
+ console.log('All rigid data, moving vertices and fallback checks passed',binding);
++
++// Use analytic bounds on the room-space gust and flutter. Both are
++// independently reversible. Check all corners of their swept parallelogram.
++const coverage=canopyVolumes(records,values,room.position.y);
++let moving=0,margin=Infinity;
++const seen=new Set();
++for(const m of room.children){
++  const {garden,position}=m.geometry.attributes;
++  const selected=coverage.select(m);
++  const g=coverage.grids.find(item=>item.uniforms===selected);
++  seen.add(g);
++  const [lo,hi]=g.box;
++  const a=m.matrix.elements;
++  for(let i=0;i<garden.count;i++){
++    const wind=garden.getX(i),flutter=garden.getY(i);
++    if(!wind&&!flutter&&!garden.getZ(i))continue;
++    moving++;
++    const pos=new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(m.matrix);
++    for(let c=0;c<3;c++){
++      const amplitude=1.36*wind*Math.abs(.014*a[c]-.0016*a[c+4]+.009*a[c+8])+
++        flutter*Math.abs(.003*a[c]+.0055*a[c+4]-.004*a[c+8]);
++      const p=pos.getComponent(c);
++      const room=Math.min(p-lo[c],hi[c]-p)-amplitude;
++      assert.ok(room>0,'Vertex '+m.geometry.name+' / '+i+' leaves field by '+(-room)+' m');
++      margin=Math.min(margin,room);
++    }
++  }
++}
++assert.equal(seen.size,coverage.grids.length);
++assert.equal((moving+count)*12,checked);
++console.log('Full gust and flutter envelope',{moving,margin});
+diff --git a/scripts/light/vessels/field.py b/scripts/light/vessels/field.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2615fa74f53c3d84ea2cc3653d27618146bcb1d
+--- /dev/null
++++ b/scripts/light/vessels/field.py
+@@ -0,0 +1,82 @@
++"""Trace and encode angular irradiance for the moving plants in 17D and Gallery 17."""
++import itertools
++import subprocess
++
++import numpy as np
++
++
++def chambers(gallery):
++    # Fit the volumes inside their apertures. Keep the herbs and the
++    # lower tomato in separate volumes to avoid crossing the solid shelf.
++    # The full sweeps are checked separately against the shipped vertices.
++    if gallery:
++        return [6, 8, 7], [[[-5.303, .398, 4.397], [-4.385, 1.371, 5.811]],
++                           [[4.335, .398, 4.432], [5.312, 2.277, 6.028]],
++                           [[-4.991, .151, 6.512], [-3.357, 2.303, 8.016]]]
++    return [6, 6, 6], [[[-3.994, .147, -3.234], [-2.089, 2.02, -2.175]],
++                       [[2.852, .215, -3.287], [3.523, .876, -2.532]],
++                       [[-4.153, 1.039, -6.089], [-3.591, 1.634, -4.45]],
++                       [[3.564, 1.046, -6.012], [4.153, 1.694, -4.513]],
++                       [[3.95, 1.646, -2.026], [4.135, 1.841, -1.828]],
++                       [[-3.675, .175, -6.311], [-2.893, 1.452, -5.392]]]
++
++
++def rule():
++    directions = np.r_[np.eye(3), -np.eye(3),
++                       np.array(list(itertools.product([-1., 1.], repeat=3)))/np.sqrt(3.)]
++    weights = np.repeat([1./15., 3./40.], [6, 8])
++    # The even part comprises n_i^2 and n_i*n_j. The odd part is linear.
++    basis = np.c_[directions**2, directions, directions*np.roll(directions, -1, axis=1)]
++    projection = np.linalg.solve((basis.T*weights) @ basis, basis.T*weights)
++    np.testing.assert_allclose(projection @ basis, np.eye(9), atol=2.e-15)
++    return directions, projection
++
++
++def solve(root, cmd, meta):
++    gallery = meta.get('section') == 'gallery'
++    dims, boxes = chambers(gallery)
++    directions, _ = rule()
++    knots = []
++    for lower, upper in boxes:
++        axes = [np.linspace(a, b, n) for a, b, n in zip(lower, upper, dims)]
++        knots.append(np.stack(np.meshgrid(*axes, indexing='ij'), axis=-1))
++    p = np.array(knots).reshape(-1, 3)
++    pts = np.empty((len(p), len(directions), 6), dtype='<f4')
++    pts[:, :, :3] = p[:, None, :]
++    pts[:, :, 3:] = directions
++    pts.tofile(root/'field.pts')
++    # The plant meshes already carry local occlusion. Removing the solids
++    # also keeps the moving field out of the inside of the earthenware.
++    if gallery:
++        triangles = np.memmap(root/'tri.bin', '<f4', 'r').reshape(-1, 15)
++        first = meta['fixtures'][0]['start']
++        assert len(meta['fixtures']) == 6
++        assert first + sum(x['count'] for x in meta['fixtures']) == len(triangles)
++        triangles[:first].tofile(root/'shell.bin')
++    command = [cmd[0], str(root/'shell.bin'), str(root/'field.pts'), str(root/'field.lit'), *cmd[4:]]
++    subprocess.run(command, check=True)
++
++
++def project(root, gallery, samples):
++    dims, boxes = chambers(gallery)
++    directions, projection = rule()
++    angles = np.fromfile(root/'field.lit', '<f4').reshape(len(boxes), -1, len(directions), 18)
++    assert angles.shape[1] == np.prod(dims)
++    assert np.isfinite(angles).all() and angles.min() >= 0.
++    coeff = projection @ angles
++    # One scale per chamber and lighting term, common to RGB. Square-root
++    # packing preserves weak sky, warm lamps, and signed off-axis components.
++    coeff = coeff.reshape(len(boxes), -1, 9, 6, 3)
++    peak = np.max(np.abs(coeff), axis=(1, 2, 4))
++    scale = np.maximum(peak, 1.e-15)/(127**2)
++    factor = scale[:, None, None, :, None]
++    codes = np.rint(np.sign(coeff)*np.sqrt(np.abs(coeff)/factor)).astype(int)
++    assert np.max(np.abs(codes)) <= 127
++    approx = codes*np.abs(codes)*factor
++    delta = np.sqrt(np.mean((approx-coeff)**2, axis=(1,2,4)))
++    print('Angular coefficients, absolute RMS per chamber and basis', delta.round(7))
++    assert delta.max() < .004
++    data = (codes+128).astype(np.uint8).tobytes()
++    spec = dict(kind='quadratic', boxes=boxes, dims=dims, scales=scale.tolist(),
++                bytes=len(data), samples=samples, roomGrid=not gallery)
++    return spec, data
+diff --git a/scripts/light/vessels/gallery-views.mjs b/scripts/light/vessels/gallery-views.mjs
+index eed46c51bcf38f504e7a9e36125a09a62d90e37b..a4ccec0ea95e2eb3c26a868ef497ad2366f23d2f 100644
+--- a/scripts/light/vessels/gallery-views.mjs
++++ b/scripts/light/vessels/gallery-views.mjs
+@@ -65,6 +65,8 @@ try{
+       const hdr=gl.getExtension('EXT_color_buffer_float');
+       const data=quay.plants.grids.map(g=>{
+         const tex=g.map,buf=tex.image.data;
++        // Flush pending updates even when a mount was outside the frustum.
++        renderer.initTexture(tex);
+         const handle=renderer.properties.get(tex).__webglTexture;
+         if(!handle)throw Error('Missing uploaded grid');
+         if(hdr){
+@@ -77,8 +79,8 @@ try{
+               throw Error('Missing irradiance layer');
+             gl.readPixels(0,0,w,h,gl.RGBA,gl.FLOAT,slice);
+             for(let i=0;i<slice.length;i++){
+-              const v=buf[z*slice.length+i],e=v>>10;
+-              const linear=((v&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
++              const v=buf[z*slice.length+i],e=(v>>10)&31;
++              const linear=(v&32768?-1:1)*((v&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
+               if(Math.abs(slice[i]-linear)>1e-7)throw Error('Uploaded texel mismatch at '+[z,i]);
+             }
+           }
+@@ -87,8 +89,8 @@ try{
+         for(let i=0;i<buf.length;i++){
+           digest=Math.imul(digest^buf[i],16777619);
+           if(i%4!==3){
+-            if(buf[i]>=31744)throw Error('Invalid half-float');
+-            const e=buf[i]>>10;
++            const e=(buf[i]>>10)&31;
++            if(e===31)throw Error('Invalid half-float');
+             energy+=((buf[i]&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
+           }
+         }
+diff --git a/scripts/light/vessels/gallery.py b/scripts/light/vessels/gallery.py
+deleted file mode 100644
+index 26a80fef91703be385497cb08fb3aeef7a3f2b6f..0000000000000000000000000000000000000000
+--- a/scripts/light/vessels/gallery.py
++++ /dev/null
+@@ -1,45 +0,0 @@
+-"""Local sky, beam and lamp probes for the three pairs of gallery planters."""
+-from pathlib import Path
+-import subprocess
+-
+-import numpy as np
+-
+-from pack import compress, encode
+-
+-
+-def volume(root: Path, meta, args, spp):
+-    # Inset from the wall battens, glazing, deck and post room. Leave
+-    # daylight below the leaves. Save the dimensions with the coefficients.
+-    boxes = [[[-5.286, .398, 4.445], [-4.385, 1.371, 5.811]],
+-             [[4.335, .398, 4.445], [5.286, 2.277, 6.028]],
+-             [[-4.991, .151, 6.512], [-3.357, 2.303, 8.016]]]
+-    dims = [6, 8, 7]
+-    knots = []
+-    for lower, upper in boxes:
+-        axes = [np.linspace(a, b, n) for a, b, n in zip(lower, upper, dims)]
+-        knots.append(np.stack(np.meshgrid(*axes, indexing='ij'), axis=-1))
+-    p = np.array(knots).reshape(-1, 3)
+-    directions = np.r_[np.eye(3), -np.eye(3)]
+-    pts = np.empty((len(p), 6, 6), dtype='<f4')
+-    pts[:, :, :3] = p[:, None, :]
+-    pts[:, :, 3:] = directions
+-    pts.tofile(root/'canopy.bin')
+-    # The botany asset supplies the moving leaves' local occlusion. Remove
+-    # the rigid vessels from this one pass to avoid counting them twice
+-    # and to keep interpolation knots out of opaque porcelain.
+-    triangles = np.memmap(root/'tri.bin', '<f4', 'r').reshape(-1, 15)
+-    first = meta['fixtures'][0]['start']
+-    assert len(meta['fixtures']) == 6
+-    assert first + sum(x['count'] for x in meta['fixtures']) == len(triangles)
+-    triangles[:first].tofile(root/'shell.bin')
+-    command = [args[0], str(root/'shell.bin'), str(root/'canopy.bin'), str(root/'canopy.lit'), *args[4:]]
+-    subprocess.run(command, check=True)
+-    data = np.fromfile(root/'canopy.lit', '<f4').reshape(-1, 18)
+-    assert len(data) == len(p)*6 and np.isfinite(data).all() and data.min() >= 0.
+-    raw = compress(data)
+-    result = encode(raw)
+-    delta = (result.astype('f')/255.)**2-raw
+-    err = float(np.sqrt(np.mean(delta*delta)))
+-    print(f'{len(p)} gallery knots, {len(data)} receivers, RMS encoding error {err:.6g}')
+-    assert err < .005
+-    return dict(boxes=boxes, dims=dims, count=len(data), samples=spp), result.tobytes()
+diff --git a/scripts/light/vessels/install.py b/scripts/light/vessels/install.py
+index f74f1ca19efd3bb43588694db896aced6cb22821..52d660d5fe647abf1fb03ceb216fc915041c78a5 100644
+--- a/scripts/light/vessels/install.py
++++ b/scripts/light/vessels/install.py
+@@ -13,7 +13,18 @@ def files(root):
+     index=json.loads((root/'index.json').read_text())
+     assert index['width']%2==0 and index['height']%2==0 and index['hash']
+     spec=index['anchors']
+-    start=(index['vertexCount']+spec.get('field',{}).get('count',17*6*21*6))*12
++    field=spec['field']
++    assert field['kind']=='quadratic'
++    nx,ny,nz=field['dims']
++    assert len(field['scales'])==len(field['boxes'])==(6 if field['roomGrid'] else 3)
++    assert field['samples']==spec['samples']
++    assert nx>1 and ny>1 and nz>1
++    for lo,hi in field['boxes']:
++        assert len(lo)==len(hi)==3 and all(a<b for a,b in zip(lo,hi))
++    for row in field['scales']:
++        assert len(row)==6 and all(0<x<1 for x in row)
++    assert field['bytes']==nx*ny*nz*9*18*len(field['scales'])
++    start=(index['vertexCount']+(17*6*21*6 if field['roomGrid'] else 0))*12+field['bytes']
+     assert spec['start']==start and spec['samples']>0
+     payload=gzip.decompress((root/'details.bin').read_bytes())
+     assert len(payload)==start+12*spec['count']
+diff --git a/scripts/light/vessels/readback.mjs b/scripts/light/vessels/readback.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..c9919eebd7e9342e679b5bde37c1ec6776e0b069
+--- /dev/null
++++ b/scripts/light/vessels/readback.mjs
+@@ -0,0 +1,125 @@
++// Exercise the actual vertex shader lookup against a separate CPU integrator.
++// Read the uploaded half-float textures in place in the application's GL context.
++import assert from 'node:assert/strict';
++import {launch} from '../../../tests/browser.mjs';
++import {canopyGLSL} from '../../../src/light/canopy.js';
++
++const url=new URL('?q='+(process.env.TOUCH?0:3)+'&freeze',process.env.WORLD_URL||'http://127.0.0.1:5178/');
++const touch=!!process.env.TOUCH;
++const {browser,page,errors}=await launch({url:url.href,touch,width:touch?390:1280,height:touch?844:720});
++try{
++  const measures=await page.evaluate(glsl=>{
++    const {indirect,quay,renderer}=app;
++    const sources=[...indirect.canopy.grids,...quay.plants.grids];
++    const gl=renderer.getContext();
++    const program=gl.createProgram();
++    function attach(type,source){
++      const shader=gl.createShader(type);
++      gl.shaderSource(shader,source);
++      gl.compileShader(shader);
++      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
++      gl.attachShader(program,shader);
++      gl.deleteShader(shader);
++    }
++    attach(gl.VERTEX_SHADER,`#version 300 es
++      precision highp float;
++      layout(location=0) in vec3 p;
++      layout(location=1) in vec3 normal;
++      out vec3 towards;
++      out vec3 away;
++      ${glsl}
++      void main(){
++        leafField(p,normalize(normal),towards,away);
++        gl_Position=vec4(0.,0.,0.,1.);
++      }`);
++    attach(gl.FRAGMENT_SHADER,`#version 300 es
++      precision highp float;
++      out vec4 colour;
++      void main(){ colour=vec4(0.); }`);
++    gl.transformFeedbackVaryings(program,['towards','away'],gl.INTERLEAVED_ATTRIBS);
++    gl.linkProgram(program);
++    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
++    for(const {map} of sources)renderer.initTexture(map);
++    renderer.resetState();
++    gl.useProgram(program);
++    const vao=gl.createVertexArray(),input=gl.createBuffer(),output=gl.createBuffer();
++    const handle=name=>gl.getUniformLocation(program,name);
++    gl.activeTexture(gl.TEXTURE0);
++    gl.uniform1i(handle('canopyField'),0);
++    gl.bindVertexArray(vao);
++    gl.bindBuffer(gl.ARRAY_BUFFER,input);
++    for(let i=0;i<2;i++){
++      gl.enableVertexAttribArray(i);
++      gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,12*i);
++    }
++    gl.enable(gl.RASTERIZER_DISCARD);
++    let seed=36717;
++    function u(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32}
++    const stats=[];
++    for(const {map,uniforms} of sources){
++      const origin=uniforms.canopyCorner.value.toArray();
++      const scale=uniforms.canopyScale.value.toArray();
++      gl.uniform3fv(handle('canopyCorner'),origin);
++      gl.uniform3fv(handle('canopyScale'),scale);
++      gl.bindTexture(gl.TEXTURE_3D,renderer.properties.get(map).__webglTexture);
++      const {data,width:w,height:h,depth:d}=map.image,ny=h/9;
++      const weights=Float64Array.from(data,v=>{
++        const e=(v>>10)&31;
++        return (v&32768?-1:1)*((v&1023)+(e?1024:0))*2**(Math.max(1,e)-25);
++      });
++      const pts=[];
++      const add=(a,b,c)=>pts.push(origin[0]+a/scale[0],origin[1]+b/scale[1],origin[2]+c/scale[2],u()-.5,u()-.5,u()-.5);
++      for(let i=0;i<w;i++)for(let j=0;j<ny;j++)for(let k=0;k<d;k++)add(i/(w-1),j/(ny-1),k/(d-1));
++      for(let i=0;i<1024;i++)add(u(),u(),u());
++      const positions=new Float32Array(pts),result=new Float32Array(pts.length);
++      gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STREAM_DRAW);
++      gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,output);
++      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,result.byteLength,gl.STREAM_READ);
++      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,output);
++      gl.beginTransformFeedback(gl.POINTS);
++      gl.drawArrays(gl.POINTS,0,pts.length/6);
++      gl.endTransformFeedback();
++      gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,result);
++      if(gl.getError()!==gl.NO_ERROR)throw Error('Vertex readback failed');
++      const extent=[w-1,ny-1,d-1];
++      let squared=0,energy=0,peak=0;
++      for(let i=0;i<positions.length;i+=6){
++        const vec=positions.slice(i+3,i+6);
++        const len=Math.hypot(...vec);
++        const [x,y,z]=Array.from(vec,v=>v/len);
++        const pos=extent.map((m,j)=>Math.max(0,Math.min(m,(positions[i+j]-origin[j])*scale[j]*m)));
++        const cell=pos.map((v,j)=>Math.min(extent[j]-1,Math.floor(v)));
++        const [a,b,c]=pos.map((v,j)=>v-cell[j]);
++        const estimate=new Float64Array(6);
++        for(let dx=0;dx<=1;dx++)for(let dy=0;dy<=1;dy++)for(let dz=0;dz<=1;dz++){
++          const f=(dx?a:1-a)*(dy?b:1-b)*(dz?c:1-c);
++          const off=cell[0]+dx+w*(cell[1]+dy+h*(cell[2]+dz));
++          for(let channel=0;channel<3;channel++){
++            const g=n=>weights[4*(off+n*w*ny)+channel];
++            const even=x*x*g(0)+y*y*g(1)+z*z*g(2)+x*y*g(6)+y*z*g(7)+z*x*g(8);
++            const odd=x*g(3)+y*g(4)+z*g(5);
++            estimate[channel]+=f*(even+odd);
++            estimate[channel+3]+=f*(even-odd);
++          }
++        }
++        for(let j=0;j<6;j++){
++          const ref=Math.max(estimate[j],0);
++          const delta=ref-result[i+j];
++          squared+=delta*delta;energy+=ref*ref;
++          peak=Math.max(peak,Math.abs(delta));
++        }
++      }
++      stats.push({locations:pts.length/6,peak,relative:Math.sqrt(squared/energy)});
++    }
++    gl.disable(gl.RASTERIZER_DISCARD);
++    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
++    gl.deleteVertexArray(vao);
++    gl.deleteBuffer(input);gl.deleteBuffer(output);gl.deleteProgram(program);
++    renderer.resetState();
++    return stats;
++  },canopyGLSL);
++  console.table(measures);
++  assert.equal(measures.length,9);
++  assert.ok(measures.every(row=>row.relative<.005));
++  assert.deepEqual(errors,[]);
++}finally{await browser.close()}
+diff --git a/scripts/light/vessels/verify.py b/scripts/light/vessels/verify.py
+index 06c5af51f0950972cfea832fa5007763c633666e..b5c214d151f10faf29094dc36b88d3d8f972467c 100644
+--- a/scripts/light/vessels/verify.py
++++ b/scripts/light/vessels/verify.py
+@@ -69,7 +69,10 @@ def verify(root):
+     ambient=np.memmap(root/'corrected/response.bin','<f4','r').reshape(-1,18)
+     coefficients=encode(compress(ambient[meta['totalPixels']:]))
+     size=index['anchors']['start']
+-    assert len(code)>size and code[:size]==coefficients.tobytes()
++    from field import project
++    spec,light=project(root,False,index['anchors']['samples'])
++    assert spec==index['anchors']['field']
++    assert len(code)>size and code[:size]==coefficients.tobytes()+light
+     raw=np.fromfile(root/'anchors.lit','<f4').reshape(-1,18)
+     weight=np.fromfile(root/'foliage.bin','<f4').reshape(-1,1)
+     exact=compress(raw)*weight
+diff --git a/src/light/canopy.js b/src/light/canopy.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..202da99cc3bafae9104774c0f5e26b4e315b84ef
+--- /dev/null
++++ b/src/light/canopy.js
+@@ -0,0 +1,85 @@
++import * as T from 'three';
++
++// A quadratic on the unit sphere. Split the even quadratic from the
++// odd linear term so both sides of a blade cost nine texture reads total.
++// The six signed axes alone cannot distinguish xy, yz and zx.
++export const canopyGLSL=/*glsl*/`
++  uniform highp sampler3D canopyField;
++  uniform vec3 canopyCorner,canopyScale;
++  vec3 termAt(vec3 p,float band){
++    p.y=(p.y+band)/9.;
++    return texture(canopyField,p).rgb;
++  }
++  void leafField(vec3 p,vec3 N,out vec3 front,out vec3 reverse){
++    vec3 size=vec3(textureSize(canopyField,0));
++    size.y/=9.;
++    vec3 norm=clamp((p-canopyCorner)*canopyScale,0.,1.);
++    vec3 t=(norm*(size-1.)+.5)/size;
++    vec3 d=N*N,h=N*N.yzx;
++    vec3 evenPart=d.x*termAt(t,0.)+d.y*termAt(t,1.)+d.z*termAt(t,2.)+
++                  h.x*termAt(t,6.)+h.y*termAt(t,7.)+h.z*termAt(t,8.);
++    vec3 oddPart=N.x*termAt(t,3.)+N.y*termAt(t,4.)+N.z*termAt(t,5.);
++    front=max(vec3(0.),evenPart+oddPart);
++    reverse=max(vec3(0.),evenPart-oddPart);
++  }
++`;
++
++function chamber(code,first,dims,box,height,scale){
++  const [nx,ny,nz]=dims;
++  const [lo,hi]=box;
++  const corner=new T.Vector3(...lo);
++  const span=new T.Vector3(1,1,1).divide(new T.Vector3(...hi).sub(corner));
++  corner.y+=height;
++  const map=new T.Data3DTexture(new Uint16Array(nx*ny*nz*9*4),nx,ny*9,nz);
++  map.type=T.HalfFloatType;map.format=T.RGBAFormat;
++  map.magFilter=map.minFilter=T.LinearFilter;
++  const data=map.image.data;
++  // Transpose the independently solved light terms once, in texture order.
++  // Keep the signed factors. The response for a given direction becomes
++  // nonnegative only after all orders have been combined.
++  const coeff=new Float32Array(nx*ny*nz*9*18);
++  let src=first;
++  for(let x=0;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++)for(let i=0;i<9;i++){
++    const offset=x+nx*(y+ny*(i+9*z));
++    data[offset*4+3]=0x3c00;
++    for(let k=0;k<18;k++){
++      const q=code[src++]-128;
++      coeff[offset*18+k]=q*Math.abs(q)*scale[Math.floor(k/3)];
++    }
++  }
++  const pack=T.DataUtils.toHalfFloat;
++  function update(sky,sun,w,gain){
++    const a=sky.toArray(),b=sun.toArray();
++    for(let ci=0,out=0;ci<coeff.length;ci+=18,out+=4){
++      for(let k=0;k<3;k++){
++        const i=ci+k;
++        const beam=coeff[i+3]*w.x+coeff[i+9]*w.y+coeff[i+12]*w.z+coeff[i+15]*w.w;
++        data[out+k]=pack(a[k]*coeff[i]+b[k]*beam+gain*coeff[i+6]);
++      }
++    }
++    map.needsUpdate=true;
++  }
++  const uniforms={canopyField:{value:map},canopyCorner:{value:corner},canopyScale:{value:span}};
++  return {uniforms,box,map,update};
++}
++
++const roomPlots={pachira:0,heart:0,calathea:1,herbs:2,flower:3,succulent:4,tomato:5};
++
++export function canopyVolumes(meta,bytes,height){
++  const field=meta.anchors?.field;
++  if(field?.kind!=='quadratic')return null;
++  const {boxes,scales,dims,roomGrid}=field;
++  const step=dims.reduce((a,v)=>a*v,9*18);
++  if(boxes.length!==(roomGrid?6:3)||boxes.length*step!==field.bytes)throw Error('Bad plant volume');
++  const start=meta.anchors.start-field.bytes;
++  const grids=boxes.map((box,i)=>chamber(bytes,start+i*step,dims,box,height,scales[i]));
++  function select(o){
++    const {x,z}=o.position;
++    const index=roomGrid?roomPlots[o.geometry.name]:(z>6.2?2:Number(x>0));
++    return grids[index].uniforms;
++  }
++  function update(sky,sun,w,gain){
++    for(const record of grids)record.update(sky,sun,w,gain);
++  }
++  return {select,grids,update};
++}
+diff --git a/src/light/gallery.js b/src/light/gallery.js
+index 0c9377c2fbea86890ea1488b0ce2924a81d7c058..d2746875ece9ea78a9bb579f2f0c89dd44343b58 100644
+--- a/src/light/gallery.js
++++ b/src/light/gallery.js
+@@ -1,5 +1,6 @@
+ import * as T from 'three';
+-import {probeGrid,relight} from './lobes.js';
++import {relight} from './lobes.js';
++import {canopyGLSL,canopyVolumes} from './canopy.js';
+ import {anchorGardens} from './vessels.js';
+ 
+ // These plants have a view of a different window than those in the
+@@ -11,22 +12,7 @@ const vs=/*glsl*/`
+   attribute vec4 gardenGI1;
+   attribute vec4 gardenGI2;
+   centroid varying float gardenRigid;
+-  uniform highp sampler3D canopyField;
+-  uniform vec3 canopyCorner,canopyScale;
+-  vec3 canopy(vec3 point,vec3 N){
+-    vec3 size=vec3(textureSize(canopyField,0));
+-    size.y/=6.;
+-    vec3 offset=clamp((point+.068*N-canopyCorner)*canopyScale,0.,1.);
+-    vec3 uvw=(offset*(size-1.)+.5)/size;
+-    vec3 s=step(vec3(0.),-N);
+-    vec3 sum=vec3(0.);
+-    for(int j=0;j<3;j++){
+-      vec3 index=uvw;
+-      index.y=(index.y+float(j)+3.*s[j])/6.;
+-      sum+=N[j]*N[j]*texture(canopyField,index).rgb;
+-    }
+-    return sum;
+-  }
++  ${canopyGLSL}
+ `;
+ const field=/*glsl*/`
+   gardenRigid=all(equal(garden.xyz,vec3(0.)))?1.:0.;
+@@ -37,22 +23,17 @@ const field=/*glsl*/`
+   }else{
+     vec3 p=(modelMatrix*vec4(transformed,1.)).xyz;
+     vec3 n=normalize((vec4(transformedNormal,0.)*viewMatrix).xyz);
+-    giAmbient=canopy(p,n);
+-    giOpposite=garden.z>0.?canopy(p,-n):giAmbient;
++    leafField(p,n,giAmbient,giOpposite);
+   }
+ `;
+ 
+-function bind(m,grid,u,height){
++function bind(m,canopy,u){
+   const before=m.onBeforeCompile,key=m.customProgramCacheKey();
+   m.userData.transport=true;
+   m.customProgramCacheKey=()=>key+'-gallery';
+-  const [lo,hi]=grid.box;
+-  const corner=new T.Vector3(...lo);
+-  const scale=new T.Vector3(1,1,1).divide(new T.Vector3(...hi).sub(corner));
+-  corner.y+=height;
+   m.onBeforeCompile=function(s,r){
+     before.call(this,s,r);
+-    Object.assign(s.uniforms,u,{canopyField:{value:grid.map},canopyCorner:{value:corner},canopyScale:{value:scale}});
++    Object.assign(s.uniforms,u,canopy);
+     s.vertexShader=relight+vs+varying+s.vertexShader.replace('#include <project_vertex>',
+       field+'\n#include <project_vertex>');
+     s.fragmentShader='centroid varying vec3 giAmbient;\n'+varying+s.fragmentShader;
+@@ -61,18 +42,12 @@ function bind(m,grid,u,height){
+ 
+ export function galleryLight(root,transfer,cache,height){
+   const {meta,u}=transfer;
+-  const spec=meta?.anchors?.field;
+-  if(!spec)return null;
+-  const {dims,boxes,count}=spec;
+-  const rows=dims.reduce((a,b)=>a*b,6);
+-  if(rows*3!==count||boxes.length!==3)throw Error('Bad gallery light grid');
++  if(meta?.anchors?.field?.kind!=='quadratic')return null;
+   const bytes=cache[1],anchors=anchorGardens(root,bytes,meta,true);
+   if(!anchors)return null;
+-  const grids=boxes.map((box,i)=>({box,...probeGrid(bytes,12*(meta.vertexCount+rows*i),...dims)}));
++  const field=canopyVolumes(meta,bytes,height);
+   root.traverse(o=>{
+-    if(!o.userData.botanical)return;
+-    const index=o.position.z>6.2?2:o.position.x>0?1:0;
+-    bind(o.material,grids[index],u,height);
++    if(o.userData.botanical)bind(o.material,field.select(o),u);
+   });
+   const a=new T.Color(-1,-1,-1),b=new T.Color(-1,-1,-1);
+   const weights=new T.Vector4();
+@@ -84,8 +59,8 @@ export function galleryLight(root,transfer,cache,height){
+        Math.abs(sky.r-a.r)+Math.abs(sky.g-a.g)+Math.abs(sky.b-a.b)<.006&&
+        Math.abs(sun.r-b.r)+Math.abs(sun.g-b.g)+Math.abs(sun.b-b.b)<.048)return;
+     a.copy(sky);b.copy(sun);weights.copy(w);lamps=gain;
+-    for(const grid of grids)grid.update(a,b,weights,gain);
++    field.update(a,b,weights,gain);
+   }
+   update();
+-  return {update,anchors,grids};
++  return {update,anchors,grids:field.grids};
+ }
+diff --git a/src/light/interior.js b/src/light/interior.js
+index d16a0dbf0e7f99befe3e7a7545f05054248d6205..c03bed0a383629a8bce1788e0cd29bbaa532ab7c 100644
+--- a/src/light/interior.js
++++ b/src/light/interior.js
+@@ -5,6 +5,7 @@ import {surfaceSet,layout} from './layout.js';
+ import {batchRoom} from './batch.js';
+ import {attachDiffuse,probeGrid} from './lobes.js';
+ import {anchorGardens} from './vessels.js';
++import {canopyVolumes} from './canopy.js';
+ import {rugContacts} from './rug.js';
+ import {smooth,mix} from '../base/space.js';
+ 
+@@ -53,6 +54,7 @@ export function illuminate(home,rig,cache,studio){
+     throw Error(error);
+   }
+   const anchors=anchorGardens(room,values,meta);
++  const canopy=anchors&&canopyVolumes(meta,values,room.position.y);
+   const grid=probeGrid(values,atlas.vertexCount*12);
+   const u=rig.uniforms;
+   const weights=new T.Vector4(1,0,0,0);
+@@ -87,7 +89,19 @@ export function illuminate(home,rig,cache,studio){
+   footShade?.(fixed.copies);
+   const pool=new Set();
+   room.traverse(o=>{
+-    const mat=o.material;
++    let mat=o.material;
++    if(canopy&&o.userData.botanical&&mat?.defines?.ANCHOR_LIGHTS){
++      // The same atlas supplies two locations with different irradiance.
++      // Preserve the texture and compiled program, vary only the field.
++      const copy=mat.clone();
++      copy.defines={...mat.defines,ANGULAR_LIGHTS:1};
++      copy.customProgramCacheKey=mat.customProgramCacheKey;
++      copy.onBeforeCompile=mat.onBeforeCompile;
++      o.material=mat=copy;
++      attachDiffuse(mat,{...uniforms,...canopy.select(o)},true);
++      pool.add(mat);
++      return;
++    }
+     if(o===home.bath?.mirror||!mat?.isMeshStandardMaterial||mat.transparent||mat.userData.outdoor||o.parent===fixed.group||pool.has(mat))return;
+     attachDiffuse(mat,uniforms,true);
+     pool.add(mat);
+@@ -112,8 +126,9 @@ export function illuminate(home,rig,cache,studio){
+         Math.abs(lastBeam-flux)>.039||Math.abs(gate-state.gather)>.034)){
+       last=h;illum=g;gate=state.gather;lastBeam=flux;
+       grid.update(uniforms.skyEnergy.value,uniforms.directEnergy.value,weights,g);
++      canopy?.update(uniforms.skyEnergy.value,uniforms.directEnergy.value,weights,g);
+     }
+   }
+   update();
+-  return {update,uniforms,fixed,hash:atlas.hash,meta,anchors};
++  return {update,uniforms,fixed,hash:atlas.hash,meta,anchors,canopy};
+ }
+diff --git a/src/light/lobes.js b/src/light/lobes.js
+index 8d1f7f7f691aea7272f5ae6b2490c3f437baf24d..06b43e93f9d93b96d3249200d04588bc094df2e4 100644
+--- a/src/light/lobes.js
++++ b/src/light/lobes.js
+@@ -1,3 +1,4 @@
++import {canopyGLSL} from './canopy.js';
+ import {finishBoards} from '../home/staves.js';
+ import {roomReflection} from './reflection.js';
+ import * as T from 'three';
+@@ -86,6 +87,9 @@ vec3 irradianceAt(){
+ }
+ `;
+ const movingVS=/*glsl*/`
++#ifdef ANGULAR_LIGHTS
++  ${canopyGLSL}
++#endif
+ uniform highp sampler3D movingLight;
+ #ifdef ANCHOR_LIGHTS
+   ${relight}
+@@ -150,14 +154,23 @@ export function attachDiffuse(mat,uniforms,dynamic){
+           #ifdef ANCHOR_LIGHTS
+             // A single garden draw combines moving foliage and stoneware.
+             gardenRigid=all(equal(garden.xyz,vec3(0.)))?1.:0.;
+-            giAmbient=gardenRigid>.5 ?
+-              integrateDiffuse(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
+-                               vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw):
+-              probeLight(probePoint,probeNormal);
++            if(gardenRigid>.5){
++              giAmbient=integrateDiffuse(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
++                                         vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw);
++              #ifdef ANGULAR_LIGHTS
++                giOpposite=giAmbient;
++              #endif
++            }else{
++              #ifdef ANGULAR_LIGHTS
++                leafField(probePoint,probeNormal,giAmbient,giOpposite);
++              #else
++                giAmbient=probeLight(probePoint,probeNormal);
++              #endif
++            }
+           #else
+             giAmbient=probeLight(probePoint,probeNormal);
+           #endif
+-          #ifdef LEAF_SHEET
++          #if defined(LEAF_SHEET) && !defined(ANGULAR_LIGHTS)
+             giOpposite=garden.z>0.?probeLight(probePoint,-probeNormal):giAmbient;
+           #endif
+         `:
+diff --git a/src/light/vessels.js b/src/light/vessels.js
+index a6e0397fb3164a85fd63f12b3cacd0ece507f1c3..634bcd8733345b301168bb10f078ad67e5f51ee9 100644
+--- a/src/light/vessels.js
++++ b/src/light/vessels.js
+@@ -27,8 +27,8 @@ export function vesselBinding(g,matrix){
+ export function anchorGardens(room,values,meta,gallery=false){
+   const spec=meta.anchors;
+   if(!spec)return null;
+-  const grids=gallery?spec.field?.count:17*6*21*6;
+-  const begin=(meta.vertexCount+grids)*12;
++  const grids=gallery?0:17*6*21*6;
++  const begin=(meta.vertexCount+grids)*12+(spec.field?.bytes??0);
+   const pending=[],seen=new Set();
+   const fallback=()=>{
+     console.warn('Using general light for the garden. Check the anchored light data.');
+diff --git a/tests/canopy.test.mjs b/tests/canopy.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..edc57dcf0a3cda558bddc19f6a2851847f5cf248
+--- /dev/null
++++ b/tests/canopy.test.mjs
+@@ -0,0 +1,72 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {gunzipSync} from 'node:zlib';
++import {Color,DataUtils,LinearFilter,Vector3,Vector4} from 'three';
++import {canopyVolumes} from '../src/light/canopy.js';
++
++for(const name of ['17D','Gallery 17']){
++  const path=process.env[name==='17D'?'TEST_ROOM':'TEST_GALLERY']||
++    (name==='17D'?'public/light':'public/light/gallery');
++  const index=JSON.parse(readFileSync(path+'/index.json'));
++  const bytes=gunzipSync(readFileSync(path+'/details.bin'));
++  const {field,start}=index.anchors;
++  const blocks=name==='17D'?6:3;
++  const layer=54;
++  const volumes=canopyVolumes(index,bytes,layer);
++  test(name+' covers each side of each cell and has no overlapping slices',()=>{
++    assert.equal(volumes.grids.length,blocks);
++    assert.equal(new Set(volumes.grids.map(g=>g.map)).size,blocks);
++    const [nx,ny,nz]=field.dims;
++    assert.equal(field.bytes,nx*ny*nz*blocks*162);
++    assert.equal(field.roomGrid,name==='17D');
++    for(const [i,grid] of volumes.grids.entries()){
++      const tex=grid.uniforms.canopyField.value;
++      assert.equal(tex,grid.map);
++      const {width,height,depth}=tex.image;
++      assert.deepEqual([width,height,depth],[nx,ny*9,nz]);
++      assert.equal(tex.magFilter,LinearFilter);
++      assert.equal(tex.minFilter,LinearFilter);
++      for(const [side,point] of field.boxes[i].entries()){
++        const c=new Vector3(...point);
++        c.y+=layer;
++        c.sub(grid.uniforms.canopyCorner.value).multiply(grid.uniforms.canopyScale.value);
++        assert.ok(c.distanceTo(new Vector3(side,side,side))<1e-12);
++      }
++    }
++  });
++  test(name+' keeps signed RGB terms independent from file order to all half-float texture layers',()=>{
++    const [nx,ny,nz]=field.dims;
++    for(let j=0;j<6;j++){
++      const sky=new Color(j===0?0xffffff:0),sun=new Color(0xffffff);
++      const e=Number(j===2);
++      const w=new Vector4(...[1,3,4,5].map(i=>Number(i===j)));
++      const rgb=[.782,1,.607];
++      sky.setRGB(...rgb.map(x=>sky.r*x));
++      sun.setRGB(...rgb);
++      volumes.update(sky,sun,w,e);
++      let pointer=start-field.bytes;
++      for(const [i,grid] of volumes.grids.entries()){
++        const {data}=grid.map.image;
++        const factor=field.scales[i][j];
++        assert.ok(factor>0&&Number.isFinite(factor));
++        let nonzero=0;
++        for(let x=0;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++)for(let band=0;band<9;band++){
++          const t=4*(x+nx*(y+ny*(band+9*z)));
++          assert.equal(data[t+3],0x3c00);
++          for(let channel=0;channel<3;channel++){
++            const v=bytes[pointer+3*j+channel]-128;
++            const f=Math.fround(v*Math.abs(v)*factor)*(j===2?1:rgb[channel]);
++            const q=DataUtils.toHalfFloat(f);
++            assert.ok(Number.isFinite(DataUtils.fromHalfFloat(q)));
++            if(q&32767)nonzero++;
++            assert.equal(data[t+channel],q);
++          }
++          pointer+=18;
++        }
++        if(j===0)assert.ok(nonzero>nx*ny*nz);
++      }
++      assert.equal(pointer,start);
++    }
++  });
++}

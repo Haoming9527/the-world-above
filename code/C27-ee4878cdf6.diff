@@ -1,0 +1,94 @@
+diff --git a/docs/joinery.md b/docs/joinery.md
+index 6d5bc4614112bbca382878972e37da7e7087ec31..3119674acc0e939dab5209a751416393694a90a9 100644
+--- a/docs/joinery.md
++++ b/docs/joinery.md
+@@ -33,6 +33,8 @@ node scripts/light/timber/check.mjs
+ python3 scripts/light/timber/check.py
+ ```
+ 
++Both palm rests continue their grain around the rolled edge. A top projection had collapsed the wood directions on 80 vertical facets. The unfolding now keeps all 3,072 triangles regular. The check rejects a fold in the texture on any exposed facet. A new 58-sample-per-metre export retained the room triangles, lighting receivers and chart descriptors byte for byte.
++
+ The WebP check decodes the two source dyes, regenerates the height fields and compares the shipped maps. The Node check compares every affected triangle in the real lighting export for both quality settings. Each profile contained 84,478 such triangles. The furniture checks cover 53 contacts, 63 supported books and all 1,953 book pairs. The cooked pullover has no intersecting faces or chair crossings. Its smallest gap is 0.146 mm.
+ 
+ With the application on Vite, set `WORLD_URL` if the server runs at another origin. The optional `READ=1` uses the development engine module to measure lighting before exposure. It needs float colour targets. The closer inspection poses use the free space around the table and armchair.
+diff --git a/scripts/joinery/check.mjs b/scripts/joinery/check.mjs
+index fbe0788e34363b443b97e5e493791e3009bb6d19..27ab3da0b6d88aaaf311aac225ca1f2110090d3d 100644
+--- a/scripts/joinery/check.mjs
++++ b/scripts/joinery/check.mjs
+@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
+ import {readFile} from 'node:fs/promises';
+ import * as T from 'three';
+ import {createSurfaces,surfaceCatalog} from '../../src/surfaces/index.js';
++import {buildChair} from '../../src/breakfast/furniture.js';
+ import {createBreakfast} from '../../src/breakfast/index.js';
+ import {createLibrary} from '../../src/library/index.js';
+ import {finishes} from '../../src/home/shell.js';
+@@ -117,6 +118,36 @@ async function verify(compact){
+   return {hash:meta.hash,counts,endCuts};
+ }
+ 
++// At the vertical cut the grain must still have two independent tangents.
++// An orthographic top projection collapses the end face into a line.
++function checkArms(){
++  const chair=buildChair({});
++  let total=0;
++  const p=[0,1,2].map(()=>new T.Vector3());
++  const t=[0,1,2].map(()=>new T.Vector2());
++  chair.traverse(part=>{
++    if(part.name!=='Palm rest')return;
++    const {index,attributes:{position,uv,normal}}=part.geometry;
++    for(let j=0;j<index.count;j+=3){
++      let up=0;
++      for(let k=0;k<3;k++){
++        const i=index.getX(j+k);
++        p[k].fromBufferAttribute(position,i);
++        t[k].fromBufferAttribute(uv,i);
++        up+=normal.getY(i);
++      }
++      const area=p[1].sub(p[0]).cross(p[2].sub(p[0])).length();
++      const scale=t[1].sub(t[0]).cross(t[2].sub(t[0]))/area;
++      assert(Number.isFinite(scale)&&Math.abs(scale)>.01);
++      if(up>-.93*3)assert(scale<0,'Grain folds back on a visible edge');
++      total++;
++    }
++  });
++  assert(total>0);
++  console.log('Regular palm rest UV triangles',total);
++}
++checkArms();
++
+ const full=await verify(false),pocket=await verify(true);
+ assert.deepEqual(full,pocket);
+ assert.equal(stockMaps.length,2);
+diff --git a/src/breakfast/furniture.js b/src/breakfast/furniture.js
+index 52450ca438048b35db476ac2bad6ff12e143894c..4b3e22311e14fd13a161813575c9766d7bedf871 100644
+--- a/src/breakfast/furniture.js
++++ b/src/breakfast/furniture.js
+@@ -101,6 +101,13 @@ function chairEnd(g,ash,s) {
+     [0,.005,1],[.0008,.0074,1],[.002,.0086,1],[.0036,.009,1],
+     [.0036,.009,.81],[.0036,.009,.55],[.0036,.009,.342],[.0036,.009,.13],[.0036,.009,0]
+   ];
++  // Unroll the small radii in both directions. The palm end has a
++  // vertical span where projecting only onto the top collapses a UV axis.
++  const rise=sections.map(()=>0);
++  for(let i=7;i>0;--i){
++    const [a,b]=sections[i],[c,d]=sections[i+1];
++    rise[i]=rise[i+1]+Math.hypot(a-c,b-d)+a-c;
++  }
+   const rest=patch(64,sections.length-1,(u,v,i,j)=>{
+     const [cut,y,k]=sections[j];
+     const [a,b]=gusset(i,.052-cut,.287-cut,.034-cut);
+@@ -109,9 +116,10 @@ function chairEnd(g,ash,s) {
+     const x=s*(.305+.011*t)+a*k*(.593+.407*t);
+     const shade=1-.089*exp(-((z-.217)**2)*147-((a+.014*s)**2)*820);
+     // Through the exposed end, continue the slight rake of the growth rings.
+-    const end=Math.max(0,(abs(b)*k-.253)/(.034-cut));
+-    const grain=.4*a/.052+.34*s*end*end;
+-    return [x,.576+.007*t+y,z,seed+x+(.009-y)*grain,seed+z,shade];
++    const side=sign(a)*Math.max(0,(abs(a)-.018)/(.034-cut));
++    const end=sign(b)*Math.max(0,(abs(b)*k-.253)/(.034-cut));
++    const grain=rise[j]*side+(.009-y)*.34*s*end*end;
++    return [x,.576+.007*t+y,z,seed+x+grain,seed+z+rise[j]*end,shade];
+   },{wrap:true});
+   cutEnds(rest,2);
+   put(g,'Palm rest',rest,ash);

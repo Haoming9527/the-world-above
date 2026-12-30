@@ -1,0 +1,4 @@
+status	path	previous_git_blob	current_git_blob	content
+M	docs/joinery.md	6d5bc4614112bbca382878972e37da7e7087ec31	3119674acc0e939dab5209a751416393694a90a9	diff
+M	scripts/joinery/check.mjs	fbe0788e34363b443b97e5e493791e3009bb6d19	27ab3da0b6d88aaaf311aac225ca1f2110090d3d	diff
+M	src/breakfast/furniture.js	52450ca438048b35db476ac2bad6ff12e143894c	4b3e22311e14fd13a161813575c9766d7bedf871	diff

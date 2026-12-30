@@ -1,0 +1,1577 @@
+diff --git a/docs/eaves.md b/docs/eaves.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8eed02eac7c3b22bd2a5b63a79d2392c21009f74
+--- /dev/null
++++ b/docs/eaves.md
+@@ -0,0 +1,44 @@
++# Oil-finished oak over the loggia
++
++The [lining](../src/home/eaves.js) is visible in grazing reflection from the bed. At the sliding door the view turns almost perpendicular to the open face. Both the softer grain in the reflected light and the colour of the sawn wood need to survive that change of angle.
++
++## From photographs to the installed section
++
++The changes in tone along [the covered terrace at Gorssel](https://thermory.com/wp-content/uploads/2025/03/Vivid-Oiled_Dark-oil_Private-house-The-Young-Gorssel-750x500.jpg) and the cut ends and narrow seams in [a pine soffit seen from below](https://thermory.com/wp-content/uploads/2025/08/Thermory-radiata-pine-soffit-installation-750x500.jpg) informed the layout. Thermory's [soffit details](https://thermory.com/blog-and-news/wood-soffits/) and [cladding guide](https://thermory.com/wp-content/uploads/2022/05/Thermory_Installation_Guide_Cladding-boards_A4_1021_ENG_web.pdf#page=6) show ways to conceal fixings and distribute joints. Eric Meier's [flat-sawn](https://www.wood-database.com/wp-content/uploads/quercus-alba-fs2.jpg) and [quarter-sawn](https://www.wood-database.com/wp-content/uploads/quercus-alba-qs2.jpg) white oak photographs show how much the broad rays and growth bands change across cuts. These photographs supplied reference only. The dimensions and finish below are specific to this fictional apartment.
++
++The concrete underside is 2.8545 m above the floor. The bell fitting sets the oak face at 2.8335 m. A 2.5 mm strip and 18.5 mm of oak fill this space. Each of the 51 lengths bears on four to seven of the 21 metal strips at 413 mm centres. The joints in adjacent courses are offset by at least one strip. The outer two courses stop short of the metal windbreak cap. The support strips stand in for the hidden fasteners.
++
++Each piece is a separate solid with a 1.55 mm eased edge. The eleven courses have a pitch of 130 mm. Installed widths range from 126.82 to 128.01 mm and lengths from 1.237 to 2.517 m. End gaps measure 1.57–2.17 mm and side gaps 2.00–3.11 mm. At the bed those gaps can project to fractions of a pixel. The colour pass integrates each groove and both shoulders over the projected pixel footprint. The solid profile takes over between 1 and 2.4 nominal pixels. The shadow camera and the apartment light solve always see the full section.
++
++## Grain and oil
++
++The existing [CC0 surface library](surfaces.md) supplies [Wood Floor](https://polyhaven.com/a/wood_floor) by Dimitrios Savva and [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) by Jenelle van Heerden. Each short piece is cropped inside one photographed strip. The longer stock stretches a continuous run of veneer along the grain to fit. Some source grain recurs across the assembly. Colour, roughness and relief share the cut coordinates. A second, finer sample from the existing oak normal map suggests the open vessels. There is no additional texture download.
++
++The mean tint and the variation across each rip travel with the geometry into the diffuse light solve. The [timber key](timber.md) also sets local oil uptake and a shallow transverse curve. The live normal follows a parabolic cross section with signed cup coefficients from −0.214 to 0.376 mm and a maximum slope of 0.0116. The edge positions and the bell seat remain fixed. Oil coverage changes with the growth bands and sealed ends. The more exposed courses lose some colour and gloss toward the outer lip. These are fixed finish estimates.
++
++## Early light from the canal
++
++The room captures its reflection probe before the water pass. Sunlight reflected from the canal into the underside of the balcony is absent from that probe. The bright strip on the oak is particularly sensitive to this path at grazing angles.
++
++[The calibration script](../scripts/eaves/river.mjs) isolates solar glitter in the water shader in a development browser. It reads linear radiance divided by the direct source flux at four locations 11.5 mm below the face. It integrates over solid angle and measures the centroid and spread at eleven times, holding wave phase fixed. At 06:18 the sampled integral spans 0.0340–0.0351. Projected onto the flat underside, the corresponding irradiance is about 0.0081–0.0083 times the source flux.
++
++At runtime the source direction and integrated weight follow the morning aperture. The live solar flux and visibility scale that weight. The east reveal clips the low return. The wood evaluates the extra light through the same diffuse and GGX functions as the other lights, with a small increase in angular spread for the finite width of the glitter. This single direction represents an extended reflection. It cannot reproduce individual wave peaks or shadows from boats and clouds crossing the water. The contribution vanishes by 09:00 and remains zero through the afternoon. Recheck the calibration after changes to the banks, water, solar motion or aperture.
++
++## Verification
++
++Run these commands from the application directory. Start Vite for the last four. Set `WORLD_URL` and `BASE` to its origin with a trailing slash. Changes to the geometry and the mean timber pigment require a new [apartment light solve](planter-light.md).
++
++```sh
++node scripts/eaves/check.mjs
++node scripts/bell/check.mjs
++export WORLD_URL=http://127.0.0.1:5178/
++export BASE="$WORLD_URL"
++node scripts/linen/soffit.mjs --motion
++node scripts/eaves/river.mjs
++node scripts/eaves/views.mjs ../work/eaves
++node tests/opening.mjs ../work/walk
++```
++
++The first two checks measure support contact and fit, cut registration, the exported pigment on all 5,508 timber triangles, the return over a full day and the suspended bell. The [track check](../scripts/linen/README.md#overhead-track-and-loggia) tests the seam shadow and a slow pan through one pixel. The two browser walks complement one another. The eight fixed views hold exposure and position for comparisons. The ordinary opening follows the controls and live meter.
++
++The fixed views use desktop Chromium for both a 390 × 844 touch viewport at tier 0 and 1920 × 1080 at tier 2. The timber occupies two draws with ten active samplers and ten vertex attributes apiece. In one local NVIDIA GB10 run the median total time over 24 samples was 0.035 ms at the touch doorway and 0.039 ms from the desktop bed. The close desktop view reached 0.269 ms. These figures cover the two timber draws alone and vary with GPU load. Phone hardware and whole-frame latency are outside this measurement. Use `QUERY=0` to capture images without the timer and floating-point material readback.
+diff --git a/docs/laminate.md b/docs/laminate.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7d19a9f24faf75644fd6a399f7c33a5e342f80e
+--- /dev/null
++++ b/docs/laminate.md
+@@ -0,0 +1,48 @@
++# Looking through the balustrade
++
++The guard is a row of five 17 mm infills. At the apartment door, sunlight bouncing off the river competes with a much fainter image of the clay deck, the threshold and the curtains. A step to the side moves these reflected objects against the posts. At a shallow angle the reflected tripod and garden become more legible.
++
++## What the eye sees
++
++In the [Tugun balcony photograph](https://www.aihomesearch.com.au/4-369-golden-four-drive-tugun-qld-4224-db745e07), the tile joints read in reflection over dark surroundings and almost disappear against open sky. A narrow coloured edge and irregular deposits catch light at the joins. The [Morada Navegantes balcony](https://www.immobiliernordeste.com.br/portfolio-1/edf.-morada-navegantes) shows the changing contrast between a shaded floor, the handrail and a facade seen through the glass. The photographs informed the material and viewing tests only.
++
++The [slab model](../src/home/laminate.js) uses a common refractive index of 1.52 and a weakly absorbing bond. For each polarization it computes the [Fresnel power coefficients](https://pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission) and sums repeated internal returns. For single-interface reflectance `r` and one-way internal transmission `a`, total transmission is `T = (1-r)² a / (1-r² a²)`. Reflection is `r + r a T`. The two polarizations have equal weight.
++
++At 630, 550 and 460 nm, [Rubin’s data for low-iron soda lime silica](https://refractiveindex.info/?book=soda-lime&page=Rubin-lowiron&shelf=glass) supply the extinction coefficients. The 16 mm of glass attenuate each channel by an optical depth of `4π k d / λ` at normal incidence. The 1 mm bond adds an assumed optical depth of 0.002. These three wavelengths approximate a broadband response. The clean model transmits 89.51% and reflects 7.97% in linear Rec. 709 luminance at normal incidence. As a cross-check, [Australian Glass Group, AGGLam performance table, p. 23](https://agg.com.au/wp-content/uploads/2026/04/AGG-Performance-Data-Glass-Only.pdf#page=23) gives 89–90% visible transmission and 8% reflectance for 15.04–19.04 mm low-iron structural laminates.
++
++| Angle to the normal | Transmission | Reflection |
++| --- | ---: | ---: |
++| 0° | 89.51% | 7.97% |
++| 60° | 81.70% | 15.26% |
++| 75.52° | 57.82% | 38.99% |
++
++Refraction through to the far face determines where the beam first meets a compressed seal. A 6.5 mm rise over the rubber gasket and a short return at the 96 × 67 mm clamps are optical profiles. The underlying opaque shoe, retainers, cast shadows and bake geometry remain intact. The [optics of deposits on low-iron glass](https://www.nature.com/articles/s41598-019-56868-z) informed a weak scattering term near the seal. Its coverage, colour and phase function are design assumptions. The marks stay in the physical coordinates of the outer surface. Their illumination follows the live shadow of the balcony and the cloud field.
++
++## Rendering
++
++The ordinary room probe cannot recover the perspective of a reflection in the guard. A single off-axis camera mirrors the eye across the near face. Its frustum covers the visible part of the five coplanar panels. It sees the real room with the current lighting atlas, shadows, sliding doors and plants. Spatial bounds limit the index ranges submitted for batched opaque surfaces. The reflected view shares the original geometry and textures. The second return samples it again with an offset from two internal crossings and a distance estimate based on the clay floor. This approximation is best on the deck. A parallel window leaves the transmitted beam direction unchanged. The renderer neglects the small lateral offset in distant scenery.
++
++An exterior observer sees the local structure against the same [distant habitat survey](../src/river/reflection.js) as the river. This approximation omits individual buildings and moving water in the reflected background. Beyond 19 m and in secondary views the original forward material supplies a cheaper response.
++
++The [camera pipeline](../src/view/film.js) keeps clear panels out of the initial scene draw. Otherwise the river replaces the panel contribution over water. During ordinary walking, it blends the transmission and reflection into the linear image after the water, contact, cloud and fine bridge passes and before temporal integration. The exposure meter and wide lens scatter see the underlying view in this mode. With temporal integration off, including close inspection and byte colour, the guard blends directly over the river return before the lens passes. Both paths preserve the original depth and the separate distance in alpha. Overlapping transparent surfaces still share the opaque depth.
++
++## Checks
++
++Use a development server with hardware WebGL 2, reverse depth and floating-point colour support. Supply `WORLD_URL` ending in a slash for another local port. Set `GUARD_QUERIES=128` to measure the guarded draw in isolation.
++
++```sh
++node tests/laminate.mjs
++node tests/laminate.mjs --touch
++```
++
++The [test](../scripts/laminate/measure.js) compares the actual GLSL with a separate sum over individual reflected and transmitted rays. Of 2,051 cosine inputs, two extend just beyond the physical endpoints to exercise rounding. The largest absolute error in either coefficient was below 0.00000025. The test also compares the eye-to-image intercept of a moving door stile with the detected centre of the rendered metal. An emissive identification colour isolates this object for the measurement. Over 17 positions of door and eye the largest error was 0.83 reflected texel on desktop and 1.24 on compact. All measurements fell within the width of the stile.
++
++Chrome on the NVIDIA GB10 preserved all 16,434,900 measured values in each of the two depth channels across five poses on both profiles. The 1920 × 1080 desktop and 390 × 844 CSS portrait tests used four hardware samples. Portrait used a 749 × 1620 scene resolved to 499 × 1080. Both ran on desktop hardware. Each timing below is the median and 95th percentile in milliseconds from 128 non-disjoint GPU queries after warm-up, covering the local capture and both linear blends. They exclude the rest of the world and do not predict a phone's frame time.
++
++| Position | Desktop median / P95 | Compact median / P95 |
++| --- | ---: | ---: |
++| Doorway | 0.483 / 0.721 | 0.241 / 0.319 |
++| Turn | 0.403 / 0.498 | 0.223 / 0.471 |
++| At the rail | 0.218 / 0.336 | 0.063 / 0.096 |
++| Outside | 0.203 / 0.282 | 0.087 / 0.118 |
++| Oblique at night | 0.556 / 1.104 | 0.237 / 0.255 |
+diff --git a/scripts/eaves/check.mjs b/scripts/eaves/check.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..af2871a8fe60cbd3a8b629257235bfcd3f5a97aa
+--- /dev/null
++++ b/scripts/eaves/check.mjs
+@@ -0,0 +1,134 @@
++// Exercise the mounted cuts, their bearing surfaces and their pigment
++// stream after the same rigid transforms used for the light acquisition.
++import assert from 'node:assert/strict';
++import * as T from 'three';
++import {finishes} from '../../src/home/shell.js';
++import {createSurfaces} from '../../src/surfaces/index.js';
++import {loggia} from '../../src/home/glazing.js';
++import {staveLot,timberAlbedo} from '../../src/home/timber.js';
++import {canalLobe} from '../../src/home/eaves.js';
++import {lightRig} from '../../src/base/day.js';
++import {surfaceSet,layout} from '../../src/light/layout.js';
++import {acquire} from '../../src/light/export.js';
++import {geometryFor} from '../../src/light/batch.js';
++
++const m=finishes(createSurfaces({load:()=>new T.Texture()}));
++const log=loggia(new T.Group(),m,null,m.white);
++const lining=log.getObjectByName('Loggia • oak lining');
++const records=surfaceSet(lining);
++const room=layout(records,58),{tri}=acquire(lining,58,room,[]);
++const strips=records.filter(r=>r.m.name==='Clip strip');
++const planks=records.filter(r=>r.m.name==='Soffit stave');
++const box=o=>new T.Box3().setFromObject(o,true);
++const near=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b);
++const range=x=>[Math.min(...x),Math.max(...x)];
++assert.equal(strips.length,21);assert.equal(planks.length,51);
++const slab=log.children.find(o=>o.material===m.concrete&&o.position.y>2.95);
++const obstructions=log.children.filter(o=>o.isMesh&&o!==slab).map(box);
++const support=strips.map(r=>box(r.m));
++for(const [i,s] of support.entries()){
++  near(s.max.y,box(slab).min.y);
++  if(i)near(s.getCenter(new T.Vector3()).x-support[i-1].getCenter(new T.Vector3()).x,.413);
++  assert.ok(!obstructions.some(o=>s.intersectsBox(o)));
++}
++
++const endGaps=[],sideGaps=[],widths=[],lengths=[],cupDepths=[],slopes=[],bearing=[];
++const courses=new Map();
++let k=0,pigments=0,totalArea=0,green=0;
++for(const r of records){
++  const {g,mat,m:mesh}=r,index=g.index;
++  const count=index.count/3;
++  if(!g.userData.jointBounds){k+=15*count;continue}
++  const bounds=g.userData.jointBounds;
++  const [x0,x1,z0,z1]=bounds;
++  const geo=geometryFor(r);
++  const {position:p,uv,jointBounds,color}=geo.attributes;
++  const b=box(mesh);
++  assert.ok(!obstructions.some(o=>b.intersectsBox(o)));
++  if(!courses.has(z0))courses.set(z0,[]);
++  courses.get(z0).push(b);
++  near(b.min.y,2.8335);
++  const seats=support.filter(s=>s.max.x>b.min.x&&s.min.x<b.max.x);
++  bearing.push(seats.length);
++  assert.ok(seats.length>=3);
++  for(const s of seats){
++    near(s.min.y,b.max.y);
++    assert.ok(Math.min(s.max.x,b.max.x)-Math.max(s.min.x,b.min.x)>.025);
++    assert.ok(Math.min(s.max.z,b.max.z)-Math.max(s.min.z,b.min.z)>.11);
++  }
++  const [, ,pull,rip]=staveLot(bounds);
++  lengths.push(b.max.x-b.min.x);widths.push(b.max.z-b.min.z);
++  const exposed=g.attributes.chartFace;
++  let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
++  for(let i=0;i<p.count;i++){
++    for(let c=0;c<4;c++)near(jointBounds.array[4*i+c],bounds[c]);
++    if(exposed.getX(i)!==3)continue;
++    u0=Math.min(u0,uv.getX(i));u1=Math.max(u1,uv.getX(i));
++    v0=Math.min(v0,uv.getY(i));v1=Math.max(v1,uv.getY(i));
++    if(Math.abs(p.getY(i)-2.8335)>1e-6)continue;
++    near(Math.min(p.getX(i)-x0,x1-p.getX(i)),.00094+.00016*pull+.00155);
++    near(Math.min(p.getZ(i)-z0,z1-p.getZ(i)),.00130+.00031*rip+.00155);
++  }
++  const size=mat.map.name==='floor-c'?1.70:1.83;
++  assert.ok(v1-v0<size&&v1-v0>1.13);
++  assert.ok(u1-u0<.13&&u1-u0>.12);
++  assert.equal(mat.normalMap.name.split('-')[0],mat.map.name.split('-')[0]);
++  assert.equal(mat.roughnessMap.name.split('-')[0],mat.map.name.split('-')[0]);
++  if(size===1.7){
++    // Inside the photographed strip by at least the margin of the fillet.
++    const line=Math.floor(u0*9/1.7);
++    const split=[.147,.501,1.071,.142,.522,1.066,1.469,.060,1.029][line];
++    assert.ok(u0-line*1.7/9>.01&&(line+1)*1.7/9-u1>.01);
++    assert.ok(v0-split>.019&&split+1.7-v1>.019);
++  }
++  const albedo=timberAlbedo(bounds,mat.userData.albedo);
++  for(let j=0;j<count;j++,k+=15){
++    const ids=[0,1,2].map(i=>index.getX(3*j+i));
++    for(let c=0;c<3;c++){
++      const expected=albedo[c]*ids.reduce((sum,id)=>sum+color.array[3*id+c],0)/3;
++      near(tri[k+9+c],expected,1e-7);
++    }
++    pigments++;
++    if(ids.some(i=>Math.abs(p.getY(i)-2.8335)>.000001))continue;
++    const [a,b,c]=ids.map(i=>new T.Vector3().fromBufferAttribute(p,i));
++    const area=new T.Triangle(a,b,c).getArea();
++    totalArea+=area;green+=area*tri[k+10];
++  }
++  for(const u of [-1,1]){
++    const cup=.000078+.00025*pull+.000064*rip*u;
++    cupDepths.push(cup);slopes.push(Math.abs(4*cup/(z1-z0)));
++  }
++}
++assert.equal(k,tri.length);
++let last=null;
++for(const row of courses.values()){
++  for(let i=1;i<row.length;i++){
++    const a=row[i-1],b=row[i];
++    endGaps.push(b.min.x-a.max.x);
++    const end=(b.min.x+a.max.x)*.5;
++    if(last)assert.ok(last.slice(1).every(c=>Math.abs(c.min.x-end)>.4));
++  }
++  if(last)for(const a of last)for(const b of row){
++    if(a.min.x<b.max.x&&a.max.x>b.min.x)sideGaps.push(a.min.z-b.max.z);
++  }
++  last=row;
++}
++assert.equal(courses.size,11);
++assert.ok(endGaps.every(d=>d>.00155&&d<.00221));
++assert.ok(sideGaps.every(d=>d>.00197&&d<.00323));
++assert.ok(Math.max(...slopes)<.013);
++const rig=lightRig(),beam=new T.Vector4();
++let peak=0,jump=0,previous=0;
++for(let i=0;i<24*3600;i++){
++  rig.set(i/3600);
++  canalLobe(rig.uniforms.uSun.value,beam);
++  near(Math.hypot(beam.x,beam.y,beam.z),1);
++  if(i>9.01*3600)assert.equal(beam.w,0);
++  const energy=beam.w*rig.uniforms.uFlux.value.r;
++  peak=Math.max(peak,energy);jump=Math.max(jump,Math.abs(energy-previous));previous=energy;
++}
++assert.ok(peak>0&&jump/peak<.001);
++const mm=x=>range(x.map(v=>1000*v));
++console.log({planks:planks.length,strips:strips.length,bearing:range(bearing),lengths:mm(lengths),
++  widths:mm(widths),ends:mm(endGaps),sides:mm(sideGaps),cup:mm(cupDepths),maxSlope:Math.max(...slopes),
++  pigments,totalArea,meanGreen:green/totalArea,peak,maxBeamStep:jump});
+diff --git a/scripts/eaves/river.mjs b/scripts/eaves/river.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..01b7541958cca2d4a99cd1ff0416dd840a8ee0b0
+--- /dev/null
++++ b/scripts/eaves/river.mjs
+@@ -0,0 +1,84 @@
++// Measure the canal's contribution from beneath one flat part of the
++// loggia. Isolate sunlight reflected from the water, upstream of the
++// camera response. All replacements are private to this browser session.
++import {launch} from '../../tests/browser.mjs';
++import assert from 'node:assert/strict';
++import {Vector3,Vector4} from 'three';
++import {canalLobe} from '../../src/home/eaves.js';
++const {browser,page,errors}=await launch({url:null,width:1200,height:710});
++try{
++  for(const [file,edits] of [
++    ['index.js',[['const keep=separate','const keep=false&&separate'],['return output.texture;','window.riverProbe=output;return output.texture;']]],
++    ['light.js',[['return mix(body,mirror,f)+spec*uFlux*(1.-w.foam);','return vec3(spec*(1.-w.foam));'],
++      ['gl_FragColor=vec4(source,1.);','gl_FragColor=vec4(0.);'],
++      ['gl_FragColor=vec4(mix(source,c,fade),1.);','gl_FragColor=vec4(c*fade,1.);']]]
++  ]){
++    await page.route('**/src/river/'+file+'*',async route=>{
++      const res=await route.fetch();
++      let body=await res.text();
++      for(const [from,to] of edits){
++        assert.ok(body.includes(from),from);
++        body=body.replace(from,to);
++      }
++      await route.fulfill({response:res,body});
++    });
++  }
++  await page.goto((process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q=2');
++  await page.waitForFunction(()=>window.app,null,{timeout:120000});
++  const results=await page.evaluate(async()=>{
++    const T=await import('/tests/engine.js');
++    const {rig,user,camera,time,draw,renderer,settings,home,display}=app;
++    settings.freeze=false;settings.adaptive=false;settings.reduce=false;
++    time.meter=false;time.freeze=true;display.resize();home.state.slide=1;
++    camera.fov=34;camera.updateProjectionMatrix();
++    const samples=[];
++    const dir=new T.Vector3();
++    for(const [x,z] of [[-.6,-4.92],[.5,-4.19],[-2.8,-5.42],[3.51,-5.04]]){
++      user.pose([x,54,z],-.16,-.251,2.822);
++      user.align(0,true);
++      for(const hour of [6.3,6.65,7,7.25,7.5,7.8,8.15,9.0,10,11.8,17.7]){
++        time.hour=hour;time.elapsed=5.89167;
++        draw(0);
++        const t=window.riverProbe,w=t.width,h=t.height;
++        const raw=new Uint16Array(4*w*h),linear=new Float16Array(raw.buffer);
++        renderer.readRenderTargetPixels(t,0,0,w,h,raw);
++        let energy=0,irradiance=0,sx=0,sy=0,xx=0,yy=0,best=0;
++        const pitch=2/(h*camera.projectionMatrix.elements[5]);
++        for(let j=0;j<h;j++)for(let i=0;i<w;i++){
++          const g=linear[4*(i+w*j)];
++          if(!Number.isFinite(g))throw Error('Invalid glitter value');
++          if(g<1e-8)continue;
++          dir.set((i+.5-w/2)*pitch,(j+.5-h/2)*pitch,-1);
++          const omega=pitch*pitch/dir.length()**3;
++          dir.normalize().applyQuaternion(camera.quaternion);
++          const q=g*omega;
++          energy+=q;irradiance-=q*dir.y;
++          sx+=q*dir.x;sy+=q*dir.y;xx+=q*dir.x**2;yy+=q*dir.y**2;best=Math.max(g,best);
++        }
++        samples.push({x,z,hour,eye:camera.position.toArray(),sun:rig.uniforms.uSun.value.toArray(),solar:rig.solar,
++          energy,irradiance,dx:sx/energy,dy:sy/energy,sdx:Math.sqrt(xx/energy-(sx/energy)**2),
++          sdy:Math.sqrt(yy/energy-(sy/energy)**2),peak:best});
++      }
++    }
++    return {samples,gl:renderer.getContext().getError()};
++  });
++  assert.equal(results.gl,0);
++  assert.deepEqual(errors,[]);
++  const beam=new Vector4(),sun=new Vector3();
++  let maxEnergyError=0,peak=0,aim=0,late=0;
++  for(const m of results.samples){
++    canalLobe(sun.fromArray(m.sun),beam);
++    const error=Math.abs(m.energy-beam.w*m.solar);
++    peak=Math.max(peak,m.energy);maxEnergyError=Math.max(maxEnergyError,error);
++    if(m.hour>=9)late=Math.max(late,m.energy);
++    if(m.energy>.001){
++      const miss=Math.hypot((beam.x-m.dx)/m.sdx,(beam.y-m.dy)/m.sdy);
++      aim=Math.max(aim,miss);
++    }
++  }
++  console.log(JSON.stringify({peak,maxEnergyError,aim,late,samples:results.samples}));
++  // A changed bank or water shader can shift the glint away from its
++  // measured position. Flag excursions outside the lobe's own spread.
++  assert.ok(peak>0&&aim<1&&late<.001);
++  assert.ok(maxEnergyError<.12*peak);
++}finally{await browser.close()}
+diff --git a/scripts/eaves/views.mjs b/scripts/eaves/views.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..47695bf31b195ba6fdb5272d1a09e44b33920fd6
+--- /dev/null
++++ b/scripts/eaves/views.mjs
+@@ -0,0 +1,147 @@
++// Fixed exposure isolates timber from changes in the live meter. Capture
++// the backlit doorway, a return over the sill, and the mounting point.
++// The ordinary automatic exposure walk is exercised in tests/opening.mjs.
++import {launch} from '../../tests/browser.mjs';
++import {mkdir,writeFile} from 'node:fs/promises';
++import assert from 'node:assert/strict';
++const display=[
++  {eye:[-2.028,54.928,1.666],yaw:-.284,pitch:-.119,fov:57.79118661180094,
++    ev:1.4512110726643597,hour:6.300111111111117,elapsed:2.0249999999999986,slide:.789},
++  {eye:[-.8104943751742982,55.62327489737705,-3.5534759778170235],
++    yaw:-.10804651362938694,pitch:.0999604157845343,fov:79,
++    ev:1.2222529796232218,hour:6.301185185185136,elapsed:5.891666666666654,slide:.999996356492758}
++];
++const root=process.argv[2]||'../work/eaves';
++const urls=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const timer=Number(process.env.QUERY??24);
++const targets=['bed','track','inside','edge','close','mount','reverse','evening'];
++for(const touch of [true,false]){
++ if(process.env.ONLY&&process.env.ONLY!==(touch?'touch':'desktop'))continue;
++ const width=touch?390:1920,height=touch?844:1080,dpr=touch?2:1;
++ const folder=root+'/'+(touch?'touch':'desktop');await mkdir(folder,{recursive:true});
++ const {page,browser,errors}=await launch({url:urls+'?freeze&q='+(touch?0:2),width,height,dpr,touch});
++ try{
++ const meta=await page.evaluate(async()=>{
++  const {user,camera,display,settings,time,view,renderer:r,draw,home,scene}=app;
++  window.T=await import('/tests/engine.js');
++  settings.freeze=false;settings.adaptive=false;settings.reduce=false;display.resize();
++  time.meter=true;time.snap=true;user.reset();draw(0);time.snap=false;time.rate=1;
++  const gl=r.getContext();window.glext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
++  window.surfs=[];
++  home.room.traverse(o=>{
++   if(!o.isMesh)return;const mat=o.material;
++   if(mat.userData.surface==='exterior-oak')surfs.push(o);
++  });
++  const shaders=surfs.map(mesh=>{
++    const {name,material:m}=mesh;
++    const p=r.properties.get(m).currentProgram;
++    const samplerTypes=[gl.SAMPLER_2D,gl.SAMPLER_2D_ARRAY,gl.SAMPLER_3D,gl.SAMPLER_CUBE,gl.SAMPLER_2D_SHADOW,gl.SAMPLER_CUBE_SHADOW];
++    const slots=p?Array.from({length:gl.getProgramParameter(p.program,gl.ACTIVE_UNIFORMS)},(_,i)=>gl.getActiveUniform(p.program,i)).filter(x=>samplerTypes.includes(x.type)).reduce((n,q)=>n+q.size,0):null;
++    return {name,attrs:p?Object.keys(p.getAttributes()).length:null,slots,vertices:mesh.geometry.userData.sourceVertices??mesh.geometry.attributes.position.count,
++      triangles:Math.min(mesh.geometry.index.count,mesh.geometry.drawRange.count)/3};
++  });
++  return {width:r.domElement.width,height:r.domElement.height,hash:app.indirect.hash,stale:!!app.indirect.stale,gpu:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),shaders};
++ });console.log(meta);assert.ok(meta.shaders.length===2&&!meta.stale);
++ assert.ok(meta.shaders.every(p=>p.attrs>0&&p.attrs<=16&&p.slots>0&&p.slots<=16));
++ assert.equal(meta.shaders.reduce((n,p)=>n+p.triangles,0),5508);
++ const measurements={};
++ for(const target of targets){
++  if(process.env.SITES&&!process.env.SITES.split(',').includes(target))continue;
++  const t=await page.evaluate(async({target,timer,display})=>{
++    const {camera,renderer:r,time,user,view,home,draw,scene}=app;
++    const gl=r.getContext();time.freeze=true;time.meter=false;
++    const [bed,track]=display;const reference=target==='track'?track:bed;
++    function look(eye,to,exposure=1.24,hour=6.301185185185136){
++      const [x,y,z]=to.map((v,i)=>v-eye[i]);
++      return {eye,yaw:Math.atan2(-x,-z),pitch:Math.atan2(y,Math.hypot(x,z)),ev:exposure,hour,elapsed:track.elapsed,slide:1};
++    }
++    const pose=({
++      bed,track,
++      inside:look([-.34,55.618,-2.49],[.95,56.8335,-4.965]),
++      edge:look([-.81,55.632,-3.553],[-.65,56.8335,-4.935]),
++      close:look([-.28,56.428,-4.618],[-.68,56.8335,-5.128]),
++      mount:look([-1.965,56.534,-5.481],[-2.21,56.8335,-5.215]),
++      reverse:look([.97,55.601,-6.06],[-1.17,56.8335,-4.59]),
++      evening:look([.42,55.618,-4.19],[-.71,56.8335,-5.351],2.48,17.72)
++    })[target];
++    user.pose([pose.eye[0],54,pose.eye[2]],pose.yaw,pose.pitch,pose.eye[1]-54);
++    camera.fov=reference.fov;camera.updateProjectionMatrix();
++    time.hour=pose.hour;time.elapsed=pose.elapsed;view.u.uGain.value=2**pose.ev;
++    home.state.slide=pose.slide;user.align(0,true);
++    for(let it=0;it<4;it++)draw(0);
++    const data=r.domElement.toDataURL('image/png').split(',')[1];
++    const rec={target,eye:camera.position.toArray(),fov:camera.fov,ev:Math.log2(view.u.uGain.value),hour:time.hour,elapsed:time.elapsed,slide:home.state.slide,pitch:user.pitch,yaw:user.yaw};
++    if(!timer||!['bed','track','close','edge'].includes(target))return {data,rec};
++    const ext=glext;
++    if(!ext)throw Error('Run with QUERY=0 on a browser without EXT_disjoint_timer_query_webgl2');
++    const jobs=[];let slot=null;
++    const cleanup=surfs.map(mesh=>{
++     const start=mesh.onBeforeRender,end=mesh.onAfterRender;
++     let q;
++     mesh.onBeforeRender=function(...args){
++       start.apply(this,args);
++       if(!slot||args[2]!==camera||args[4]!==mesh.material)return;
++       q=gl.createQuery();slot.push(q);gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
++     };
++     mesh.onAfterRender=function(...args){
++       if(q&&args[2]===camera&&args[4]===mesh.material){gl.endQuery(ext.TIME_ELAPSED_EXT);q=null}
++       end.apply(this,args);
++     };
++     return ()=>{mesh.onBeforeRender=start;mesh.onAfterRender=end};
++    });
++    gl.finish();gl.getParameter(ext.GPU_DISJOINT_EXT);
++    for(let i=0;i<timer;i++){slot=[];draw(0);jobs.push(slot);slot=null;}
++    gl.finish();cleanup.forEach(f=>f());
++    const ready=q=>gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE);
++    for(let i=0;i<300&&!jobs.every(j=>j.every(ready));i++)await new Promise(requestAnimationFrame);
++    const values=jobs.map(group=>group.reduce((sum,q)=>{
++      if(!ready(q))throw Error('unfinished timer');
++      const ms=gl.getQueryParameter(q,gl.QUERY_RESULT)*1e-6;
++      gl.deleteQuery(q);return sum+ms;
++    },0)).sort((a,b)=>a-b);
++    if(gl.getError()||gl.getParameter(ext.GPU_DISJOINT_EXT))throw Error('timer disjoint');
++    rec.ms=[.1,.5,.95].map(t=>values[Math.floor((values.length-1)*t)]);rec.timings=values;
++    if(!gl.getExtension('EXT_color_buffer_float'))throw Error('floating point target unavailable');
++    const w=r.domElement.width,h=r.domElement.height;
++    const targetBuffer=new T.WebGLRenderTarget(w,h,{type:T.FloatType,depthBuffer:true});
++    const pixels=new Float32Array(w*h*4);
++    for(const mesh of surfs){
++      if(!mesh.userData.meter){
++        const mat=mesh.material.clone(),compile=mesh.material.onBeforeCompile,key=mesh.material.customProgramCacheKey();
++        mat.customProgramCacheKey=()=>key+'-eaves-readback';
++        mat.onBeforeCompile=function(s,r){
++          compile.call(this,s,r);
++          const i=s.fragmentShader.lastIndexOf('}');
++          s.fragmentShader=s.fragmentShader.slice(0,i)+
++            'vec3 yWeight=vec3(.2126,.7152,.0722);'+
++            'gl_FragColor=vec4(material.roughness,dot(yWeight,reflectedLight.directSpecular+reflectedLight.indirectSpecular),'+
++            'dot(yWeight,reflectedLight.directDiffuse+reflectedLight.indirectDiffuse),'+
++            'localPos.y<56.8337?-13.:0.);}';
++        };
++        mesh.userData.meter=mat;
++      }
++      mesh.userData.live=mesh.material;mesh.material=mesh.userData.meter;
++    }
++    const previous=r.getRenderTarget();r.setRenderTarget(targetBuffer);r.clear();r.render(scene,camera);
++    r.readRenderTargetPixels(targetBuffer,0,0,w,h,pixels);
++    let sum=0,squares=0,count=0,specular=0,diffuse=0,low=1,high=0,squaresS=0;
++    for(let i=0;i<pixels.length;i+=4){
++      if(pixels[i+3]!==-13)continue;
++      count++;sum+=pixels[i];squares+=pixels[i]**2;low=Math.min(low,pixels[i]);high=Math.max(high,pixels[i]);
++      specular+=pixels[i+1];diffuse+=pixels[i+2];squaresS+=pixels[i+1]**2;
++    }
++    if(!count)throw Error('No visible timber');
++    const mean=sum/count;
++    rec.brdf={count,mean,sd:Math.sqrt(squares/count-mean**2),low,high,specular:specular/count,sdSpecular:Math.sqrt(squaresS/count-(specular/count)**2),diffuse:diffuse/count,specShare:specular/(specular+diffuse)};
++    for(const mesh of surfs)mesh.material=mesh.userData.live;
++    r.setRenderTarget(previous);targetBuffer.dispose();rec.gl=gl.getError();
++    if(rec.gl!==0)throw Error('readback failed');
++    return {data,rec};
++  },{target,timer,display});
++  console.log(t.rec.target,t.rec.eye,t.rec.ms,t.rec.brdf);
++  await writeFile(folder+'/'+target+'.png',Buffer.from(t.data,'base64'));
++  measurements[target]=t.rec;
++ }
++ await writeFile(folder+'/inspection.json',JSON.stringify({meta,measurements,errors},null,2));assert.deepEqual(errors,[]);
++ }finally{await browser.close()}
++}
+diff --git a/scripts/laminate/measure.js b/scripts/laminate/measure.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4fa1f50f13ba0d327cc06a1ddaccf91a8ac3517f
+--- /dev/null
++++ b/scripts/laminate/measure.js
+@@ -0,0 +1,168 @@
++import * as T from 'three';
++import {screenPass} from '../../src/view/film.js';
++import {prepareGuard,laminateGLSL} from '../../src/home/laminate.js';
++
++// Evaluate the same slab function as the balustrade in an RGBA32F target.
++// The independent calculation steps through individual internal reflections.
++export function slab(renderer){
++  const n=2048,w=n+3;
++  const target=new T.WebGLRenderTarget(w,2,{type:T.FloatType,depthBuffer:false});
++  const shader=screenPass({},laminateGLSL+`
++    void main(){
++      vec3 farReturn,through;
++      float internal,front;
++      laminate((floor(gl_FragCoord.x)-1.)/${n}.,internal,front,farReturn,through);
++      gl_FragColor=gl_FragCoord.y<1.?vec4(through,internal):vec4(farReturn,front);
++    }`);
++  const before=renderer.getRenderTarget(),data=new Float32Array(w*8);
++  try{
++    shader.draw(renderer,target);
++    renderer.readRenderTargetPixels(target,0,0,w,2,data);
++  }finally{renderer.setRenderTarget(before);target.dispose();shader.mat.dispose()}
++  const depths=[630,550,460].map((nm,k)=>4*Math.PI*[1.534e-7,4.632e-8,3.351e-8][k]*16e6/nm+.002);
++  let maximum=0,energy=0;
++  const samples=[];
++  for(let i=0;i<w;i++){
++    const mu=Math.min(1,Math.max(0,(i-1)/n));
++    const a=Math.acos(mu),b=Math.asin(Math.sin(a)/1.52);
++    const pol=a?[(Math.sin(a-b)/Math.sin(a+b))**2,(Math.tan(a-b)/Math.tan(a+b))**2]:
++        Array(2).fill((.52/2.52)**2);
++    const row={degrees:a*180/Math.PI,transmission:[],reflection:[]};
++    for(let k=0;k<3;k++){
++      const pass=Math.exp(-depths[k]/Math.cos(b));
++      let transmit=0,reflect=0;
++      for(const r of pol){
++        reflect+=.5*r;
++        let ray=.5*(1-r),across=true;
++        while(ray>1e-14){
++          ray*=pass;
++          if(across)transmit+=ray*(1-r);else reflect+=ray*(1-r);
++          ray*=r;across=!across;
++        }
++      }
++      const t=data[4*i+k],f=data[4*(w+i)+3]+data[4*(w+i)+k];
++      maximum=Math.max(maximum,Math.abs(f-reflect),Math.abs(t-transmit));
++      energy=Math.max(energy,t+f);
++      row.transmission.push(t);row.reflection.push(f);
++    }
++    if([1,513,1025,2049].includes(i))samples.push(row);
++  }
++  return {rays:w,maximum,energy,samples};
++}
++
++function current(a){
++  const g=prepareGuard(a.scene,a.camera);
++  if(!g)throw Error('The guard is outside this view');
++  g.restore();
++  return g;
++}
++
++// The two renders share eye, aperture, hour, exposure and everything
++// behind the glass. Compare lamp and sky movement separately below.
++export function measure(a,pose,checkDepth){
++  const {user,renderer:r,home,time,view:v}=a;
++  user.pose(...pose);
++  home.state.slide=1;
++  time.meter=false;time.snap=true;
++  a.draw(0);
++  const guard=current(a),render=guard.draw;
++  const {width:w,height:h}=v.target;
++  const snapshot=new T.WebGLRenderTarget(w,h,{type:T.FloatType,depthBuffer:false,format:T.RedFormat});
++  const probe=screenPass({z:{value:v.target.depthTexture}},`
++    uniform sampler2D z;
++    void main(){gl_FragColor=vec4(texelFetch(z,ivec2(gl_FragCoord.xy),0).r);}
++  `);
++  const rgba=rt=>{
++    const pixels=new Uint16Array(4*w*h);
++    r.readRenderTargetPixels(rt,0,0,w,h,pixels);
++    return pixels;
++  };
++  const depth=()=>{
++    const pixels=new Float32Array(w*h),target=r.getRenderTarget();
++    probe.draw(r,snapshot);r.readRenderTargetPixels(snapshot,0,0,w,h,pixels);
++    r.setRenderTarget(target);
++    if(!pixels.some(x=>x!==pixels[0])||!pixels.every(x=>x>=0&&x<=1))
++      throw Error('Invalid or uniform depth readback');
++    return pixels;
++  };
++  const record={size:[w,h,v.target.samples],pixels:w*h,alpha:0,depth:0,changed:0,bad:0};
++  guard.draw=function(renderer,camera,source,plate,...rest){
++    const before=rgba(plate),z0=checkDepth&&depth(),stats={...r.info.render};
++    render.call(this,renderer,camera,source,plate,...rest);
++    record.draws=r.info.render.calls-stats.calls;
++    record.triangles=r.info.render.triangles-stats.triangles;
++    const after=rgba(plate),z1=checkDepth&&depth();
++    for(let i=0;i<w*h;i++){
++      const j=i*4;
++      if(before[j+3]!==after[j+3])record.alpha++;
++      if(checkDepth&&z0[i]!==z1[i])record.depth++;
++      if(before[j]!==after[j]||before[j+1]!==after[j+1]||before[j+2]!==after[j+2])record.changed++;
++      for(let k=0;k<3;k++)if((after[j+k]&0x7c00)===0x7c00)record.bad++;
++    }
++  };
++  try{a.draw(0)}finally{guard.draw=render;snapshot.dispose();probe.mat.dispose()}
++  return record;
++}
++
++// Track the right sliding stile while the observer also moves sideways.
++// The expected intercept is the line from the eye to the reflected stile.
++// Temporarily mark the existing metal emissive so the scan identifies the
++// physical frame independently of local shadows and the interior behind it.
++export function motion(a){
++  const {renderer:r,user,home,time}=a;
++  const door=home.room.getObjectsByProperty('name','Argon cassette').find(o=>o.userData.dynamic&&o.position.x>0);
++  const samples=[];
++  const stile=door.children.find(o=>o.material?.name==='oil'&&o.position.x<-.64);
++  const metal=stile.material,original=metal.emissive.clone();
++  metal.emissive.setRGB(0,8,0);
++  time.snap=false;time.hour=6.3;
++  home.state.slider=true;home.state.slide=.08;
++  try{for(let i=0;i<17;i++){
++    const x=-.27+.031*i;
++    user.pose([x,54,-4.825],-.23,0,.52);
++    a.draw(1/40);
++    const g=current(a),v=g.view,eye=a.camera.position;
++    const p=door.localToWorld(new T.Vector3(-.641,.52,-.021));
++    const t=(eye.z-g.z)/(eye.z+p.z-2*g.z);
++    const hit=eye.x+(p.x-eye.x)*t;
++    const expected=(g.bounds.y-hit)/(g.bounds.y-g.bounds.x)*v.width-.5;
++    const y=Math.floor((p.y-g.bounds.z)/(g.bounds.w-g.bounds.z)*v.height);
++    const pixels=new Uint16Array(v.width*4);
++    r.readRenderTargetPixels(v,0,y,v.width,1,pixels);
++    const scale=Math.max(1,.016*t*v.width/(g.bounds.y-g.bounds.x));
++    const centre=Math.round(expected);
++    let sum=0,mass=0;
++    for(let k=centre-Math.ceil(scale*2);k<=centre+Math.ceil(scale*2);k++){
++      const green=T.DataUtils.fromHalfFloat(pixels[4*k+1]);
++      const w=green>4?1:0;
++      sum+=k*w;mass+=w;
++    }
++    samples.push({slide:home.state.slide,x,expected,observed:mass?sum/mass:null,radius:scale});
++  }}finally{metal.emissive.copy(original)}
++  return samples;
++}
++
++export async function timing(a,n){
++  const g=current(a),{camera,view:v,renderer:r,settings,rig}=a;
++  const gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
++  if(!ext)return;
++  const pending=[],ms=[];
++  for(let i=-12;i<n;i++){
++    const q=i>=0&&gl.createQuery();
++    if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
++    try{g.draw(r,camera,v.target,v.field.targets.frame,settings.tier,rig,v.river.landscape)}
++    finally{if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push(q)}}
++  }
++  const deadline=performance.now()+30000;
++  while(pending.length){
++    if(performance.now()>deadline)throw Error('GPU timer unavailable');
++    await new Promise(requestAnimationFrame);
++    if(gl.getParameter(ext.GPU_DISJOINT_EXT))throw Error('Disjoint GPU timer');
++    while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
++      const q=pending.shift();
++      ms.push(gl.getQueryParameter(q,gl.QUERY_RESULT)*1.e-6);gl.deleteQuery(q);
++    }
++  }
++  ms.sort((a,b)=>a-b);
++  return {n,median:ms[n>>1],p95:ms[Math.floor(n*.95)]};
++}
+diff --git a/scripts/linen/README.md b/scripts/linen/README.md
+index 9825c542b5628eaa5ea7d892679493efe7672301..fb5d2424196834eadc4e654d58d2b7783d22de1f 100644
+--- a/scripts/linen/README.md
++++ b/scripts/linen/README.md
+@@ -71,8 +71,10 @@ The checks use the live picker and moving action sockets at 30 and 60 updates pe
+ 
+ ## Overhead track and loggia
+ 
+-At the bed the 5 mm spaces between the eleven oak battens and between the three upper tracks each occupy a fraction of a pixel. The colour pass progressively closes the visible mouth of each joint and integrates the groove and its rounded edges over a projected pixel. At a projected width of 2.3 pixels the original profiles are fully resolved. The bronze and satin drip returns at the outer lip integrate reflected radiance from the two faces by projected area. The light atlas and shadow camera always see the full profiles. Widths are estimated from camera height, distance and direction. At oblique angles and during the transition, some residual aliasing can remain.
++At the bed the 5 mm spaces between the three upper tracks occupy a fraction of a pixel. The colour pass progressively closes the visible mouth of each joint and integrates the groove and its rounded edges over a projected pixel. At a projected width of 2.3 pixels the original track profiles are fully resolved. The bronze and satin drip returns at the outer lip integrate reflected radiance from the two faces by projected area.
+ 
+-The exposed lips of the internal grooves are in shade even when the shadow map cannot resolve the adjacent batten. The geometric test in `soffit.mjs` sampled 7,200 rays at nine solar positions. All hit an adjacent profile, backing or wall within 0.8 m.
++The [oak soffit](../../docs/eaves.md) has 51 boards laid in eleven courses. Its side and end joints are narrower than the track grooves and filtered separately, with the solid profiles visible from 2.4 nominal pixels. The light atlas and shadow camera always see the full profiles. Oblique approaches can still produce some aliasing.
+ 
+-The optional `--motion` check needs Chromium with half-float colour attachments and `Float16Array`. It pans the waking camera up by one central pixel in sixteen steps. It measures the change in the linear red channel before exposure, within a 124 × 20 strip on the oak. In a paired 390 × 844 tier 0 run on the GB10, frame-to-frame RMS change fell from 0.00872 to 0.00128. Changes greater than 0.02 fell from 2,270 to zero out of 39,680. Mean radiance stayed within 2%. Filtering added four draws and three programs in this view.
++The exposed lips of the internal grooves are in shade even when the shadow map cannot resolve the adjacent board. The geometric test in `soffit.mjs` sampled 30,360 rays at nine solar positions across both track and timber. All hit an adjacent profile, backing or wall within 0.8 m.
++
++The optional `--motion` check needs Chromium with half-float colour attachments and `Float16Array`. It pans the waking camera up by one central HDR pixel in sixteen steps. It samples the linear red channel before exposure, mapping a sloping 124 × 20 grid on the oak from viewport coordinates into the current render target. In one 390 × 844 tier 0 run on the GB10, the target was 749 × 1620. The RMS change was 0.00271, or 2.65% of mean radiance. Of 39,680 measured changes, 81 were greater than 0.02.
+diff --git a/scripts/linen/soffit.mjs b/scripts/linen/soffit.mjs
+index dfe37cd0292b014603c4747103d96c368c8f3fd9..49f2db2403fe7bcb8f0f3323f0416d5cfc935f54 100644
+--- a/scripts/linen/soffit.mjs
++++ b/scripts/linen/soffit.mjs
+@@ -3,6 +3,7 @@ import * as T from 'three';
+ import {windowWall,loggia} from '../../src/home/glazing.js';
+ import {shell,finishes} from '../../src/home/shell.js';
+ import {lightRig} from '../../src/base/day.js';
++import {staveLot} from '../../src/home/timber.js';
+ import {HOME} from '../../src/base/space.js';
+ 
+ const room=new T.Group(),rig=lightRig();
+@@ -18,6 +19,19 @@ room.traverse(o=>{
+  o.material.side=T.DoubleSide;
+  const p=o.getWorldPosition(new T.Vector3());
+  if(p.z< -3.1)solid.push(o);
++ if(o.material.userData.surface==='exterior-oak'){
++   const bounds=o.geometry.userData.jointBounds;
++   const [x0,x1,z0,z1]=bounds;
++   const [w,h,d]=o.geometry.userData.lmBox;
++   const [, ,pull,rip]=staveLot(bounds);
++   const row=Math.round((-4.085-z1)/.13);
++   if(Math.abs((x0+x1)/2-p.x)>1e-6||Math.abs((z0+z1)/2-p.z)>1e-6||
++      Math.abs(p.y-h/2-HOME-2.8335)>1e-6)throw Error('oak seating');
++   if(Math.abs(x1-x0-w-.00188-.00032*pull)>1e-6||
++      Math.abs(z1-z0-d-.00260-.00062*rip)>1e-6)throw Error('oak gaps');
++   profiles.push({o,p,row});
++   return;
++ }
+  if(!o.material.customProgramCacheKey().endsWith('-lining'))return;
+  const shader={uniforms:{},vertexShader:'',fragmentShader:''};
+  o.material.onBeforeCompile(shader,{});
+@@ -28,7 +42,9 @@ room.traverse(o=>{
+  if(Math.abs(profile.y-o.geometry.userData.lmBox[2]-.005)>.000001)throw Error('joint width');
+  profiles.push({o,p,row,profile});
+ });
+-if(profiles.length!==14)throw Error('expected 11 oak battens and three tracks');
++const boards=profiles.filter(item=>item.o.material.userData.surface==='exterior-oak');
++if(boards.length!==51||new Set(boards.map(item=>item.row)).size!==11||profiles.length!==54)
++  throw Error('expected 51 oak cuts in eleven courses and three tracks');
+ 
+ const ray=new T.Raycaster();
+ ray.near=.000002;ray.far=.8;
+@@ -51,7 +67,11 @@ for(const h of [6.3,6.88,7.7,8.15,9.55,11.8,14.5,16.3,17.7]){
+    for(const [wa,wb] of [[.333,.333],[.063,.867],[.867,.063],[.071,.071]]){
+     point.copy(a).multiplyScalar(wa).addScaledVector(b,wb).addScaledVector(c,1-wa-wb);
+     if(point.y>p.y+.000001)continue;
+-    if(point.z>p.z?row===0:row===profile.z)continue;
++    // Only the exposed oak edge is outside the seam mask. The metal
++    // tracks have exposed ends on both sides of the three-track set.
++    if(o.material.userData.surface==='exterior-oak'){
++      if(point.z< -5.506)continue;
++    }else if(point.z>p.z?row===0:row===profile.z)continue;
+     meter.samples++;
+     ray.set(point,sun);
+     if(!ray.intersectObjects(others,false).length)meter.unblocked++;
+@@ -75,17 +95,20 @@ if(process.argv.includes('--motion')){
+   const check=await page.evaluate(()=>{
+     const {user,camera,view,indirect,draw,renderer,time,home}=app;
+     if(indirect.stale)throw Error('Lightmaps do not fit');
++    Object.assign(app.settings,{freeze:false,adaptive:false,reduce:false});
++    app.display.resize();
+     Object.assign(time,{elapsed:1.625,hour:6.3,meter:false,snap:true});
+     Object.assign(home.state,{slide:.789,slider:true,gather:0,drawn:false});
+     camera.fov=79;camera.updateProjectionMatrix();
+     user.pose([-2.028,54,1.666],-.188,-.166,.928);
+     draw();
+     const {width:w,height:h}=view.target;
+-    if(w!==390||h!==844||!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Needs a 390 × 844 HDR target');
++    if(Math.abs(w/h-390/844)>.002||!renderer.extensions.has('EXT_color_buffer_float'))
++      throw Error('Needs a portrait HDR target, got '+w+' by '+h);
+     const pitch=2*Math.tan(camera.fov*Math.PI/360)/h;
+     const raw=new Uint16Array(w*h*4);
+     const linear=new Float16Array(raw.buffer);
+-    const stats={count:0,jumps:0,max:0,rms:0,mean:0};
++    const stats={w,h,count:0,jumps:0,max:0,rms:0,mean:0};
+     let prev=null;
+     for(let k=0;k<=16;k++){
+       user.pitch=-.166+k*pitch/16;
+@@ -95,8 +118,8 @@ if(process.argv.includes('--motion')){
+       const samples=[];
+       // Within the timber, excluding the two vertical stiles and sky.
+       for(let x=210;x<334;x++)for(let j=0;j<20;j++){
+-        const y=Math.floor(167.9+.058*(x-210)+j);
+-        const red=linear[4*(x+w*(h-y-1))];
++        const y=Math.floor(h/844*(167.9+.058*(x-210)+j));
++        const red=linear[4*(Math.floor(w/390*x)+w*(h-y-1))];
+         if(!Number.isFinite(red))throw Error('Nonfinite radiance');
+         if(prev){
+           const jump=Math.abs(red-prev[samples.length]);
+diff --git a/src/home/eaves.js b/src/home/eaves.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e82c7412cc1b7e6e98e449c83add020796b33a53
+--- /dev/null
++++ b/src/home/eaves.js
+@@ -0,0 +1,247 @@
++// Oil-finished oak below the concrete balcony. Coordinates are measured
++// from the apartment origin. Give the transport pass the actual profiles,
++// support strips and per-cut pigment, even for sub-pixel joints.
++import * as T from 'three';
++import {box,group} from '../base/form.js';
++import {rng,smooth} from '../base/space.js';
++import {staveLot} from './timber.js';
++
++const seat=2.8335,stock=.0185,edge=.00155,pitch=.13,first=-4.085;
++const spacing=.413;
++// Joints land on flat channels fastened to the slab. The end channels
++// stay inboard of the party walls. Avoid a joint at the wind bell.
++// For each course, list the intermediate strip numbers, source cuts
++// (-1 for the longer veneer), and heartwood tint in linear percent.
++// Turn alternate cuts over and separate the few distinctive knots.
++const layout=[
++  [[-6,-1,4,7],  [ 6,-1, 3, 2, 7], [ 27, 11,-18,  7, 24]],
++  [[-7,-3,2,6],  [ 0, 5,-1, 8, 4], [-22,-15, 16,-23, -4]],
++  [[-5,0,5],     [-1, 1,-1,-1],    [ -4,  7, 21, 18]],
++  [[-6,-2,3,7],  [ 3, 4,-1, 5, 0], [  8,-12,-20, 24, -1]],
++  [[-7,-3,1,6],  [ 4, 0, 6,-1, 7], [-24, 13, -8, 22,-12]],
++  [[-5,0,4],     [-1,-1, 1,-1],    [ 22, 24,-21,-16]],
++  [[-6,-2,3,7],  [ 2, 7, 5, 0, 4], [-19,-14, 17, 14,-18]],
++  [[-7,-3,2,6],  [ 6, 3,-1, 8, 1], [ 23, 19,-22, 19,-27]],
++  [[-4,1,5],     [-1, 4, 2,-1],    [ -9,  4,  8, 16]],
++  [[-6,-1,4,7],  [ 7,-1, 3, 6, 0], [  7,  6,-22,-13, 17]],
++  [[-5,0,6],     [ 0, 8,-1, 4],    [-14, 20, -8,  7]]
++];
++const floorEnds=[.147,.501,1.071,.142,.522,1.066,1.469,.060,1.029];
++
++export function eaves(parent,m,height){
++  const backing=group(parent,'Loggia • oak lining');
++  for(let i=-10;i<=10;i++){
++    box(backing,m.metal,[i*spacing,seat+stock+.00125,first-5.5*pitch],
++       [Math.abs(i)===10?.028:.058,.0025,1.402],0,{name:'Clip strip'});
++  }
++  const pores=m.fumed.normalMap;
++  const sawn=oil(m.ground,true,height,pores),plain=oil(m.fumed,false,height,pores);
++  const rand=rng(8932);
++  for(const [j,[positions,strips,tints]] of layout.entries()){
++    const rim=first-j*pitch;
++    // Trim the last two courses clear of the raking metal windbreak cap.
++    const halfSpan=j<9?4.171:4.148;
++    const cuts=[-halfSpan,...positions.map(n=>n*spacing),halfSpan];
++    for(let k=1;k<cuts.length;k++){
++      const a=cuts[k-1],b=cuts[k],bounds=[a,b,rim-pitch,rim];
++      const [,film,pull,rip]=staveLot(bounds);
++      const length=b-a-2*(.00094+.00016*pull),width=pitch-2*(.00130+.00031*rip);
++      const strip=strips[k-1],short=strip>=0;
++      const piece=box(backing,short?sawn:plain,[(a+b)*.5,seat+stock/2,rim-pitch/2],
++          [length,stock,width],edge,{name:'Soffit stave',swap:'x'});
++      const g=piece.geometry;
++      g.userData.jointBounds=bounds;
++      const {uv,position,chartFace}=g.attributes;
++      const color=new T.BufferAttribute(new Float32Array(3*position.count),3);
++      // The single-board strips come from the same two oak scans as the
++      // joinery. Keep all four corners inside one cut, clear of old seams.
++      const u=short?strip*1.7/9+rand(.013,.047):rand(.018,1.68);
++      const run=short?Math.min(1.645,length*rand(.94,1.06)):rand(1.57,1.804);
++      const v=short?floorEnds[strip]+rand(.022,1.678-run):rand(0,1.83);
++      const reverse=rand()<.5,flip=rand()<.5;
++      // Pigment variation in the sawn stock is independent of the
++      // millimetre-keyed surface film shared with the room tracer.
++      const heart=tints[k-1]*.01,hue=rand(-.068,.068);
++      for(let i=0;i<position.count;i++){
++        const end=chartFace.getX(i)<2;
++        const along=uv.getY(i);
++        uv.setXY(i,u+(flip?width-uv.getX(i):uv.getX(i)),
++          v+run*((reverse?1:0)+(reverse?-1:1)*along/length));
++        const exposure=smooth(4.44,5.87,-piece.position.z-position.getZ(i));
++        const weather=exposure*(1-.21*film);
++        // A small bias across the width follows the direction of the rip.
++        const cross=rip*position.getZ(i)/width;
++        const uptake=end?.83:1;
++        color.setXYZ(i,(1+heart+.13*cross+.054*weather)*uptake,
++          (1+1.08*heart+hue+.165*cross+.121*weather)*uptake,
++          (1+1.14*heart+1.42*hue+.19*cross+.202*weather)*uptake);
++      }
++      g.setAttribute('color',color);
++    }
++  }
++  return backing;
++}
++
++// Integrated solar return from the canal in this opening. The room
++// reflection probe is captured before water is composited. Transport
++// sees the terrace, but also misses this particular specular path.
++const glints=[
++  [.17862,.1683,-.237,.0348],[.21048,.1711,-.245,.0485],
++  [.25917,.1404,-.274,.0500],[.30191,.1021,-.292,.0428],
++  [.34751,.0565,-.305,.0241],[.39986,.0067,-.324,.0103],
++  [.45725,-.0189,-.335,.0026],[.6372,-.021,-.313,0]
++];
++export function canalLobe(sun,target){
++  if(!sun||sun.z>=0||sun.y>=glints.at(-1)[0])return target.set(0,0,-1,0);
++  let i=1;
++  while(glints[i][0]<sun.y)i++;
++  const a=glints[i-1],b=glints[i];
++  const t=T.MathUtils.clamp((sun.y-a[0])/(b[0]-a[0]),0,1);
++  const x=T.MathUtils.lerp(a[1],b[1],t),y=T.MathUtils.lerp(a[2],b[2],t);
++  return target.set(x,y,-Math.sqrt(1-x*x-y*y),T.MathUtils.lerp(a[3],b[3],t));
++}
++
++function oil(source,short,height,pores){
++  const m=source.clone();
++  m.name=short?'Soffit cut':'Soffit oak';
++  // Oil and pigment belong to this stock. The short cuts use the other
++  // oak scan without the apartment floor's traffic and rubbing treatment.
++  m.vertexColors=true;
++  m.userData.surface='exterior-oak';
++  const tint=new T.Color(0xb5a995);
++  const rgb=source.color.toArray();
++  const factor=tint.toArray().map((c,i)=>c/rgb[i]);
++  m.color.copy(tint);
++  m.userData.albedo=(source.userData.albedo??rgb).map((v,i)=>v*factor[i]);
++  m.roughness=short?1.14:1.02;
++  m.normalScale.setScalar(short?1.54:1.18);
++  m.customProgramCacheKey=()=> 'soffit-1';
++  m.onBeforeCompile=function(s,renderer){
++    s.uniforms.liningHeight=height(renderer);
++    s.uniforms.oakPores={value:pores};
++    s.uniforms.oakGreen={value:short?.304:.323};
++    const beam=new T.Vector4(),uniforms=s.uniforms;
++    s.uniforms.canalGlint={get value(){return canalLobe(uniforms.sunInRoom?.value,beam)}};
++    if(this.customProgramCacheKey().includes('-room-light-'))s.defines={...s.defines,EAVE_REFLECTION:1};
++    s.vertexShader=shared+'attribute vec4 jointBounds; uniform float liningHeight;\n'+
++      s.vertexShader.replace('#include <begin_vertex>',vertex);
++    s.fragmentShader=shared+coverage+s.fragmentShader
++      .replace('#include <normal_fragment_maps>',finish)
++      .replace('#include <lights_fragment_end>',joint);
++  };
++  return m;
++}
++const shared=/*glsl*/`
++  varying highp vec4 vClear;
++  flat varying highp vec4 vLot;
++  flat varying highp vec4 vClose;
++`;
++const vertex=/*glsl*/`
++  #include <begin_vertex>
++  // Same hash as staveLot. The last rows run past z = -5, so use a
++  // signed conversion before reducing the millimetres modulo 2^32.
++  uvec2 mm=uvec2(ivec2(floor((jointBounds.xz+5.)*1000.+.5)));
++  uint k=mm.x*40503u+mm.y*91079u;
++  k=(k^(k>>13u))*2654435761u;
++  k=k^(k>>16u);
++  vLot=vec4(uvec4(k,k>>8u,k>>16u,k>>24u)&255u)/127.5-1.;
++  vec2 lo=jointBounds.xz,hi=jointBounds.yw;
++  vec4 run=cameraPosition.xzxz-vec4(lo,hi);
++  float rise=56.8335-cameraPosition.y;
++  vec4 width=vec4(.00188,.0026,.00188,.0026);
++  vec4 pixels=.5*abs(projectionMatrix[1].y)*liningHeight*rise*width/
++    max(vec4(.000001),run*run+rise*rise);
++  vec4 inside=step(vec4(-4.14,-5.514,-4.14,4.086),vec4(lo,-hi));
++  vClose=(1.-smoothstep(1.0,2.4,pixels))*inside*step(0.,rise);
++  // Close only unresolved gaps in the visible lower ring. Geometry
++  // adjoining the walls and the two exposed returns stay full depth.
++  if(position.y<2.83507){
++    vec2 side=step(.5*(lo+hi),position.xz);
++    transformed.xz=mix(position.xz,mix(lo,hi,side),mix(vClose.xy,vClose.zw,side));
++  }
++  vClear=vec4(transformed.xz-lo,hi-transformed.xz);
++`;
++const coverage=/*glsl*/`
++  uniform vec4 canalGlint;
++  uniform sampler2D oakPores;
++  uniform float oakGreen;
++  // Integral of a box footprint projected onto the normal of a joint.
++  vec2 grooveIntegral(vec2 x,vec2 wide,vec2 narrow){
++    vec2 tail=clamp(.5*(wide+narrow)-abs(x),vec2(0.),narrow);
++    return sign(x)*(min(abs(x),.5*(wide-narrow))+.5*(narrow-tail*tail/narrow))/wide;
++  }
++`;
++const finish=/*glsl*/`
++  #include <normal_fragment_maps>
++  vec2 eaveSpan=max(vec2(.001),vClear.xy+vClear.zw);
++  vec2 axis=(vClear.xy-vClear.zw)/eaveSpan;
++  vec2 dist=max(vec2(0.),min(vClear.xy,vClear.zw));
++  float wind=smoothstep(4.44,5.87,(vec4(vViewPosition,0.)*viewMatrix).z-cameraPosition.z);
++  float endSeal=1.-smoothstep(.001,.009,dist.x);
++  // Wider earlywood vessels take up more oil. The diffuse and normal
++  // textures share a grain frame with the measured roughness.
++  vec3 cutTint=vec3(.081,.101,.128)*vLot.x-vec3(.04218,.06498,.08949)*vLot.y;
++  diffuseColor.rgb*=1.+cutTint;
++  float ring=0.;
++  #ifdef USE_MAP
++    ring=clamp((oakGreen-sampledDiffuseColor.g)*4.5,-.55,.76);
++  #endif
++  float oil=vLot.y-.65*wind+.36*endSeal-.43*ring;
++  diffuseColor.rgb*=1.-vec3(.18,.23,.27)*ring;
++  #ifdef USE_NORMALMAP_TANGENTSPACE
++    // Fibres finer than the growth bands, registered to the same cut.
++    // Filter the relief back to a neutral vector as the pores disappear.
++    vec2 poreUv=vNormalMapUv*vec2(7.3,3.1)+vLot.xy;
++    vec2 pore=texture2D(oakPores,poreUv).xy*2.-1.;
++    float openPore=clamp(length(pore)*4.-.068,-.065,.57);
++    diffuseColor.rgb*=1.-.32*openPore;
++    oil-=.52*openPore;
++    normal=normalize(normal+tbn*vec3(pore*(.94+.31*ring),0.));
++  #endif
++  roughnessFactor=clamp(roughnessFactor-.089*oil,.31,.83);
++  float cup=.000078+.00025*vLot.z+.000064*vLot.w*axis.x;
++  float face=smoothstep(.74,.993,dot(nonPerturbedNormal,mat3(viewMatrix)*vec3(0.,-1.,0.)));
++  vec3 slope=mat3(viewMatrix)*vec3(.000128*vLot.w*(axis.y*axis.y-1.)/eaveSpan.x,0.,
++                                4.*cup*axis.y/eaveSpan.y);
++  normal=normalize(normal+face*(slope-.16*oil*(normal-nonPerturbedNormal)));
++`;
++const joint=/*glsl*/`
++  #include <lights_fragment_end>
++  vec2 shut=mix(vClose.xy,vClose.zw,step(vClear.zw,vClear.xy));
++  vec2 sideA=abs(dFdx(vClear.xy)),sideB=abs(dFdy(vClear.xy));
++  vec2 broad=max(vec2(.000001),max(sideA,sideB));
++  vec2 narrow=max(.0001*broad,min(sideA,sideB));
++  vec2 gap=vec2(.00094,.00130)+vLot.zw*vec2(.00016,.00031);
++  vec2 relief=gap+.00155;
++  vec2 line=clamp(grooveIntegral(dist+gap,broad,narrow)
++                 -grooveIntegral(dist-gap,broad,narrow),0.,1.);
++  vec2 shoulder=clamp(grooveIntegral(dist+relief,broad,narrow)
++                 -grooveIntegral(dist-relief,broad,narrow)-line,0.,1.);
++  vec2 cover=shut*(.78*line+.17*shoulder);
++  vec2 spec=shut*(.92*line+.42*shoulder);
++
++  // Contact against a neighbour is finer than the shadow texel. The
++  // outer lip still receives direct light if the drip edge allows it.
++  float outer=1.-smoothstep(-5.510,-5.506,(vec4(-vViewPosition,0.)*viewMatrix).z+cameraPosition.z);
++  reflectedLight.directDiffuse*=outer;
++  reflectedLight.directSpecular*=outer;
++  #ifdef EAVE_REFLECTION
++    if(canalGlint.w>0.){
++      // The side wall stops the low return near the eastern reveal.
++      float exitRun=max(0.,localPos.z+5.282)/(-canalGlint.z);
++      float clear=1.-smoothstep(4.07,4.18,abs(localPos.x+canalGlint.x*exitRun));
++      IncidentLight canal;
++      canal.visible=true;
++      canal.direction=mat3(viewMatrix)*canalGlint.xyz;
++      canal.color=directEnergy*(face*clear*canalGlint.w/(.61+.22*curtainFold));
++      ReflectedLight returned=ReflectedLight(vec3(0.),vec3(0.),vec3(0.),vec3(0.));
++      PhysicalMaterial spread=material;
++      spread.roughness=sqrt(length(vec2(material.roughness*material.roughness,.022)));
++      RE_Direct(canal,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,spread,returned);
++      reflectedLight.indirectDiffuse+=returned.directDiffuse;
++      reflectedLight.indirectSpecular+=returned.directSpecular;
++    }
++  #endif
++  reflectedLight.indirectDiffuse*=(1.-cover.x)*(1.-cover.y);
++  reflectedLight.indirectSpecular*=(1.-spec.x)*(1.-spec.y);
++`;
+diff --git a/src/home/glazing.js b/src/home/glazing.js
+index 9ee98a980502edec846e6467fd772e810850852c..ce75e1f98c9b97068a857cd95b0a45f1dc05129d 100644
+--- a/src/home/glazing.js
++++ b/src/home/glazing.js
+@@ -1,4 +1,6 @@
+ import {rollers} from './roller.js';
++import {eaves} from './eaves.js';
++import {registerGuard} from './laminate.js';
+ import {channelFinish} from './shoe.js';
+ import {roomReflection} from '../light/reflection.js';
+ import * as T from 'three';
+@@ -190,7 +192,7 @@ function viewportHeight(renderer){
+   const buffer=new T.Vector2();
+   return {get value(){return renderer.getRenderTarget()?.height??renderer.getDrawingBufferSize(buffer).y}};
+ }
+-// The 5 mm openings in the loggia lining subtend a fraction of a pixel
++// The 5 mm openings in the shutter tracks subtend a fraction of a pixel
+ // at the bed. Close only the unresolved part of each joint in the colour
+ // pass, then integrate both the groove and the eased edge over a pixel.
+ // Keep the original profiles for the light atlas and shadow camera.
+@@ -274,10 +276,7 @@ export function loggia(room,m,assets,glass){
+   box(g,m.concrete,[0,3.038,-4.825],[8.8,.367,1.676],.019);
+   box(g,drip(m.satin,-5.641,.015,.057),[0,2.864,-5.641],[8.743,.049,.057],.006);
+   box(g,drip(m.oil,-5.595,.006,.027),[0,2.856,-5.595],[8.742,.015,.027],.003);
+-  const underside=lining(m.fumed,-4.085,.13,11,2.8335,.004);
+-  for(let j=0;j<11;j++){
+-    box(g,underside,[0,2.846,-4.15-j*.13],[8.5,.025,.125],.004,{swap:'x',u:.202*j,v:.493*j});
+-  }
++  eaves(g,m,viewportHeight);
+   for(const side of [-1,1]){
+     // Closed party wall tapers to a slatted wind break; perimeter bolts at each bracket.
+     box(g,m.concrete,[side*4.289,1.491,-4.522],[.223,3.16,1.52],.017);
+@@ -311,19 +310,20 @@ export function loggia(room,m,assets,glass){
+   box(g,channelFinish(m.oil),[0,.091,-6.464],[8.582,.044,.114],.005);
+   box(g,m.seal,[0,.101,-6.464],[8.543,.03,.052],.003);
+   box(g,m.metal,[0,1.027,-6.465],[8.45,.047,.038],.003);
+-  const thickness=material(0x6e9991,.32,.14);
++  const thickness=material(0x6e9991,.32,.14),panes=[];
+   for(let i=-2;i<=2;i++){
+     const x=i*1.675;
+     // Stagger the handrail joints to land over the shoes.
+     box(g,m.fumed,[x,1.067,-6.465],[1.672,.054,.079],.012,{swap:'x',u:i*.28,v:i*.52});
+     const glassPane=visualOnly(quad(g,glass,[x,.56,-6.466],[1.662,.898]));
+-    glassPane.renderOrder=1;
++    glassPane.renderOrder=1;panes.push(glassPane);
+     for(const s of [-1,1]){
+       box(g,thickness,[x+s*.831,.559,-6.466],[.003,.892,.017]);
+       box(g,m.satin,[x+s*.623,.142,-6.464],[.096,.067,.044],.004);
+       cyl(g,m.metal,[x+s*.623,.151,-6.439],.0065,.007,12,undefined,[turn,0,0]);
+     }
+   }
++  registerGuard(room,panes);
+   for(let i=-2.5;i<=2.5;i++){
+     box(g,m.metal,[i*1.675,.529,-6.49],[.019,1.004,.03],.002);
+     box(g,m.oil,[i*1.675,1.003,-6.48],[.049,.029,.052],.003);
+diff --git a/src/home/laminate.js b/src/home/laminate.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d061d1abfd9f35d044878fbd4a654b09e7646535
+--- /dev/null
++++ b/src/home/laminate.js
+@@ -0,0 +1,348 @@
++import * as T from 'three';
++import {outsideGLSL} from '../river/reflection.js';
++import {airGLSL} from '../land/haze.js';
++import {HOME} from '../base/space.js';
++
++// Guard plates are clear to the depth, contact and river passes. Keep their
++// ordinary forward draws for secondary views such as the indoor light probe.
++const guards=new WeakMap();
++const axis=-6.466,half=.0085;
++const bottom=HOME+.111,top=HOME+1.009;
++const limits=new T.Box3(new T.Vector3(-4.181,bottom,axis-half),new T.Vector3(4.181,top,axis+half));
++
++export function registerGuard(room,panes){
++  if(room.parent)guards.set(room.parent,new Guard(room,panes));
++}
++
++export function prepareGuard(scene,camera){
++  const guard=guards.get(scene);
++  if(guard?.prepare(camera))return guard;
++}
++
++// At an air / glass / air slab both surfaces return light. Sum successive
++// round trips separately in s and p before averaging unpolarized light.
++// The near index-matched interlayer is included in the 17 mm optical path.
++export const laminateGLSL=/*glsl*/`
++  const float plateIOR=1.52,plateThickness=.017;
++  // Optical depths at 630, 550 and 460 nm for 16 mm of low-iron glass
++  // and a nearly index-matched 1 mm bond. Keep s and p separate through
++  // successive internal returns, then average unpolarized light.
++  void laminate(float mu,out float ct,out float front,out vec3 back,out vec3 direct){
++    mu=clamp(mu,0.,1.);
++    ct=sqrt(1.-(1.-mu*mu)/(plateIOR*plateIOR));
++    vec2 incoming=vec2(mu,plateIOR*mu),through=vec2(plateIOR*ct,ct);
++    vec2 r=(incoming-through)/(incoming+through);
++    r*=r;
++    vec3 a=exp(-vec3(.050957,.018933,.016647)/ct);
++    vec3 ts=(1.-r.x)*(1.-r.x)*a/(1.-r.x*r.x*a*a);
++    vec3 tp=(1.-r.y)*(1.-r.y)*a/(1.-r.y*r.y*a*a);
++    front=.5*(r.x+r.y);
++    back=.5*a*(r.x*ts+r.y*tp);
++    direct=.5*(ts+tp);
++  }
++`;
++
++const vertex=/*glsl*/`
++  uniform float guardZ;
++  centroid varying vec3 guardPoint;
++  #include <common>
++  #include <logdepthbuf_pars_vertex>
++  void main(){
++    guardPoint=vec3(position.xy,guardZ);
++    vec4 mvPosition=viewMatrix*vec4(guardPoint,1.);
++    gl_Position=projectionMatrix*mvPosition;
++    #include <logdepthbuf_vertex>
++  }
++`;
++
++const fragment=/*glsl*/`
++  uniform sampler2D guardView,guardDepth;
++  uniform sampler2D canalLand,canalGrain;
++  uniform float skyAccess;
++  uniform bool canalHasLand;
++  uniform vec4 guardUV;
++  uniform mat4 guardSunMatrix;
++  uniform highp sampler2DShadow guardSunMap;
++  uniform bool resolved,transmit;
++  centroid varying vec3 guardPoint;
++  #include <common>
++  #include <logdepthbuf_pars_fragment>
++  ${airGLSL.replaceAll('cameraPosition','guardPoint')}
++  ${outsideGLSL}
++  ${laminateGLSL}
++  // A compression collar behind each clamp and a short weather lip on
++  // the gasket. Evaluate their profile on the far face, in metres.
++  float seat(vec2 p){
++    float local=abs(p.x-1.675*floor(.5+p.x/1.675));
++    vec2 delta=abs(vec2(local-.623,p.y-.142))-vec2(.044,.0295);
++    float jaw=length(max(vec2(0.),delta))-.006;
++    return min(min(.8295-local,p.y-.1225),jaw);
++  }
++  // Fine remnants of dried runoff collect above the weather seal. This
++  // reuses a mipmapped table of independent random values, in pane space.
++  float deposit(vec2 p){
++    float height=max(.0,p.y-.116);
++    float broad=texture(canalGrain,p*vec2(.041,.019)).r;
++    float track=texture(canalGrain,p*vec2(.385,.045)).g;
++    float fine=texture(canalGrain,p*vec2(.931,.771)).b;
++    float w=.35*broad+.35*track+.30*fine;
++    float rim=exp(-height/(.019+.083*broad));
++    float spots=smoothstep(.62,.84,.74*fine+.26*track);
++    return (.0013+.021*rim)*(.08+4.*w*w*w)+(.002+.090*rim)*spots;
++  }
++  float sunlightAt(vec3 p){
++    vec4 q=guardSunMatrix*vec4(p,1.);
++    vec3 sampleAt=q.xyz/q.w;
++    if(any(greaterThan(abs(sampleAt-.5),vec3(.5))))return 1.;
++    return texture(guardSunMap,sampleAt);
++  }
++  void main(){
++    #include <logdepthbuf_fragment>
++    vec3 d=normalize(guardPoint-cameraPosition);
++    vec3 rearGain,transmission;
++    float ct,frontGain;
++    laminate(abs(d.z),ct,frontGain,rearGain,transmission);
++    vec2 travel=plateThickness*d.xy/(plateIOR*ct);
++    vec2 local=guardPoint.xy-vec2(0.,${HOME.toFixed(1)});
++    vec2 outside=local+(d.z<0.?travel:vec2(0.));
++    float dust=deposit(outside);
++    float pristine=exp(-dust/max(.22,abs(d.z)));
++    float clear=seat(local+travel);
++    float pixel=max(fwidth(clear),.0001);
++    if(resolved){
++      float obstacle=texelFetch(guardDepth,ivec2(gl_FragCoord.xy),0).r;
++      #ifdef USE_REVERSED_DEPTH_BUFFER
++        if(gl_FragCoord.z<obstacle)discard;
++      #elif defined(USE_LOGARITHMIC_DEPTH_BUFFER)
++        if(gl_FragDepth>obstacle)discard;
++      #else
++        if(gl_FragCoord.z>obstacle)discard;
++      #endif
++    }
++    float cushion=clamp(.5-clear/pixel,0.,1.);
++    float lip=clamp(.5+(.0014-clear)/pixel,0.,1.)-cushion;
++    if(transmit){
++      gl_FragColor=vec4(transmission*pristine*(1.-cushion-.79*lip),1.);
++      return;
++    }
++    vec2 uv=(guardPoint.xy-guardUV.xy)*guardUV.zw;
++    // The second image is displaced by two crossings of the glass. Project
++    // the shift onto the pane at the distance of the clay deck.
++    float scale=clamp(abs(cameraPosition.y-guardPoint.y)/
++                 max(.001,abs(cameraPosition.y-${(HOME-.0095).toFixed(4)})),0.,1.);
++    vec4 front=textureLod(guardView,uv,0.);
++    vec4 rear=textureLod(guardView,uv+2.*travel*scale*guardUV.zw,0.);
++    vec3 fallback=vec3(0.);
++    vec3 p=vec3(outside.x,outside.y+${HOME.toFixed(1)},${(axis-half).toFixed(4)});
++    float direct=skyAccess*sunlightAt(p)*max(.0,-uSun.z);
++    if(min(front.a,rear.a)<1.){
++      vec3 ray=d*vec3(1.,1.,-1.);
++      float sunlight=max(0.,dot(ray,uSun));
++      fallback=outsideView(guardPoint,ray)+direct*uFlux*.27*smoothstep(.99988,1.,sunlight);
++    }
++    vec3 light=(front.rgb+fallback*(1.-front.a))*frontGain+
++               (rear.rgb+fallback*(1.-rear.a))*rearGain;
++    // At the bottom and sides the second ray ends at the backing seal.
++    vec3 edgeLight=.63*uSkylight+.035*direct*uFlux;
++    vec3 gasket=edgeLight*vec3(.053,.091,.056);
++    light+=transmission*(gasket*cushion+edgeLight*vec3(.22,.37,.23)*lip);
++    float cosine=clamp(dot(d,uSun),-1.,1.);
++    float phase=.0479935*pow(1.3969-1.26*cosine,-1.5);
++    vec3 veil=.42*uSkylight+.72*phase*direct*uFlux;
++    gl_FragColor=vec4(mix(veil,light,pristine),1.);
++  }
++`;
++
++// A single off-axis projection serves all five co-planar panels. Its near
++// plane clips the rest of the world on the opposite side of the glass.
++// Intersect the actual view frustum with the face before allocating texels.
++function windowOnGuard(frustum,z,p){
++  let lo=limits.min.x,hi=limits.max.x,low=bottom,high=top;
++  for(const {normal:n,constant} of frustum.planes){
++    const c=constant+n.z*z;
++    const x=-(c+n.y*(n.y<0.?low:high));
++    if(n.x>1.e-6)lo=Math.max(lo,x/n.x);
++    if(n.x< -1.e-6)hi=Math.min(hi,x/n.x);
++    const y=-(c+n.x*(n.x<0.?lo:hi));
++    if(n.y>1.e-6)low=Math.max(low,y/n.y);
++    if(n.y< -1.e-6)high=Math.min(high,y/n.y);
++  }
++  if(lo>=hi||low>=high)return false;
++  p.set(lo-.036,hi+.036,low-.036,high+.036);
++  return true;
++}
++
++// Batching the same metal or timber throughout 17D gives one broad bounding
++// sphere. Partition its existing element range, preserving triangle order
++// and sharing the original positions, light charts and GPU index buffer.
++function bounds(mesh){
++  const g=mesh.geometry;
++  if(mesh.matrixAutoUpdate||!g.hasAttribute('chartUV')||!g.index)return;
++  const {start,count}=g.drawRange;
++  const end=Math.min(start+count,g.index.count);
++  const pos=g.attributes.position.array,indices=g.index.array;
++  const chunks=[],all=new T.Box3();
++  // 324 triangles correspond to three typical round-edged extrusions.
++  for(let i=start;i<end;i+=972){
++    const stop=Math.min(end,i+972);
++    let a=Infinity,b=a,c=a,d=-a,e=d,f=d;
++    for(let j=i;j<stop;j++){
++      const k=3*indices[j],x=pos[k],y=pos[k+1],z=pos[k+2];
++      a=Math.min(a,x);b=Math.min(b,y);c=Math.min(c,z);
++      d=Math.max(d,x);e=Math.max(e,y);f=Math.max(f,z);
++    }
++    const box=new T.Box3(new T.Vector3(a,b,c),new T.Vector3(d,e,f));
++    box.applyMatrix4(mesh.matrixWorld).expandByScalar(.014);
++    all.union(box);chunks.push({box,i,stop});
++  }
++  return {g,start,count,chunks,all};
++}
++
++function restrict(b,frustum){
++  if(!b)return true;
++  if(!frustum.intersectsBox(b.all))return false;
++  const {chunks,g}=b;
++  let lo=0,hi=chunks.length-1;
++  while(lo<=hi&&!frustum.intersectsBox(chunks[lo].box))lo++;
++  if(lo>hi)return false;
++  while(hi>lo&&!frustum.intersectsBox(chunks[hi].box))hi--;
++  g.setDrawRange(chunks[lo].i,chunks[hi].stop-chunks[lo].i);
++  return true;
++}
++
++class Guard{
++  constructor(room,panes){
++    this.room=room;
++    this.panes=panes;
++    this.frustum=new T.Frustum();
++    this.matrix=new T.Matrix4();
++    this.bounds=new T.Vector4();
++    this.color=new T.Color();
++  }
++  prepare(camera){
++    const p=camera.position;
++    if(!this.room.visible||!camera.layers.test(this.panes[0].layers)||limits.distanceToPoint(p)>19)return false;
++    if(!this.panes[0].parent.visible||this.panes.some(o=>!o.visible))return false;
++    const z=axis+(p.z>=axis?half:-half);
++    this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
++      camera.coordinateSystem,camera.reversedDepth);
++    if(!this.frustum.intersectsBox(limits)||!windowOnGuard(this.frustum,z,this.bounds))return false;
++    this.z=z;
++    for(const o of this.panes)o.visible=false;
++    return true;
++  }
++  restore(){for(const o of this.panes)o.visible=true}
++  create(renderer,rig,landscape){
++    const floating=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float');
++    this.view=new T.WebGLRenderTarget(1,1,{type:floating?T.HalfFloatType:T.UnsignedByteType});
++    this.view.texture.name='Balustrade • reflected loggia';
++    this.sun=this.room.parent.children.find(o=>o.isDirectionalLight&&o.castShadow).shadow;
++    const u=this.uniforms={
++      guardSunMatrix:{value:this.sun.matrix},guardSunMap:{value:null},
++      ...rig.uniforms,...landscape,skyAccess:{value:1},
++      guardView:{value:this.view.texture},guardDepth:{value:null},resolved:{value:false},
++      guardZ:{value:axis},guardUV:{value:new T.Vector4()}
++    };
++    // WebGL blend factors are scalar for alpha. The first draw multiplies
++    // RGB by the plate transmittance and the second adds the reflected
++    // radiance. Both preserve the lens distance stored in alpha.
++    const finish=transmit=>new T.ShaderMaterial({
++      name:'Low-iron laminate',uniforms:{...u,transmit:{value:transmit}},vertexShader:vertex,fragmentShader:fragment,
++      side:T.DoubleSide,depthWrite:false,transparent:true,forceSinglePass:true,
++      blending:T.CustomBlending,blendSrc:transmit?T.ZeroFactor:T.OneFactor,blendDst:transmit?T.SrcColorFactor:T.OneFactor,
++      blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor
++    });
++    const pos=[],index=[];
++    for(const pane of this.panes){
++      const x=pane.position.x,[w]=pane.geometry.userData.lmPlane;
++      const i=pos.length/3;
++      pos.push(x-w*.5,bottom,axis,x+w*.5,bottom,axis,x+w*.5,top,axis,x-w*.5,top,axis);
++      index.push(i,i+1,i+2,i+2,i+3,i);
++    }
++    const g=new T.BufferGeometry();
++    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);
++    this.faces=new T.Group();
++    for(const transmit of [true,false]){
++      const face=new T.Mesh(g,finish(transmit));
++      face.frustumCulled=false;face.renderOrder=transmit?0:1;
++      this.faces.add(face);
++    }
++    // A non-owning draw list, using the actual lightmaps, day, shadow
++    // texture, moving door leaves and garden without updating them again.
++    this.list=new T.Group();
++    this.list.matrixWorldAutoUpdate=false;
++    this.list.children=this.room.parent.children.filter(o=>o.isLight);
++    this.lights=this.list.children.length;
++    this.candidates=[];
++    this.room.traverse(o=>{
++      if(o.isMesh&&(o.layers.mask&1)&&!this.panes.includes(o)&&o.material.colorWrite)
++        this.candidates.push({o,b:bounds(o)});
++    });
++    const virtual=this.virtual=new T.PerspectiveCamera();
++    virtual.updateProjectionMatrix=()=>{
++      const {x:a,y:b,z:c,w:d}=this.bounds;
++      const {x,y}=virtual.position;
++      const inside=this.z>axis;
++      virtual.projectionMatrix.makePerspective(inside?x-b:a-x,inside?x-a:b-x,
++        d-y,c-y,virtual.near,virtual.far,virtual.coordinateSystem,virtual.reversedDepth);
++      virtual.projectionMatrixInverse.copy(virtual.projectionMatrix).invert();
++    };
++  }
++  reflect(renderer,camera,quality){
++    const v=this.virtual,p=camera.position,inside=p.z>axis;
++    const {x:a,y:b,z:c,w:d}=this.bounds;
++    const w=[592,768,1024,1344][quality],h=[164,200,288,376][quality];
++    this.view.setSize(w,h);
++    v.near=Math.max(.001,Math.abs(p.z-this.z));
++    const reach=p.y>d?v.near*(d-HOME+.012)/(p.y-d)+.08:11;
++    v.far=v.near+(inside?Math.min(11,Math.max(.1,reach)):.38);
++    v.position.set(p.x,p.y,this.z+(inside?-v.near:v.near));
++    v.rotation.y=inside?Math.PI:0;
++    v.updateProjectionMatrix();
++    v.updateMatrixWorld(true);
++    this.uniforms.guardUV.value.set(inside?b:a,c,(inside?-1:1)/(b-a),1/(d-c));
++    renderer.autoClear=true;
++    renderer.setClearColor(0,0);
++    renderer.setRenderTarget(this.view);
++    this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(v.projectionMatrix,v.matrixWorldInverse),
++      v.coordinateSystem,v.reversedDepth);
++    const list=this.list.children;
++    list.length=this.lights;
++    try{
++      for(const {o,b} of this.candidates)if(restrict(b,this.frustum))list.push(o);
++      renderer.render(this.list,v);
++    }finally{
++      for(const {b} of this.candidates)if(b)b.g.setDrawRange(b.start,b.count);
++    }
++  }
++  draw(renderer,camera,source,plate,quality,rig,landscape){
++    if(!this.faces)this.create(renderer,rig,landscape);
++    const old=renderer.getRenderTarget(),auto=renderer.autoClear,shadow=renderer.shadowMap;
++    const {autoUpdate,needsUpdate}=shadow;
++    const alpha=renderer.getClearAlpha(),depth=plate.resolveDepthBuffer;
++    renderer.getClearColor(this.color);
++    try{
++      shadow.autoUpdate=shadow.needsUpdate=false;
++      this.reflect(renderer,camera,quality);
++      const resolved=plate!==source;
++      this.uniforms.skyAccess.value=rig.solar??1;
++      this.uniforms.resolved.value=resolved;
++      this.uniforms.guardDepth.value=resolved?source.depthTexture:null;
++      this.uniforms.guardZ.value=this.z;
++      this.uniforms.guardSunMap.value=this.sun.map.depthTexture;
++      for(const face of this.faces.children){
++        face.material.depthTest=!resolved;face.layers.mask=camera.layers.mask;
++      }
++      renderer.autoClear=false;
++      plate.resolveDepthBuffer=false;
++      renderer.setRenderTarget(plate);
++      renderer.render(this.faces,camera);
++    }finally{
++      renderer.setClearColor(this.color,alpha);
++      renderer.autoClear=auto;
++      plate.resolveDepthBuffer=depth;
++      shadow.autoUpdate=autoUpdate;shadow.needsUpdate=needsUpdate;
++      renderer.setRenderTarget(old);
++    }
++  }
++}
+diff --git a/src/river/index.js b/src/river/index.js
+index b9dc52be846a1b43b1ffd69b94db358ea33d210d..cf03a456f87225af49e0530ce2ad6637323b823e 100644
+--- a/src/river/index.js
++++ b/src/river/index.js
+@@ -169,5 +169,6 @@ export async function createRiver({renderer,rig,survey,network,clouds,landMap,sh
+     spans.dispose();softTarget.dispose();softMaterial.dispose();filter.dispose();
+     target.dispose();water.dispose();pass.dispose();flow.dispose();volume.dispose();grain.dispose();wake.dispose();
+   }
+-  return {render,setVessels,dispose};
++  const landscape={canalLand:uniform.canalLand,canalHasLand:uniform.canalHasLand,canalGrain:uniform.canalGrain};
++  return {render,setVessels,dispose,landscape};
+ }
+diff --git a/src/river/reflection.js b/src/river/reflection.js
+index cc2af30bcdf7e26bc4f2118d449305cd27d77f49..ffcf85c698b2e60e532a39a5d7e69427e9854caf 100644
+--- a/src/river/reflection.js
++++ b/src/river/reflection.js
+@@ -10,6 +10,25 @@ float screenEdge(vec2 st){
+ }
+ `;
+ 
++export const outsideGLSL=/*glsl*/`
++// For a camera pointed away from the reflected direction, intersect the
++// distant habitat wall or endcap and look up its surveyed colour.
++vec3 outsideView(vec3 p,vec3 r) {
++  vec2 origin=p.xy-vec2(0.,worldR);
++  float A=max(1.e-6,dot(r.xy,r.xy)),B=dot(origin,r.xy);
++  float d=B*B-A*(dot(origin,origin)-worldR*worldR);
++  float wall=max(230.,(-B+sqrt(max(0.,d)))/A);
++  float gate=(worldL*.5-sign(r.z)*p.z)/max(abs(r.z),1.e-6);
++  vec3 hit=p+r*min(wall,gate);
++  vec3 up=groundUp(hit);
++  vec2 st=vec2(atan(hit.x,worldR-hit.y)/(2.*hPi),hit.z/worldL)+.5;
++  vec3 base=canalHasLand?textureLod(canalLand,st,3.65).rgb:vec3(.097,.119,.076);
++  vec3 c=base*(uSkylight*.79+uFlux*max(0.,dot(up,dirLight(hit)))/hPi);
++  c=mix(c,uSkylight*.32,smoothstep(gate-10.,gate+10.,wall));
++  return lightThroughAir(c,hit);
++}
++`;
++
+ // All distances are in metres and radiance is scene-linear. A reflected
+ // camera ray starts at the actual cylindrical intercept of this pixel.
+ export const reflectionGLSL=/*glsl*/`
+@@ -31,22 +50,7 @@ vec3 sceneRay(vec2 st,float z,vec3 dir,float spread){
+   return mix(compositeClouds(c,st,z*length(viewRay(st)),dir),soft,blur);
+ }
+ 
+-// For a camera pointed away from the reflected direction, intersect the
+-// distant habitat wall or endcap and look up its surveyed colour.
+-vec3 outsideView(vec3 p,vec3 r) {
+-  vec2 origin=p.xy-vec2(0.,worldR);
+-  float A=max(1.e-6,dot(r.xy,r.xy)),B=dot(origin,r.xy);
+-  float d=B*B-A*(dot(origin,origin)-worldR*worldR);
+-  float wall=max(230.,(-B+sqrt(max(0.,d)))/A);
+-  float gate=(worldL*.5-sign(r.z)*p.z)/max(abs(r.z),1.e-6);
+-  vec3 hit=p+r*min(wall,gate);
+-  vec3 up=groundUp(hit);
+-  vec2 st=vec2(atan(hit.x,worldR-hit.y)/(2.*hPi),hit.z/worldL)+.5;
+-  vec3 base=canalHasLand?textureLod(canalLand,st,3.65).rgb:vec3(.097,.119,.076);
+-  vec3 c=base*(uSkylight*.79+uFlux*max(0.,dot(up,dirLight(hit)))/hPi);
+-  c=mix(c,uSkylight*.32,smoothstep(gate-10.,gate+10.,wall));
+-  return lightThroughAir(c,hit);
+-}
++${outsideGLSL}
+ 
+ ${crossingsGLSL}
+ 
+diff --git a/src/view/film.js b/src/view/film.js
+index 7700de3993742834cb5f4ee214ca7e730f0a8d7d..b0d87cfe22818e51dd90355c8a710395ee0ebae7 100644
+--- a/src/view/film.js
++++ b/src/view/film.js
+@@ -4,6 +4,7 @@ import {integration} from '../optics/integration.js';
+ import {lensTransport} from './optics.js';
+ import {contacts,contactFilter} from './contact.js';
+ import {cloudGLSL} from '../clouds/index.js';
++import {prepareGuard} from '../home/laminate.js';
+ import {lens,rays} from './rays.js';
+ import * as T from 'three';
+ 
+@@ -114,16 +115,19 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
+       try{
+         renderer.setRenderTarget(target);
+         const thin=record?this.filaments?.prepare(camera,target):null;
+-        try{renderer.render(scene,camera)}finally{thin?.restore()}
++        const guard=prepareGuard(scene,camera);
++        try{renderer.render(scene,camera)}finally{thin?.restore();guard?.restore()}
+         ray.update(camera,target);
+         if(u.uOcclusion.value>0.)relief.render(target,quality);
+         if(!enclosed||!u.uClouds.value)u.uClouds.value=this.clouds.render(camera,target,quality);
+         u.uFrame.value=enclosed?target.texture:this.river?.render(camera,target,u.uClouds.value,quality)??target.texture;
++        if(!record)guard?.draw(renderer,camera,target,u.uFrame.value.renderTarget,quality,rig,this.river?.landscape);
+         transport.render(u.uFrame.value,target,dt,auto,snap);
+         field.render(target,quality,focus);
+         if(record){
+           const plate=field.plate(target);
+           thin?.draw(renderer,camera,target,plate.renderTarget);
++          guard?.draw(renderer,camera,target,plate.renderTarget,quality,rig,this.river?.landscape);
+           emulsion.develop(plate);
+         }
+         output.draw(renderer,null);
+diff --git a/tests/laminate.mjs b/tests/laminate.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2ae81a520cf345c317ce0c5f7cb529800b686887
+--- /dev/null
++++ b/tests/laminate.mjs
+@@ -0,0 +1,41 @@
++// Vite development server, hardware WebGL 2 and floating-point attachments.
++import {launch} from './browser.mjs';
++import assert from 'node:assert/strict';
++
++const touch=process.argv.includes('--touch');
++const root=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const {page,browser,errors}=await launch({url:root+'?freeze&q='+(touch?0:2),
++  width:touch?390:1920,height:touch?844:1080,dpr:touch?2:1,touch});
++try{
++  const data=await page.evaluate(async n=>{
++    const {slab,measure,motion,timing}=await import('/scripts/laminate/measure.js');
++    const {renderer:r,settings}=app;
++    settings.freeze=settings.adaptive=settings.reduce=false;
++    app.display.resize();
++    const chart=slab(r),views={};
++    const poses={
++      doorway:[[-.81049,54,-3.55348],-.10805,.09996,1.62327],
++      turn:[[-.8,54,-4.5],-.5,-.337,1.61],
++      close:[[.46,53.9905,-6.169],-.11,-1.15,1.62],
++      outside:[[-1.55,54,-7.32],-2.13,-.04,.695],
++      night:[[.011,54,-5],-.85,-.11,.97]
++    };
++    for(const [key,pose] of Object.entries(poses)){
++      app.time.hour=key==='night'?22.1:6.301;
++      const row=views[key]=measure(app,pose,true);
++      if(n)row.gpu=await timing(app,n);
++    }
++    const track=motion(app);
++    return {chart,views,track,gl:r.getContext().getError()};
++  },Number(process.env.GUARD_QUERIES??0));
++  console.log(JSON.stringify(data));
++  assert.deepEqual(errors,[]);
++  assert.equal(data.gl,0);
++  assert.ok(data.chart.maximum<.000005&&data.chart.energy<=1.000001);
++  for(const row of Object.values(data.views)){
++    assert.ok(row.changed>0&&row.draws>=2);
++    assert.equal(row.alpha+row.depth+row.bad,0);
++  }
++  assert.ok(data.track.at(-1).slide>.95);
++  for(const s of data.track)assert.ok(Number.isFinite(s.observed)&&Math.abs(s.observed-s.expected)<s.radius+1);
++}finally{await browser.close()}

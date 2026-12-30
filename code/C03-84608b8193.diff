@@ -1,0 +1,853 @@
+diff --git a/docs/grove.md b/docs/grove.md
+index 59806bc6690d78e2a330b555a5c1c0c3ba0e3215..10a45868bc36ed1d010b0afc2e2e09e4d0581fdd 100644
+--- a/docs/grove.md
++++ b/docs/grove.md
+@@ -173,6 +173,41 @@ The [riverbank benchmark](../scripts/riparian/terraces.mjs) measured complete GP
+ 
+ Replaying both complete [opening routes](../tests/opening.mjs) under control conditions retained the exact camera pose, lens, simulation time and sliding door travel. The meter changed by −.0055 EV at the touch approach and −.0012 EV at the desktop loggia. The bedroom exposure remained unchanged.
+ 
++## Depth and leaf coverage
++
++At walking height a single line of sight can intersect many leaves. Each needs its own wind deformation, outline and sunlight. The nearest covered sample can be found before evaluating detailed bark, foliage, bounced light, reflections and atmospheric scattering. That saves the most work when looking along a planted bed or through a hedge.
++
++In the full desktop renderer at levels 2 and 3, this pass becomes active when a visible planting's bounding sphere has an estimated diameter above 36% of the image height. The estimate is the radius divided by the eye-to-centre distance, multiplied by the camera's vertical projection scale. Neighbouring plants admitted solely to cast a shadow cannot trigger it. Compact clients, logarithmic depth, the two lower levels and distant woodland keep the single shading pass.
++
++Both passes share geometry, texture maps, transforms and one linked shader program. The first writes depth at each covered sample. The second uses an equal-depth comparison and retains the same cutouts, transitions and multisample coverage. Repeating the mask matters at exact depth ties. The index buffers, wind, light probes and shadow casters are unchanged. The counters `stats.draws` and `stats.triangles` include the additional work, broken out as `stats.primed` and `stats.depthTriangles`. The instance counts and detail levels still describe the plantings.
++
++### Verification
++
++With the project running, use `node scripts/grove/samples.mjs` on a desktop with reversed depth. The default target is the local development server on port 5178. Set `WORLD_URL` to test another instance. This check isolates the planted group in the running world and compares the resolved colour, alpha and 32-bit depth of each pixel at identical wind and lighting times. For a negative control the test withholds the first pass while keeping equal-depth shading active.
++
++In Chrome with four samples at 1920 × 1080, five comparisons from the doorstep, evening path, market, river shelf and doorstep at night found zero differing colour, alpha or depth values. At the doorstep the group covered 1,035,808 pixels. Withholding the depth pass changed 989,438 of those depth values. Both materials used the same linked program in all five views. Preflight warms that one camera program for both materials.
++
++Across 12 full-scene desktop images, 17 of 24,883,200 pixels differed by one 8-bit level. The sun maps matched exactly. In 12 compact touch simulations, every resolved pixel, HDR buffer and sun map matched after the rail geometry queue had drained. The CPU comparison used 280 camera and quality combinations. All 404,008 plant instance submissions and 1,000,792 solar caster transforms matched the previous renderer.
++
++### Camera-pass timings
++
++Use `node tests/street-timer.mjs '{"frames":24}'` to replay the standard views. The timer alternates whole GPU frames with groups of submissions. Its intervals include state changes and the timers themselves can affect batching. The table reports milliseconds for the planted group in the main camera pass, with the additional depth submissions included. It excludes other types of woodland, street shadow updates and GPU presentation.
++
++Headless Chrome on the GB10 ran two pairs of compiled builds at 1920 × 1080, level 2, with adaptive resolution disabled. The second pair reversed the order. Each cell gives the earlier and revised timings from 48 readings per build and view. The shelf is an additional view on the riverbank. Run it with `node tests/street-timer.mjs '{"frames":24,"views":{"shelf":{"pose":[[-77,-2.2,-322],0.405,-0.034],"hour":9.9}}}'`.
++
++| View | Group median ms | Group p90 ms | Whole GPU frame median ms | Group draws |
++|---|---:|---:|---:|---:|
++| doorstep | 5.389 → 2.571 | 5.710 → 2.630 | 16.11 → 14.24 | 31 → 60 |
++| shelf | 5.407 → 2.556 | 6.113 → 3.300 | 14.66 → 12.55 | 23 → 44 |
++| amber | 2.805 → 1.845 | 3.572 → 1.911 | 17.45 → 16.65 | 26 → 50 |
++| market | 1.955 → 1.528 | 2.022 → 1.579 | 13.53 → 12.83 | 19 → 36 |
++| veranda | 1.072 → 0.719 | 1.099 → 0.741 | 12.77 → 12.53 | 13 → 24 |
++| loggia | 0.517 → 0.572 | 0.552 → 0.602 | 13.52 → 13.57 | 22 → 42 |
++| morning | 0.513 → 0.514 | 0.562 → 0.544 | 12.00 → 11.54 | 14 → 14 |
++| wheat | 0.022 → 0.024 | 0.084 → 0.085 | 10.87 → 11.04 | 2 → 2 |
++
++At the doorstep, submitted triangles increased from 619,530 to 1,229,200. Avoiding repeated shading more than offset that cost. The smaller loggia view cost 0.055 ms more in the planted group. On the evening path the whole GPU frame median of 16.65 ms leaves little margin at 60 Hz. These timings do not measure sustained frame rates. The compact run used 24 readings on the same desktop GPU with touch emulation. Its doorstep group median was 0.918 ms before and 0.920 ms after. Physical phone performance remains unmeasured here.
++
+ ## Scan credits
+ 
+ The source materials are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The original geometry, arrangements and procedural flower drawings were created for this scene. The tree names describe their growth habits. Some leaves and bark use close visual analogues.
+diff --git a/docs/station-culling.md b/docs/station-culling.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1d93e8a179ef43ae25b4012b7393b75bde7675be
+--- /dev/null
++++ b/docs/station-culling.md
+@@ -0,0 +1,40 @@
++# Station rendering
++
++Each eye, reflection probe and shadow camera tests the station's original
++spheres and then its tighter world-space boxes. The boxes allow 1 m for
++the gates' 866 mm stroke. The separate bounds used for detail selection
++stay unchanged.
++
++Inside each lift, opaque parts with the same finish and fixed axes share
++an indexed draw. Each part keeps its own world and eye translations. A
++camera draws the interval from the first visible part to the last, which
++can include a few intervening offscreen pieces. Glass, lamps, moving
++cables and shadow casters keep independent draws. The lighting exporter
++reads the original mesh order and indices through shared vertex buffers.
++
++## Measured effect
++
++These measurements isolate the station changes on a development build
++in Chrome WebGL 2 on an NVIDIA GB10 at 1920 × 1080, quality 2. Each view
++used 16 alternating pairs of 24 live frames after warm-up, with adaptive
++scaling, the frame cap and GPU timer queries disabled. Draw counts cover
++the station's main camera pass. Times are mean wall time per whole frame.
++
++| View | Station draws | Before | After |
++| --- | --- | --- | --- |
++| Balcony | 62 → 8 | 14.40 ms | 13.82 ms |
++| Below the lift | 289 → 169 | 14.22 ms | 13.23 ms |
++| Doorstep | 204 → 140 | 17.79 ms | 17.44 ms |
++
++The doorway gain was within timing uncertainty and the frame still
++exceeded the 16.67 ms budget there. Results depend on camera and hardware.
++
++## Checks
++
++Run `node --test tests/station-culling.test.mjs tests/station-lifts.test.mjs`
++for gate travel, camera cropping, transforms, buffer sharing and shader
++preparation. Browser comparisons across 13 desktop poses, 13 portrait
++poses and four remote stops kept sampled sun depths identical. At most
++four display pixels per view changed, by at most 2/255 per channel.
++The district tracer input and solar proxy matrices matched byte for byte
++before and after loading and moving both Tamarind lifts.
+diff --git a/scripts/grove/samples.mjs b/scripts/grove/samples.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..fdf68042ffe207627df822311adeb5e6ac0ee6c9
+--- /dev/null
++++ b/scripts/grove/samples.mjs
+@@ -0,0 +1,133 @@
++// Use the real wind, light and cutout program. Isolate the planted group
++// from changing reflections and film grain, then compare each component of
++// resolved colour, alpha and depth with the ordinary one-pass renderer.
++import {launch} from '../../tests/browser.mjs'
++import {writeFile} from 'node:fs/promises'
++import assert from 'node:assert/strict'
++
++const url=process.env.WORLD_URL||'http://127.0.0.1:5178/'
++const {page,browser,errors}=await launch({width:1920,height:1080,url:url+'?freeze&q=2'})
++try{
++  const result=await page.evaluate(async()=>{
++    const {renderer:r,camera,scene,view,user,time,step,draw,home,settings,display,woods}=window.app
++    const {group,surface,stats}=woods.grove
++    if(settings.compact||!r.capabilities.reversedDepthBuffer)
++      throw Error('This check requires a full desktop drawing buffer and EXT_clip_control.')
++    home.state.slide=1
++    settings.freeze=false;settings.adaptive=false;time.meter=false;display.resize()
++    const linked=group.children.filter(o=>o.material.uniforms?.uCoverageOnly?.value)
++    if(!linked.length)throw Error('No coverage pairs in this edition.')
++    for(const o of linked){
++      const m=group.children.find(t=>t.geometry===o.geometry&&t.material===surface)
++      if(!m||m.instanceMatrix!==o.instanceMatrix||m.instanceColor!==o.instanceColor||
++         o.castShadow||o.receiveShadow||o.material.colorWrite||!o.material.depthWrite||
++         o.renderOrder>=m.renderOrder)
++        throw Error('Mismatched sample pass for '+o.name)
++    }
++
++    const gl=r.getContext(),target=view.target,{width:w,height:h}=target
++    // Resolve the actual float depth texture into bytes without quantising
++    // it. Use the constructors from this build so published bundles work.
++    const probe=new target.constructor(w,h,{depthBuffer:false})
++    const plate=new scene.constructor()
++    const shape=linked[0].geometry,triangle=new shape.constructor()
++    const points=new Float32Array([-1,-1,0, 3,-1,0, -1,3,0])
++    triangle.setAttribute('position',new shape.attributes.position.constructor(points,3))
++    const pass=new surface.constructor({
++      uniforms:{zMap:{value:target.depthTexture}},
++      vertexShader:'void main(){gl_Position=vec4(position,1.);}',
++      fragmentShader:`
++        uniform highp sampler2D zMap;
++        void main(){
++          uint b=floatBitsToUint(texelFetch(zMap,ivec2(gl_FragCoord.xy),0).r);
++          uvec4 bytes=uvec4(b,b>>8u,b>>16u,b>>24u)&uvec4(255u);
++          gl_FragColor=vec4(bytes)/255.;
++        }`,
++      depthWrite:false,depthTest:false,toneMapped:false
++    })
++    const mesh=new linked[0].constructor(triangle,pass,1)
++    mesh.frustumCulled=false;plate.add(mesh)
++    const Pixel=r.extensions.has('EXT_color_buffer_float')||
++      r.extensions.has('EXT_color_buffer_half_float')?Uint16Array:Uint8Array
++    const before=new Pixel(w*h*4),after=new Pixel(before.length)
++    const a=new Uint8Array(before.length),b=new Uint8Array(before.length)
++    const az=new Uint32Array(a.buffer),bz=new Uint32Array(b.buffer)
++    function read(colour,depth){
++      r.setRenderTarget(target);r.clear();r.render(scene,camera)
++      r.readRenderTargetPixels(target,0,0,w,h,colour)
++      r.setRenderTarget(probe);r.render(plate,camera)
++      r.readRenderTargetPixels(probe,0,0,w,h,depth)
++      r.setRenderTarget(null)
++      if(gl.getError()||gl.isContextLost())throw Error('Sample readback failed')
++    }
++
++    const tests={
++      doorstep:[[8.66,.119,-14.55],.76,-.048,7.4],
++      amber:[[-158,0,-335.41],-1.8994675178,-.122950677,16.73],
++      market:[[208,0,-324],.3529903878,-.092,8.5],
++      shelf:[[-77,-2.2,-322],.405,-.034,9.9],
++      night:[[8.66,.119,-14.55],.76,-.048,21.44]
++    }
++    const report={size:[w,h],samples:target.samples,views:{}}
++    let t=12
++    for(const [name,[foot,yaw,pitch,hour]] of Object.entries(tests)){
++      user.pose(foot,yaw,pitch);time.elapsed=t;t+=.9375
++      time.choose(hour,0);time.snap=true;step(1/60);time.snap=false
++      draw(0);draw(0)
++      const enabled=linked.filter(o=>o.visible)
++      if(!enabled.length||enabled.length!==stats.primed||surface.depthWrite)
++        throw Error('Coverage pass absent at '+name)
++      const hidden=scene.children.filter(o=>o.visible&&o!==group&&!o.isLight)
++      const original=surface.depthFunc,bg=scene.background
++      const {autoUpdate,needsUpdate}=r.shadowMap
++      r.shadowMap.autoUpdate=r.shadowMap.needsUpdate=false
++      scene.background=null
++      for(const o of hidden)o.visible=false
++      try{
++        for(const o of enabled)o.visible=false
++        surface.depthFunc=enabled[0].material.depthFunc
++        surface.depthWrite=true
++        read(before,a)
++        surface.depthFunc=original;surface.depthWrite=false
++        if(name==='doorstep'){
++          // Negative control. Leave equal-depth shading enabled but
++          // withhold its depth pass and confirm we detect the missing tree.
++          read(after,b)
++          let missing=0
++          for(let i=0;i<az.length;i++)if(az[i]!==bz[i])missing++
++          report.negativeControl=missing
++        }
++        for(const o of enabled)o.visible=true
++        read(after,b)
++        const first=r.properties.get(enabled[0].material).currentProgram
++        const second=r.properties.get(surface).currentProgram
++        let occupied=0,colour=0,alpha=0,depth=0
++        for(let i=0;i<az.length;i++){
++          if(az[i])occupied++
++          if(az[i]!==bz[i])depth++
++          const j=4*i
++          if(before[j]!==after[j]||before[j+1]!==after[j+1]||before[j+2]!==after[j+2])colour++
++          if(before[j+3]!==after[j+3])alpha++
++        }
++        report.views[name]={pairs:enabled.length,shared:!!first&&first===second,occupied,colour,alpha,depth}
++      }finally{
++        for(const o of enabled)o.visible=true
++        for(const o of hidden)o.visible=true
++        surface.depthFunc=original;surface.depthWrite=false
++        scene.background=bg
++        r.shadowMap.autoUpdate=autoUpdate;r.shadowMap.needsUpdate=needsUpdate
++      }
++    }
++    mesh.dispose();probe.dispose();pass.dispose();triangle.dispose()
++    return report
++  })
++  console.log(JSON.stringify(result,null,2))
++  if(process.argv[2])await writeFile(process.argv[2],JSON.stringify(result,null,2)+'\n')
++  assert.deepEqual(errors,[])
++  assert(result.negativeControl>1000)
++  for(const [key,row] of Object.entries(result.views)){
++    assert(row.shared,key+' used two linked programs')
++    assert(row.occupied>1000&&row.occupied<result.size[0]*result.size[1],key+' empty or saturated')
++    assert.equal(row.depth+row.colour+row.alpha,0,key+' changed resolved pixels')
++  }
++}finally{await browser.close()}
+diff --git a/src/grove/index.js b/src/grove/index.js
+index 522e4c1850b99ae054cda77360fd3923a8120a0d..b9ae36c87591de72aff20c790fa4b25523c92f48 100644
+--- a/src/grove/index.js
++++ b/src/grove/index.js
+@@ -1,6 +1,6 @@
+ import * as T from 'three'
+ import {loadGrove} from './decode.js'
+-import {woodlands,sampleLeaves} from './material.js'
++import {woodlands,sampleLeaves,groveMask} from './material.js'
+ import {crownMaterial,crownShell} from './canopy.js'
+ import {streetDepth,crownDepth} from './shade.js'
+ 
+@@ -54,6 +54,20 @@ function batch(parent,geometry,material,count,level,shadowDepth){
+   return {mesh,level,area:geometry.index.count/3,matrices:mesh.instanceMatrix.array,colours:mesh.instanceColor?.array}
+ }
+ 
++// A second view of the exact same buffers. Its only output is the
++// depth of the samples covered by bark and leaf cutouts.
++function addCoverage(draw,mask){
++  const lit=draw.mesh
++  const pre=new T.InstancedMesh(lit.geometry,mask,0)
++  pre.name='Coverage • '+lit.name
++  pre.matrixAutoUpdate=pre.frustumCulled=pre.visible=false
++  pre.instanceMatrix=lit.instanceMatrix
++  pre.instanceColor=lit.instanceColor
++  pre.renderOrder=-1
++  lit.parent.add(pre)
++  draw.cover=pre
++}
++
+ function publish(mesh){
+   const count=mesh.count
+   mesh.visible=count>0
+@@ -121,6 +135,7 @@ export async function createGrove(assets,rig,{
+   surface.defines.SURVEY_TREE=1
+   surface.defines.PLANTED=1
+   sampleLeaves(surface)
++  const mask=source||assets?.compact?null:groveMask(surface)
+   const crowns=[0,1].map(i=>({
+     geometry:crownShell(!!i),
+     material:crownMaterial(maps,rig.uniforms,clouds,shadows,!!i)
+@@ -138,7 +153,7 @@ export async function createGrove(assets,rig,{
+   const batches=[],casters=[]
+   const eye=new T.Vector3(),shadowCentre=new T.Vector3()
+   const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
+-  const stats={total:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
++  const stats={total:0,primed:0,depthTriangles:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
+   let dirty=false,invalidate=true,shadowsDirty=true
+   function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0){
+     const spec=GROVE[id]
+@@ -200,13 +215,18 @@ export async function createGrove(assets,rig,{
+   function clear(){
+     extension=null
+     for(const draws of [batches,casters]){
+-      for(const {mesh} of draws){
++      for(const {mesh,cover} of draws){
++        if(cover){
++          cover.removeFromParent()
++          cover.dispose()
++        }
+         mesh.removeFromParent()
+         mesh.dispose()
+       }
+       draws.length=0
+     }
+     stats.visible=stats.submitted=stats.draws=stats.triangles=stats.street=stats.activeCells=0
++    stats.primed=stats.depthTriangles=0
+     stats.lod.fill(0)
+     invalidate=shadowsDirty=true
+   }
+@@ -227,6 +247,7 @@ export async function createGrove(assets,rig,{
+     }
+     for(const family of families.values()){
+       family.layers=family.shapes.map((g,i)=>batch(group,g,surface,family.count,i,depth))
++      if(mask)for(const draw of family.layers)addCoverage(draw,mask)
+       batches.push(...family.layers)
+       if(family.tree&&!family.trained)family.layers.push(...common)
+       if(street){
+@@ -299,6 +320,12 @@ export async function createGrove(assets,rig,{
+     for(const draw of batches)draw.mesh.count=0
+     stats.visible=stats.submitted=stats.draws=stats.triangles=stats.activeCells=0
+     stats.lod.fill(0)
++    // A second submission pays off only if a nearby plant covers a
++    // substantial part of the frame. Distant woodland and compact
++    // clients keep one pass. Logarithmic depth disables early testing.
++    const eligible=mask&&camera.reversedDepth&&quality>=2
++    const focalScale=camera.projectionMatrix.elements[5]
++    let prime=false
+     for(const {sphere,rows} of cells.values()){
+       if(!frustum.intersectsSphere(sphere)&&sphere.distanceToPoint(eye)>visibleReach)continue
+       stats.activeCells++
+@@ -310,17 +337,41 @@ export async function createGrove(assets,rig,{
+         const caster=scaled<near*1.13&&distance<visibleReach+row.bounds.radius
+         if(!caster&&!frustum.intersectsSphere(row.bounds))continue
+         const keep=range&&distance>range[0]?1-smooth((distance-range[0])/(range[1]-range[0])):1
+-        if(select(row,scaled,near,keep,lens,focal,clearRange[quality]))stats.visible++
++        if(select(row,scaled,near,keep,lens,focal,clearRange[quality])){
++          stats.visible++
++          if(!prime&&eligible&&row.bounds.radius*focalScale>distance*.36){
++            // Off-screen plants can still cast a nearby shadow. Keep
++            // them out of the estimate of visible leaf coverage.
++            prime=!caster||frustum.intersectsSphere(row.bounds)
++          }
++        }
+       }
+     }
+-    for(const {mesh,level,area} of batches){
++    if(mask){
++      surface.depthFunc=prime?T.EqualDepth:T.LessEqualDepth
++      surface.depthWrite=!prime
++      // Let the opaque street and shopfronts write depth first.
++      group.renderOrder=prime?1:0
++    }
++    stats.primed=stats.depthTriangles=0
++    for(const {mesh,level,area,cover} of batches){
+       publish(mesh)
++      if(cover){
++        cover.count=mesh.count
++        cover.visible=prime&&mesh.visible
++        if(cover.visible){
++          stats.primed++
++          stats.depthTriangles+=area*mesh.count
++        }
++      }
+       if(!mesh.visible)continue
+       stats.draws++
+       stats.lod[level]+=mesh.count
+       stats.submitted+=mesh.count
+       stats.triangles+=mesh.count*area
+     }
++    stats.draws+=stats.primed
++    stats.triangles+=stats.depthTriangles
+     return stats
+   }
+   function setQuality(n){
+@@ -331,6 +382,7 @@ export async function createGrove(assets,rig,{
+     if(!libraries.delete(layer))return
+     reset()
+     for(const {geometry,material} of crowns){geometry.dispose();material.dispose()}
++    mask?.dispose()
+     surface.dispose()
+     depth.dispose()
+     street?.dispose()
+diff --git a/src/grove/material.js b/src/grove/material.js
+index 4df324ce1ce527987801216a81ba2e0b5407667c..dd022a8b1981920f0d084042be1a0f566543ff7f 100644
+--- a/src/grove/material.js
++++ b/src/grove/material.js
+@@ -142,6 +142,9 @@ uniform sampler2D sprigFinish;
+   varying float vRow;
+   uniform bool uLeafAA;
+ #endif
++#ifdef COVERAGE_PASS
++  uniform bool uCoverageOnly;
++#endif
+ uniform bool receiveShadow;
+ #include <shadowmap_pars_fragment>
+ #include <shadowmask_pars_fragment>
+@@ -230,6 +233,14 @@ void main(){
+       if(sampleLeaf.a<threshold)discard;
+     #endif
+     albedo=sampleLeaf.rgb;
++  }
++  #ifdef COVERAGE_PASS
++    if(uCoverageOnly){
++      gl_FragColor=vec4(0.,0.,0.,sampleArea);
++      return;
++    }
++  #endif
++  if(tissue){
+     finish=textureGrad(sprigFinish,vMap,du,dv).rgb;
+   } else {
+     float species=floor(vParams.x+.5);
+@@ -338,6 +349,22 @@ export function woodlands(maps,uniforms,clouds,shadows){
+   return {surface,depth}
+ }
+ 
++// The camera pass resolves the nearest sample once among all the
++// moving layers. The two materials use one linked program, so vertex
++// transforms, cutouts, mip selection and multisample masks match.
++export function groveMask(surface){
++  surface.defines.COVERAGE_PASS=1
++  surface.uniforms.uCoverageOnly={value:false}
++  return sampleLeaves(new T.ShaderMaterial({
++    name:surface.name,side:surface.side,lights:true,
++    defines:{...surface.defines},
++    uniforms:{...surface.uniforms,uCoverageOnly:{value:true}},
++    vertexShader:surface.vertexShader,
++    fragmentShader:surface.fragmentShader,
++    colorWrite:false
++  }))
++}
++
+ // Render targets change at runtime, including single-sample reflection and
+ // measurement passes on a high quality device. Select by actual receiver.
+ export function sampleLeaves(material){
+diff --git a/src/stations/cull.js b/src/stations/cull.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d482245f2677e8e94738ac2e860d649ec25a389f
+--- /dev/null
++++ b/src/stations/cull.js
+@@ -0,0 +1,19 @@
++import {DynamicDrawUsage} from 'three';
++
++// A station's deck and canopy span over 100 metres. The bounding sphere
++// can reach several storeys above the roof even when the entire structure
++// is under the camera. Keep Three's sphere, then test the tighter extents
++// in each eye, mirror, probe or shadow frustum independently.
++export function platformBounds(root){
++  root.updateWorldMatrix(true,true);
++  root.traverse(mesh=>{
++    if(!mesh.isMesh||!mesh.frustumCulled)return;
++    const source=mesh.isInstancedMesh?mesh:mesh.geometry;
++    if(!source.boundingBox)source.computeBoundingBox();
++    const box=source.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
++    // Gates travel 866 mm from the initial closed pose. Moving cabins
++    // are built separately after this survey and keep their own bounds.
++    box.expandByScalar(mesh.instanceMatrix?.usage===DynamicDrawUsage?1:.125);
++    mesh.intersectsFrustum=frustum=>frustum.intersectsObject(mesh)&&frustum.intersectsBox(box);
++  });
++}
+diff --git a/src/stations/elevate.js b/src/stations/elevate.js
+index 8fbaa8d9e85a3d860f6a307415ff347e38f2875d..8a79ae4b22e84b4052d0e9e05c779c5f46e39c4f 100644
+--- a/src/stations/elevate.js
++++ b/src/stations/elevate.js
+@@ -5,6 +5,7 @@ import {Frame,works} from '../quay/works.js';
+ import {stationLevel} from './piazza.js';
+ import {connectLift} from '../controls/drive.js';
+ import {cabins} from '../quay/lift.js';
++import {cabinStreams} from './lift-batches.js';
+ import {sides,platformId,squareTurn} from './axis.js';
+ 
+ export function liftSocket(app,st,side){
+@@ -55,6 +56,7 @@ export function raiseStationLift(app,st,side,root){
+     frame.align(lift.group);
+     lift.group.updateMatrixWorld(true);
+     light.decorate(lift.group);
++    cabinStreams(lift.group,m);
+   }
+   const a=frame.point(0,floor,1.325),axis=frame.point(0,st.H+3.1,1.325).sub(a);
+   const inv=1/axis.lengthSq(),v=new T.Vector3();
+diff --git a/src/stations/index.js b/src/stations/index.js
+index 9eafdf0804c16d0bf252cde3458790b0e595aae0..9ab52156d8376700044e33f3476d98daf3fbd3ff 100644
+--- a/src/stations/index.js
++++ b/src/stations/index.js
+@@ -9,6 +9,8 @@ import {waitingRoom} from './wait.js';
+ import {canopy} from './canopy.js';
+ import {signage} from './clocks.js';
+ import {liftSocket,raiseStationLift} from './elevate.js';
++import {platformBounds} from './cull.js';
++import {prepareCabins} from './lift-batches.js';
+ 
+ function farStation(app,root,st){
+   const {m}=app.quay;
+@@ -16,6 +18,7 @@ function farStation(app,root,st){
+   for(const s of sides)castDeck(K,m,st,s,true);
+   canopy(K,m,st,true);
+   K.commit();
++  platformBounds(K.group);
+   return K;
+ }
+ function approach(app,root,st){
+@@ -38,6 +41,7 @@ function approach(app,root,st){
+   const displays=signage(app,local,K,st,platforms);
+   app.trip.install(platforms);
+   K.commit();
++  platformBounds(local);
+   function update(camera){
+     displays.update(camera);
+     K.update(camera);
+@@ -54,6 +58,7 @@ function approach(app,root,st){
+ 
+ export function createStations(app){
+   const root=group(app.scene,'Passenger stations');
++  prepareCabins(root,app.quay.m);
+   const centre=new T.Vector3();
+   const list=[],byId=new Map(),active=[];
+   for(const line of Object.values(app.railtime.lines)){
+diff --git a/src/stations/lift-batches.js b/src/stations/lift-batches.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..61112fedc2b49ebb86b016a81cdaf19b428385fb
+--- /dev/null
++++ b/src/stations/lift-batches.js
+@@ -0,0 +1,149 @@
++import {BufferAttribute,BufferGeometry,Matrix4,Mesh,Vector3} from 'three';
++import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
++
++// The guide, landings, cabin and six steel doors share the same axes.
++// Each rigid assembly translates in the shaft's frame. Keep the exact
++// translation column that Three would upload for the separate draws,
++// including CPU subtraction of the camera on the opposite rim.
++// The busiest finish spans eleven components. Larger future assemblies
++// keep their existing independent draws.
++const capacity=12;
++const entry=/\bvoid\s+main\s*\(\s*\)\s*\{/;
++function finish(source){
++  const material=source.clone();
++  const world=new Float32Array(capacity*3),view=new Float32Array(capacity*3);
++  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-cabin';
++  material.onBeforeCompile=function(shader,renderer){
++    source.onBeforeCompile.call(this,shader,renderer);
++    shader.uniforms.carOrigin={value:world};
++    shader.uniforms.carEye={value:view};
++    if(!entry.test(shader.vertexShader))throw Error('Missing lift vertex entry point');
++    shader.vertexShader=shader.vertexShader.replace(entry,`
++      attribute float carPiece;
++      uniform vec3 carOrigin[${capacity}],carEye[${capacity}];
++      void main() {
++        mat4 carModel=modelMatrix,carView=modelViewMatrix;
++        carModel[3].xyz=carOrigin[int(carPiece)];
++        carView[3].xyz=carEye[int(carPiece)];
++        #define modelMatrix carModel
++        #define modelViewMatrix carView
++    `);
++  };
++  return {material,world,view};
++}
++
++// Include both mapped and plain finishes in the existing shader preflight.
++// Cabins and their sign textures are still built only on approach.
++export function prepareCabins(root,m){
++  const geometry=new BufferGeometry();
++  for(const name of ['position','normal'])geometry.setAttribute(name,new BufferAttribute(new Float32Array(0),3));
++  for(const source of [m.steel,m.sable]){
++    const sample=new Mesh(geometry,finish(source).material);
++    sample.name='Lift finishes • preparation';
++    sample.visible=false;sample.matrixAutoUpdate=false;
++    sample.userData.peninsulaIgnore=true;
++    root.add(sample);
++  }
++}
++
++// Each shaft has its own drive and can have a different height. Reuse
++// only matching immutable buffers from the first casting of a finish.
++// Even if two casings differ at a seam, their UVs may still match.
++const castings=new WeakMap();
++function shared(a,b){
++  if(!b||a.itemSize!==b.itemSize||a.normalized!==b.normalized||a.array.constructor!==b.array.constructor||a.count!==b.count)return a;
++  const bits=x=>x instanceof Float32Array?new Uint32Array(x.buffer,x.byteOffset,x.length):x;
++  const x=bits(a.array),y=bits(b.array);
++  for(let i=0;i<x.length;i++)if(x[i]!==y[i])return a;
++  return b;
++}
++
++function stream(parts){
++  const {material,world,view}=finish(parts[0].material);
++  const geometry=mergeGeometries(parts.map(o=>o.geometry));
++  const prior=castings.get(parts[0].material);
++  if(!prior)castings.set(parts[0].material,geometry);
++  else{
++    geometry.setIndex(shared(geometry.index,prior.index));
++    for(const [id,attr] of Object.entries(geometry.attributes)){
++      geometry.setAttribute(id,shared(attr,prior.attributes[id]));
++    }
++  }
++  const segment=new Uint8Array(geometry.attributes.position.count);
++  const starts=[0];
++  let offset=0;
++  for(let i=0;i<parts.length;i++){
++    const o=parts[i],g=o.geometry;
++    const end=offset+g.attributes.position.count;
++    segment.fill(i,offset,end);
++    starts.push(starts[i]+g.index.count);
++    // The offline tracer walks these meshes in authoring order, including
++    // hidden parts. Keep their local indices and exact attribute slices
++    // without retaining a second set of vertices.
++    const slice=new BufferGeometry();
++    for(const [id,{array,itemSize,normalized}] of Object.entries(geometry.attributes)){
++      slice.setAttribute(id,new BufferAttribute(array.subarray(offset*itemSize,end*itemSize),itemSize,normalized));
++    }
++    slice.setIndex(g.index);
++    slice.boundingSphere=g.boundingSphere;
++    o.geometry=slice;
++    o.visible=false;
++    offset=end;
++  }
++  geometry.setAttribute('carPiece',new BufferAttribute(segment,1));
++  const mesh=new Mesh(geometry,material);
++  mesh.name='Lift assembly · '+parts.length;
++  mesh.receiveShadow=true;
++  mesh.userData.peninsulaIgnore=true;
++  mesh.matrixAutoUpdate=false;
++  mesh.renderOrder=parts[0].renderOrder;
++  // Omit the winding gear or pit if they fall outside this pass.
++  mesh.intersectsFrustum=frustum=>{
++    let first=0,last=parts.length-1;
++    while(first<=last&&!frustum.intersectsObject(parts[first]))first++;
++    if(first>last)return false;
++    while(last>first&&!frustum.intersectsObject(parts[last]))last--;
++    geometry.setDrawRange(starts[first],starts[last+1]-starts[first]);
++    return true;
++  };
++  const tmp=new Vector3(),eye=new Matrix4();
++  mesh.onBeforeRender=(renderer,scene,camera)=>{
++    for(let i=0;i<parts.length;i++){
++      tmp.setFromMatrixPosition(parts[i].matrixWorld).toArray(world,3*i);
++      eye.multiplyMatrices(camera.matrixWorldInverse,parts[i].matrixWorld);
++      tmp.setFromMatrixPosition(eye).toArray(view,3*i);
++    }
++  };
++  return mesh;
++}
++
++export function cabinStreams(root,materials){
++  // The shared finishes precede the platform in Three's opaque material
++  // order. Keep that sequence where seals, trim and deck meet at equal
++  // depth, even though each merged finish gets a new material id.
++  // Later additions such as indicators keep their original order.
++  const order=new Map(Object.values(materials)
++    .filter(m=>m?.isMeshStandardMaterial&&!m.transparent)
++    .sort((a,b)=>a.id-b.id)
++    .map((m,i,all)=>[m,(i-all.length)/(all.length+1)]));
++  const batches=new Map();
++  const up=new Vector3().setFromMatrixColumn(root.matrixWorld,1),p=new Vector3(),height=new Map();
++  root.traverseVisible(o=>{
++    if(!o.isMesh||o.userData.depthOnly||o.renderOrder)return;
++    const m=o.material,g=o.geometry;
++    if(!order.has(m))return;
++    o.renderOrder=order.get(m);
++    if(o.castShadow||o.isInstancedMesh||o.isSkinnedMesh||!o.receiveShadow||!g.index)return;
++    if(m.emissive.getHex()||m.vertexColors||m.displacementMap||m.alphaTest)return;
++    // The hoist cables change scale. They and all depth proxies retain
++    // their original draws, as do lamps, call switches and clear glazing.
++    for(let i=0;i<12;i++)if(o.matrixWorld.elements[i]!==root.matrixWorld.elements[i])return;
++    if(!batches.has(m))batches.set(m,[]);
++    batches.get(m).push(o);
++    if(!g.boundingSphere)g.computeBoundingSphere();
++    height.set(o,p.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).dot(up));
++  });
++  for(const parts of batches.values()){
++    if(parts.length>1&&parts.length<=capacity)root.add(stream(parts.sort((a,b)=>height.get(a)-height.get(b))));
++  }
++}
+diff --git a/tests/station-culling.test.mjs b/tests/station-culling.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3f849e9b01516d5ceaba6299cbb404c5157a502
+--- /dev/null
++++ b/tests/station-culling.test.mjs
+@@ -0,0 +1,57 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {BoxGeometry,DynamicDrawUsage,Frustum,Group,InstancedMesh,Matrix4,Mesh,
++  MeshStandardMaterial,OrthographicCamera,PerspectiveCamera} from 'three';
++import {platformBounds} from '../src/stations/cull.js';
++
++function volume(camera,x,y,z){
++  camera.position.set(x,y,z);
++  camera.updateMatrixWorld(true);
++  return new Frustum().setFromProjectionMatrix(
++    new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
++}
++
++test('Long station roofs below the balcony stay available to the light and other viewpoints',()=>{
++  const root=new Group(),deck=new InstancedMesh(new BoxGeometry(1,1,1),new MeshStandardMaterial(),2);
++  for(let i=0;i<2;i++){
++    deck.setMatrixAt(i,new Matrix4().makeScale(57.5,1,12).setPosition((i-.5)*57.5,10,-48));
++  }
++  root.add(deck);
++  const balcony=volume(new PerspectiveCamera(58,16/9,.038,26000),0,55,-4);
++  const platform=volume(new PerspectiveCamera(58,16/9,.038,26000),0,12,-22);
++  const light=volume(new OrthographicCamera(-14,14,14,-14,1,277),0,10,90);
++  const matrices=deck.instanceMatrix.array.slice();
++  deck.computeBoundingBox();
++  const original=deck.boundingBox.clone();
++  assert.ok(deck.intersectsFrustum(balcony));
++  platformBounds(root);
++  assert.equal(deck.intersectsFrustum(balcony),false);
++  assert.equal(deck.intersectsFrustum(platform),true);
++  assert.equal(deck.intersectsFrustum(light),true);
++  assert.ok(deck.visible);
++  assert.deepEqual(deck.instanceMatrix.array,matrices);
++  assert.deepEqual(deck.boundingBox,original,'do not change the bounds used for detail and shadow range');
++});
++
++test('A gate remains in the frustum during its 866 mm stroke, including angular approaches',()=>{
++  const root=new Group(),gate=new InstancedMesh(new BoxGeometry(.08,1.3,.05),new MeshStandardMaterial(),1);
++  const label=new Mesh(new BoxGeometry(.24,.08,.01));
++  label.position.set(2,2,3);
++  root.add(gate,label);
++  root.position.set(-17,1,38);
++  root.rotation.y=Math.PI/3;
++  gate.instanceMatrix.setUsage(DynamicDrawUsage);
++  gate.computeBoundingSphere();
++  gate.boundingSphere.radius+=1;
++  platformBounds(root);
++  const camera=new OrthographicCamera(-.02,.02,.02,-.02,1,100);
++  for(let i=0;i<=30;i++){
++    const travel=.866*i/30;
++    gate.setMatrixAt(0,new Matrix4().makeTranslation(travel,0,0));
++    const p=root.position.clone().set(travel,0,0).applyMatrix4(root.matrixWorld);
++    const frustum=volume(camera,p.x,p.y,p.z+2);
++    assert.ok(gate.intersectsFrustum(frustum));
++  }
++  const t=label.position.clone().applyMatrix4(root.matrixWorld);
++  assert.ok(label.intersectsFrustum(volume(camera,t.x,t.y,t.z+2)));
++});
+diff --git a/tests/station-lifts.test.mjs b/tests/station-lifts.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..85ce6ebb8e12244baa505e7c932aea02346ca342
+--- /dev/null
++++ b/tests/station-lifts.test.mjs
+@@ -0,0 +1,121 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {BoxGeometry,Frustum,Group,Matrix3,Matrix4,Mesh,MeshStandardMaterial,
++  OrthographicCamera,PerspectiveCamera,ShaderLib,Texture,Vector3} from 'three';
++import {cabinStreams,prepareCabins} from '../src/stations/lift-batches.js';
++
++const mesh=(parent,material,y)=>{
++  const m=new Mesh(new BoxGeometry(1,.5,1),material);
++  m.position.y=y;
++  m.receiveShadow=true;
++  parent.add(m);
++  return m;
++};
++function cabin(material,extra=0){
++  const root=new Group();
++  const parts=[mesh(root,material,9),mesh(root,material,-1),mesh(root,material,3)];
++  if(extra)parts[0].geometry.translate(extra,0,0);
++  root.updateMatrixWorld(true);
++  const before=parts.map(m=>m.geometry);
++  cabinStreams(root,{material});
++  return {root,parts,before,batch:root.children.at(-1)};
++}
++const compile=material=>{
++  const shader={uniforms:{},vertexShader:ShaderLib.standard.vertexShader};
++  material.onBeforeCompile(shader);
++  assert.ok(shader.vertexShader.includes('carModel[3].xyz'));
++  return shader.uniforms;
++};
++
++test('Each lift survey keeps the original vertex and index order, sharing only identical castings',()=>{
++  const m=new MeshStandardMaterial();
++  const a=cabin(m),b=cabin(m,.00015);
++  const {geometry:g}=a.batch,{geometry:h}=b.batch;
++  assert.equal(g.attributes.position.count,72);
++  assert.equal(g.attributes.normal,h.attributes.normal);
++  assert.equal(g.index,h.index);
++  assert.notEqual(g.attributes.position,h.attributes.position);
++  for(const {before,parts,batch} of [a,b]){
++    assert.ok(batch.userData.peninsulaIgnore);
++    assert.ok(batch.receiveShadow&&!batch.castShadow);
++    for(const [i,o] of parts.entries()){
++      assert.ok(!o.visible);
++      assert.equal(o.geometry.index,before[i].index);
++      for(const [name,attr] of Object.entries(o.geometry.attributes)){
++        assert.deepEqual(attr.array,before[i].attributes[name].array);
++        assert.equal(attr.array.buffer,batch.geometry.attributes[name].array.buffer);
++      }
++    }
++  }
++});
++
++test('Surveyed translations and normals match individual draws at either rim of the cylinder',()=>{
++  const material=new MeshStandardMaterial();
++  const {root,batch,parts}=cabin(material);
++  const {carOrigin,carEye}=compile(batch.material);
++  const c=new PerspectiveCamera(58,1.8,.038,26000);
++  for(let i=0;i<56;i++){
++    const a=i*Math.PI/28;
++    root.rotation.set(0,.71,a,'ZXY');
++    root.position.set(Math.sin(a)*2560,(1-Math.cos(a))*2560,-3511);
++    parts[1].position.x=.629*Math.sin(a);
++    parts[2].position.y=3+5*Math.cos(a);
++    root.updateMatrixWorld(true);
++    c.position.copy(root.position).add(new Vector3(3*Math.sin(a),7,3*Math.cos(a)));
++    c.lookAt(root.position);
++    c.updateMatrixWorld(true);
++    batch.onBeforeRender(null,null,c);
++    const common=new Matrix4().multiplyMatrices(c.matrixWorldInverse,batch.matrixWorld);
++    const normal=new Matrix3().getNormalMatrix(common);
++    for(const part of parts){
++      const eye=new Matrix4().multiplyMatrices(c.matrixWorldInverse,part.matrixWorld);
++      assert.deepEqual(new Matrix3().getNormalMatrix(eye),normal);
++      const first=part.geometry.attributes.position.array.byteOffset/12;
++      const base=3*batch.geometry.attributes.carPiece.getX(first);
++      const column=m=>new Float32Array(m.elements.slice(12,15));
++      assert.deepEqual(carOrigin.value.slice(base,base+3),column(part.matrixWorld));
++      assert.deepEqual(carEye.value.slice(base,base+3),column(eye));
++    }
++  }
++});
++
++test('Each camera crops the correct interval of a shaft without dropping visible pieces',()=>{
++  const {batch}=cabin(new MeshStandardMaterial());
++  for(const [y,offset] of [[-1,0],[9,72],[3,36],[15,-1]]){
++    const camera=new OrthographicCamera(-1,1,1,-1,1,100);
++    camera.position.set(0,y,3);camera.updateMatrixWorld(true);
++    const f=new Frustum().setFromProjectionMatrix(
++      new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
++    assert.equal(batch.intersectsFrustum(f),offset>=0);
++    if(offset>=0)assert.deepEqual(batch.geometry.drawRange,{start:offset,count:36});
++  }
++});
++
++test('Preflight covers both programs and excludes moving cables, glass, lamps and shadow geometry',()=>{
++  const root=new Group();
++  const m={steel:new MeshStandardMaterial({map:new Texture()}),sable:new MeshStandardMaterial()};
++  prepareCabins(root,m);
++  const sample=root.children.slice();
++  for(const mat of Object.values(m))for(const y of [0,3])mesh(root,mat,y);
++  const cable=mesh(root,m.sable,-3);cable.scale.y=4;
++  const glass=mesh(root,new MeshStandardMaterial({transparent:true}),-1);
++  const lamp=mesh(root,new MeshStandardMaterial({emissive:0xffccaa}),1);
++  const depth=mesh(root,m.steel,-2);depth.castShadow=true;
++  const later=new MeshStandardMaterial(),extra=mesh(root,later,7);
++  mesh(root,later,8);
++  root.updateMatrixWorld(true);
++  cabinStreams(root,m);
++  assert.ok(depth.castShadow&&cable.visible&&glass.visible&&lamp.visible&&depth.visible);
++  const live=root.children.filter(m=>m.geometry.hasAttribute('carPiece'));
++  assert.equal(live.length,2);
++  assert.equal(extra.renderOrder,0);
++  assert.ok(extra.visible);
++  assert.ok(live[0].renderOrder<live[1].renderOrder&&live[1].renderOrder<0);
++  for(const [i,m] of sample.entries()){
++    assert.ok(!m.visible);
++    assert.equal(m.geometry.attributes.position.count,0);
++    assert.equal(m.material.customProgramCacheKey(),live[i].material.customProgramCacheKey());
++    assert.equal(m.material.map,live[i].material.map);
++    compile(m.material);
++  }
++});

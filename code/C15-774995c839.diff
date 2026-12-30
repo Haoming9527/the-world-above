@@ -1,0 +1,189 @@
+diff --git a/README.md b/README.md
+index bd4bfc1209da0770228c45870477e035d31120e3..fc80f96825a4f503d97ded1fb0adbabc0a13ed71 100644
+--- a/README.md
++++ b/README.md
+@@ -63,6 +63,14 @@ python3 scripts/credits/build.py --check
+ 
+ After building, `npm run test:browser` opens the production build in fresh browser sessions for each desktop and touch journey. It writes to `../scratch/visits` by default. To capture the four 3840 × 2160 photographs from the same build, use `npm run photos -- ../Photographs`. These commands use Playwright Core with Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable.
+ 
++The [performance route](tests/circuit.json) uses real animation frames, the default quality selection and adaptive resolution. Keep the local display active. Run two or more trials in separate folders for a combined profile. To test a hosted build, export `WORLD_URL` with a trailing slash before running the same commands.
++
++```sh
++node tests/playback.mjs ../scratch/first "$(cat tests/circuit.json)"
++node tests/playback.mjs ../scratch/second "$(cat tests/circuit.json)"
++node tests/playback-report.mjs ../scratch/first ../scratch/second
++```
++
+ To test individual interactions during development, leave the development server running and run the commands below in a second terminal. Touch checks use emulated browser input.
+ 
+ ```sh
+diff --git a/docs/rail-footprint.md b/docs/rail-footprint.md
+index 2b9617738bcb42939a4f85fadddb6e417117ea2d..7a79909683e39dad94e69de20af8c520fd73efd4 100644
+--- a/docs/rail-footprint.md
++++ b/docs/rail-footprint.md
+@@ -34,6 +34,8 @@ On the gangway the seats' sunlit faces measured 0.202 and 0.211 pixel. The table
+ 
+ The comparison preserved every measured depth across 18 moving frames in each mode, with 2,448,468 readings per mode. Two walking approaches, a quay view, a view just outside the structure, a shallow view across the water and an evening view from the deck all returned identical scene colours with the gangway calculation enabled or disabled. The two elevated views changed the sampled rail surfaces. In the measured touch frame the gangway adds two draws and 144 triangles, sharing the garden's compiled programs. These counts describe work submitted to the renderer. Device speed depends on the GPU.
+ 
++Following 364 points at 10 cm intervals along the rails gave a separate motion test. The balcony partly hid the metal in frames 111 to 116. In the fully visible stretch from 117 to 128, the RMS change in luma along those tracks fell from 34.64 to 19.48 for one sample, from 17.30 to 10.14 for two and from 9.74 to 5.95 for four. These numbers include any real change in illumination and perspective between frames.
++
+ Run the following checks from the project root. They compare the fitted members with the original instance buffers, exercise the level changes, verify the plate overlaps and deck intersections, and check walking and flight landings.
+ 
+ ```sh
+diff --git a/tests/circuit.json b/tests/circuit.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bdf376301b7a304584f91060d9a3f04c0036716
+--- /dev/null
++++ b/tests/circuit.json
+@@ -0,0 +1,81 @@
++{
++  "devices": "desktop,touch",
++  "bed": 2400,
++  "settle": 1400,
++  "hold": 5200,
++  "balcony": 4400,
++  "views": {
++    "amber": {
++      "pose": [
++        [
++          -158,
++          0.004999999999999893,
++          -335.41
++        ],
++        -1.8994675178430243,
++        -0.12295067701723757
++      ],
++      "hour": 16.73
++    },
++    "market": {
++      "pose": [
++        [
++          208,
++          0,
++          -324
++        ],
++        0.35299038782691045,
++        -0.092
++      ],
++      "hour": 8.5
++    },
++    "veranda": {
++      "pose": [
++        [
++          -179.52,
++          0,
++          -341.985
++        ],
++        0.4946111611837871,
++        -0.015
++      ],
++      "hour": 6.523
++    },
++    "doorstep": {
++      "pose": [
++        [
++          8.66,
++          0.119,
++          -14.55
++        ],
++        0.76,
++        -0.048
++      ],
++      "hour": 7.4
++    },
++    "morning": {
++      "pose": [
++        [
++          2,
++          0.119,
++          -125.5
++        ],
++        0.046,
++        0.132
++      ],
++      "hour": 7.91
++    },
++    "wheat": {
++      "pose": [
++        [
++          3478,
++          16.05,
++          -3070
++        ],
++        -0.27,
++        -0.17
++      ],
++      "hour": 11.34
++    }
++  }
++}
+diff --git a/tests/playback-report.mjs b/tests/playback-report.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3bb623f8e39187c60ed5dd4184146dcda14b57dd
+--- /dev/null
++++ b/tests/playback-report.mjs
+@@ -0,0 +1,64 @@
++// Combine cold playback runs. All rates are frames over elapsed time,
++// including the longest intervals. No averaging of per-run fps.
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {join} from 'node:path';
++
++const paths=process.argv.slice(2);
++assert.ok(paths.length,'Supply at least one directory written by playback.mjs');
++const list=a=>[...new Set(a)].join(', ');
++const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
++function summarize(group){
++  const t=group.map(v=>v.ms).sort((a,b)=>a-b);
++  assert(t.length&&t.every(x=>x>0&&Number.isFinite(x)));
++  const percentile=p=>t[Math.min(t.length-1,Math.floor(t.length*p))].toFixed(1);
++  return [
++    group.length,(1000/avg(t)).toFixed(2),percentile(.5),percentile(.95),percentile(1),
++    t.filter(ms=>ms>50.01).length,list(group.map(v=>v.size))
++  ];
++}
++
++for(const name of (process.env.DEVICES||'desktop,touch').split(',')){
++  const data=paths.map(path=>JSON.parse(readFileSync(join(path,name+'.json'))));
++  const first=data[0],settings=first.start.mode;
++  const phases=Object.keys(first.report);
++  const rows=[];
++  for(const {config,start,details,report,errors,rows:series} of data){
++    assert.deepEqual(config,first.config);
++    assert.equal(start.gpu,first.start.gpu);
++    assert.equal(start.samples,first.start.samples);
++    assert.deepEqual(start.mode,settings);
++    assert.deepEqual(Object.keys(report),phases);
++    assert.equal(start.context,0);assert.equal(details.gl,0);
++    assert.deepEqual(details.errors,[]);assert.deepEqual(errors,[]);
++    assert.equal(start.mode.freeze,false);
++    assert.ok(Math.abs(report.balcony.to[2]+6.169)<.01);
++    // The measured interval is taken from adjacent frame timestamps.
++    for(let i=1;i<series.length;i++){
++      const dt=series[i].start-series[i-1].start;
++      assert.ok(Math.abs(series[i].ms-dt)<.001);
++    }
++    for(const p of phases){
++      const group=series.filter(v=>v.phase===p);
++      assert.equal(group.length,report[p].frames);
++      assert.ok(Math.abs(1000/avg(group.map(v=>v.ms))-report[p].fps)<.001);
++    }
++    rows.push(...series);
++  }
++  console.log('##',name,'·',first.start.gpu,'\n');
++  console.log(paths.length,'run(s), tier',settings.tier,'with',first.start.samples,'coverage samples and adaptive resolution',settings.adaptive?'on.':'off.');
++  console.log('Time to app ready in seconds',data.map(d=>(d.start.at/1000).toFixed(2)).join(', ')+'.\n');
++  console.log('| Segment | Frames | FPS | p50 ms | p95 ms | Max ms | Over 50 ms | Drawing buffers |');
++  console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |');
++  function show(id,group){
++    if(group.length)console.log('| '+[id,...summarize(group)].join(' | ')+' |');
++  }
++  const opening=['bed','walk','balcony'];
++  const others=phases.filter(x=>!opening.includes(x)&&!x.startsWith('arrival '));
++  for(const id of [...opening,...others])show(id,rows.filter(v=>v.phase===id));
++  show('Opening route',rows.filter(v=>opening.includes(v.phase)));
++  show('Settled views',rows.filter(v=>others.includes(v.phase)));
++  show('View changes',rows.filter(v=>v.phase.startsWith('arrival ')));
++  show('Whole visit',rows);
++  console.log();
++}

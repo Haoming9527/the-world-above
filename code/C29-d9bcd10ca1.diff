@@ -1,0 +1,14 @@
+diff --git a/scripts/breakfast/browser.mjs b/scripts/breakfast/browser.mjs
+index 208881f7a3e61f3e436ead98d3150ed1a6d15655..48b90f2fc646c4e6b411b520e4916dbcec6afe09 100644
+--- a/scripts/breakfast/browser.mjs
++++ b/scripts/breakfast/browser.mjs
+@@ -25,7 +25,8 @@ try {
+       {"imports":{"three":"/node_modules/three/build/three.module.js",
+       "three/addons/":"/node_modules/three/examples/jsm/"}}</script>`
+     });
+-    const image=/^\/(breakfast|surfaces|chaircast)\//.test(pathname);
++    const image=/^\/(breakfast|surfaces|chaircast)\//.test(pathname)||
++      /^\/home\/carded(?:-small)?\.webp$/.test(pathname);
+     if(!image&&!/^\/(src|node_modules\/three)\//.test(pathname))return route.abort();
+     const filename=path.join(root,image?'public':'',pathname);
+     const type=pathname.endsWith('.bin')?'application/octet-stream':

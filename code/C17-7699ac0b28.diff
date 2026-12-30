@@ -1,0 +1,865 @@
+diff --git a/docs/field.md b/docs/field.md
+index 09705155642cb882838c3436dd1e5e98bc9d6eaf..c3ea443f42e31026e4c24a597fefb58ef73749e7 100644
+--- a/docs/field.md
++++ b/docs/field.md
+@@ -99,3 +99,46 @@ The separate 100-ray full-screen interior test at 1920 × 1080 measured RGB RMS
+ ```sh
+ node tests/footprint.mjs ../camera-room '{"n":10,"variants":{"live":{}}}'
+ ```
++
++## Sampling small displays
++
++The [display controller](../src/view/performance.js) can now give the scene a finer raster than the output pixels. This matters at an oblique railing, where a few stationary coverage positions on one diagonal miss parts of the wood or the foot resting on it. A comparison with four coverage samples alone improved the perched bird but left much of the staircase in the brightest rail, pier and crossing.
++
++The extra work applies to touch layouts on Lite and Balanced, on a normal half-float context reporting at least 8 GB and six logical processors with both two and four shared coverage samples available. On the 390 × 844 CSS test the scene uses 749 × 1620 four-sample pixels. The image, UI, lens history and reprojection still use 499 × 1080. No extra view of the world is drawn. Lite caps these allocations at 1,310,720 scene pixels, Balanced at 1,572,864. A timing deficit takes away the extra scene density as well as reducing the output resolution. Below 1.16 times the display density the renderer uses the native path. The same native path handles unknown memory, low-memory devices, unsupported multisampling and context recovery.
++
++For each axis the [filter](../src/optics/integration.js) gathers four samples around the ray in scene coordinates. It is a cubic B-spline for a variance of one third of a square scene pixel. For other widths, let *f* denote the centre within the source cell and *v* the required variance after allowing for the raster coverage. The two outer weights sum to max(0, (*v* − *f* (1 − *f*)) / 2). The inner weights follow from the centre of mass and the unit total. Limiting the third moment keeps all four contributions positive or zero. The centred width on the final sensor is 0.458 pixel with the same off-axis increase as before. The eight ray offsets cover 75% of a scene pixel on this path. At display density the previous three weights per axis still apply.
++
++A WebGL pinhole comb isolated all sixteen taps in 648 tests across RGB, phase, position, orientation and pitch. Maximum energy discrepancy was 0.00073, maximum centroid error 0.00013 pixel. Every measured weight was nonnegative. The geometry and lighting were held fixed while checking the scene below. The underlying 64-ray reference arrays were identical. Each comparison uses the same exposure, white balance and veiling light. The normal automatic meter changed by 0.00394 EV.
++
++| Patch in the 499 × 1080 walk | Luminance RMS before → after | Contour before → after | Fine detail relative to 64-ray reference |
++| --- | ---: | ---: | ---: |
++| Sparrow | 9.89 → 5.07 | 16.56 → 9.90 | 0.966 |
++| Feet | 10.07 → 5.95 | 18.37 → 13.56 | 0.992 |
++| Upper rail | 8.20 → 4.62 | 9.95 → 6.35 | 0.982 |
++| Vertical post | 8.38 → 5.64 | 14.99 → 8.61 | 1.027 |
++| Bridge landing | 13.32 → 10.12 | 30.42 → 16.94 | 0.917 |
++| Shelter roof | 8.80 → 6.33 | 18.06 → 13.04 | 0.965 |
++| Pontoon | 9.92 → 6.99 | 19.40 → 13.85 | 0.928 |
++
++At a 0.53 pixel per frame pan, registration on corresponding rays reduced standard deviation from 2.78 to 1.55 display levels on the bird, 4.38 to 2.15 at the bridge entrance and 4.04 to 2.48 at the roof. At 5.65 pixels per frame, the roof changed from 6.06 to 3.98. The feet can still merge with the narrow highlight. The rails at the bridge remain slightly soft. This procedure tests camera movement across a fixed world. Independent motion and the water require separate tests.
++
++The memory ledger on a 414 × 896 CSS touch layout at DPR 2.75 measured 874.52 → 935.35 MiB for the first draw and 880.02 → 940.85 MiB on the balcony. Both runs peaked at 1482.80 MiB in Ultra. Two complete changes to Ultra and back to Lite left final Lite allocations within 0.86 MiB of the first Lite return. No additional shader program appeared on the trip outside the requested quality changes. Measurements use desktop Chrome with touch emulation on the GB10. A physical handset can have tighter bandwidth and thermal limits.
++
++### Repeat the checks
++
++```sh
++node --test tests/samples.test.mjs tests/adaptive.test.mjs
++node tests/area.mjs
++node tests/integration-field.mjs ../scratch/native-impulse
++node scripts/optics/native.mjs ../scratch/existing '{"devices":["touch"],"upper":true,"native":true}'
++node scripts/optics/native.mjs ../scratch/filtered '{"devices":["touch"],"upper":true}'
++python3 scripts/optics/negative.py ../scratch/existing ../scratch/filtered
++node scripts/optics/phase.mjs ../scratch/rays-before '{"devices":["touch"],"native":true}'
++node scripts/optics/phase.mjs ../scratch/rays-after '{"devices":["touch"],"single":true}'
++python3 scripts/optics/phase.py ../scratch/rays-before ../scratch/rays-after
++node tests/argon.mjs
++node scripts/visitor/optics.mjs --compact --original-phase
++node scripts/visitor/optics.mjs --compact
++```
++
++Use a new directory for each series. The native control selects the original paired profile on compatible hardware. The reference grid always uses the delivered raster and the original camera. On a finer raster the chart saves only the resolved frame at delivery size. Read the scene size from `status.json`. For the memory comparison, run the [memory ledger](memory.md) with `PROFILES=touch FRAMES=4 ASSERT_WARM=1` against each production bundle.
+diff --git a/scripts/optics/area-chart.js b/scripts/optics/area-chart.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..41875705f59e8cae972130aa222b9c9e720ad543
+--- /dev/null
++++ b/scripts/optics/area-chart.js
+@@ -0,0 +1,98 @@
++// Recover all 16 weights the renderer uses at a display pixel. A
++// four-by-four repeated pinhole mask isolates one contribution at a time.
++// Read linear RGB from the actual high-density resolve, without history.
++import * as T from 'three';
++import {getRenderer,hdrTarget,screenPass} from '../../src/view/film.js';
++import {lens} from '../../src/view/rays.js';
++import {integration} from '../../src/optics/integration.js';
++
++export async function measureArea(){
++  const renderer=getRenderer(document.createElement('canvas'));
++  const gl=renderer.getContext(),camera=new T.PerspectiveCamera(79,1,.038,26000);
++  const ray=lens(),u=ray.uniforms;
++  camera.updateMatrixWorld();
++  let settings;
++  const oneFrame=(v,shader)=>{
++    settings=v;
++    const pass=screenPass(v,shader),draw=pass.draw;
++    pass.draw=(r,t)=>{v.uMemory.value=0;draw(r,t)};
++    return pass;
++  };
++  const film=integration({renderer,camera,screenPass:oneFrame,hdrTarget,uniforms:u});
++  const mask=screenPass({hole:{value:new T.Vector2()}},`
++    uniform vec2 hole;
++    void main(){
++      vec2 d=mod(floor(gl_FragCoord.xy),4.)-hole;
++      gl_FragColor=vec4(vec3(1.-step(.5,dot(d,d))),7.);
++    }`);
++  const result=[],read=new Uint16Array(4);
++  // Include both orientations, fractional cells on each axis, and edges
++  // close to the minimum and maximum supported scene pixel scales.
++  for(const [w,h,W,H,tier] of [[199,337,299,506,0],[347,181,430,224,1],
++        [186,428,216,497,0],[269,263,399,390,0]]){
++    const xScale=W/w,yScale=H/h;
++    const gate={width:w,height:h},target={width:W,height:H,samples:4};
++    const source=hdrTarget(renderer,W,H,0,false);
++    if(source.texture.type!==T.HalfFloatType)throw Error('Requires linear half float');
++    const spots=[[.5,.5],[.021,.03],[.3,.958],[.854,.38],[.975,.976],[.31,.75]].map(
++      ([x,y])=>[Math.floor(w*x),Math.floor(h*y)]);
++    camera.aspect=w/h;camera.updateProjectionMatrix();
++    let energy=0,centre=0,width=0,minimum=1,count=0;
++    for(let i=0;i<9;i++){
++      const profiles=spots.map(()=>[[],[],[]]);
++      for(let j=0;j<16;j++){
++        mask.uniforms.hole.value.set(j%4,j>>2);
++        mask.draw(renderer,source);
++        film.reset();
++        // Rewind the phase only, not the data in the source mask.
++        for(let k=0;k<=i;k++){
++          if(!film.expose(target,tier,1/30,false,null,gate))throw Error('Missing exposure');
++          ray.update(camera,source);
++          film.develop(source.texture);
++        }
++        const image=u.uResolved.value.renderTarget;
++        if(image.width!==w||image.height!==h)throw Error('Display size changed');
++        const ax=film.phase.x,ay=film.phase.y;
++        for(const [index,[x,y]] of spots.entries()){
++          renderer.readRenderTargetPixels(image,x,y,1,1,read);
++          const tx=(x+.5-ax)*xScale-.5,ty=(y+.5-ay)*yScale-.5;
++          const offset=(t,hole)=>{
++            const base=Math.floor(t)-1;
++            return base+(hole-base%4+4)%4-t;
++          };
++          for(let ch=0;ch<3;ch++){
++            const light=T.DataUtils.fromHalfFloat(read[ch]);
++            minimum=Math.min(minimum,light);
++            profiles[index][ch].push([light,offset(tx,j%4),offset(ty,j>>2)]);
++          }
++        }
++      }
++      for(const [k,[x,y]] of spots.entries()){
++        const ix=(2*x+1-w)/Math.max(w,h),iy=(2*y+1-h)/Math.max(w,h),r2=ix*ix+iy*iy;
++        for(let ch=0;ch<3;ch++){
++          const list=profiles[k][ch];
++          const mass=list.reduce((a,b)=>a+b[0],0);
++          energy=Math.max(energy,Math.abs(mass-1));
++          const delta=settings.uFringe.value*[-.91,0,1][ch]*r2;
++          const sigma=settings.uSpread.value+.052*r2;
++          for(const [axis,q,t,pitch] of [[1,ix,x,xScale],[2,iy,y,yScale]]){
++            const mean=list.reduce((a,b)=>a+b[0]*b[axis],0)/mass;
++            const second=list.reduce((a,b)=>a+b[0]*(b[axis]-mean)**2,0)/mass;
++            centre=Math.max(centre,Math.abs(mean/pitch-q*delta));
++            const pos=(t+.5-(axis===1?film.phase.x:film.phase.y)+q*delta)*pitch-.5;
++            const f=pos-Math.floor(pos);
++            const predicted=Math.max(sigma*sigma*pitch*pitch-.078125,f*(1-f));
++            width=Math.max(width,Math.abs(Math.sqrt(second)-Math.sqrt(predicted))/pitch);
++          }
++          count++;
++        }
++      }
++    }
++    result.push({w,h,W,H,tier,count,energy,centre,width,minimum});
++    source.dispose();
++  }
++  film.dispose();mask.mat.dispose();
++  const error=gl.getError();
++  renderer.dispose();
++  return {result,error};
++}
+diff --git a/scripts/optics/native.mjs b/scripts/optics/native.mjs
+index e6b6ade5ea03e41ebf7832b5e68f6ca848379a29..736615beb21184398040c66b4cc673ac577cc95e 100644
+--- a/scripts/optics/native.mjs
++++ b/scripts/optics/native.mjs
+@@ -18,7 +18,7 @@ for(const mode of devices){
+     const bundle=await import('/scripts/optics/ray-bundle.js');
+     window.opticalBundle=bundle;
+     return bundle.prepare(app,config);
+-  },{...profile,reference:n,recent:history?18:1,history,msaa});
++  },{...profile,reference:n,recent:history?18:1,history,msaa,upper:!!options.upper,native:!!options.native});
+   const {initial,page,browser,errors,until}=await walk(mode,folder,{prepare});
+   const log=(name,info)=>writeFile(resolve(folder,name+'.json'),JSON.stringify(info,null,2));
+   try{
+diff --git a/scripts/optics/negative.py b/scripts/optics/negative.py
+index 9dbcb944c37e43d996b07d89751096419c848b22..6ee918e555b20c6b85b23f74ebc2d03e2046375c 100644
+--- a/scripts/optics/negative.py
++++ b/scripts/optics/negative.py
+@@ -74,7 +74,8 @@ class Plate:
+         self.grid=coords(a,b,u,v)
+         self.subset=np.s_[y-v:y-v+h,x-u:x-u+w]
+         self.film=load16(self.path/('live-%d.f16'%self.nfull),a,b)[0].astype(np.float32)
+-        self.sharp=load16(self.path/('sharp-%d.f16'%self.nfull),a,b)[0].astype(np.float32)
++        raw=self.path/('sharp-%d.f16'%self.nfull)
++        self.sharp=load16(raw,a,b)[0].astype(np.float32) if raw.exists() else None
+         self.glow=load16(self.path/'glow.f16',*self.log['glow'])[0,...,:3]
+         actual=self.path/'actual.png'
+         self.img=np.array(Image.open(actual).convert('RGB').crop((x,y,x+w,y+h)),dtype=float)
+@@ -83,7 +84,13 @@ class Plate:
+             self.reference()
+     def modes(self):
+         if self.tag=='touch':
+-            return dict(roof=(145,856,325,893),lip=(184,872,302,892),pier=(176,884,417,909),
++            upper={} if self.box[1]>685 else dict(
++                bird=(212,698,245,731),feet=(220,714,243,729),
++                railtop=(29,709,263,743),sunrail=(250,713,343,737),
++                posttop=(148,721,184,850),landing=(340,692,414,732),
++                span=(400,744,471,798),grove=(19,646,185,708),
++                ripples=(242,760,323,850),walk=(180,884,455,912))
++            return dict(**upper,roof=(145,856,325,893),lip=(184,872,302,892),pier=(176,884,417,909),
+                 wall=(240,934,392,951),boxes=(225,915,457,953),
+                 post=(148,854,180,979),rail=(86,956,467,989),leaves=(203,851,321,922),pavement=(78,905,232,946),
+                 pad=(185,906,228,936),metal=(189,946,264,978))
+diff --git a/scripts/optics/phase.mjs b/scripts/optics/phase.mjs
+index 96b7b9547c0c9d65a9d587febc569c93b9ec0712..8e7f31f27c3ff429859ce17626dfb6039ce2df45 100644
+--- a/scripts/optics/phase.mjs
++++ b/scripts/optics/phase.mjs
+@@ -11,13 +11,14 @@ for(const mode of devices){
+  if(!['touch','desktop'].includes(mode))throw Error('The pan chart supports touch and desktop');
+  const out=resolve(root,mode);
+  const {page,browser,errors,hz,touch}=await walk(mode,out);
+- const box=touch?[28,790,458,252]:[500,824,416,256];
++ const box=touch?[12,628,473,376]:[500,824,416,256];
+  try{
+-   const info=await page.evaluate(async ({hz,touch,box,frames,warmup,compare})=>{
++   const info=await page.evaluate(async ({hz,touch,box,frames,warmup,compare,native})=>{
+      const {view:v,camera:c,renderer:r,time,portals}=app;
+      const gl=r.getContext();
+      for(let i=Math.round(.4*hz);i<(touch?128:307);i++)app.step(1/hz);
+-     const {target,u,emulsion}=v,{width,height}=target;
++     const {target,u,emulsion}=v,{width,height}=app.canvas;
++     if(native||compare)v.resize(width,height);
+      const [x,y,w,h]=box;
+      const meter=new Uint8Array(4);
+      r.readRenderTargetPixels(v.transport.meter,0,0,1,1,meter);
+@@ -40,6 +41,7 @@ for(const mode of devices){
+            u.uResolved.value=uniforms.uResolved.value;u.uUseFilm.value=uniforms.uUseFilm.value;
+          },close:lens.close});
+        }else Object.assign(emulsion,main);
++       if(!sampleCount&&target.width!==width)v.resize(width,height);
+        if(target.samples!==sampleCount){target.dispose();target.samples=sampleCount}
+        lens.reset();
+        const angles=[],measure=new Uint8Array(w*h*4*frames);
+@@ -61,12 +63,12 @@ for(const mode of devices){
+        const name=prefix+'.rgba';
+        const posted=await fetch('/__sensor/'+name,{method:'POST',body:measure});
+        if(!posted.ok)throw Error(name);
+-       return {name,angles,speed,sampleCount,legacy,age:lens.age,gl:gl.getError()};
++       return {name,angles,speed,sampleCount,raster:[target.width,target.height],legacy,age:lens.age,gl:gl.getError()};
+      }
+      window.measureFilm=expose;
+      return {width,height,hz,box,ev,p:c.projectionMatrix.toArray(),eye:c.position.toArray(),
+           samples:target.samples,frames,warmup,seconds:time.elapsed,gl:gl.getError()};
+-   },{hz,touch,box,frames,warmup,compare:opts.compare});
++   },{hz,touch,box,frames,warmup,compare:opts.compare,native:opts.native});
+    assert.equal(info.gl,0);console.log(new Date().toISOString(),mode,'ready',info.samples,info.eye);
+    const results=[];
+    const samples=opts.single&&touch?[info.samples,0]:[info.samples];
+diff --git a/scripts/optics/phase.py b/scripts/optics/phase.py
+index f9b6f8043846ea1a7a4308cd7f8973d2e8350fe3..e7fbabc7386b990cf1b637123b41ce311302139d 100644
+--- a/scripts/optics/phase.py
++++ b/scripts/optics/phase.py
+@@ -16,6 +16,9 @@ def rms(a):
+ def regions(tag):
+     if tag=='touch':
+         return {
++           'bird':(211,698,245,731),'leg':(200,714,244,737),
++           'landingTop':(341,692,410,731),'skyline':(61,643,412,690),
++           'upperRail':(65,714,258,750),'grip':(152,745,197,856),
+            'post':(148,854,180,979),'landing':(145,856,325,893),
+            'pier':(176,884,417,909),'wall':(240,934,392,951),
+            'box':(225,915,435,953),'brace':(203,946,235,975),
+@@ -56,6 +59,7 @@ def read(path):
+         result={}
+         for name,(x0,y0,x1,y1) in regions(path.name).items():
+             r=np.s_[y0-y:y1-y,x0-x:x1-x]
++            if x0<x or y0<y or x1>x+w or y1>y+h:continue
+             v=residual[r]
+             result[name]=dict(
+                 flicker=rms(v),p95=float(np.percentile(v,95)),
+@@ -71,6 +75,7 @@ def read(path):
+     for pair,profiles in summary.items():
+         print(pair,' '.join(profiles))
+         for label in regions(path.name):
++            if any(label not in p for p in profiles.values()):continue
+             print('%9s'%label,' '.join('%6.2f'%p[label]['flicker'] for p in profiles.values()),' ',
+                   ' '.join('%6.2f'%p[label]['fine'] for p in profiles.values()))
+     (path/'variation.json').write_text(json.dumps(summary,indent=2))
+diff --git a/scripts/optics/ray-bundle.js b/scripts/optics/ray-bundle.js
+index f61cd406325ff4ecd20c92946e14f79781c47d12..8646da697ebb7f8062fabcf29a825cec333f7deb 100644
+--- a/scripts/optics/ray-bundle.js
++++ b/scripts/optics/ray-bundle.js
+@@ -37,17 +37,26 @@ export function prepare(app,options){
+   const {time,user,view:v,renderer:r}=a;
+   a.settings.freeze=false;a.settings.adaptive=false;a.settings.reduce=false;
+   a.display.resize();
++  // A native control keeps the same delivery size and disables only
++  // the extra density. Override the coverage count separately if needed.
++  if(opt.native)v.resize(a.canvas.width,a.canvas.height);
+   if(msaa!==undefined&&msaa!==v.target.samples){
+     v.target.dispose();v.target.samples=msaa;
+   }
+   time.meter=true;time.snap=true;user.reset();a.draw(0);
+   time.snap=false;time.rate=1;
+   for(let i=0;i<Math.round(.4*hz);i++)a.step(1/hz);
+-  const {width:w,height:h,samples}=v.target;
++  const {width:w,height:h}=a.canvas;
++  const {width:rw,height:rh,samples}=v.target;
++  opt.nativePlate=w===rw&&h===rh;
+   historyBox=touch?[38,747,458,297]:w>2200?[1068,1620,544,540]:[460,780,392,300];
+   refBox=touch?[76,836,408,158]:w>2200?[1140,1830,340,290]:[566,888,298,180];
++  if(touch&&opt.upper){
++    historyBox=[0,617,w,427];
++    refBox=[14,638,w-30,357];
++  }
+   if(v.target.texture.type!==T.HalfFloatType)throw Error('Requires half float target');
+-  return {w,h,samples,historyBox,refBox,age:v.emulsion.age,
++  return {w,h,raster:[rw,rh],samples,historyBox,refBox,age:v.emulsion.age,
+     q:a.settings.tier,eye:a.camera.position.toArray(),
+     hash:a.indirect.hash,error:r.getContext().getError()};
+ }
+@@ -62,14 +71,14 @@ export async function walk(){
+     if(i<=until-recent)continue;
+     route.push(settings());
+     if(history||i===until){
+-      backlog.push(['sharp-'+i+'.f16',read(v.field.targets.frame,historyBox)]);
++      if(opt.nativePlate)backlog.push(['sharp-'+i+'.f16',read(v.field.targets.frame,historyBox)]);
+       backlog.push(['live-'+i+'.f16',read(v.u.uResolved.value.renderTarget,historyBox)]);
+     }
+     if(i===until){
+       const glow=v.u.uScattered.value.renderTarget;
+       const [x,y,w,h]=historyBox;
+       backlog.push(['glow.f16',read(glow,[0,0,glow.width,glow.height])]);
+-      backlog.push(['source.f16',read(v.u.uFrame.value.renderTarget,[x,y,w,h])]);
++      if(opt.nativePlate)backlog.push(['source.f16',read(v.u.uFrame.value.renderTarget,[x,y,w,h])]);
+     }
+   }
+   const glow=v.u.uScattered.value.renderTarget;
+@@ -84,17 +93,19 @@ export async function walk(){
+ }
+ export async function measure(){
+   const {scene,settings,portals,camera:c,renderer:r,view:v}=a;
+-  const {u,target}=v,{width:w,height:h}=target;
++  const {u}=v,{width:w,height:h}=a.canvas;
+   const samples=opt.reference;
+   const single=hdrTarget(r,w,h,0);
+   const projection=c.projectionMatrix.clone(),lens=u.uLens.value.clone();
+   const previous=r.getRenderTarget(),shadow=r.shadowMap.autoUpdate,redraw=r.shadowMap.needsUpdate,depth=u.uSceneDepth.value,
+     frame=u.uFrame.value,cloud=u.uClouds.value;
+   const points=[];
++  const nativeSize=u.uSize.value.clone();
+   try{
+     portals.predraw();
+     r.shadowMap.autoUpdate=false;
+     r.shadowMap.needsUpdate=false;
++    u.uSize.value.set(w,h);
+     u.uSceneDepth.value=single.depthTexture;
+     for(let j=0;j<samples;j++){
+       let line=[];
+@@ -124,6 +135,7 @@ export async function measure(){
+   }finally{
+     portals.restore();r.shadowMap.autoUpdate=shadow;r.shadowMap.needsUpdate=redraw;
+     r.setRenderTarget(previous);
++    u.uSize.value.copy(nativeSize);
+     u.uLens.value.copy(lens);
+     u.uSceneDepth.value=depth;u.uFrame.value=frame;u.uClouds.value=cloud;
+     c.projectionMatrix.copy(projection);
+diff --git a/scripts/optics/resolve-time.mjs b/scripts/optics/resolve-time.mjs
+index 5d00c31e2bf78125384186f1c5e312264ebda7bd..e2ab54893c9f4dcb72c95622e029030356e6bc26 100644
+--- a/scripts/optics/resolve-time.mjs
++++ b/scripts/optics/resolve-time.mjs
+@@ -21,7 +21,8 @@ for(const mode of devices){
+      const {view:v,camera:c,renderer:r}=app;
+      const gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      if(!ext)throw Error('GPU timer unavailable');
+-     const {target,u,emulsion}=v,{width,height}=target;
++     const {target,u,emulsion}=v,{width,height}=app.canvas;
++     if(compare)v.resize(width,height);
+      const start=Math.max(Math.round(.4*hz),Math.floor((touch?128:307)-pairs*.5));
+      for(let i=Math.round(.4*hz);i<start-warmup;i++)app.step(1/hz);
+      let reference=null;
+diff --git a/scripts/visitor/optics.mjs b/scripts/visitor/optics.mjs
+index e4454d92a0c725af356631507e10586ded8f4052..417f5d273259882220a65ab3e13dca42cbe97cdc 100644
+--- a/scripts/visitor/optics.mjs
++++ b/scripts/visitor/optics.mjs
+@@ -22,7 +22,10 @@ try{
+     if(view.target.texture.type!==T.HalfFloatType)throw Error('Expected a half-float HDR target');
+     // Keep a repro of the two-sample offset that exposed the defect even
+     // when the default exposure sequence changes.
+-    if(exact)view.emulsion.stagger=.82;
++    if(exact){
++      view.resize(app.canvas.width,app.canvas.height);
++      view.emulsion.stagger=.82;
++    }
+     Object.assign(time,{meter:true,snap:true,elapsed:1.625,hour:6.3,rate:1});
+     user.reset();app.draw(0);time.snap=false;
+     let frame=0;
+diff --git a/src/optics/integration.js b/src/optics/integration.js
+index 8034e1cec96ccff7b63a1e2fd6f3a0b09152021f..6a78c96cea2292b962c276aee4831238fbd9da1d 100644
+--- a/src/optics/integration.js
++++ b/src/optics/integration.js
+@@ -30,6 +30,24 @@ export const integrationGLSL=/*glsl*/`
+   uniform vec2 uPhase;
+   uniform float uSpread;
+   uniform float uFringe;
++  uniform vec2 uPitch;
++  uniform float uCovered;
++
++  // Moment-matched cubic weights on the finer scene lattice. When
++  // variance is 1/3 this is a cubic B-spline. The correction spreads
++  // light about the same centre, reducing it for pixel area already
++  // covered by multisampling. Four taps suffice up to variance 1.
++  void opticalKernel(vec3 t,float variance,out vec3 k[4]){
++    vec3 f=t,g=1.-f;
++    // Keep the sum, centre and width even if the unconstrained cubic
++    // would give a negative outer weight near a fractional cell boundary.
++    float area=clamp(variance,.125,.95);
++    vec3 outer=.5*max(vec3(0.),area-f*g);
++    k[3]=clamp(f*(f*f/6.+.5*(area-1./3.)),vec3(0.),outer);
++    k[0]=outer-k[3];
++    k[1]=g-2.*k[0]+k[3];
++    k[2]=f-2.*k[3]+k[0];
++  }
+ 
+   // A moving film gate rarely reprojects onto the centre of a texel.
+   // Repeated bilinear reads diffuse texture detail over time. Catmull-Rom
+@@ -62,31 +80,61 @@ export const integrationGLSL=/*glsl*/`
+     vec3 x=vec3(uPhase.x)-lateral.x*dispersal;
+     vec3 y=vec3(uPhase.y)-lateral.y*dispersal;
+     float sigma=uSpread+.052*height2;
+-    // A narrow sampled Gaussian walks across the film when its nearest
+-    // sample changes. Solve the three lens weights for each axis directly.
+-    // Their sum is one and their centroid cancels the aperture offset.
+-    // The second moment is sigma² plus offset², subject to the smallest
+-    // width attainable using only positive weights on this lattice.
+-    float variance=sigma*sigma;
+-    vec3 wx[3],wy[3];
+-    vec3 sx=max(abs(x),x*x+variance);
+-    vec3 sy=max(abs(y),y*y+variance);
+-    wx[0]=.5*(sx+x);wx[1]=1.-sx;wx[2]=.5*(sx-x);
+-    wy[0]=.5*(sy+y);wy[1]=1.-sy;wy[2]=.5*(sy-y);
+     vec3 sum=vec3(0.),lo=vec3(1e8),hi=vec3(0.);
+     vec3 mu=vec3(0.),sq=vec3(0.);
+     float z=0.,minZ=1e7,maxZ=0.;
+-    for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+-      vec4 s=textureLod(uFresh,vT+vec2(i-1,j-1)/uSize,0.);
+-      vec3 c=max(vec3(0.),s.rgb),w=wx[i]*wy[j];
+-      if(i==1&&j==1)z=s.a;
+-      minZ=min(minZ,s.a);maxZ=max(maxZ,s.a);
+-      sum+=c*w;
+-      vec3 root=sqrt(c);
+-      mu+=root;
+-      sq+=c;
+-      lo=min(lo,root);
+-      hi=max(hi,root);
++    float neighbourhood;
++    if(uPitch.x>1.){
++      // Sample locations use scene pixels. The filtered image, history
++      // and all motion tests stay in final display pixels.
++      vec2 t=(vT*uSize-uPhase)*uPitch-.5;
++      vec2 entry=floor(t);
++      vec2 f=t-entry;
++      vec3 wx[4],wy[4];
++      vec2 width=sigma*uPitch;
++      opticalKernel(f.x+lateral.x*dispersal*uPitch.x,width.x*width.x-uCovered,wx);
++      opticalKernel(f.y+lateral.y*dispersal*uPitch.y,width.y*width.y-uCovered,wy);
++      vec2 origin=entry-.5;
++      vec2 unitDist=1./(uPitch*uSize);
++      ivec2 front=ivec2(f+.5)+1;
++      for(int j=0;j<4;j++)for(int i=0;i<4;i++){
++        vec4 s=textureLod(uFresh,(origin+vec2(i,j))*unitDist,0.);
++        vec3 c=max(vec3(0.),s.rgb),w=wx[i]*wy[j];
++        if(i==front.x&&j==front.y)z=s.a;
++        minZ=min(minZ,s.a);maxZ=max(maxZ,s.a);
++        sum+=c*w;
++        vec3 root=sqrt(c);
++        mu+=root;
++        sq+=c;
++        lo=min(lo,root);
++        hi=max(hi,root);
++      }
++      neighbourhood=16.;
++    }else{
++      // A narrow sampled Gaussian walks across the film when its nearest
++      // sample changes. Solve the three lens weights for each axis directly.
++      // Their sum is one and their centroid cancels the aperture offset.
++      // The second moment is sigma² plus offset², subject to the smallest
++      // width attainable using only positive weights on this lattice.
++      float variance=sigma*sigma;
++      vec3 wx[3],wy[3];
++      vec3 sx=max(abs(x),x*x+variance);
++      vec3 sy=max(abs(y),y*y+variance);
++      wx[0]=.5*(sx+x);wx[1]=1.-sx;wx[2]=.5*(sx-x);
++      wy[0]=.5*(sy+y);wy[1]=1.-sy;wy[2]=.5*(sy-y);
++      for(int j=0;j<3;j++)for(int i=0;i<3;i++){
++        vec4 s=textureLod(uFresh,vT+vec2(i-1,j-1)/uSize,0.);
++        vec3 c=max(vec3(0.),s.rgb),w=wx[i]*wy[j];
++        if(i==1&&j==1)z=s.a;
++        minZ=min(minZ,s.a);maxZ=max(maxZ,s.a);
++        sum+=c*w;
++        vec3 root=sqrt(c);
++        mu+=root;
++        sq+=c;
++        lo=min(lo,root);
++        hi=max(hi,root);
++      }
++      neighbourhood=9.;
+     }
+     vec3 current=sum;
+     gl_FragColor=vec4(current,z);
+@@ -121,8 +169,8 @@ export const integrationGLSL=/*glsl*/`
+                max(.00001,abs(previous.w-uPreviousClip[3].w)*kept.w);
+     float evidence=max(smoothstep(.01,.27,slip),smoothstep(.012,.12,difference));
+     float reject=mismatch*(1.-boundary*(1.-uncovered))*evidence;
+-    vec3 mean=mu/9.;
+-    vec3 sd=sqrt(max(vec3(0.),sq/9.-mean*mean));
++    vec3 mean=mu/neighbourhood;
++    vec3 sd=sqrt(max(vec3(0.),sq/neighbourhood-mean*mean));
+     vec3 center=sqrt(current);
+     vec3 radius=(1.62-.42*smoothstep(.4,6.,travel))*sd+.0025;
+     lo=min(center,max(lo,mean-radius));
+@@ -160,7 +208,8 @@ export function integration({renderer,screenPass,hdrTarget,camera,uniforms}){
+   });
+   const phase=new Vector2(),previous=new Matrix4(),projection=new Matrix4();
+   const transform=new Matrix4();
+-  const v={...uniforms,uPreviousClip:{value:transform},uMemory:{value:0},uFresh:{value:null},
++  const v={...uniforms,uPitch:{value:new Vector2()},uSize:{value:new Vector2()},
++           uCovered:{value:0},uPreviousClip:{value:transform},uMemory:{value:0},uFresh:{value:null},
+            uPrevious:{value:null},uPhase:{value:phase},uSpread:{value:.476},uFringe:{value:.085}};
+   const combine=screenPass(v,rays+integrationGLSL);
+   const output={uUseFilm:{value:false},uResolved:{value:storage[1].texture}};
+@@ -173,23 +222,30 @@ export function integration({renderer,screenPass,hdrTarget,camera,uniforms}){
+     for(const t of storage)t.setSize(width,height);
+     reset();
+   }
+-  function expose(target,tier,dt,cut,focus){
++  function expose(target,tier,dt,cut,focus,gate=target){
+     const enable=capable&&api.enabled&&!focus;
+     if(!enable){
+       reset();if(!api.enabled)resize(1,1);
+       return false;
+     }
+-    const {width,height}=target;
++    const {width,height}=gate;
++    v.uPitch.value.set(target.width/width,target.height/height);
++    v.uSize.value.set(width,height);
+     resize(width,height);
+     if(cut||dt<=0||dt>.14)reset();
+     // Match the actual raster footprint, including tiers that fell
+     // back to a single sample. Each profile uses the same optical path.
+     const pair=target.samples===2;
+     const quad=target.samples>=4;
+-    v.uSpread.value=quad?api.spread:pair?api.paired:api.compact;
++    const dense=target.width!==width;
++    // Axis variances for ±1, ±3 eighths and ±1 quarter, observed
++    // with the slanted-edge aperture chart. WebGL can place samples
++    // differently. This is a reconstruction estimate.
++    v.uCovered.value=quad?.078125:pair?.0625:0;
++    v.uSpread.value=dense?api.dense:quad?api.spread:pair?api.paired:api.compact;
+     v.uFringe.value=api.fringe*Math.min(1.7,Math.max(width,height)/1920);
+     projection.copy(camera.projectionMatrix);
+-    if(age)phase.fromArray(phases[(age-1)%phases.length]).multiplyScalar(quad?api.quad:pair?api.stagger:1);
++    if(age)phase.fromArray(phases[(age-1)%phases.length]).multiplyScalar(dense?api.fine:quad?api.quad:pair?api.stagger:1).divide(v.uPitch.value);
+     offsetFrustum(camera,phase.x,phase.y,width,height);
+     const exposure=integrationInterval(dt,tier<2);
+     memory=Math.min(age/(age+1),Math.exp(-exposure*api.decay));
+@@ -222,6 +278,6 @@ export function integration({renderer,screenPass,hdrTarget,camera,uniforms}){
+   }
+   function dispose(){close();combine.mat.dispose();for(const t of storage)t.dispose()}
+   const api={expose,develop,close,reset,dispose,phase,get age(){return age},storage,
+-     enabled:true,stagger:.57,quad:.9,paired:.414,spread:.391,compact:.49,fringe:.052,decay:14.1};
++     enabled:true,dense:.458,fine:.75,stagger:.57,quad:.9,paired:.414,spread:.391,compact:.49,fringe:.052,decay:14.1};
+   return api;
+ }
+diff --git a/src/view/film.js b/src/view/film.js
+index c9a279c159813066f18137a6427480b206f991ff..ce460bf40c87044e4dacf7e28425fef4df32a7a3 100644
+--- a/src/view/film.js
++++ b/src/view/film.js
+@@ -1,5 +1,5 @@
+ import {createDepthOfField,depthOfFieldGLSL} from '../optics/index.js';
+-import {sceneSamples} from './samples.js';
++import {sceneSamples,plateBudget} from './samples.js';
+ import {integration} from '../optics/integration.js';
+ import {lensTransport} from './optics.js';
+ import {contacts,contactFilter} from './contact.js';
+@@ -46,6 +46,8 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
+   const samples=sceneSamples(renderer);
+   if(rescue)samples[0]=0;
+   const target=hdrTarget(renderer,32,32,samples[quality]);
++  const gate=renderer.domElement;
++  const canFilter=target.texture.type===T.HalfFloatType&&!rescue;
+   const ray=lens();
+   const relief=contacts(renderer,screenPass,ray,quality);
+   const transport=lensTransport(screenPass,hdrTarget,renderer,camera,rig,quality);
+@@ -91,20 +93,24 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
+   return {
+     target,u,samples,clouds:null,relief,transport,field,emulsion,
+     setQuality(tier){
+-      const n=samples[tier];
+-      if(n!==target.samples){
+-        target.dispose();
+-        target.samples=n;
+-      }
+       quality=tier;transport.setQuality(tier);emulsion.reset();
++      this.resize(gate.width,gate.height);
+     },
+-    resize(w,h){
+-      target.setSize(w,h);u.uSize.value.set(w,h);
+-      renderer.setSize(w,h,false);
++    resize(w,h,headroom=0){
++      const next=plateBudget(w,h,quality,samples,renderer.capabilities.maxTextureSize,
++        canFilter?headroom:0);
++      if(next.samples!==target.samples){
++        target.dispose();
++        target.samples=next.samples;
++      }
++      if(next.w!==target.width||next.h!==target.height)emulsion.reset();
++      target.setSize(next.w,next.h);
++      u.uSize.value.set(next.w,next.h);
++      if(gate.width!==w||gate.height!==h)renderer.setSize(w,h,false);
+     },
+     render(dt,auto=false,snap=false,enclosed=false,focus=null){
+       renderer.info.reset();
+-      const record=emulsion.expose(target,quality,dt,snap,focus);
++      const record=emulsion.expose(target,quality,dt,snap,focus,gate);
+       try{
+         renderer.setRenderTarget(target);renderer.render(scene,camera);
+         ray.update(camera,target);
+diff --git a/src/view/performance.js b/src/view/performance.js
+index 377f557fa01c733f90b0c87e8761703d28ac04ab..f2708e46b73a8d48b96fcca829032148954fc63d 100644
+--- a/src/view/performance.js
++++ b/src/view/performance.js
+@@ -26,7 +26,7 @@ export function profile(params){
+ // from reallocating targets while the user is moving a lighting control.
+ export function display(settings,camera,view,renderer,pipeline){
+   let ratio=1,automatic=1,elapsed=0,windowStart=0,streak=0,count=0,slow=0,cooldown=2;
+-  let w=0,h=0,changed=0,scaleLimit=1,restoreAfter=0;
++  let w=0,h=0,plate=0,changed=0,scaleLimit=1,restoreAfter=0;
+   const transitions=[];
+   const engines=pipeline;
+   const choose=()=>{
+@@ -44,8 +44,10 @@ export function display(settings,camera,view,renderer,pipeline){
+     const width=Math.max(1,innerWidth),height=Math.max(1,innerHeight);
+     ratio=choose();
+     const W=Math.max(1,Math.round(width*ratio)),H=Math.max(1,Math.round(height*ratio));
+-    if(w!==W||h!==H){
+-      w=W;h=H;view.resize(w,h);
++    const headroom=settings.mobile&&settings.tier<2?(settings.adaptive?automatic:1):0;
++    if(w!==W||h!==H||headroom!==plate){
++      plate=headroom;
++      w=W;h=H;view.resize(w,h,plate);
+       changed++;cooldown=1.2;
+     }
+     camera.aspect=width/height;
+@@ -57,7 +59,7 @@ export function display(settings,camera,view,renderer,pipeline){
+   }
+   function setTier(n){
+     if(n===settings.tier||![0,1,2,3].includes(n))return;
+-    settings.tier=n;automatic=1;restoreAfter=0;streak=0;cooldown=2;
++    settings.tier=n;plate=-1;automatic=1;restoreAfter=0;streak=0;cooldown=2;
+     for(const engine of engines)engine?.setQuality?.(n);
+     remember();resize();
+   }
+diff --git a/src/view/samples.js b/src/view/samples.js
+index 1612ac30f91c50fa7e6ed2d0bac0cfc5c03d7bc8..8f8df3820d6b36c3c2ac93c8305d0ed8d76abb6c 100644
+--- a/src/view/samples.js
++++ b/src/view/samples.js
+@@ -17,3 +17,19 @@ export function sceneSamples(renderer){
+     globalThis.navigator?.deviceMemory,globalThis.navigator?.hardwareConcurrency);
+ }
+ 
++// Some high-density handsets have headroom between the delivered film
++// size and the pixel budget of the next quality tier. Resolve that area
++// into the existing display buffer. Never upgrade a fallback sample
++// count, a restored context, an unknown memory limit or a desktop.
++export function plateBudget(w,h,tier,counts,max,headroom){
++  const native={w,h,samples:counts[tier]};
++  if(tier>1||!headroom||native.samples!==2||counts[2]!==4||Math.min(w,h)<96)return native;
++  // The adaptive controller can take all the extra work back. A smaller
++  // display buffer must not cause a jump back up in the scene raster.
++  const cap=tier===0?1310720:1572864;
++  const density=Math.min(tier===0?1.5:1.24,max/Math.max(w,h),Math.sqrt(cap/(w*h)))*Math.min(1,headroom);
++  if(density<1.16)return native;
++  const x=Math.round(w*density);
++  const y=Math.min(Math.round(h*density),Math.floor(cap/x));
++  return {w:x,h:y,samples:4};
++}
+diff --git a/tests/area.mjs b/tests/area.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d595d1abb8d8b460b2063b5d89f0daa285088e1
+--- /dev/null
++++ b/tests/area.mjs
+@@ -0,0 +1,23 @@
++// Run with the project's Vite development server.
++import {launch} from './browser.mjs';
++import assert from 'node:assert/strict';
++const site=new URL('/scripts/optics/field-gate.html',process.env.WORLD_URL||'http://127.0.0.1:5178/');
++const {browser,page,errors}=await launch({url:null});
++try{
++  await page.goto(site.href);
++  const data=await page.evaluate(async()=>{
++    const {measureArea}=await import('/scripts/optics/area-chart.js');
++    return measureArea();
++  });
++  console.log(data);
++  assert.deepEqual(errors,[]);
++  assert.equal(data.error,0);
++  for(const r of data.result){
++    assert.equal(r.count,9*6*3);
++    assert.ok(r.minimum>=0);
++    // Tolerances include the storage rounding of 16 half-floats.
++    assert.ok(r.energy<.003);
++    assert.ok(r.centre<.0025);
++    assert.ok(r.width<.003);
++  }
++}finally{await browser.close()}
+diff --git a/tests/argon.mjs b/tests/argon.mjs
+index 7316ab161891a8b3bdaa7904bc620c5c09b56c01..b8bd385dc4ee7c22234e3881bce3adfe02d2f3ff 100644
+--- a/tests/argon.mjs
++++ b/tests/argon.mjs
+@@ -5,47 +5,58 @@ import assert from 'node:assert/strict';
+ import {launch} from './browser.mjs';
+ 
+ const url=(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q=0';
+-const {page,browser,errors}=await launch({url,width:390,height:844,dpr:2,touch:true});
+-try{
+-  await page.evaluate(()=>{
+-    const {time,user,view,settings}=app;
+-    settings.freeze=false;
+-    settings.adaptive=settings.reduce=false;
+-    app.display.resize();
+-    // Retain this optical sample even if a new release changes the spread.
+-    view.emulsion.stagger=.82;
+-    Object.assign(time,{meter:true,snap:true,elapsed:1.625,hour:6.3,rate:1});
+-    user.reset();app.draw(0);time.snap=false;
+-    for(let i=0;i<12;i++)app.step(1/30);
+-  });
+-  const input=await page.context().newCDPSession(page);
+-  for(const [type,y] of [['touchStart',614],['touchMove',564]]){
+-    await input.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:99,y,id:1,force:1}]});
+-  }
+-  const report=await page.evaluate(()=>{
+-    const {view,renderer,camera}=app;
+-    for(let i=12;i<58;i++)app.step(1/30);
+-    const {river}=view,render=river.render;
+-    let result;
+-    river.render=function(c,target,...rest){
+-      const {width,height}=target;
+-      const x=124,y=518,r=4,side=2*r+1,centre=4*(r*side+r);
+-      const pixels=new Uint16Array(side*side*4);
+-      renderer.readRenderTargetPixels(target,x-r,height-1-y-r,side,side,pixels);
+-      const invalid=pixels.filter(v=>(v&0x7c00)===0x7c00).length;
+-      const rgb=[...pixels.subarray(centre,centre+3)];
+-      result={size:[width,height],phase:view.emulsion.phase.toArray(),
+-        eye:camera.position.toArray(),invalid,rgb};
+-      return render.call(this,c,target,...rest);
+-    };
+-    try{app.step(1/30)}finally{river.render=render}
+-    return {...result,gl:renderer.getContext().getError()};
+-  });
+-  console.log(report);
+-  assert.deepEqual(errors,[]);
+-  assert.equal(report.gl,0);
+-  assert.deepEqual(report.size,[499,1080]);
+-  assert.deepEqual(report.phase,[.25625,.05125]);
+-  assert.equal(report.invalid,0);
+-  assert.ok(report.rgb.every(v=>v>0&&v<0x7c00),'Expected positive finite radiance');
+-}finally{await browser.close()}
++// Check both the exact historical subpixel phase and the active raster.
++for(const historical of [true,false]){
++  const {page,browser,errors}=await launch({url,width:390,height:844,dpr:2,touch:true});
++  try{
++    await page.evaluate(historical=>{
++      const {time,user,view,settings}=app;
++      settings.freeze=false;
++      settings.adaptive=settings.reduce=false;
++      app.display.resize();
++      // Retain this optical sample even if a new release changes the spread.
++      if(historical){
++        view.resize(app.canvas.width,app.canvas.height);
++        view.emulsion.stagger=.82;
++      }
++      Object.assign(time,{meter:true,snap:true,elapsed:1.625,hour:6.3,rate:1});
++      user.reset();app.draw(0);time.snap=false;
++      for(let i=0;i<12;i++)app.step(1/30);
++    },historical);
++    const input=await page.context().newCDPSession(page);
++    for(const [type,y] of [['touchStart',614],['touchMove',564]]){
++      await input.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:99,y,id:1,force:1}]});
++    }
++    const report=await page.evaluate(()=>{
++      const {view,renderer,camera}=app;
++      for(let i=12;i<58;i++)app.step(1/30);
++      const {river}=view,render=river.render;
++      let result;
++      river.render=function(c,target,...rest){
++        const {width,height}=target;
++        const x=Math.floor(124.5*width/499),y=Math.floor(518.5*height/1080);
++        const r=Math.ceil(4*height/1080),side=2*r+1,centre=4*(r*side+r);
++        const pixels=new Uint16Array(side*side*4);
++        renderer.readRenderTargetPixels(target,x-r,height-1-y-r,side,side,pixels);
++        const invalid=pixels.filter(v=>(v&0x7c00)===0x7c00).length;
++        const rgb=[...pixels.subarray(centre,centre+3)];
++        result={size:[width,height],phase:view.emulsion.phase.toArray(),
++          eye:camera.position.toArray(),invalid,rgb};
++        return render.call(this,c,target,...rest);
++      };
++      try{app.step(1/30)}finally{river.render=render}
++      return {...result,gl:renderer.getContext().getError()};
++    });
++    console.log(report);
++    assert.deepEqual(errors,[]);
++    assert.equal(report.gl,0);
++    if(historical){
++      assert.deepEqual(report.size,[499,1080]);
++      assert.deepEqual(report.phase,[.25625,.05125]);
++    }else{
++      assert.ok(report.size[0]>=499&&report.size[1]>=1080);
++    }
++    assert.equal(report.invalid,0);
++    assert.ok(report.rgb.every(v=>v>0&&v<0x7c00),'Expected positive finite radiance');
++  }finally{await browser.close()}
++}
+diff --git a/tests/harbour-lens.mjs b/tests/harbour-lens.mjs
+index 1a34b344d9615397f81eaccb64ade4ed104650da..7a8a992234b0871ed54fbc236f28a3740bca9fa9 100644
+--- a/tests/harbour-lens.mjs
++++ b/tests/harbour-lens.mjs
+@@ -14,7 +14,9 @@ try{
+   await page.evaluate(()=>{
+     const {time,user,settings,display}=app;
+     settings.freeze=false;settings.adaptive=false;settings.reduce=false;
+-    display.resize();time.meter=true;time.snap=true;user.reset();
++    // Isolate the single-sample and paired native raster modes.
++    display.resize();app.view.resize(app.canvas.width,app.canvas.height);
++    time.meter=true;time.snap=true;user.reset();
+     app.draw(0);time.snap=false;time.rate=1;
+     for(let i=0;i<12;i++)app.step(1/30);
+   });
+diff --git a/tests/samples.test.mjs b/tests/samples.test.mjs
+index 7b705488ac2ba507588b998195f2c2fa9a554a66..f6d4718e9e49d56b9b9f78df4763b82987b55cba 100644
+--- a/tests/samples.test.mjs
++++ b/tests/samples.test.mjs
+@@ -1,4 +1,4 @@
+-import {coverageBudget} from '../src/view/samples.js';
++import {coverageBudget,plateBudget} from '../src/view/samples.js';
+ import {integrationInterval} from '../src/optics/integration.js';
+ import {test} from 'node:test';
+ import assert from 'node:assert/strict';
+@@ -31,3 +31,32 @@ test('A missed compact exposure ages history without changing 60 Hz playback',()
+   assert.ok(history(.1)<.31);
+ });
+ 
++
++test('A small display with spare coverage can render more rays without changing the delivery size',()=>{
++  const counts=[2,2,4,4];
++  assert.deepEqual(plateBudget(499,1080,0,counts,8192,1),{w:749,h:1620,samples:4});
++  assert.deepEqual(plateBudget(1080,499,0,counts,8192,1),{w:1620,h:749,samples:4});
++  assert.deepEqual(plateBudget(499,1080,0,counts,8192,0),{w:499,h:1080,samples:2});
++  for(const [samples,tier,limit] of [
++    [[0,0,4,4],0,8192],[[2,2,2,2],1,8192],[counts,2,4096],[counts,3,4096],[counts,0,1100]]){
++    assert.deepEqual(plateBudget(499,1080,tier,samples,limit,1),{w:499,h:1080,samples:samples[tier]});
++  }
++});
++
++test('Dropping adaptive resolution consistently releases the extra scene pixels',()=>{
++  const counts=[2,2,4,4];
++  for(const tier of [0,1])for(const [w,h] of [[499,1080],[748,995],[392,2361],[696,1600],[1092,1310]]){
++    let area=Infinity;
++    for(let n=100;n>=60;n--){
++      const d=n/100,x=Math.round(w*d),y=Math.round(h*d);
++      const plate=plateBudget(x,y,tier,counts,3072,d);
++      const cost=plate.w*plate.h*plate.samples;
++      assert.ok(plate.w>=x&&plate.h>=y);
++      assert.ok(plate.w<=3072&&plate.h<=3072);
++      if(plate.samples===4)assert.ok(plate.w*plate.h<=(tier===0?1310720:1572864));
++      if(n===60)assert.deepEqual(plate,{w:x,h:y,samples:2});
++      assert.ok(cost<=area);
++      area=cost;
++    }
++  }
++});

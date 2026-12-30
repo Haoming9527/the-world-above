@@ -1,0 +1,795 @@
+diff --git a/src/audio/index.js b/src/audio/index.js
+index a93626da56bd702048f99b304426672ff21b0ade..14d67720ff90d54c330da9d63dd0c2a6db39de9c 100644
+--- a/src/audio/index.js
++++ b/src/audio/index.js
+@@ -44,7 +44,7 @@ export function createAudio({ portable } = {}) {
+       if (!Context) return Promise.resolve(false)
+       try {
+         ctx = new Context({ latencyHint:'interactive' })
+-        mixer = createMixer(ctx,ctx.destination,portable)
++        mixer = createMixer(ctx,ctx.destination,portable,true)
+         field = createField(ctx,mixer)
+         loader = createLoader(ctx,mixer.install,portable)
+         document.addEventListener('visibilitychange', visibility)
+diff --git a/src/audio/mix.js b/src/audio/mix.js
+index d51b2f4b18f8bca57f07bf8867a02db0495907ba..987289eb836d35e0bf0746e05d7579ad2b03694c 100644
+--- a/src/audio/mix.js
++++ b/src/audio/mix.js
+@@ -23,9 +23,7 @@ export function slew(param, value, now, seconds = .04) {
+ // Two synthetic early/late reflection fields. Room first taps correspond to
+ // sightlines in the studio and nearby partitions. Outside returns belong to
+ // trees and opposite façades, never an implausibly near ceiling.
+-function reflected(ctx, destination, exterior) {
+-  const conv = ctx.createConvolver()
+-  conv.normalize = false
++function impulse(ctx, exterior) {
+   const sr = ctx.sampleRate
+   const decay = exterior ? 1.2 : .38
+   const distances = exterior ? [10,24,32,47,79,91] : [2.8,4.1,5.7,7.1,8.3,10.3,13.35]
+@@ -50,7 +48,13 @@ function reflected(ctx, destination, exterior) {
+       samples[offset] += (i%2 === channel ? .44 : -.26) / (1 + i*.45)
+     })
+   }
+-  conv.buffer = ir
++  return ir
++}
++
++function reflected(ctx, destination, exterior, prepare) {
++  const conv = ctx.createConvolver()
++  conv.normalize = false
++  prepare(() => { conv.buffer = impulse(ctx, exterior) })
+   conv.connect(filter(ctx, destination, exterior ? 3850 : 6800))
+   return conv
+ }
+@@ -106,7 +110,19 @@ function compressor(ctx, output) {
+   return limiter
+ }
+ 
+-export function createMixer(ctx, destination = ctx.destination, portable=false) {
++export function createMixer(ctx, destination = ctx.destination, portable=false, deferReflections=false) {
++  // Context activation needs the trusted gesture. The two impulse
++  // responses can be prepared independently while recordings load.
++  // Offline rendering and browsers without idle callbacks stay synchronous.
++  const pending = []
++  const prepare = deferReflections && globalThis.requestIdleCallback
++    ? run => pending.push(run) : run => run()
++  function next() {
++    if (!pending.length) return
++    pending.shift()()
++    if (pending.length) requestIdleCallback(next)
++  }
++
+   const master = level(ctx, destination, 0)
+   const sum = level(ctx, compressor(ctx, master), 1.345)
+ 
+@@ -117,8 +133,9 @@ export function createMixer(ctx, destination = ctx.destination, portable=false)
+   const sky = panner(ctx, shade)
+   const outside = level(ctx, shade, 1)
+   const local = level(ctx, sum, 1)
+-  const roomSend = level(ctx, reflected(ctx, sum, false), .2)
+-  const streetSend = level(ctx, reflected(ctx, shade, true), .224)
++  const roomSend = level(ctx, reflected(ctx, sum, false, prepare), .2)
++  const streetSend = level(ctx, reflected(ctx, shade, true, prepare), .224)
++  if (pending.length) requestIdleCallback(next)
+   // Skylit halls use both the short wall returns and the longer façade
+   // tail. Their direct sources sit inside the street aperture.
+   const vault = level(ctx, local, 1)
+@@ -258,6 +275,8 @@ export function createMixer(ctx, destination = ctx.destination, portable=false)
+ 
+   return {
+     install(additions) {
++      // No clip can play before both wet paths are ready.
++      while (pending.length) pending.shift()()
+       for (const clip of Object.values(additions)) {
+         if (clip.generated) generated+=4*clip.buffer.length*clip.buffer.numberOfChannels
+       }
+@@ -269,6 +288,7 @@ export function createMixer(ctx, destination = ctx.destination, portable=false)
+     setVolume(value) { slew(master.gain, value, ctx.currentTime, value ? .083 : .008) },
+     stats: () => ({ tracks:tracks.size, voices:moving.size, played:count,generated }),
+     dispose() {
++      pending.length = 0
+       for (const { voice } of moving) voice.stop()
+       for (const { voice } of tracks.values()) voice.stop()
+       master.disconnect()
+diff --git a/src/base/loader.js b/src/base/loader.js
+index 455b533eb20c4ef9415314dc925f30c0978686f5..4b75323f8109a45902f60d2a4bc7dd6fd22dc57b 100644
+--- a/src/base/loader.js
++++ b/src/base/loader.js
+@@ -46,15 +46,20 @@ async function habitat(loader,signal){
+ // durable Three source, including context restore. Blobs let the browser
+ // decode off the GL thread, even if its image cache has evicted a surface.
+ const opening=/^\/(?:residents\/(?:compact\/)?(?:cloth|weave)|geography\/(?:land|cover|horizon)|botany\/(?:compact\/)?(?:garden|garden-nr|sill|sill-nr)|(?:surfaces|fieldmats)\/[a-z0-9]+-c|visitor\/(?:plumage|relief)|archive\/(?:compact\/)?folio|cafe\/signs|workshop\/stock|grove\/(?:compact\/)?sprigs|atelier\/print|estate\/privet|library\/press|plummet\/dial|breakfast\/(?:relief|colour|index)|flowers\/press|scope\/marks-c)\.(webp|jpg)$/;
+-const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears)|cafe\/(?:sand|harvest))\.webp$/;
++const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|ears)|cafe\/(?:sand|harvest))\.webp$/;
+ // A pear illustration and a copper normal map each appear in two
+ // independently loaded rooms. Let the native image cache share those.
+ const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/;
++// The reflection and first street view can arrive together. Prepare
++// these smaller, already requested surfaces for a normal first draw.
++const relief=/^\/(?:grafts\/pot-n|cafe\/(?:copper|copper-rm)|archive\/notices|workshop\/powder-[nr])\.webp$/;
++const compactRelief=/^\/cafe\/(?:sand-n|harvest-n|kiln-n)\.webp$/;
+ const advances=new WeakMap();
+ class AdvanceLoader extends LocalTextureLoader{
+   constructor(manager,compact){super(manager);this.compact=compact}
+   early=[];
+   district=[];
++  nearby=[];
+   async warm(renderer,start,progress){
+     if(!this.early)return;
+     const items=this.early.filter(t=>{
+@@ -88,44 +93,63 @@ class AdvanceLoader extends LocalTextureLoader{
+     }
+   }
+   load(url,ok,progress,fail){
+-    const early=opening.test(url),street=delayed.test(url)||(!this.compact&&transfer.test(url));
++    const early=opening.test(url),extra=(this.compact?compactRelief:relief).test(url);
++    const street=extra||delayed.test(url)||(!this.compact&&transfer.test(url));
+     if(!this.early||typeof createImageBitmap!=='function'||typeof ImageBitmap!=='function'||(!early&&!street))
+       return super.load(url,ok,progress,fail);
+     const t=new Texture(),key=this.manager.resolveURL(url);
+     if(early)this.early.push(t);
++    else if(extra)this.nearby.unshift(t);
+     else if(!this.compact)this.district.push(t);
+-    const signal=this.manager.abortController.signal;
+-    const native=()=>imageSource(this,key,signal,progress);
+-    const original=async()=>{
+-      let blob;
+-      try{blob=await assetBlob(key,{signal,priority:this.priority})}
+-      catch(error){
+-        // Keep the older image path if fetch itself is unavailable.
+-        if(signal.aborted||error.name!=='Error'||error.status!==undefined)throw error;
+-        return native();
+-      }
+-      const image=new Image();
+-      let link;
+-      try{
+-        link=URL.createObjectURL(blob);
+-        await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=link});
+-      }catch{
+-        // A restrictive page may block object URLs. Only try the direct
+-        // image path if we can actually decode the downloaded bytes.
+-        const bitmap=await createImageBitmap(blob);
+-        bitmap.close();
+-        if(signal.aborted)throw signal.reason;
+-        return native();
+-      }finally{if(link)URL.revokeObjectURL(link)}
+-      advances.set(t.source,blob);
+-      return image;
+-    };
+-    return fillImage(this.manager,key,t,original,ok,fail);
++    else this.nearby.push(t);
++    return buffered(this,t,key,ok,progress,fail);
+   }
+ }
++function buffered(loader,t,key,ok,progress,fail){
++  const signal=loader.manager.abortController.signal;
++  const native=()=>imageSource(loader,key,signal,progress);
++  const original=async()=>{
++    let blob;
++    try{blob=await assetBlob(key,{signal,priority:loader.priority})}
++    catch(error){
++      // Keep the older image path if fetch itself is unavailable.
++      if(signal.aborted||error.name!=='Error'||error.status!==undefined)throw error;
++      return native();
++    }
++    const image=new Image();
++    let link;
++    try{
++      link=URL.createObjectURL(blob);
++      await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=link});
++    }catch{
++      // A restrictive page may block object URLs. Only try the direct
++      // image path if we can actually decode the downloaded bytes.
++      const bitmap=await createImageBitmap(blob);
++      bitmap.close();
++      if(signal.aborted)throw signal.reason;
++      return native();
++    }finally{if(link)URL.revokeObjectURL(link)}
++    advances.set(t.source,blob);
++    return image;
++  };
++  return fillImage(loader.manager,key,t,original,ok,fail);
++}
++
++// The maintenance finish streams on approach. Its shader can link in
++// parallel with the bitmap decode, outside the one-shot startup queue.
++export async function streamedPlate(renderer,url,flipY){
++  const loader=nativeTextures();
++  const texture=typeof createImageBitmap==='function'&&typeof ImageBitmap==='function'
++    ?await new Promise((ok,fail)=>buffered(loader,new Texture(),loader.manager.resolveURL(url),ok,undefined,fail))
++    :await loader.loadAsync(url);
++  texture.flipY=flipY;
++  await ahead(renderer,texture);
++  return texture;
++}
++
+ // Three ignores unpack orientation for ImageBitmap sources. Old engines
+ // skipping the orientation option must upload their original HTML image.
+-export async function ahead(renderer,t){
++export async function ahead(renderer,t,keep=18000,release){
+   const blob=advances.get(t.source);
+   if(!blob)return;
+   advances.delete(t.source);
+@@ -148,11 +172,12 @@ export async function ahead(renderer,t){
+   const cleanup=()=>{
+     if(t.image===bitmap)t.image=original;
+     if(t.onUpdate===done)t.onUpdate=previous;
+-    clearTimeout(limit);bitmap.close();
++    clearTimeout(limit);bitmap.close();release?.();
+   };
+   const done=image=>{cleanup();previous?.call(t,image)};
+-  const limit=setTimeout(cleanup,18000);
++  const limit=setTimeout(cleanup,keep);
+   t.onUpdate=done;t.image=bitmap;
++  return true;
+ }
+ 
+ class BlockLoader extends AdvanceLoader{
+diff --git a/src/breakfast/finishes.js b/src/breakfast/finishes.js
+index 4956a6e2f5fbb4d2bd69298e83a077977429b1f7..52b5cee6ab6e1fdda3901f93fbdd76d7ae44a206 100644
+--- a/src/breakfast/finishes.js
++++ b/src/breakfast/finishes.js
+@@ -1,3 +1,4 @@
++import {snyderPrint} from '../surfaces/snyder.js';
+ import {carded} from '../surfaces/carded.js';
+ import * as T from 'three';
+ import {rgb} from './workshop.js';
+@@ -12,6 +13,7 @@ export function inTile(tile,u,v) {
+ 
+ export function finishes(surface,loader,compact=false) {
+   function image(name,srgb=true) {
++    if(name==='snyder.jpg'&&srgb)return snyderPrint(loader,compact);
+     const asset=compact&&name!=='thread.webp'?'compact/'+name.replace('.jpg','.webp'):name;
+     const tex=loader.load('/breakfast/'+asset);
+     tex.name='Quay • '+name;
+diff --git a/src/grafts/ledger.js b/src/grafts/ledger.js
+index 0d1f8a4570bd35e78b9d5f660f0e25f22f44b3b3..7f8408fd0f9c5b74dd053eb61ab82fd1060df8e5 100644
+--- a/src/grafts/ledger.js
++++ b/src/grafts/ledger.js
+@@ -2,6 +2,7 @@ import * as T from 'three';
+ import {group,cyl,ball,peg,wire,quad,material} from '../base/form.js';
+ import {box,turn,both,H,dye,paint,wood,print,registerUV,timber,grid} from './common.js';
+ import {bottle,brassLabel} from './wares.js';
++import {snyderPrint} from '../surfaces/snyder.js';
+ import {pencil} from './sample.js';
+ 
+ const height=.904;
+@@ -87,8 +88,7 @@ function lamp(g,p){
+ 
+ function printStudy(g,p,{loader,compact}){
+   const pos=group(g,'Earth study • 1900',[-.206,1.855,-.441]);
+-  const map=loader.load('/breakfast/'+(compact?'compact/snyder.webp':'snyder.jpg'));
+-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=compact?4:8;
++  const map=snyderPrint(loader,compact);
+   const ink=material(0xffffff,.682,0,{map});
+   ink.name='Snyder • Passmore';ink.userData.albedo=[.90,.832,.627];
+   box(pos,p.dark,[0,0,0],[.629,.847,.054],.004);
+diff --git a/src/land/crops.js b/src/land/crops.js
+index 8af5082f2bcabd825091dcd12b5cd639e8836314..d902da4337aa1f640bd59a2695daa28a9c22849e 100644
+--- a/src/land/crops.js
++++ b/src/land/crops.js
+@@ -44,6 +44,18 @@ export function trackWear(s,z,read){
+ export function fieldAccess(map){
+   let x0=-3000,y0=-3000,patch=null,context;
+   let ripe=null;
++  // Adjacent seeds often sample the same four survey pixels. Cache
++  // full-precision coverage for 16 rows without keeping another chart.
++  const keys=new Int16Array(2048),growth=new Float64Array(keys.length);
++  function value(k,code){
++    if(patch[4*k+3]!==code)return 0;
++    const slot=k&2047;
++    if(keys[slot]!==k){
++      keys[slot]=k;
++      growth[slot]=phenology(patch[4*k],patch[4*k+1],patch[4*k+2]);
++    }
++    return growth[slot];
++  }
+   const read=(i,j)=>patch[4*((i-x0)+(j-y0)*128)+3];
+   function find(x,y){
+     if(x<1||x>=2047||y<1||y>=2047)return 0;
+@@ -60,6 +72,7 @@ export function fieldAccess(map){
+       x0=Math.max(0,Math.min(1920,x-64));y0=Math.max(0,Math.min(1920,y-64));
+       context.drawImage(image,x0,y0,128,128,0,0,128,128);
+       ripe=null;
++      keys.fill(-1);
+       patch=context.getImageData(0,0,128,128).data;
+     }
+     return 1;
+@@ -75,12 +88,9 @@ export function fieldAccess(map){
+     const a=u-.5-i,b=v-.5-j;
+     // Keep directions discrete even when two plots meet. Filter only
+     // the species coverage and decline gently near the headland.
+-    const mode=(xx,yy)=>{
+-      const k=4*((xx-x0)+(yy-y0)*128);
+-      return patch[k+3]===code?phenology(patch[k],patch[k+1],patch[k+2]):0;
+-    };
+     out[0]=bearing[0];out[1]=bearing[1];out[2]=code;
+-    return (1.-b)*((1.-a)*mode(i,j)+a*mode(i+1,j))+b*((1.-a)*mode(i,j+1)+a*mode(i+1,j+1));
++    const k=(i-x0)+(j-y0)*128;
++    return (1.-b)*((1.-a)*value(k,code)+a*value(k+1,code))+b*((1.-a)*value(k+128,code)+a*value(k+129,code));
+   }
+   function wear(s,z){
+     const x=Math.floor((s/C+.5)*2048),y=Math.floor((z/L+.5)*2048);
+diff --git a/src/quay/lift.js b/src/quay/lift.js
+index 4ef1952fe12c639208fc6d8cb0bff273e1db53e6..43acf69cfe3d501d4015029915bc5339e26d0a32 100644
+--- a/src/quay/lift.js
++++ b/src/quay/lift.js
+@@ -88,6 +88,38 @@ function station(m,root,motor,index,titles,levels,keep=false,place){
+   }};
+ }
+ 
++// Only the guides and cable extensions depend on the stop heights.
++// Share immutable rigid batches, keeping the changing transforms and
++// per-lift material decoration separate from their original assembly.
++const drives=new WeakMap();
++function drive(m){
++  if(drives.has(m))return drives.get(m).map(part=>part.clone());
++  const ballast=group(null,'Counterweight');
++  box(ballast,m.sable,[-1.425,0,1.818],[.144,2.899,.91],.007);
++  for(let i=0;i<15;i++)box(ballast,m.concrete,[-1.425,-1.221+i*.174,1.818],[.161,.167,.849],.003);
++  for(const side of sides)box(ballast,m.ochre,[-1.425,0,1.818+side*.408],[.191,2.98,.047]);
++  // Steel ropes share a suspension plate at the balance point of the car.
++  // A pair of deflectors below the housing leads them back to the weight.
++  const rope=group(null,'Hoist cables'),returning=group(null,'Return cables');
++  for(let i=0;i<6;i++){
++    const dz=(i-2.5)*.029;
++    cyl(rope,m.seal,[0,.5,1.321+dz],.0101,1,10);
++    cyl(returning,m.seal,[-1.425,.5,1.817+dz],.0101,1,10);
++  }
++  const machinery=group(null,'Drive and transfer sheaves');
++  box(machinery,m.powder,[.55,0,.881],[.453,.454,.781],.035);
++  for(const [x,z] of [[.224,1.32],[-1.188,1.817]]){
++    cyl(machinery,m.steelBlue,[x,0,z],.234,.33,32,undefined,[half,0,0]);
++    for(let i=0;i<6;i++)ring(machinery,m.seal,[x,0,z+(i-2.5)*.029],.222,.015,[0,0,0]);
++    cyl(machinery,m.sable,[x,0,z],.057,.563,20,undefined,[half,0,0]);
++  }
++  box(machinery,m.rail,[-.474,.004,1.575],[.355,.656,1.103],.017);
++  join(machinery);join(rope);join(returning);join(ballast);
++  const parts=[ballast,rope,returning,machinery];
++  drives.set(m,parts.map(part=>part.clone()));
++  return parts;
++}
++
+ function service(root,m,motor){
+   const [a,b]=motor.stops,h=b-a,mid=(a+b)*.5;
+   const posts=group(root,'Type 6 · external guide tower');
+@@ -133,27 +165,9 @@ function service(root,m,motor){
+   box(posts,m.ribbed,[0,b+3.79,2.686],[2.975,.979,.094],.006);
+   for(const side of sides)box(posts,m.ribbed,[side*1.511,b+3.789,1.402],[.107,.982,2.48],.007);
+   join(posts);
+-  const ballast=group(root,'Counterweight');
+-  box(ballast,m.sable,[-1.425,0,1.818],[.144,2.899,.91],.007);
+-  for(let i=0;i<15;i++)box(ballast,m.concrete,[-1.425,-1.221+i*.174,1.818],[.161,.167,.849],.003);
+-  for(const side of sides)box(ballast,m.ochre,[-1.425,0,1.818+side*.408],[.191,2.98,.047]);
+-  // Steel ropes share a suspension plate at the balance point of the car.
+-  // A pair of deflectors below the housing leads them back to the weight.
+-  const rope=group(root,'Hoist cables'),returning=group(root,'Return cables');
+-  for(let i=0;i<6;i++){
+-    const dz=(i-2.5)*.029;
+-    cyl(rope,m.seal,[0,.5,1.321+dz],.0101,1,10);
+-    cyl(returning,m.seal,[-1.425,.5,1.817+dz],.0101,1,10);
+-  }
+-  const machinery=group(root,'Drive and transfer sheaves',[0,b+3.741,0]);
+-  box(machinery,m.powder,[.55,0,.881],[.453,.454,.781],.035);
+-  for(const [x,z] of [[.224,1.32],[-1.188,1.817]]){
+-    cyl(machinery,m.steelBlue,[x,0,z],.234,.33,32,undefined,[half,0,0]);
+-    for(let i=0;i<6;i++)ring(machinery,m.seal,[x,0,z+(i-2.5)*.029],.222,.015,[0,0,0]);
+-    cyl(machinery,m.sable,[x,0,z],.057,.563,20,undefined,[half,0,0]);
+-  }
+-  box(machinery,m.rail,[-.474,.004,1.575],[.355,.656,1.103],.017);
+-  join(machinery);join(rope);join(returning);join(ballast);
++  const [ballast,rope,returning,machinery]=drive(m);
++  machinery.position.y=b+3.741;
++  root.add(ballast,rope,returning,machinery);
+   function update(){
+     ballast.position.y=b-motor.h+a+1.011;
+     rope.position.y=motor.h+2.712;rope.scale.y=machinery.position.y-rope.position.y;
+diff --git a/src/quay/wayfinding.js b/src/quay/wayfinding.js
+index e83102252e44db0e3478aa28bf45f44bfdd5845c..2f306676bb349487e4f029908412d94a44f5ff10 100644
+--- a/src/quay/wayfinding.js
++++ b/src/quay/wayfinding.js
+@@ -1,7 +1,10 @@
+ import * as T from 'three';
+-import {box,painted,paper,mobile,leaf,group,cyl,ring,panel,material} from '../base/form.js';
++import {add,box,painted,paper,mobile,leaf,group,cyl,ring,panel,material} from '../base/form.js';
+ import {clamp} from '../base/space.js';
+ 
++// All lift buttons share a bezel profile. Build these three shapes
++// once, keeping the moving parts, finish and light state independent.
++let surround,inset,halo;
+ const turn=Math.PI/2;
+ export const paint={
+   enamel:'#193d3a',ivory:'#efe6cd',chalk:'#fbf5e4',brass:'#d1a567',ligne:'#eb7547',
+@@ -99,10 +102,13 @@ export function statusBand(root,m,position,motor,{rot=0,target=-1,titles=['Quay'
+ 
+ export function callSwitch(root,m,pos,rot=0,dir=1){
+   const q=group(root,'Call station',pos,rot);
+-  panel(q,m.champagne,[0,0,0],[.126,.369,.018],.034,.0025);
+-  panel(q,m.oil,[0,0,.008],[.108,.35,.007],.029,.0015);
++  surround??=panel(null,m.champagne,null,[.126,.369,.018],.034,.0025).geometry;
++  inset??=panel(null,m.oil,null,[.108,.35,.007],.029,.0015).geometry;
++  add(q,surround,m.champagne,[0,0,0]);
++  add(q,inset,m.oil,[0,0,.008]);
+   const lit=material(0xffd397,.34,.09,{emissive:0xffb35b,emissiveIntensity:.42});
+-  ring(q,lit,[0,0,.019],.038,.00385,[0,0,0]);
++  halo??=ring(null,lit,null,.038,.00385).geometry;
++  add(q,halo,lit,[0,0,.019]);
+   const switchPlate=cyl(q,m.brass,[0,0,.018],.0336,.012,48,.0336,[turn,0,0]);
+   const glyph=paper(192,192,(g,w,h)=>{
+     g.fillStyle='#bb894c';g.fillRect(0,0,w,h);
+diff --git a/src/sky/service.js b/src/sky/service.js
+index 9ede808f33dee46f98de5c60c6a46ba880a4261f..93be60f424703c752c206af74010db1460b16819 100644
+--- a/src/sky/service.js
++++ b/src/sky/service.js
+@@ -1,4 +1,4 @@
+-import {nativeTextures} from '../base/images.js';
++import {streamedPlate} from '../base/loader.js';
+ import * as T from 'three';
+ import {primaryFinish} from './rivets.js';
+ import {supportRings} from './anchors.js';
+@@ -98,21 +98,6 @@ async function prepare(host,template,material){
+   linked?.getAttributes?.();
+ }
+ 
+-async function decode(texture){
+-  const original=texture.image;
+-  if(typeof createImageBitmap==='function'){
+-    try{
+-      const bitmap=await createImageBitmap(original,{
+-        imageOrientation:'none',colorSpaceConversion:'none',premultiplyAlpha:'none'
+-      });
+-      return {texture,original,bitmap};
+-    }catch{
+-      // A browser without bitmap support uploads the decoded element.
+-    }
+-  }
+-  return {texture,original};
+-}
+-
+ export async function condition({ground,depot,parent,host,group,coat,template}){
+   const links=seats(parent);
+   const mat=primaryFinish(ground,depot,{vertexHeader,vertexBody,whenDistant,endDistant,fragmentHeader,fragmentBody,linkFinish});
+@@ -120,7 +105,7 @@ export async function condition({ground,depot,parent,host,group,coat,template}){
+   mat.defaultAttributeValues.facing=[-2,1,1];
+   const field=depot.field;
+   const active=depot.compact?'shelter-small':'shelter';
+-  const atlas=nativeTextures().loadAsync('/sky/'+active+'.webp').then(decode);
++  const atlas=streamedPlate(host.renderer,'/sky/'+active+'.webp',false);
+   // The scans already serve the streets. Share exactly the same textures,
+   // including the compact equivalents and their linear roughness channels.
+   const u=mat.uniforms;
+@@ -136,18 +121,12 @@ export async function condition({ground,depot,parent,host,group,coat,template}){
+     sWalk:vector(),sSpan:vector(),sPosts:array(2,T.Vector3),
+     sEntry:array(4),sJamb:array(4,T.Vector3),sHeight:array(4,T.Vector3)
+   });
+-  const [{texture,original,bitmap}]=await Promise.all([atlas,prepare(host,template,mat)]);
+-  texture.flipY=false;texture.colorSpace=T.NoColorSpace;
++  const [texture]=await Promise.all([atlas,prepare(host,template,mat)]);
++  texture.colorSpace=T.NoColorSpace;
+   texture.name='Maintenance • two local ranges and precipitation';
+   texture.anisotropy=depot.compact?2:4;
+   u.sSky.value=texture;
+-  try{
+-    if(bitmap)texture.image=bitmap;
+-    host.renderer.initTexture(texture);
+-  }finally{
+-    texture.image=original;
+-    bitmap?.close();
+-  }
++  host.renderer.initTexture(texture);
+   let prior=null,zone=null,last=null,hanger=null;
+   const acquired=performance.now();
+   return (station,part,details)=>{
+diff --git a/src/surfaces/snyder.js b/src/surfaces/snyder.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..04a19d296a5441c0486b9ab87d09703ca7d0cce0
+--- /dev/null
++++ b/src/surfaces/snyder.js
+@@ -0,0 +1,18 @@
++import {SRGBColorSpace} from 'three';
++
++// The notebook and the framed print use the same reproduction. Share its
++// complete mip chain while keeping the board and page finishes independent.
++const prints=new WeakMap();
++export function snyderPrint(loader,compact){
++  let cache=prints.get(loader);
++  if(!cache){cache=new Map();prints.set(loader,cache)}
++  const path=compact?'/breakfast/compact/snyder.webp':'/breakfast/snyder.jpg';
++  if(!cache.has(path)){
++    const map=loader.load(path);
++    map.name='Quay • snyder.jpg';
++    map.colorSpace=SRGBColorSpace;
++    map.anisotropy=compact?4:8;
++    cache.set(path,map);
++  }
++  return cache.get(path);
++}
+diff --git a/src/understory/habitat.js b/src/understory/habitat.js
+index ba67f0b83e3587aaad3f391d2c4bc883ef8dbcfe..1a69f0e8d6db246fd15763b9ecde9583b5f35f19 100644
+--- a/src/understory/habitat.js
++++ b/src/understory/habitat.js
+@@ -1,7 +1,7 @@
+ import {Vector3,DataUtils} from 'three'
+ import {C,L,R,TAU,WATER,clamp,mix,smooth,toXYZ,wrap} from '../base/space.js'
+ import {seedCell} from './sowing.js'
+-import {streetAt} from '../ways/survey.js'
++import {streetAt,touches} from '../ways/survey.js'
+ import {contactGrid} from './contact.js'
+ 
+ // Use an integer number of cells around the entire ring. Every cell is
+@@ -159,18 +159,26 @@ export function nursery(app,options){
+   function saveTrunk(species,x,z,r){posts.push({x,z,r})}
+   const gather=(s,z,r=2.85)=>{
+     posts.length=nearby.length=0
+-    exclusion.sample(s,z,forbidden)
+-    lawns.sample(s,z,mown)
+-    verges.sample(s,z,uncut)
+     if(!(s>-219&&s<169&&z>-127&&z<147)){
+       app.woods?.forest?.query(s,z,r,saveTrunk)
+     }
+     for(const rect of barriers.huge){
+-      if(rect.active)continue
++      // A rotated box plus its margin cannot reach farther along the
++      // axis than both half-extents and two margins.
++      if(rect.active||Math.abs(rect.z-z)>(rect.r??rect.a+rect.b)+2*r)continue
+       if(clearance(rect,s,z)<r)nearby.push(rect)
+     }
+   }
+-  function reserved(s,z,h,margin,tall=.69){
++  // Check the whole planting cell once. Expand the square in both
++  // directions for the road margin and the eight-point drill clearance.
++  // Most remote cells then need no street lookup for individual stems.
++  function nearRoad(s,z,radius){
++    const map=app.ways?.roads?.map
++    if(!map)return
++    const half=(radius+.78)/C
++    if(touches(map,s/C+.5-half,z/L+.5-half,2*half))return map
++  }
++  function reserved(s,z,h,margin,roads,tall=.69){
+     const bin=barriers.grid.get(Math.floor(s/8)*65536+Math.floor(z/8))
+     if(bin)for(const rect of bin){
+       if(h+tall>=rect.low&&h-.05<=rect.high&&clearance(rect,s,z)<margin)return true
+@@ -181,7 +189,6 @@ export function nursery(app,options){
+     for(const post of posts)if(clearance(post,s,z)<margin)return true
+     const deck=app.ward?.access?.floor(s,z,h+.59,true)
+     if(deck&&deck.h>h-.11)return true
+-    const roads=app.ways?.roads?.map
+     if(roads&&streetAt(roads,s,z,margin)>=0)return true
+     return false
+   }
+@@ -235,10 +242,14 @@ export function nursery(app,options){
+     const beds=[[],[],[],[],[],[],[]]
+     const range={centre,radius:1.90,partial,detailed,rows:[empty,empty,empty,empty,empty,empty,empty]}
+     if(z< -L*.5+2||z>L*.5-2)return range
+-    gather(s,z)
++    exclusion.sample(s,z,forbidden)
+     for(const box of forbidden)if(clearance(box,s,z)<-1.44)return range
+     const lots=land.city?.parcel
+     if(lots?.clearance(s,z)<-1.62)return range
++    gather(s,z)
++    lawns.sample(s,z,mown)
++    verges.sample(s,z,uncut)
++    const roads=nearRoad(s,z,.5*Math.max(stepS,stepZ))
+     const floor=land.height
+     let flat=h===0&&Math.abs(s)<672&&Math.abs(z)<672
+     if(flat){
+@@ -286,7 +297,7 @@ export function nursery(app,options){
+           for(const box of forbidden)if(clearance(box,x,y)<pad)return
+           if(!flat)elevation(x,y,origin)
+           const height=flat?0:origin[0],dx=flat?0:origin[1],dz=flat?0:origin[2]
+-          if(height<WATER+.55||dx*dx+dz*dz>.12||reserved(x,y,height,pad,1.07))return
++          if(height<WATER+.55||dx*dx+dz*dz>.12||reserved(x,y,height,pad,roads,1.07))return
+           const size=rise*(.712+.288*smooth(.08,.65,level))*(.951+.10*shear)
+           toXYZ(x,height-.0055,y,point)
+           beds[detail?5:6].push(point.x,point.y,point.z,width,
+@@ -304,6 +315,13 @@ export function nursery(app,options){
+       if(rand()>density)continue
+       const x=(i+rand())*stepS
+       const y=(j+rand())*stepZ
++      // The crop decision uses this seed and plot alone. Reject covered
++      // ground before surveying elevation, traffic and foundations.
++      if(fieldState!==0){
++        const planted=Math.abs(tracks.parcel(x,y,plan))
++        const amount=smooth(.015,.49,planted)
++        if(hash(state^239047)<amount*(fieldState>0?.966:.90))continue
++      }
+       if(!flat)elevation(x,y,origin)
+       const H=flat?0:origin[0],dx=flat?0:origin[1],dz=flat?0:origin[2]
+       if(H<WATER-.067||H>601)continue
+@@ -313,14 +331,9 @@ export function nursery(app,options){
+       const margin=.125+.087*shore
+       let edge=lots?.clearance(x,y)??Infinity
+       for(const box of forbidden)edge=Math.min(edge,clearance(box,x,y))
+-      if(edge<.018||reserved(x,y,H,margin))continue
++      if(edge<.018||reserved(x,y,H,margin,roads))continue
+       const wear=land.survey.fieldTracks?.(x,y)??0
+       if(wear>.55)continue
+-      if(fieldState!==0){
+-        const planted=Math.abs(tracks.parcel(x,y,plan))
+-        const amount=smooth(.015,.49,planted)
+-        if(hash(state^239047)<amount*(fieldState>0?.966:.90))continue
+-      }
+       let border=Infinity
+       for(const box of mown)border=Math.min(border,clearance(box,x,y))
+       let verge=Infinity
+@@ -344,7 +357,6 @@ export function nursery(app,options){
+         const spread=Math.min(broad,.081+1.53*edge)
+         const id=(wetland?12:cut>.52?0:6)+Math.floor(rand()*6)
+         if(k<16&&slope<.885&&edge>.22){
+-          const roads=app.ways?.roads?.map
+           if(!roads||streetAt(roads,x,y,.225)<0){
+             // Keep the entire wind-swept tuft inside the verge. Even the
+             // second, offset spray must clear paving at maximum deflection.
+@@ -405,10 +417,12 @@ export function nursery(app,options){
+       }
+       if(seed<.016)return cell
+     }
+-    gather(s,z,7.7)
+     cropBorders.sample(s,z,forbidden)
+     for(const box of forbidden)if(clearance(box,s,z)<-5.9)return cell
+-    const items=[],lots=land.city?.parcel,roads=app.ways?.roads?.map
++    gather(s,z,7.7)
++    const pad=level<2?1.58:1.34
++    const roads=nearRoad(s,z,2*Math.max(stepS,stepZ)+pad-.47)
++    const items=[],lots=land.city?.parcel
+     const count=level<2?6:8
+     const scale=4/count
+     for(let iy=0;iy<count;iy++)for(let ix=0;ix<count;ix++){
+@@ -424,12 +438,11 @@ export function nursery(app,options){
+       if(density<=.02||hash(key^57391)>smooth(.011,.462,density)||tracks(x,y)>.35)continue
+       // Keep the full breadth of the broadest, tilted spray off paths,
+       // utility reservations, occupied parcels and neighbouring trunks.
+-      const pad=level<2?1.58:1.34
+       if(lots?.clearance(x,y)<pad)continue
+       if(forbidden.some(box=>clearance(box,x,y)<pad))continue
+       elevation(x,y,origin)
+       const [height,dx,dz]=origin
+-      if(height<WATER+.51||dx*dx+dz*dz>.12||reserved(x,y,height,pad,1.07))continue
++      if(height<WATER+.51||dx*dx+dz*dz>.12||reserved(x,y,height,pad,roads,1.07))continue
+       if(roads){
+         let blocked=false
+         const q=pad-.47
+diff --git a/src/view/preflight.js b/src/view/preflight.js
+index 63bdeeeaef4a8c7e95eb44f461f994af58ce8256..379359b18a85dd7a43fa4699c44471f6f243d1b7 100644
+--- a/src/view/preflight.js
++++ b/src/view/preflight.js
+@@ -129,11 +129,46 @@ export async function preflight({renderer,scene,camera,view,quay,land,fleet,orch
+   if(!gl.isContextLost())for(const p of programs)p.getUniforms();
+ }
+ 
++// Keep GL allocation demand-driven. Reserve a bitmap's pixels during
++// decode and release them on upload or expiry. On compact, the first five
++// sources fit together. The café normals can follow as space comes free.
++function nearbyTransfers({renderer,user,quay,ward},tiles){
++  if(!tiles?.length)return;
++  const {well}=quay,{motor}=well;
++  const capacity=4*1024*1024;
++  let expires=0,free=capacity;
++  return ()=>{
++    if(!tiles.length)return;
++    if(!expires){
++      const riding=motor.phase==='moving'&&motor.target===0&&well.aboard();
++      const near=ward.market.grafts.group.visible&&(user.flight||user.p.y<motor.stops[1]-2);
++      if(!riding&&!near)return;
++      // Allow the full walking window after the actual 54 m ride.
++      expires=performance.now()+18000+1000*motor.seconds;
++    }
++    const keep=expires-performance.now();
++    if(keep<=0){tiles.length=0;return}
++    while(tiles.length){
++      const t=tiles.at(-1);
++      const area=(t.image?.width||0)*(t.image?.height||0);
++      if(!area||area>capacity||renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture){
++        tiles.pop();continue;
++      }
++      if(area>free)return;
++      tiles.pop();
++      free-=area;
++      const release=()=>{free+=area};
++      ahead(renderer,t,keep,release).then(ok=>{if(!ok)release()});
++      return;
++    }
++  };
++}
++
+ // A flight to the water can put the shops into a reflection probe
+ // before the first lift ride. Start warming that district between
+ // frames once the opening settles. A drawing material always has
+ // an ordinary image available if it beats the queue.
+-function districtTransfers({renderer,settings,user,home,quay},tiles){
++function districtTransfers({renderer,settings,user,home,quay},tiles,nearby){
+   const ready=t=>renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture;
+   const {well}=quay;
+   let elapsed=0,delay=0,queue,preparing=false;
+@@ -165,7 +200,8 @@ function districtTransfers({renderer,settings,user,home,quay},tiles){
+     preparing=false;
+   }
+   return (dt=0)=>{
+-    if(!dt||settings.tier<2||queue?.length===0)return;
++    if(!dt||settings.tier<2)return;
++    if(queue?.length===0&&!preparing)return nearby?.();
+     elapsed+=Math.min(.125,dt);
+     const close=user.flight||home.state.door||well.motor.phase==='moving'&&well.motor.target===0;
+     if(!close&&elapsed<3.4)return;
+@@ -185,7 +221,9 @@ function districtTransfers({renderer,settings,user,home,quay},tiles){
+ export function streetTransfers(app){
+   const {quay,ward,civic,herbs,renderer,settings}=app;
+   const tiles=app.depot?.loader?.district;
+-  if(tiles?.length&&!settings.compact)return districtTransfers(app,tiles);
++  const nearby=nearbyTransfers(app,app.depot?.loader?.nearby);
++  if(tiles?.length&&!settings.compact)return districtTransfers(app,tiles,nearby);
++  if(nearby)return nearby;
+   const {well}=quay,{motor}=well;
+   let pending,queued=false;
+   const prepared=new Map();
+diff --git a/src/ways/surfaces.js b/src/ways/surfaces.js
+index d0a37c87aee79aded8ad036ae0c8c69eacd2a6cf..0592f085ac0cc769647a2648340e772e9c257b6a 100644
+--- a/src/ways/surfaces.js
++++ b/src/ways/surfaces.js
+@@ -202,6 +202,30 @@ export function finishes(app){
+ 
+ const C=new T.Color(),P=new T.Vector3();
+ const number=(value,t)=>typeof value==='function'?value(t):value;
++// Deck strips use an indexed triangle list with independent vertices at
++// creases. Accumulate the same area-weighted face normals as Three, in
++// triangle order. Pack normalized results directly into the final buffer.
++function deckNormals(p,index){
++  const sums=new Float32Array(p.length),packed=new Int16Array(p.length);
++  for(let i=0;i<index.length;i+=3){
++    const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3;
++    const ax=p[a]-p[b],ay=p[a+1]-p[b+1],az=p[a+2]-p[b+2];
++    const cx=p[c]-p[b],cy=p[c+1]-p[b+1],cz=p[c+2]-p[b+2];
++    const x=cy*az-cz*ay,y=cz*ax-cx*az,z=cx*ay-cy*ax;
++    sums[a]+=x;sums[a+1]+=y;sums[a+2]+=z;
++    sums[b]+=x;sums[b+1]+=y;sums[b+2]+=z;
++    sums[c]+=x;sums[c+1]+=y;sums[c+2]+=z;
++  }
++  for(let i=0;i<sums.length;i+=3){
++    const x=sums[i],y=sums[i+1],z=sums[i+2];
++    const k=1/(Math.sqrt(x*x+y*y+z*z)||1);
++    packed[i]=Math.round(Math.fround(x*k)*32767);
++    packed[i+1]=Math.round(Math.fround(y*k)*32767);
++    packed[i+2]=Math.round(Math.fround(z*k)*32767);
++  }
++  return new T.BufferAttribute(packed,3,true);
++}
++
+ // Cross section coordinates are transverse offset, height above finished
+ // grade and texture ordinate. Splitting strips at the crease retains crisp
+ // faces along a rounded edge. The profile itself follows the surveyed curve.
+@@ -250,11 +274,11 @@ export class Sheets{
+       const g=new T.BufferGeometry();
+       g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+       if(mat.map)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+-      g.setAttribute('color',new T.Uint16BufferAttribute(colors.map(x=>Math.round(Math.min(x,1)*65535)),3,true));
+-      g.setIndex(index);g.computeVertexNormals();
+-      const f=g.attributes.normal.array,nn=new Int16Array(f.length);
+-      for(let i=0;i<f.length;i++)nn[i]=Math.round(f[i]*32767);
+-      g.setAttribute('normal',new T.Int16BufferAttribute(nn,3,true));
++      const tint=new Uint16Array(colors.length);
++      for(let i=0;i<tint.length;i++)tint[i]=Math.round(Math.min(colors[i],1)*65535);
++      g.setAttribute('color',new T.BufferAttribute(tint,3,true));
++      g.setIndex(index);
++      g.setAttribute('normal',deckNormals(g.attributes.position.array,g.index.array));
+       if(style.length)g.setAttribute('worksFinish',new T.Float32BufferAttribute(style,4));
+       if(limit.length)g.setAttribute('railLimits',new T.Float32BufferAttribute(limit,4));
+       g.computeBoundingSphere();
+diff --git a/tests/upload-gl.mjs b/tests/upload-gl.mjs
+index 7cbcb76f23b6ae99e30cec1b4a04c91b118360fe..30ff2561fc882456fedb1ddf829b48719f60fb7a 100644
+--- a/tests/upload-gl.mjs
++++ b/tests/upload-gl.mjs
+@@ -9,10 +9,11 @@ export function installReadback({fail}) {
+     /^\/(?:surfaces|fieldmats)\/[a-z0-9]+-c\.webp$/,
+     /^\/(?:visitor\/(?:plumage|relief)|archive\/(?:compact\/)?folio|cafe\/signs|workshop\/stock)\.(?:webp|jpg)$/,
+     /^\/(?:atelier\/print|estate\/privet|library\/press|plummet\/dial|flowers\/press|scope\/marks-c)\.(?:webp|jpg)$/,
+-    /^\/breakfast\/(?:relief|colour|index|snyder)\.(?:webp|jpg)$/,
++    /^\/sky\/shelter(?:-small)?\.webp$/,
++    /^\/breakfast\/(?:relief|colour|index|snyder|compact\/snyder)\.(?:webp|jpg)$/,
+     /^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears))\.webp$/,
+-    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/,
+-    /^\/cafe\/(?:sand|harvest|sand-n|harvest-n|kiln-n|copper-n)\.webp$/
++    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot|pot-n)|archive\/notices|workshop\/powder(?:-[nr])?|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/,
++    /^\/cafe\/(?:sand|harvest|sand-n|harvest-n|kiln-n|copper|copper-n|copper-rm)\.webp$/
+   ];
+   const watch=path=>inventory.some(re=>re.test(path));
+   const paths=new WeakMap(),urlPath=new Map(),managed=new WeakSet(),live=new Set();

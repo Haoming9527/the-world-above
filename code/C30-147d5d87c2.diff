@@ -1,0 +1,125 @@
+diff --git a/docs/terrain.md b/docs/terrain.md
+index b666d48e9d7fe07ef74ff72562d5eaae1c90017c..ed5f6d8f9f95543657f313193718bdd3fe1ff7db 100644
+--- a/docs/terrain.md
++++ b/docs/terrain.md
+@@ -42,7 +42,7 @@ With the expanded forest, canopy depth pass, buttress shadows and service deck s
+ 
+ Only the four railway cuttings can remove terrain fragments. A conditional discard inside the fragment program made the GPU shade large areas behind walls. Omitting the hidden river bed changed the reflection buffer, even where the colour of the river looked unchanged. That experiment was rejected.
+ 
+-With reversed depth the main eye pass separates the list for each quadrant at the first and last visible tiles that could contain a cutting. For a lateral curve parameterized by `t(1-t)(a + bt)` on the unit interval, the maximum magnitude cannot exceed one quarter of the greater of `|a|` and `|a+b|`. The bounds include the full width, a 4 m survey margin and two grid cells on every side. Tiles in that interval run the original shader. The tiles before and after it share the same uniforms, vertex code, materials, textures and light response, with the discard compiled out. This also preserves the order in which overlapping skirts arrive at equal depth. Reflections and shadow maps still receive the complete terrain. The logarithmic depth path keeps the original program on all tiles.
++With reversed depth the main eye pass separates the list for each quadrant at the first and last visible tiles that could contain a cutting. For a lateral curve parameterized by `t(1-t)(a + bt)` on the unit interval, the maximum magnitude cannot exceed one quarter of the greater of `|a|` and `|a+b|`. The bounds include the lateral cut, a 4 m survey margin and two grid cells on every side. Fine patches use the entire 36 m region of constrained skirts on each side of a portal. The transition follows the same one-texel spacing as the height interpolator. On nearly tangent triangles, switching depth behaviour can change the neighbouring samples that supply a texture derivative. Keeping the fine patches together removed an isolated three-level colour difference near the ridge. Applying the same width to coarse patches displaced a far seam by one half-float step in a north gate test, so the coarse survey keeps the original footprint. Tiles in that interval run the original shader. The tiles before and after it share the same uniforms, vertex code, materials, textures and light response, with the discard compiled out. This also preserves the order in which overlapping skirts arrive at equal depth. Reflections and shadow maps still receive the complete terrain. The logarithmic depth path keeps the original program on all tiles.
+ 
+ At four quadrants of 3,072 entries the two extra lists, cut flags and source indices cost 324 KiB in typed arrays, plus up to 288 KiB in instance attributes on the GPU. There are at most eight extra instanced calls. For controlled timing of **other** material variations set `app.portals.hills.split=false` in the test tab, as in the estate lighting comparison.
+ 
+@@ -55,4 +55,19 @@ DIST=dist node tests/terrain-cost.mjs '{"cull":true,"kinds":["base","shared"],"f
+ DIST=dist node tests/terrain-cost.mjs '{"cull":true,"kinds":["base","shared"],"frames":32,"q":0,"width":390,"height":844,"touch":true}' ../scratch/ground-touch-time.json
+ ```
+ 
+-The CPU check includes 688,296 samples over the four curves. The browser check adds four angles at each portal to the existing 24 perspectives. It compares all three resolved coordinates in a half-float pass on the same multisample buffer. The regular HDR and display comparisons run separately. The control program is repeated to bound differences from unrelated draws in the frame. For a material comparison, `base` is the shipping split, and `shared` runs the cut shader on the same visible tiles throughout.
++The CPU check includes 917,728 samples over the four curves, including both sides of each approach and its shoulder. The browser check adds four angles at each portal to the existing 24 perspectives. It compares all three resolved coordinates in a half-float pass on the same multisample buffer. The regular HDR and display comparisons run separately. The control program is repeated to bound differences from unrelated draws in the frame. For a material comparison, `base` is the shipping split, and `shared` runs the cut shader on the same visible tiles throughout.
++
++### Paired build checks at the two display settings
++
++Both passes matched all resolved position channels in 40 desktop and 40 portrait images, including the four-sample resolve. Of the isolated colour comparisons before tone mapping, two desktop pixels changed by a single half-float step and the portrait set was identical. In the full application, one display pixel per profile changed by one 8-bit code value across all views. Repeating the control changed six such pixels in the desktop set. The timed camera was also checked as a passenger through both tunnels with the exterior visible and culled. See [railway checks](tracks.md).
++
++The following timings measure just terrain draws in WebGL 2 on a GB10. They compare the original shared program with the narrower discard scope over the same visible survey, 32 pairs per view with alternating order. Desktop uses 1920 × 1080 on High. Portrait uses an emulated 390 × 844 viewport on Lite, displayed at 499 × 1080. The GPU also resolves its 749 × 1620 colour buffer. The figures do not measure frame cadence or phone hardware.
++
++| Camera | Desktop median GPU ms | Portrait median GPU ms |
++| --- | ---: | ---: |
++| Amber bank | 7.617 → 3.045 | 1.846 → 0.860 |
++| Market | 5.706 → 2.690 | 1.211 → 0.668 |
++| Balcony | 5.120 → 2.304 | 1.297 → 0.687 |
++| Veranda | 6.196 → 2.238 | 1.169 → 0.575 |
++| Wheat | 4.895 → 1.416 | 0.948 → 0.446 |
++| Café | 2.919 → 0.258 | 0.684 → 0.119 |
+diff --git a/src/land/visible.js b/src/land/visible.js
+index e9a5fa426d99532edad28aba7563a2eccaa7e192..c91f8003c768cd05ecb9be9bb3d65906bb046a6d 100644
+--- a/src/land/visible.js
++++ b/src/land/visible.js
+@@ -1,5 +1,6 @@
+ import * as T from 'three';
+ import {C,L,R,TAU} from '../base/space.js';
++import {crownReach} from '../tracks/clearance.js';
+ 
+ // Only select the terrain drawn for the eye. Shadow casters, all six
+ // environmental faces, the bathroom mirror, contact and street builders
+@@ -71,16 +72,23 @@ export function terrainBounds(survey){
+ export function cuttingTest(axes,curves){
+   const boxes=axes.map(({x,y,z:u,w:v},i)=>{
+     const {x:run,y:a,z:b,w:width}=curves[i];
++    // Use one shading path across the approach and over its roof.
++    // Switching to early depth inside this interval can change the
++    // derivative footprint on a nearly tangent triangle at the crest.
+     const r=width+Math.max(Math.abs(a),Math.abs(a+b))*.25+4;
+     const s=x+run*u,t=y+run*v;
+-    return [Math.min(x,s)-r,Math.min(y,t)-r,Math.max(x,s)+r,Math.max(y,t)+r];
++    return [Math.min(x,s)-r,Math.min(y,t)-r,Math.max(x,s)+r,Math.max(y,t)+r,Math.max(0,crownReach-width)];
+   });
+   return (x,z,w)=>{
+     const s=C*(x-.5),b=L*(z-.5),u=C*w,v=L*w;
+     // Keep two extra grid intervals on all four sides. The uncertainty of
+     // a pixel grows with its projected footprint on a distant skirt.
+     for(const q of boxes){
+-      if(s+1.125*u>=q[0]&&b+1.125*v>=q[1]&&s-.125*u<=q[2]&&b-.125*v<=q[3])return true;
++      // Match surfacePoint in relief.js. Sixteen intervals across
++      // 1/128 of the map are exactly one texel each in the 2048 DEM.
++      // Keep whole-texel patches in their original footprint.
++      const guard=w<1/128?q[4]:0;
++      if(s+1.125*u>=q[0]-guard&&b+1.125*v>=q[1]-guard&&s-.125*u<=q[2]+guard&&b-.125*v<=q[3]+guard)return true;
+     }
+     return false;
+   };
+diff --git a/src/tracks/clearance.js b/src/tracks/clearance.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2d5daa1748f992a149c17c5a3989018c075249c
+--- /dev/null
++++ b/src/tracks/clearance.js
+@@ -0,0 +1,3 @@
++// Metres from the roof raster where the skirt constraint begins to taper.
++// The terrain draw list keeps the complete portal shoulder in one program.
++export const crownReach=36;
+diff --git a/src/tracks/cuts.js b/src/tracks/cuts.js
+index 8e7804d829da1e9c281b0cd8516337c8c69900d6..5175d6e065e3c18241f4833bd93b1eb1b2a61238 100644
+--- a/src/tracks/cuts.js
++++ b/src/tracks/cuts.js
+@@ -2,6 +2,7 @@ import { DataTexture, FloatType, RGFormat, Vector4 } from 'three';
+ import { C, R, smooth, toSHZ, wrap } from '../base/space.js';
+ import { railcar } from '../transit/form.js';
+ import { contactGLSL } from './contact.js';
++import { crownReach } from './clearance.js';
+ 
+ export const cutGLSL=/*glsl*/`
+ uniform vec4 railCutAxes[4];
+@@ -35,7 +36,7 @@ float clearCrown(vec2 sz,float height,float skirt){
+   if(skirt>=0.||abs(sz.y)>1800.)return skirt;
+   int i=int(floor(mod(sz.x,16084.95438638)*.125));
+   vec2 roof=texelFetch(railRoof,ivec2(i,0),0).rg;
+-  float edge=smoothstep(36.,65.,abs(sz.y-roof.x));
++  float edge=smoothstep(${crownReach.toFixed(1)},65.,abs(sz.y-roof.x));
+   return mix(min(0.,max(skirt,roof.y-height)),skirt,edge);
+ }
+ `;
+diff --git a/tests/terrain-cuts.test.mjs b/tests/terrain-cuts.test.mjs
+index 22bc417822669816adeb6b058acbcce6f094766c..d15e51a9eb0eeca2e67bfa9ea71057a6651a45a2 100644
+--- a/tests/terrain-cuts.test.mjs
++++ b/tests/terrain-cuts.test.mjs
+@@ -3,6 +3,7 @@ import test from 'node:test';
+ import * as T from 'three';
+ import {C,L,toXYZ} from '../src/base/space.js';
+ import {cuttingTest,terrainView} from '../src/land/visible.js';
++import {crownReach} from '../src/tracks/clearance.js';
+ import {schedules} from '../scripts/tracks/geometry.mjs';
+ 
+ const {portals}=schedules();
+@@ -15,9 +16,9 @@ test('The four cubic tunnel openings stay in the excavated tiles at every spacin
+     const {x,y,z:u,w:v}=axes[i],{x:run,y:a,z:b,w:r}=curves[i];
+     for(let k=0;k<=4096;k++){
+       const t=k/4096,c=t*(1-t)*(a+b*t);
+-      for(const yOffset of [c-r,c,c+r]){
++      for(const yOffset of [c-r,c,c+r,c-crownReach,c+crownReach]){
+         const s=x+u*t*run+v*yOffset,z=y+v*t*run-u*yOffset;
+-        for(let n=2;n<=16384;n*=2){
++        for(let n=Math.abs(yOffset-c)>r+.01?256:2;n<=16384;n*=2){
+           const tileX=Math.floor(n*(.5+s/C))/n,tileZ=Math.floor(n*(.5+z/L))/n;
+           assert.ok(cut(tileX,tileZ,1/n));
+           tested++;

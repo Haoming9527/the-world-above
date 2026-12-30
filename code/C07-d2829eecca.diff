@@ -1,0 +1,327 @@
+diff --git a/docs/memory.md b/docs/memory.md
+index 68cabc28cb5c5c460e3dab18dea7d9dbdfddd8d9..88afeadb7972621848a76148d5ed2dbbc4fab6e4 100644
+--- a/docs/memory.md
++++ b/docs/memory.md
+@@ -347,3 +347,45 @@ npm run build
+ DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.mjs ../private/checks/room-pages
+ DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/room-pages/architecture
+ ```
++
++## Directional light and shared finishes
++
++The local sun uses percentage-closer filtering. Three 0.188 samples the comparison depth texture for this path. Its WebGL renderer still creates a colour attachment and accesses its format even though the shadow result comes entirely from depth. The light now requests one red byte per pixel for that attachment during the light fit, before the renderer first binds the new target. The depth texture, comparison direction, resolution, filters, camera and invalidation policy stay under the renderer's control. Non-comparison targets are untouched.
++
++| Quality | Map width | Previous colour MiB | R8 colour MiB | Saving MiB |
++| --- | ---: | ---: | ---: | ---: |
++| Q0 | 1024 | 4 | 1 | 3 |
++| Q1 | 1536 | 9 | 2.25 | 6.75 |
++| Q2 | 2048 | 16 | 4 | 12 |
++| Q3 | 3072 | 36 | 9 | 27 |
++
++The library and both shops use the same ash glaze and relief. The café and graft room also use the same planished copper, normal and metal response. Each loader now shares the five immutable samplers across these materials. The physical repeats remain 281.6 mm and 541 mm. The full and compact samplers keep their existing anisotropy. Surface colour, roughness and other individual material properties remain separate.
++
++The five sheets occupy 6,007,388 bytes over 47 mip levels. Previously the three copies of each ceramic map and two copies of each copper map occupied 14,810,976 bytes. Once both shops have been visited, removing the repeated uploads saves 8,803,588 bytes (8.40 MiB). With the local shadow attachment the combined saving is 11.40 MiB at Q0, 15.15 MiB at Q1, 20.40 MiB at Q2 and 35.40 MiB at Q3. At first draw the shops have yet to upload these maps, so only the shadow attachment contributes to the saving.
++
++The comparison also uncovered a missed shader during the first walk to the balcony. A rescue station's rigid light proxy uses positions only. Three includes the presence of vertex normals in its program key, even on depth materials. The opening compilation now includes a representative for the non-instanced, single-sided rigid proxy alongside the ordinary meshes with normals. This moves the existing program into startup without drawing or uploading the proxy.
++
++Chrome on the GB10 ran production bundles `index-CqF-VywP.js` and `index-DMuZzdO4.js`. The paired 23-stage routes used touch emulation at Q0 and full desktop at Q2. Both profiles passed the warm-program and terrain checks after the fix. The touch build linked 326 programs before the walk and the desktop build linked 332. These matched the previous counts after the balcony, and only explicit tier switches required additional programs.
++
++| Live WebGL allocation (MiB) | Previous touch | Shared touch | Previous desktop | Shared desktop |
++| --- | ---: | ---: | ---: | ---: |
++| First draw | 874.11 | 871.11 | 2191.09 | 2179.09 |
++| Archive | 1023.11 | 1011.72 | 2539.18 | 2518.05 |
++| Route peak | 1487.70 | 1453.26 | 3115.59 | 3081.05 |
++| Return home | 1074.85 | 1066.62 | 2664.41 | 2643.29 |
++
++Small differences between the whole-scene deltas and the isolated savings occurred in rail and station buffers, whose streamed contents varied between launches. The totals are requested WebGL allocations. Driver overhead and peak memory on a phone require physical-device profiling.
++
++All 47 mip levels were read back from every loaded copy. Their bytes, UV transforms, sampler settings and material uses matched. The six lighting exports were byte-identical. Source fingerprints for each linked vertex and fragment pair matched the previous set at the balcony, gallery and street. The formerly late depth program was the only additional pair at entry on both profiles.
++
++An independent WebGL2 readback compared the directional depth target for 97 frames. These included standard touch and desktop views, eight times of day at all four quality tiers, and a fallback run with clip control, ASTC and `Float16Array` unavailable. All 463,470,592 depth samples, triangle counts and draw counts matched. Including the 44 portable architecture views, 57 of 183,018,096 displayed RGB components differed by one code value, with no larger differences.
++
++The following checks exercise the actual tableware materials, comparison depth format, caster variants, shader warm-up, terrain selection and touch controls. Use a distinct output folder for each build when repeating the portable architecture comparison above.
++
++```sh
++node --test tests/surface-memory.test.mjs tests/shadow-fit.test.mjs tests/preflight.test.mjs
++npm run build
++DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.mjs ../private/checks/surface-memory
++DIST=dist node tests/portable.mjs native ../private/checks/surface-memory/controls
++DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/surface-memory/architecture
++```
+diff --git a/src/cafe/common.js b/src/cafe/common.js
+index f2d266838b21e799956e3bcac2f0c32ddcf7f2a4..95a7c709979dc90be6ad220b73e08f64ff6d9f76 100644
+--- a/src/cafe/common.js
++++ b/src/cafe/common.js
+@@ -2,6 +2,7 @@ import * as T from 'three'
+ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+ import {add,quad,box,turn,material,luminary} from '../base/form.js'
+ import {rects} from './press.js'
++import {ashGlaze,copperSheet} from '../surfaces/tableware.js'
+ 
+ export const PI=Math.PI, TAU=2*PI, V=(...p)=>new T.Vector3(...p)
+ export const flat=[-PI/2,0,0]
+@@ -24,11 +25,7 @@ export function palette({loader,surface,compact,field},m){
+     if(power)mat.userData.bakePower=power
+     return mat
+   }
+-  const conductivity=map('copper-rm',false,.541)
+-  const copper=name(material(0xffffff,1,1,{
+-    map:map('copper',true,.541),normalMap:map('copper-n',false,.541),
+-    roughnessMap:conductivity,metalnessMap:conductivity
+-  }),'Planished copper',[.505,.165,.073])
++  const copper=name(material(0xffffff,1,1,copperSheet(loader,compact)),'Planished copper',[.505,.165,.073])
+   const kiln=name(material(0xffffff,.272,0,{
+     map:map('kiln',true,.728),normalMap:map('kiln-n',false,.728)
+   }),'Green slip',[.054,.139,.115])
+@@ -47,7 +44,7 @@ export function palette({loader,surface,compact,field},m){
+   const pots=name(material(0xffffff,.241,0,{vertexColors:true}),'Slipware')
+   // Reuse the room potter's iron-speckled ash slip on outdoor tableware.
+   const glaze=name(material(0xffffff,.262,0,{
+-    map:map('/library/ash',true,.2816),normalMap:map('/library/relief',false,.2816),
++    ...ashGlaze(loader,compact),
+     vertexColors:true
+   }),'Ash glaze',[.927,.901,.888])
+   const glow=name(luminary(0xffca89,3.4,0xeee0c2),'Tea house pendant',null,16)
+diff --git a/src/grafts/common.js b/src/grafts/common.js
+index 09876728008f11e721f96ff7af4b57ba43b1b6da..245413570099031a0888c3b2c4c6c2e2f428829e 100644
+--- a/src/grafts/common.js
++++ b/src/grafts/common.js
+@@ -1,6 +1,7 @@
+ import * as T from 'three';
+ import {add,boxGeo,quad,material,luminary,turn as spin} from '../base/form.js';
+ import {rects} from './register.js';
++import {ashGlaze,copperSheet} from '../surfaces/tableware.js';
+ 
+ export const H=Math.PI/2,flat=[-H,0,0],both=[-1,1];
+ export const v=(...p)=>new T.Vector3(...p);
+@@ -29,7 +30,7 @@ export function palette({loader,surface,field,compact},m){
+   const mapped=(id,gloss,label,c,span,attr={})=>name(material(0xffffff,gloss,0,{
+     map:texture(folder+id,true,span),normalMap:texture(folder+id+'-n',false,span),...attr
+   }),label,c);
+-  const metal=texture('/cafe/copper-rm',false,[.541,.541]);
++  const copper=copperSheet(loader,compact);
+   // Both finishes read different areas of one sheet. Share its GPU allocation.
+   const register=texture(folder+'register');
+   return {
+@@ -43,15 +44,10 @@ export function palette({loader,surface,field,compact},m){
+     oakwork:surface('oak',{vertexColors:true}),
+     quarry:surface('terrazzo',{vertexColors:true,normalScale:.67}),
+     green:surface('plaster',{color:0x537365,normalScale:.62}),
+-    bronze:name(material(0xffffff,.944,1,{
+-      map:texture('/cafe/copper',true,[.541,.541]),
+-      normalMap:texture('/cafe/copper-n',false,[.541,.541]),roughnessMap:metal,metalnessMap:metal
+-    }),'Planished copper',[.505,.165,.073]),
++    bronze:name(material(0xffffff,.944,1,copper),'Planished copper',[.505,.165,.073]),
+     paint:pigment('Archive casework',[1,1,1],.674),
+     hardware:pigment('Fittings',[1,1,1],.366,.695),
+-    enamelware:pigment('Fired slip',[.927,.901,.888],.329,.022,{
+-      map:texture('/library/ash',true,[.2816,.2816]),normalMap:texture('/library/relief',false,[.2816,.2816])
+-    }),
++    enamelware:pigment('Fired slip',[.927,.901,.888],.329,.022,ashGlaze(loader,compact)),
+     growth:mapped('bloom',.78,'Spring foliage',[.283,.289,.134],null,{side:T.DoubleSide,vertexColors:true}),
+     paper:name(material(0xffffff,.753,0,{map:register}),'Roll of trees',[.502,.456,.325]),
+     inscribed:name(material(0xffffff,.402,.628,{map:register}),'Brass check',[.597,.341,.131]),
+diff --git a/src/library/finishes.js b/src/library/finishes.js
+index 3638dec7a8b41225c982c6db06da0d11095fe9ef..706302192af0de1d1aa9c2fba08b6c8c39422b6c 100644
+--- a/src/library/finishes.js
++++ b/src/library/finishes.js
+@@ -1,5 +1,6 @@
+ import * as T from 'three'
+ import {material} from '../base/form.js'
++import {ashGlaze} from '../surfaces/tableware.js'
+ 
+ export const V=(x,y,z)=>new T.Vector3(x,y,z)
+ export const tau=Math.PI*2
+@@ -58,14 +59,7 @@ export function finishes({surface,loader,compact},m){
+   const linen=surface('linen',{vertexColors:true,map:ticking})
+   linen.userData.albedo=[.388,.164,.089]
+   linen.name='Cushion ticking'
+-  const glaze=map('ash',true)
+-  const relief=map('relief',false)
+-  for(const tex of [glaze,relief]){
+-    tex.wrapS=tex.wrapT=T.RepeatWrapping
+-    tex.repeat.setScalar(1/.2816)
+-    tex.updateMatrix()
+-  }
+-  const pottery=material(0xffffff,.239,0,{vertexColors:true,map:glaze,normalMap:relief})
++  const pottery=material(0xffffff,.239,0,{vertexColors:true,...ashGlaze(loader,compact)})
+   pottery.userData.albedo=[.927,.901,.888]
+   const tea=material(0x6c381d,.089,.04)
+   tea.name='Infusion'
+diff --git a/src/light/solar.js b/src/light/solar.js
+index 34f2e8420f2cc9e5c090026e44438327c8d69d4f..739d83efa062b0e325067797d8478c8c7a214748 100644
+--- a/src/light/solar.js
++++ b/src/light/solar.js
+@@ -8,6 +8,16 @@ export function solar(scene,renderer,rig,quality=2){
+   const ambient=new T.HemisphereLight(0xffffff,0xffffff,1);
+   key.castShadow=true;
+   const shadow=key.shadow;
++  // Three fits the light after creating its target and before the first
++  // framebuffer bind. PCF samples only depth. Three's WebGL backend
++  // still expects a colour attachment, so one R8 channel suffices.
++  const fit=shadow.updateMatrices;
++  shadow.updateMatrices=function(...args){
++    const target=this.map;
++    if(target?.depthTexture?.compareFunction!=null&&target.texture.format===T.RGBAFormat)
++      target.texture.format=T.RedFormat;
++    return fit.apply(this,args);
++  };
+   const size=[1024,1536,2048,3072][quality];shadow.mapSize.set(size,size);
+   shadow.normalBias=.0026;shadow.bias=-.000012;shadow.radius=3.4;
+   const camera=shadow.camera;camera.layers.enable(depthLayer);
+diff --git a/src/surfaces/tableware.js b/src/surfaces/tableware.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..873d7fe12360e983a26d8d2c23d78072b5238ed2
+--- /dev/null
++++ b/src/surfaces/tableware.js
+@@ -0,0 +1,35 @@
++import {SRGBColorSpace,NoColorSpace,RepeatWrapping} from 'three';
++
++// The apartment and two shops use these same immutable finishes, down
++// to the physical repeat and sampler settings. Keep separate materials
++// and a single set of maps per loader and asset profile.
++const sheets=new WeakMap();
++function repeat(loader,compact,id,pitch,colour=false){
++  let cache=sheets.get(loader);
++  if(!cache){cache=new Map();sheets.set(loader,cache)}
++  const anisotropy=compact?4:8,key=id+'/'+anisotropy;
++  if(cache.has(key))return cache.get(key);
++  const texture=loader.load(id+'.webp');
++  texture.name=id;
++  texture.colorSpace=colour?SRGBColorSpace:NoColorSpace;
++  texture.anisotropy=anisotropy;
++  texture.wrapS=texture.wrapT=RepeatWrapping;
++  texture.repeat.setScalar(1/pitch);
++  texture.updateMatrix();
++  cache.set(key,texture);
++  return texture;
++}
++export function ashGlaze(loader,compact){
++  return {
++    map:repeat(loader,compact,'/library/ash',.2816,true),
++    normalMap:repeat(loader,compact,'/library/relief',.2816)
++  };
++}
++export function copperSheet(loader,compact){
++  const metal=repeat(loader,compact,'/cafe/copper-rm',.541);
++  return {
++    map:repeat(loader,compact,'/cafe/copper',.541,true),
++    normalMap:repeat(loader,compact,'/cafe/copper-n',.541),
++    roughnessMap:metal,metalnessMap:metal
++  };
++}
+diff --git a/src/view/preflight.js b/src/view/preflight.js
+index 9af0d4d0fbe67761defca18b004a000514e729b8..63bdeeeaef4a8c7e95eb44f461f994af58ce8256 100644
+--- a/src/view/preflight.js
++++ b/src/view/preflight.js
+@@ -28,9 +28,13 @@ function casters(scene){
+       }
+       seen.add(depth);
+     }else{
+-      if(!o.castShadow||!o.geometry.hasAttribute('normal')||face.transparent||face.displacementMap||face.alphaMap)return;
++      if(!o.castShadow||face.transparent||face.displacementMap||face.alphaMap)return;
+       const side=face.shadowSide??sides[face.side];
+-      const key=[side,!!o.isInstancedMesh,!!o.instanceColor,!!face.map,!!alphaTest].join();
++      // The balcony exposes single-sided rigid casters with positions only.
++      // Three keys these separately from meshes that also carry normals.
++      const normals=o.geometry.hasAttribute('normal');
++      if(!normals&&(!o.userData.depthOnly||side!==BackSide||o.isInstancedMesh))return;
++      const key=[side,normals,!!o.isInstancedMesh,!!o.instanceColor,!!face.map,!!alphaTest].join();
+       if(seen.has(key))return;
+       seen.add(key);
+       depth=new MeshDepthMaterial({map:face.map||null,side,alphaTest:alphaTest||0});
+diff --git a/tests/preflight.test.mjs b/tests/preflight.test.mjs
+index 4b09611cecc9918665c529d190e502cf1c3f751c..77b90692ffbc144276bd31a3cae68fecd2e44430 100644
+--- a/tests/preflight.test.mjs
++++ b/tests/preflight.test.mjs
+@@ -100,3 +100,23 @@ test('Position-only solar casters share one compiler sample per material',async(
+   assert.deepEqual(h.renderer.proxies,[bare]);
+   assert.equal(bare.parent,h.shadows.scene);
+ });
++
++test('Directional shadows warm a distinct sample for position-only rigid proxies',async()=>{
++  const h=host(),full=new T.BoxGeometry(),positions=new T.BufferGeometry();
++  positions.setAttribute('position',full.attributes.position);
++  const ordinary=new T.Mesh(full);
++  const proxies=[new T.Mesh(positions),new T.Mesh(positions),
++    new T.Mesh(positions,new T.MeshBasicMaterial({side:T.DoubleSide})),
++    new T.InstancedMesh(positions,new T.MeshBasicMaterial(),1)];
++  for(const proxy of proxies){
++    proxy.userData.depthOnly=true;
++    proxy.layers.set(30);
++  }
++  for(const o of [ordinary,...proxies]){o.castShadow=true;h.scene.add(o)}
++  await preflight(h);
++  const casters=h.renderer.casters;
++  assert.equal(casters.length,2);
++  assert.equal(casters[0].geometry,full);
++  assert.equal(casters[1].geometry,positions);
++  assert.ok(casters.every(o=>o.material.isMeshDepthMaterial&&o.material.side===T.BackSide));
++});
+diff --git a/tests/surface-memory.test.mjs b/tests/surface-memory.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..63d95ecc1e76af8feaee679d00d6d2e3f0693d0d
+--- /dev/null
++++ b/tests/surface-memory.test.mjs
+@@ -0,0 +1,61 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import * as T from 'three';
++import {solar} from '../src/light/solar.js';
++import {lightRig} from '../src/base/day.js';
++import {createSurfaces} from '../src/surfaces/index.js';
++import {createFieldSurfaces} from '../src/fieldmats/index.js';
++import {finishes} from '../src/library/finishes.js';
++import {palette as cafe} from '../src/cafe/common.js';
++import {palette as grafts} from '../src/grafts/common.js';
++
++test('Five shared tableware maps retain their physical repeats and independent materials',()=>{
++  const names=[];
++  const loader={load(name){names.push(name);return new T.Texture()}};
++  for(const compact of [false,true]){
++    const depot={loader,compact,surface:createSurfaces(loader,{compact}),field:createFieldSurfaces(loader,{compact})};
++    const {pottery}=finishes(depot,{}),{glaze,copper}=cafe(depot,{}),{enamelware,bronze}=grafts(depot,{});
++    assert.deepEqual([pottery.roughness,glaze.roughness,enamelware.roughness],[.239,.262,.329]);
++    assert.equal(copper.roughnessMap,copper.metalnessMap);
++    for(const [maps,pitch,users] of [[pottery,.2816,[glaze,enamelware]],[copper,.541,[bronze]]]){
++      for(const role of ['map','normalMap','roughnessMap','metalnessMap']){
++        const t=maps[role];
++        if(!t)continue;
++        for(const user of users)assert.equal(user[role],t);
++        assert.equal(t.anisotropy,compact?4:8);
++        assert.equal(t.colorSpace,role==='map'?T.SRGBColorSpace:T.NoColorSpace);
++        assert.equal(t.wrapS,T.RepeatWrapping);
++        assert.equal(t.wrapT,T.RepeatWrapping);
++        assert.deepEqual(t.repeat.toArray(),[1/pitch,1/pitch]);
++        assert.equal(t.matrix.elements[0],1/pitch);
++        assert.equal(t.matrix.elements[4],1/pitch);
++      }
++    }
++  }
++  for(const id of ['library/ash','library/relief','cafe/copper','cafe/copper-n','cafe/copper-rm'])
++    assert.equal(names.filter(n=>n==='/'+id+'.webp').length,2);
++});
++
++test('PCF target selection keeps the depth texture and comparison on each quality change',()=>{
++  const stage=new T.Scene(),renderer={shadowMap:{},capabilities:{maxTextureSize:4096}};
++  const sun=solar(stage,renderer,lightRig(),0),{shadow}=sun.key;
++  stage.updateMatrixWorld(true);
++  assert.equal(renderer.shadowMap.type,T.PCFShadowMap);
++  for(const tier of [0,3,1,2,0]){
++    sun.setQuality(tier);
++    assert.equal(shadow.map,null);
++    const size=[1024,1536,2048,3072][tier];
++    assert.equal(shadow.mapSize.x,size);
++    const depth=new T.DepthTexture(size,size,T.UnsignedIntType);
++    const map=shadow.map=new T.WebGLRenderTarget(size,size,{depthTexture:depth});
++    for(const comparison of [null,T.GreaterEqualCompare,T.LessEqualCompare]){
++      depth.compareFunction=comparison;
++      shadow.updateMatrices(sun.key);
++      assert.equal(map.texture.format,comparison===null?T.RGBAFormat:T.RedFormat);
++      assert.equal(map.depthTexture,depth);
++      assert.equal(depth.compareFunction,comparison);
++      assert.equal(depth.type,T.UnsignedIntType);
++      assert.equal(depth.format,T.DepthFormat);
++    }
++  }
++});

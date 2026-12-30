@@ -1,0 +1,1555 @@
+diff --git a/docs/flotilla.md b/docs/flotilla.md
+index e9fda00599155820f020c9c4342cd24a9abe9907..8ce87429d5a92460d7e224aab192cd2a26d5263b 100644
+--- a/docs/flotilla.md
++++ b/docs/flotilla.md
+@@ -10,10 +10,17 @@ Distances are metres. The [engineering notes](engineering.md) define arc positio
+ 
+ | Class | Length | Beam | Draft | Air draft envelope | Close / middle / far triangles |
+ | --- | ---: | ---: | ---: | ---: | ---: |
+-| Express catamaran | 23.60 | 7.50 | 0.95 | 4.40 | 129,328 / 12,544 / 1,512 |
++| Panoramic catamaran | 23.60 | 7.50 | 0.95 | 4.40 | 122,884 / 10,972 / 1,848 |
++| Commuter catamaran | 23.60 | 7.50 | 0.95 | 4.40 | 93,336 / 10,520 / 1,878 |
+ | Intake tender | 11.50 | 4.30 | 1.05 | 4.48 | 59,658 / 7,724 / 376 |
+ 
+-Counts cover the hull, cabin, glass and fixed equipment. The rail, boarding plate, mooring lines, spray and occupants are separate. The two boats have three shared geometry levels. Each level batches solids and glazing independently. High quality switches at 83 and 435 m for the express, 69 and 318 m for the tender. Thresholds scale with the quality setting and include hysteresis. Beyond 4.2 km the vessel is culled.
++Counts cover the hull, cabin, glass and fixed equipment. The rail, boarding plate, mooring lines, spray and occupants are separate. The eight vessels use three construction plans, each with three levels of detail. Each level batches solids and glazing independently. High quality switches at 83 and 435 m for the express, 69 and 318 m for the tender. Thresholds scale with the quality setting and include hysteresis. The catamarans retain transparent windows to at least 320 m. At that distance a broadside hull spans about 48 pixels on a 1,080-pixel-high portrait view with a vertical field of 79°. Beyond 4.2 km the vessel is culled.
++
++Heron is the short-saloon commuter on the western circuit. It keeps the same two wet hulls, landing, grilles and jet outlets as the panoramic boats. Its forward maintenance station has a raised floor, a stepped port door, an overhanging visor and a reverse-raked screen. A 9.96 m saloon with 36 seats leaves an open afterdeck between two raft cradles. The roof includes two cooling units and a glazed hatch above the aisle. Heron is passing traffic. Gannet remains the passenger ride.
++
++Egret, Gannet, Tern and Ibis have a 15.47 m saloon, curved ribs and an overhead strip of glazing. The eaves have adjacent bands of painted metal and brass. Both plans use separate port and starboard lettering. The boarding-side rail, plate and door leaves keep their original travel.
++
++The static displacement check slices the generated plating at the design waterline, then integrates signed vertical prisms. At the finest level, the submerged volume is 68.678 m³ and the waterplane is 83.869 m². In nominal fresh water at 1,000 kg/m³, that volume corresponds to about 68.68 tonnes. Near this waterline an additional centimetre of even immersion corresponds to about 839 kg. The check excludes appendages, waves, water-surface curvature and powered trim. The running animation has its own heave and pitch model.
+ 
+ * The landing edge is at `z = −141`, centred on `s = 13`. The deck and pier are both at `h = −1.50`. Gannet is centred on `(s,z) = (13,−145.15)`, facing increasing arc position. The hull leaves a 0.40 m gap at the rubbing belt.
+ * The two contact shoes on the outer end of the 0.846 m plate bear on the pontoon. A hinge follows the vessel's heave and roll. The sliding rail locks and the step folds upward before the vessel translates 3.25 m sideways over 9.6 seconds. The end of the trip reverses that sequence.
+@@ -21,7 +28,7 @@ Counts cover the hull, cabin, glass and fixed equipment. The rail, boarding plat
+ 
+ ## Source and integration
+ 
+-The constructors live under `src/flotilla/`. Geometry is editable in `yard.js`, `hardware.js`, `gannet.js` and `oriole.js`. The route planner in `navigation.js` follows the project river survey. After correcting for the arc metric, it resamples lane offsets and eased turns at intervals up to 1.5 m. A forward and reverse speed pass limits acceleration and brakes ahead of bends. A rigid hull frame follows the local radius with small load, pitch, roll and chop terms. Steering and trim are authored approximations.
++The constructors live under `src/flotilla/`. The manifest in `models.js` selects a construction plan independently of the navigation class. Geometry is editable in `yard.js`, `hardware.js`, `gannet.js`, `heron.js` and `oriole.js`. Rounded boxes share matching edge samples. Cylindrical parts close their index rings at the first sample. The new commuter fits into a 16-bit index buffer per batch at every level. The route planner in `navigation.js` follows the project river survey. After correcting for the arc metric, it resamples lane offsets and eased turns at intervals up to 1.5 m. A forward and reverse speed pass limits acceleration and brakes ahead of bends. A rigid hull frame follows the local radius with small load, pitch, roll and chop terms. Steering and trim are authored approximations.
+ 
+ ```js
+ import {createFlotilla} from './flotilla/index.js'
+@@ -47,46 +54,79 @@ Use the same cumulative simulation time in seconds for `update` and `depart`. A
+ 
+ ## Light, finishes and wake
+ 
+-`surface.js` shades linear reflectance with rough GGX highlights, view-dependent Fresnel, transmission through tinted glazing, and the same cloud, solar and air terms as the surrounding town. A shared local cube map supplies nearby reflections. In its absence the reflection ray intersects the cylindrical survey and endcaps, with a separate approximation for reflected water. This omits detailed offscreen reflections outside the probe. Windows use single-pass alpha blending without thick-glass refraction.
++`surface.js` shades linear reflectance with rough GGX highlights, view-dependent Fresnel, transmission through tinted glazing, and the same cloud, solar and air terms as the surrounding town. A shared local cube map supplies nearby reflections. In its absence the reflection ray intersects the cylindrical survey and endcaps, with a separate approximation for reflected water. This omits detailed offscreen reflections outside the probe. Windows use single-pass alpha blending without thick-glass refraction. The commuter has separate normal-incidence transmission targets for the grey saloon panes (44%) and the clear bridge screen (80%). Their quantised coefficients also attenuate rays in the diffuse bake. The panoramas retain about 59% transmission. At night, warm cabin fill uses the actual saloon limits so the open afterdeck remains outside the lit room.
+ 
+ `solar.js` keeps a separate light-space depth map of the closest detailed vessel. The cache depends on light direction in hull space, quality and the moving boarding hardware. Widths are 576, 768, 1,536 and 2,048 pixels. The common street atlas supplies shadows from banks, pylons and overhead spans. Moving craft within 180 m request a refresh every 0.175 simulated seconds. Distant cast shadows can lag between shared atlas updates. A precomputed diffuse transfer stores sky access and coloured interreflection through up to two opaque bounces, with transmission through each glass crossing. The bake shares a neutral livery and closed-door configuration across variants. Moving gates, passengers and transient spray are excluded.
+ 
+ Weathering follows use. Wet paint and biofilm concentrate near the waterline. Rubber abrasion follows the contact belts. Shelter, window seals and drainage affect the appearance of streaks. The deck has staggered joints, caulking and fasteners at physical scale. The tender uses rolled non-slip tread.
+ 
+-The [river](river.md) accepts three optional fields on each vessel. Gannet uses `demiOffset = 2.55`, `demiBeam = 2.036` and `entrance = 6.34` for half the separation, the full width of one demi-hull and the parallel-body setback. The shader separates the fine entries, reverses the wave slope on the inboard shoulders and spreads two streams of entrained air aft. Missing values retain a single hull. The river evaluates up to eight nearby vessels, three on low quality. `spray.js` adds small ballistic droplets on fast catamarans close to the eye at high and cinematic quality. The wake approximates finite-depth waves and advection. It does not solve the transient fluid flow of thrusters, turns and reflections off banks.
++The [river](river.md) accepts three optional fields on each vessel. Gannet uses `demiOffset = 2.55`, `demiBeam = 2.036` and `entrance = 6.34` for half the separation, the full width of one demi-hull and the parallel-body setback. The shader separates the fine entries, reverses the wave slope on the inboard shoulders and spreads two streams of entrained air aft. Missing values retain a single hull. The river evaluates up to eight nearby vessels. Low quality retains moored contact patches and limits moving wakes to three. `spray.js` adds breaking sheets and small ballistic droplets on fast catamarans close to the eye at high and cinematic quality. The wake approximates finite-depth waves and advection. It does not solve the transient fluid flow of thrusters, turns and reflections off banks.
+ 
+ ## Build and verification
+ 
+-Run from the project root after installing the project npm packages. The asset pipeline used Node 24, Three.js r188, a C++17 compiler with OpenMP, Chrome, Python 3, NumPy, SciPy and Pillow. The type rasterizer uses `CHROME` or `/usr/bin/google-chrome`. The transfer bake uses `g++` and defaults to six OpenMP threads. It traces 256 directions per detailed solid vertex and 128 per middle-level vertex. Rebuild it whenever the solid geometry, vertex order or glazing changes.
++Run from the project root after installing the project npm packages. The asset pipeline used Node 24, Three.js r188, a C++17 compiler with OpenMP, Chrome, Python 3, NumPy, SciPy and Pillow. The type rasterizer uses `CHROME` or `/usr/bin/google-chrome`. The transfer bake uses `g++` and defaults to six OpenMP threads. It traces 256 directions per detailed solid vertex, 128 at the middle level and 64 at the far level. Rebuild it whenever the solid geometry, vertex order or glazing changes.
+ 
+ ```sh
+ python3 scripts/flotilla/finish.py
+ node scripts/flotilla/letters.mjs
+ node scripts/flotilla/bake.mjs 256
+ node scripts/flotilla/check.mjs
++node scripts/flotilla/loadline.mjs
+ node scripts/flotilla/supports.mjs
+ python3 scripts/flotilla/clearance.py
+ node scripts/flotilla/passengers.mjs 32
+ python3 scripts/river/check.py
+ ```
+ 
+-The three files under `public/flotilla/` total **551,860 bytes**. The 768² finish fields use 160,562 bytes, the 1,536 × 3,072 livery atlas uses 111,848 bytes and the gzip-compressed vertex transfer uses 279,450 bytes. A clean rebuild on the development machine reproduced all three byte for byte. The loader supports native `DecompressionStream` and the Three.js fflate fallback. The clearance test uses the geography rasters and the seating test uses the separate resident asset `public/residents/quay.bin`.
++The three files under `public/flotilla/` total **631,423 bytes**. The 768² finish fields use 160,562 bytes, the 1,536 × 3,072 livery atlas uses 111,848 bytes and the gzip-compressed vertex transfer uses 359,013 bytes. Repeating the transfer bake with three and four threads produced identical bytes. The loader supports native `DecompressionStream` and the Three.js fflate fallback. The clearance test uses the geography rasters and the seating test uses the separate resident asset `public/residents/quay.bin`.
+ 
+ | Executable check | Measured outcome |
+ | --- | --- |
+ | Route at 20 Hz | 12.4 m/s top speed, 0.540 m/s² peak longitudinal and 0.521 m/s² peak lateral acceleration, 0.1581 rad/s peak heading rate |
+ | Animated crossing | 4,001 docking and folding samples, peak deployed slope 2.753°, tip registration within 0.05 mm in the ideal geometry |
+ | Boarding path | 0.3035 m minimum distance from the sampled vertical body centreline to the hull, plate, rail or windows |
+-| Detailed part contact | All 1,496 express parts connected at 3.2 mm tolerance with the doors open and closed. All 762 tender parts connected. This checks support proximity only |
++| Detailed part contact | All 1,496 panorama parts and all 1,390 commuter parts connected at 3.2 mm tolerance with the doors open and closed. All 762 tender parts connected. This checks support proximity only |
++| Static load line | The three catamaran meshes have 0.95 m nominal draft. Each side displaces half the volume. Volumes of 68.678, 68.622 and 68.229 m³ agree to within 0.66%. Waterplane areas agree within 0.23% |
++| Trim at 10 Hz | 20,767 poses on the five catamarans. At least 0.901 m clearance under the deck edge to cylindrical still water. Keel station immersion ranged from 0.162 to 1.026 m |
+ | Hull clearance | 2.05 m minimum nominal under-keel distance on the express, 1.95 m west and 1.37 m east. Minimum lateral margins at the crossings were 10.19 m and 20.93 m |
+ | Moving traffic | 2.48 m minimum sampled separation beyond conservative circumscribing circles on independent routes |
+-| Seated residents | 1,792 BVH comparisons using decoded skinning poses across both close geometry levels. Sole error below 0.05 mm, seat contact within 6.4 mm and zero unexpected contacts |
++| Seated residents | 84 vertical cushion contacts and 1,792 BVH comparisons using decoded skinning poses across both close geometry levels. Sole error below 0.05 mm, seat contact within 6.4 mm and zero unexpected contacts |
+ 
+ Clearance measurements use the surveyed bottom and specified clear spans. They are sampled geometric checks of a fictional transport system. The design makes no claim of structural, operational or passenger safety certification.
+ 
+ ## Browser measurements
+ 
+-An isolated WebGL 2 fixture used the project's land, river, clouds, lighting and camera pipeline with test pontoon and bridge geometry. Chrome 159 ran through ANGLE OpenGL on an NVIDIA GB10. A 20 Hz walk-through of the ride covered 8,008 intervals and all state changes, including the duplicate departure guard. At 60 Hz the maximum step between boarding camera positions was 22.23 mm. The maximum eye speed on the voyage was 12.415 m/s.
++### Current construction plans
++
++With the development server running at its default port, the following browser checks board Gannet from the stairs or ramp, ride to the basin and back, then leave by the other approach. The visitor watches for approaching residents in the two crossing legs. At 0.2-second intervals the script checks the predicted separation from each approaching pedestrian. It waits as long as the path is occupied, up to 12 seconds. The walking controls, collision response and 0.19 m endpoint tolerance are unchanged.
++
++```sh
++node tests/ferry.mjs
++node tests/ferry.mjs --ramp
++node tests/ferry.mjs --touch
++```
++
++All three runs completed. The visitor waited 0.6 seconds at the stairs and 2.4 seconds on the return from the keyboard ramp route. The touch route waited 2.6 seconds on the return. Each trip covered 3,205.66 m, including the turn, with the gate closed underway and the visitor back at the correct street height.
++
++The same keyboard and virtual-stick approach played from the bed to the rail. Positions, view angles, simulation time and field of view matched across 424 desktop frames and 214 portrait frames. At the loggia the boats are about 279 m and 309 m away. Heron spans roughly 96 pixels along its centreline in the 1,920 × 1,080 frame and 64 in the 499 × 1,080 frame.
++
++A separate frozen-pose test kept the moving water, wet hull and solar maps in place and removed only Heron triangles entirely above +0.20 m from the camera pass. At the desktop balcony, 807 water pixels changed by over 0.01 in at least one linear colour channel where the input RGB was identical. Retaining the whole boat and removing just its shared solar caster changed 91 water pixels in a separate comparison. Matching repeat controls changed zero. These counts confirm a measurable contribution to water reflection and shading. They depend on the river implementation used for the test.
++
++The following medians are GPU milliseconds for isolated fleets in the same Chrome 159 session on an NVIDIA GB10. Each view used 240 alternating pairs of WebGL timer queries after warming the two fleets. The timings include vessel updates, local shadow refreshes, draws into a clear HDR target and resolve. They exclude the street atlas update, residents, other scenery, water and postprocessing. The high setting used 1,920 × 1,080 with 4× coverage. The emulated compact setting delivered 499 × 1,080 from a 749 × 1,620 target with 4× coverage. These are desktop GPU timings. Handset performance remains unmeasured.
++
++| View | High, previous | High, current | Compact, previous | Compact, current |
++| --- | ---: | ---: | ---: | ---: |
++| Loggia | 0.340 | 0.339 | 0.258 | 0.262 |
++| Channel | 0.565 | 0.524 | 0.300 | 0.298 |
++| Heron, port | 0.947 | 0.878 | 0.683 | 0.623 |
++| Boarding | 2.643 | 2.603 | 1.155 | 1.148 |
++| Heron, starboard | 0.878 | 0.786 | 0.733 | 0.647 |
++
++In the high loggia view, the fleet draws 34,700 triangles in 11 calls, down from 39,868 in 11. Retaining glass at the compact loggia increases the fleet from 28,460 triangles in 9 calls to 35,254 in 12. The combined geometry and vertex transfer arrays for unique levels of the three construction plans occupy 10,435,668 bytes, up from 8,234,968 bytes. This excludes driver overhead, textures, landing equipment, spray and passengers.
++
++### Earlier route and renderer measurements
++
++Before the introduction of the short-saloon commuter, an isolated WebGL 2 fixture used the project's land, river, clouds, lighting and camera pipeline with test pontoon and bridge geometry. Chrome 159 ran through ANGLE OpenGL on an NVIDIA GB10. A 20 Hz walk-through of the ride covered 8,008 intervals and all state changes, including the duplicate departure guard. At 60 Hz the maximum step between boarding camera positions was 22.23 mm. The maximum eye speed on the voyage was 12.415 m/s.
+ 
+ Each desktop timing used 90 non-disjoint GPU queries after warm-up at 1,920 × 1,080, high quality, reversed depth and 4× MSAA. The measured pass includes the fleet update, any vessel shadow-map refresh, HDR target clear, vessel draws and resolve. Other geometry, occupants, the river and final camera processing are excluded. The shared GPU showed occasional stalls.
+ 
+@@ -111,5 +151,7 @@ The hulls, hardware, livery, lighting, wake changes and finish fields were made
+ 
+ * [Damen Waterbus 2907 Electric](https://www.damen.com/vessels/ferries/city-ferries/waterbus-2907-electric), [SBF Low Wash River Cat](https://sbfms.com.au/vessel-designs/passenger/ferry/low-wash-river-cat/) and [Incat Crowther's 24 m electric catamaran](https://www.incatcrowther.com/ships/low-and-zero-emissions/ic24134/) informed proportions, short crossing times and the low-draft arrangement.
+ * [Batobus Dauphine on the Seine](https://www.picture-worl.org/paris-tourism-batobus-dauphine.html) informed roof curvature and spacing between the glass ribs. [Monsoon Clipper](https://www.simplonpc.co.uk/ThamesClippers_Monsoon.html) and [Venus Clipper](https://www.cruiseandferry.net/articles/wight-shipyard-co-delivers-newest-ship-to-mbna-thames-clippers) informed the two fine entries and the serviceable open transom. The [operator's underway photograph](https://www.thamesclippers.com/news/venus-clipper-arrives-in-london) informed the shoulder spray and mixing of the stern wakes.
++* The [Incat Crowther 24 for the Parramatta River](https://www.incatcrowther.com/ships/ferries/commuter/ic22088/) and [Damen 2907 launch photographs](https://www.damen.com/insights-center/news/damen-unveils-first-fully-electric-ferry-waterbus-2907-electric) informed the compact bridge and enclosed bulwarks. The [Thames Clippers fleet](https://www.thamesclippers.com/whats-on-board/fleet) shows different cabin lengths and open stern arrangements within one service. [Batobus](https://www.batobus.com/en/general-information) and [TOPwindows](https://www.topwindows.uk/projects/condensation-free-double-glazing-for-lovers-electric-canal-boats) informed the panoramic roof and glazing frames.
++* [Marinelite glass options](https://www.marinelitewindows.com/glass-options-specs) supplied reference transmittances. A [VIKING 25-person raft](https://www.viking-life.com/products/liferafts-and-accessories/liferafts/throw-overboard/liferaft-viking-25dkplus-throw-overboard-25-persons/) and [container dimensions](https://markogroup.com/en/ship-supply/viking-throw-overboard-liferaft-type-dk-25-for-25-persons/) informed the cradled canisters. The [Lewmar Ocean 70 flat-base dimensions](https://www.cactusnav.com/lewmar-ocean-hatch-size-flat-base-p-20643.html) informed the 694 mm coaming and 622 mm aperture. The in-world fittings are original approximations.
+ * [Damen Stan Tug 1004, MarineLink](https://www.marinelink.com/news/corps-van-vletterlieden-orders-damen-tug-482518) informed the pilothouse, work decks, pushing pads, continuous fenders and high-contrast service colours.
+ * Lettering uses [Manrope](https://github.com/googlefonts/manrope), copyright 2018 The Manrope Project Authors, and [Newsreader](https://github.com/productiontype/Newsreader), copyright 2020 The Newsreader Project Authors. Both are distributed under the SIL Open Font License 1.1. Their Fontsource packages include the full licences. Fleet assets contain raster lettering only.
+diff --git a/scripts/flotilla/bake.mjs b/scripts/flotilla/bake.mjs
+index 698e360572b8d4d91b5265a2ec551c4191d8c663..239dcc787c0c15e35f773b334f695751cfba14ee 100644
+--- a/scripts/flotilla/bake.mjs
++++ b/scripts/flotilla/bake.mjs
+@@ -6,17 +6,16 @@ import {fileURLToPath} from 'node:url';
+ import {tmpdir} from 'node:os';
+ import {join} from 'node:path';
+ import {execFileSync} from 'node:child_process';
+-import {gannet} from '../../src/flotilla/gannet.js';
+-import {oriole} from '../../src/flotilla/oriole.js';
+-const samples=Number(process.argv[2]||128);
++import {plans} from '../../src/flotilla/models.js';
++const samples=Number(process.argv[2]||256);
+ const tmp=mkdtempSync(join(tmpdir(),'reed-line-')),exe=join(tmp,'bake');
+ const gen=new URL('../../public/flotilla/transfer.bin',import.meta.url);
+ try{
+   execFileSync('g++',['-std=c++17','-O3','-ffast-math','-fopenmp',
+     fileURLToPath(new URL('transfer.cpp',import.meta.url)),'-o',exe]);
+   const blocks=[];
+-  for(const make of [n=>gannet(n,true),n=>oriole(n)])for(const lod of [0,1]){
+-    const {solid,glass}=make(lod);
++  for(const make of Object.values(plans))for(const lod of [0,1,2]){
++    const {solid,glass}=make(lod,true);
+     const p=solid.attributes.position.count;
+     const total=p+(glass?.attributes.position.count||0);
+     const faces=solid.index.count+(glass?.index.count||0);
+@@ -28,17 +27,18 @@ try{
+       const {position,normal,pigment,coat}=g.attributes;
+       for(let i=0;i<position.count;i++){
+         const code=Math.round(coat.getZ(i)*255);
++        const transmission=coat.getW(i)<.99?coat.getW(i):.587;
+         for(let k=0;k<3;k++){
+           v[j+k]=position.getComponent(i,k);v[j+k+3]=normal.getComponent(i,k);
+           const a=pigment.getComponent(i,k)**2;
+-          v[j+k+6]=code===8?-1:code===13?-2:a*(1-.63*coat.getY(i));
++          v[j+k+6]=code===8?-transmission:code===13?-2:a*(1-.63*coat.getY(i));
+         }
+         j+=9;
+       }
+       for(const x of g.index.array)ix[offset++]=x+(g===glass?p:0);
+     }
+     const start=performance.now();
+-    const bytes=execFileSync(exe,[String(lod?Math.max(32,samples/2):samples)],{
++    const bytes=execFileSync(exe,[String(Math.max(16,Math.floor(samples/(1<<lod))))],{
+       input:Buffer.concat([header,v,ix].map(v=>Buffer.from(v.buffer))),
+       env:{...process.env,OMP_NUM_THREADS:process.env.OMP_NUM_THREADS||'6'},
+       maxBuffer:16*1024*1024
+diff --git a/scripts/flotilla/check.mjs b/scripts/flotilla/check.mjs
+index df7bcbd6d07451adc8b948742411f4318bd44207..923b50ecb3a47aa8b702bb817664fdf2d6815eee 100644
+--- a/scripts/flotilla/check.mjs
++++ b/scripts/flotilla/check.mjs
+@@ -7,7 +7,9 @@ import {gunzipSync} from 'node:zlib';
+ import {navigation,express,tender,quay,boardingWalk,step,placeHull,stepAngle,doorwayTravel} from '../../src/flotilla/navigation.js';
+ import {toSHZ,WATER} from '../../src/base/space.js';
+ import {gannet,entry} from '../../src/flotilla/gannet.js';
+-import {oriole,mooring} from '../../src/flotilla/oriole.js';
++import {plans,manifest} from '../../src/flotilla/models.js';
++import {Yard,m,sides} from '../../src/flotilla/yard.js';
++import {mooring} from '../../src/flotilla/oriole.js';
+ const assets=new URL('../../public/',import.meta.url);
+ const read=path=>readFileSync(new URL(path,assets));
+ const river=JSON.parse(read('geography/river.json'));
+@@ -143,21 +145,31 @@ if(dump){
+       assert(Math.max(-min.z,max.z)<=name.beam*.5+.002,[name.kind,min.z,max.z].join(' '));
+     }
+   }
+-  for(const kind of [express,tender]){
++  for(const [key,build] of Object.entries(plans)){
++    const kind=manifest.find(v=>v.plan===key);
+     for(const lod of [0,1,2]){
+-      const model=kind===express?gannet(lod,true):oriole(lod);
++      const model=build(lod,true);
+       check(model.solid,kind);check(model.glass,kind);
+-      if(lod<2){
+-        const count=bytes.readUInt32LE(offset);
+-        assert.equal(count,model.solid.attributes.position.count);
+-        const crop=bytes.subarray(offset+4,offset+4+4*count);
+-        assert(crop.some(v=>v>0)&&crop.some(v=>v===0));
+-        offset+=4+count*4;
+-      }
+-      log(kind.kind,'LOD',lod,'triangles',(model.solid.index.count+(model.glass?.index.count||0))/3);
++      const count=bytes.readUInt32LE(offset);
++      assert.equal(count,model.solid.attributes.position.count);
++      const crop=bytes.subarray(offset+4,offset+4+4*count);
++      assert(crop.some(v=>v>0)&&crop.some(v=>v===0));
++      offset+=4+count*4;
++      log(key,'LOD',lod,'triangles',(model.solid.index.count+(model.glass?.index.count||0))/3);
+     }
+   }
+   assert.equal(offset,bytes.length);
++  // Side signs must wind outwards and read left to right when seen
++  // from their own side of the vessel. Back faces are culled on solid parts.
++  for(const side of sides){
++    const y=new Yard();
++    y.sign(m.ink,[0,0,0],1,.2,side,0);
++    const g=y.finish().solid,{position,normal,uv}=g.attributes;
++    const [a,b,c]=Array.from(g.index.array.slice(0,3),i=>new Vector3().fromBufferAttribute(position,i));
++    assert.ok(b.sub(a).cross(c.sub(a)).z*side>0);
++    assert.ok(normal.getZ(0)*side>.99);
++    assert.ok((position.getX(1)-position.getX(0))*side>0&&uv.getX(1)>uv.getX(0));
++  }
+   for(const g of Object.values(entry()))check(g);
+   check(mooring());
+   console.info('Vertex counts, material data, unit normals, bounds, transport and docking verified.');
+diff --git a/scripts/flotilla/loadline.mjs b/scripts/flotilla/loadline.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..dcc04b767cc81876e0a265dcb91d45af725ee3a0
+--- /dev/null
++++ b/scripts/flotilla/loadline.mjs
+@@ -0,0 +1,114 @@
++// Static hydrostatics for the shared catamaran. Clip the actual rendered
++// plating to a horizontal waterline in vessel space and integrate vertical
++// columns. The bridge deck and fittings must not count as displaced volume.
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {Object3D,Vector3} from 'three';
++import {Yard} from '../../src/flotilla/yard.js';
++import {WATER,toSHZ} from '../../src/base/space.js';
++import {manifest} from '../../src/flotilla/models.js';
++import {twin} from '../../src/flotilla/gannet.js';
++import {express,navigation,placeHull} from '../../src/flotilla/navigation.js';
++
++class Plating extends Yard {
++  box(){}
++  rod(){}
++}
++
++function submerged(points,h){
++  const clipped=[];
++  for(let i=0;i<3;i++){
++    const p=points[i],q=points[(i+1)%3];
++    if(p[1]<=h)clipped.push(p);
++    if((p[1]<=h)===(q[1]<=h))continue;
++    const t=(h-p[1])/(q[1]-p[1]);
++    clipped.push([p[0]+(q[0]-p[0])*t,h,p[2]+(q[2]-p[2])*t]);
++  }
++  return clipped;
++}
++
++function measure(g,h){
++  const xyz=g.attributes.position.array,ix=g.index.array;
++  const point=i=>xyz.subarray(ix[i]*3,ix[i]*3+3);
++  let waterplane=0,volume=0,momentX=0,momentZ=0,draft=0,port=0;
++  for(let i=0;i<ix.length;i+=3){
++    const hull=submerged([point(i),point(i+1),point(i+2)],h);
++    for(let j=1;j+1<hull.length;j++){
++      const a=hull[0],b=hull[j],c=hull[j+1];
++      const area=.5*((b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2]));
++      const da=h-a[1],db=h-b[1],dc=h-c[1],d=da+db+dc;
++      const displaced=area*d/3;
++      const moment=k=>area*((a[k]+b[k]+c[k])*d+a[k]*da+b[k]*db+c[k]*dc)/12;
++      draft=Math.max(draft,da,db,dc);
++      waterplane+=area;
++      volume+=displaced;
++      if(a[2]<0)port+=displaced;
++      momentX+=moment(0);
++      momentZ+=moment(2);
++    }
++  }
++  return {draft,volume,port,waterplane,x:momentX/volume,z:momentZ/volume};
++}
++
++const result=[];
++let shell;
++for(const lod of [0,1,2]){
++  const yard=new Plating(lod);
++  twin(yard);
++  const g=yard.finish().solid;
++  if(lod===0)shell=g;
++  const h=.001,level=measure(g,0);
++  const slope=(measure(g,h).volume-measure(g,-h).volume)/(2*h);
++  assert.ok(level.volume>0&&level.waterplane>0);
++  assert.ok(Math.abs(level.waterplane-slope)<.01);
++  assert.ok(Math.abs(level.volume-2*level.port)<1e-5);
++  assert.ok(Math.abs(level.z)<1e-5);
++  assert.ok(Math.abs(level.draft-express.draft)<1e-5);
++  result.push(level);
++  console.log('LOD',lod,Object.fromEntries(Object.entries({...level,kgPerCm:level.waterplane*10})
++    .map(([k,v])=>[k,Number(v.toFixed(5))])));
++}
++for(const level of result.slice(1)){
++  assert.ok(Math.abs(level.volume/result[0].volume-1)<.01);
++  assert.ok(Math.abs(level.waterplane/result[0].waterplane-1)<.01);
++  assert.ok(Math.abs(level.x-result[0].x)<.01);
++}
++
++// Running trim against the actual cylindrical still-water surface.
++// Use both edges of every planked deck station and the lowest point of
++// every demi-hull station. The animated wake is outside this check.
++const deck=new Map(),keel=new Map();
++const {position,coat}=shell.attributes;
++for(let i=0;i<position.count;i++){
++  const p=new Vector3().fromBufferAttribute(position,i);
++  if(p.z===0)continue;
++  const key=p.x+':'+Math.sign(p.z);
++  if(p.y<0&&(!keel.has(key)||p.y<keel.get(key).y))keel.set(key,p);
++  if(Math.round(coat.getZ(i)*255)===5&&(!deck.has(key)||Math.abs(p.z)>Math.abs(deck.get(key).z))){
++    deck.set(key,p);
++  }
++}
++assert.ok(deck.size>=100&&keel.size>=90);
++const routes=navigation(JSON.parse(readFileSync(new URL('../../public/geography/river.json',import.meta.url))));
++const body=new Object3D(),point=new Vector3();
++function height(p){
++  point.copy(p).applyMatrix4(body.matrixWorld);
++  return toSHZ(point,point).y-WATER;
++}
++for(const v of manifest.filter(ship=>ship.kind==='express')){
++  const course=routes[v.loop||'ride'],n=Math.ceil(course.duration*10);
++  let freeboard=Infinity,immersed=Infinity,deepest=0;
++  for(let i=0;i<=n;i++){
++    const t=i*course.duration/n;
++    placeHull(course.sample(t+(v.offset||0)*course.duration),body,t,v.number);
++    for(const p of deck.values())freeboard=Math.min(freeboard,height(p));
++    for(const p of keel.values()){
++      const depth=-height(p);
++      immersed=Math.min(immersed,depth);
++      deepest=Math.max(deepest,depth);
++    }
++  }
++  assert.ok(freeboard>0&&immersed>0);
++  console.log(v.name,n+1,'poses. Minimum deck clearance, keel immersion range (m)',
++    [freeboard,immersed,deepest].map(x=>x.toFixed(5)).join(' '));
++}
+diff --git a/scripts/flotilla/passengers.mjs b/scripts/flotilla/passengers.mjs
+index 0f06296ef87f4bb842f056996c228c8e0061ec53..ff3c0171e84c408d46318341d9bf94cfd6057089 100644
+--- a/scripts/flotilla/passengers.mjs
++++ b/scripts/flotilla/passengers.mjs
+@@ -4,7 +4,7 @@ import * as T from 'three';
+ import { MeshBVH } from 'three-mesh-bvh';
+ import {readFileSync} from 'node:fs';
+ import {decodeResidents} from '../../src/residents/load.js';
+-import {gannet} from '../../src/flotilla/gannet.js';
++import {manifest as fleet,plans} from '../../src/flotilla/models.js';
+ 
+ const packed=readFileSync(new URL('../../public/residents/quay.bin',import.meta.url));
+ const h=await decodeResidents(packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength));
+@@ -36,6 +36,9 @@ function skin(m,frame){
+   return g;
+ }
+ 
++// Sample the bearing surface only within the physical seat footprint.
++// The collision sweep below still includes all clothing and all furniture.
++const onSeat=z=>Math.abs(z+pan.root-pan.centre)<=pan.depth*.5;
+ function describe(){
+   for(const m of h.models){
+     const extents=[0,.40,.46,.57,.75,.98,1.19].map(min=>({min,x:9,X:-9,z:9,Z:-9}));
+@@ -45,7 +48,7 @@ function describe(){
+       for(let i=0;i<pos.count;i++){
+         const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+         floor=Math.min(floor,y);top=Math.max(top,y);
+-        if(z<.14)contact=Math.min(contact,y);
++        if(onSeat(z))contact=Math.min(contact,y);
+         for(let j=0;j<extents.length;j++){
+           const e=extents[j];
+           if(y>=e.min&&(j===extents.length-1||y<extents[j+1].min)){
+@@ -61,7 +64,7 @@ function describe(){
+ if(process.argv.includes('--describe'))describe();
+ 
+ import assert from 'node:assert/strict';
+-import {manifest,seatMatrix,rowX,carpet,cushion} from '../../src/flotilla/cabin.js';
++import {manifest,seatMatrix,rowX,rowZ,carpet,cushion,pan} from '../../src/flotilla/cabin.js';
+ const contact=new T.Line3();
+ const occupancy=new Set();
+ for(const [ship,id,row,side] of manifest){
+@@ -70,12 +73,31 @@ for(const [ship,id,row,side] of manifest){
+   occupancy.add([ship,row,side].join());
+ }
+ const map=new Map();
+-for(const [,id,row,side] of manifest){
++for(const [ship,id,row,side] of manifest){
+   const k=id%h.models.length;
+   if(!map.has(k))map.set(k,[]);
+-  map.get(k).push(seatMatrix(row,side).scale(new T.Vector3(1.04,1,1)));
++  map.get(k).push({root:seatMatrix(row,side).scale(new T.Vector3(1.04,1,1)),plan:fleet[ship].plan});
++}
++const vessels={};
++for(const {kind,plan} of fleet){
++  if(kind==='express'&&!vessels[plan]){
++    vessels[plan]=[0,1].map(lod=>Object.values(plans[plan](lod,true)).map(g=>new MeshBVH(g)));
++  }
++}
++// Prove that the selected rows still exist after the deckhouse is shortened.
++// The centre and both shoulders of the contact patch must land on the
++// rendered seat surface at both levels, including the occupied variant.
++let supports=0;
++for(const [ship,,row,side] of manifest)for(const [solid] of vessels[fleet[ship].plan]){
++  for(const dz of [-.14,0,.14]){
++    const start=new T.Vector3(rowX(row)+pan.centre,cushion+.19,rowZ(side)+dz);
++    const ray=new T.Ray(start,new T.Vector3(0,-1,0));
++    const hit=solid.raycastFirst(ray,T.DoubleSide,0,.25);
++    assert.ok(hit&&Math.abs(hit.point.y-cushion)<.0001,'Missing or misplaced cushion');
++    supports++;
++  }
+ }
+-const vessels=[0,1].map(lod=>Object.values(gannet(lod,true)).map(g=>new MeshBVH(g)));
++console.log('Occupied cushion samples',supports);
+ const phases=Number(process.argv.find(a=>a.match(/^\d+$/))||8);
+ let failures=0,maxSole=0,maxSeat=0,walk=0;
+ for(const [index,seats] of map){
+@@ -88,11 +110,11 @@ for(const [index,seats] of map){
+     for(let i=0;i<p.count;i++){
+       const y=p.getY(i),z=p.getZ(i);
+       sole=Math.min(sole,y);
+-      if(z<.14)patch=Math.min(patch,y);
++      if(onSeat(z))patch=Math.min(patch,y);
+     }
+     maxSole=Math.max(maxSole,Math.abs(sole));
+     maxSeat=Math.max(maxSeat,Math.abs(patch+carpet-cushion));
+-    for(const [lod,boat] of vessels.entries())for(const bvh of boat)for(const root of seats){
++    for(const {root,plan} of seats)for(const [lod,boat] of vessels[plan].entries())for(const bvh of boat){
+       bvh.bvhcast(tree,root,{intersectsTriangles(a,b){
+         if(!a.intersectsTriangle(b,contact))return false;
+         for(const v of [contact.start,contact.end]){
+diff --git a/scripts/flotilla/supports.mjs b/scripts/flotilla/supports.mjs
+index 26848cdc52b85257b293b2275c5a5904e10dca88..5c41940914aa49ee737b64b38a5f04f25a73fd6b 100644
+--- a/scripts/flotilla/supports.mjs
++++ b/scripts/flotilla/supports.mjs
+@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
+ import {MeshBVH,ExtendedTriangle} from 'three-mesh-bvh';
+ import {Box3,BufferGeometry,BufferAttribute} from 'three';
+ import {Yard,m} from '../../src/flotilla/yard.js';
++import {heron} from '../../src/flotilla/heron.js';
+ import {gannet} from '../../src/flotilla/gannet.js';
+ import {oriole} from '../../src/flotilla/oriole.js';
+ import {doorwayTravel} from '../../src/flotilla/navigation.js';
+@@ -91,3 +92,5 @@ function check(create,open=false){
+ check(gannet);
+ check(gannet,true);
+ check(oriole);
++check(heron);
++check(heron,true);
+diff --git a/scripts/flotilla/transfer.cpp b/scripts/flotilla/transfer.cpp
+index c4d53d63b0fea3fb82f859992d7475d9c2c8ca19..b5a07756e025c7f9cc44406a4408de2c1317126b 100644
+--- a/scripts/flotilla/transfer.cpp
++++ b/scripts/flotilla/transfer.cpp
+@@ -1,4 +1,4 @@
+-// Offline diffuse transfer for the two vessel models, compiled by bake.mjs.
++// Offline diffuse transfer for the vessel models, compiled by bake.mjs.
+ // Vertices use cosine-weighted directions with a repeatable phase and two
+ // diffuse interreflections. Laminated panels attenuate rays without acting
+ // as opaque barriers. The sky and water intensities are set at run time.
+@@ -112,7 +112,7 @@ Transfer trace(V p,V d,uint32_t &state){
+     auto&t=tris[hit.id];
+     p=p+d*hit.t;
+     if(t.albedo.x<0){
+-      p=p+d*.00068f;transmission*=.587f;
++      p=p+d*.00068f;transmission*=-t.albedo.x;
+       continue;
+     }
+     if(++diffuse>2)break;
+diff --git a/src/flotilla/cabin.js b/src/flotilla/cabin.js
+index c5c72c5e28d3a70d24cb1d0dc2c2d63f66cd9f29..9461ae3c43c9de796c1a17bfe5da0c2e18ef0e67 100644
+--- a/src/flotilla/cabin.js
++++ b/src/flotilla/cabin.js
+@@ -4,6 +4,9 @@ import {Matrix4} from 'three';
+ // contact patch at 0.449 m. Keep the actual cushion and carpet datums shared.
+ export const carpet=1.0245;
+ export const cushion=carpet+.451;
++// The root of the seated pose lies ahead of the cushion centre. Allow
++// the front hem of the longer coats to fall clear of the leading edge.
++export const pan={centre:-.046,depth:.494,root:.108};
+ export const rowX=row=>-8.08+row*1.114;
+ export const rowZ=side=>1.423*side;
+ 
+@@ -19,7 +22,7 @@ export const manifest=[
+ 
+ export function seatMatrix(row,side){
+   // Seated people face local +Z. The ferry advances along its +X.
+-  return new Matrix4().makeRotationY(Math.PI*.5).setPosition(rowX(row)+.058,carpet,rowZ(side));
++  return new Matrix4().makeRotationY(Math.PI*.5).setPosition(rowX(row)+pan.root,carpet,rowZ(side));
+ }
+ 
+ export function saloonPassengers(ships){
+diff --git a/src/flotilla/gannet.js b/src/flotilla/gannet.js
+index 4d7ba92873e7a4d0f54edf2082689a03aa404a82..e38e6fa1873d39b54c63853c61dd635cb6a8f9d5 100644
+--- a/src/flotilla/gannet.js
++++ b/src/flotilla/gannet.js
+@@ -1,5 +1,5 @@
+ import { mix, smooth } from '../base/space.js';
+-import { carpet,cushion,rowX,rowZ } from './cabin.js';
++import { carpet,cushion,pan,rowX,rowZ } from './cabin.js';
+ import { step } from './navigation.js';
+ import { m, sides, halfPi, Yard } from './yard.js';
+ import { cleat, lifebuoy, rail, vent, mast } from './hardware.js';
+@@ -7,9 +7,24 @@ import { cleat, lifebuoy, rail, vent, mast } from './hardware.js';
+ // Two deep, narrow demi-hulls and a shallow bridge deck. The forward
+ // sections close to fine entries beyond the bridge deck. Rubber landing
+ // belts lie on the parallel middle body only.
+-function twin(y){
+-  const nx=y.fine?78:y.close?31:13;
++export function twin(y){
++  const nx=y.fine?63:y.close?31:13;
+   const x0=-11.692,x1=11.8;
++  // Keep the fine bow and transom stations. The parallel body between
++  // stations 10 and 56 is straight and needs fewer lighting samples.
++  const runs=y.fine?49:y.close?20:13;
++  const station=(t,a,b,intervals,tail,fore)=>{
++    const k=t*intervals;
++    return k<tail?mix(a,-8.9,k/tail):k<fore?mix(-8.9,5.46,(k-tail)/(fore-tail)):
++      mix(5.46,b,(k-fore)/(intervals-fore));
++  };
++  const sample=t=>{
++    if(y.fine){
++      const k=t*runs;
++      return mix(x0,x1,(k<=10?k:k>=27?k+29:mix(10,56,(k-10)/17))/78);
++    }
++    return y.close?station(t,x0,x1,runs,4,9):station(t,x0,x1,runs,3,5);
++  };
+   const foil=(x,d,f,h)=>{
+     const nose=Math.max(0,(x-5.46)/6.34);
+     const tail=Math.max(0,(-x-8.9)/2.9);
+@@ -26,13 +41,15 @@ function twin(y){
+       [.966,.889,m.porcelain],[-.946,.889,m.marine],[-1.031,.81,m.marine],
+       [-.978,.069,m.bilge],[-.859,-.534,m.bilge],[-.756,-.881,m.bilge],[-.62,-.94]
+     ]:[
+-      [-.89,-.79,m.bilge],[.91,-.79,m.marine],[1.05,.45,m.porcelain],[1.04,.87,m.porcelain],
+-      [-.97,.87,m.marine],[-.89,-.79]
++      [-.62,-.94,m.bilge],[.61,-.95,m.bilge],[.907,-.63,m.marine],[1.02,.116,m.porcelain],
++      [1.05,.206,m.marine],[1.055,.568,m.porcelain],[1.04,.87,m.porcelain],
++      [-.97,.87,m.marine],[-.978,.069,m.bilge],[-.85,-.666,m.bilge],[-.62,-.94]
+     ];
+     for(let j=1;j<panels.length;j++){
+       const [f0,h0,mat]=panels[j-1],[f1,h1]=panels[j];
+-      y.grid(mat,nx,y.fine?Math.ceil(Math.hypot(h1-h0,f1-f0)/.32):1,
+-        (a,b)=>foil(mix(x0,x1,a),side,mix(f0,f1,b),mix(h0,h1,b)),side<0);
++      const step=mat===m.bilge?.61:.32;
++      y.grid(mat,runs,y.fine?Math.ceil(Math.hypot(h1-h0,f1-f0)/step):1,
++        (a,b)=>foil(sample(a),side,mix(f0,f1,b),mix(h0,h1,b)),side<0);
+     }
+     // Close each transom by horizontal waterlines intersecting the two
+     // sides of its section. This carries each paint stripe around the end.
+@@ -66,11 +83,12 @@ function twin(y){
+       for(let j=0;j<5;j++)y.rod(m.iron,[-11.787,.723,z-.758+j*.379],[-11.799,.723,z-.758+j*.379],.024,8);
+     }
+     for(const [h,dz,w,c] of [[.637,.04,.052,m.alloy],[.715,.056,.091,m.rubber],[.785,.045,.037,m.rubber]]){
+-      y.grid(c,y.fine?61:21,7,(f,t)=>{
+-        const x=mix(-11.775,10.88,f);
++      const turns=y.fine?7:5;
++      y.grid(c,y.fine?61:15,turns,(f,t)=>{
++        const x=y.fine?mix(-11.775,10.88,f):station(f,-11.775,10.88,15,3,7);
+         const [px,py,pz]=foil(x,side,1.048,h);
+         // The two ends of the section return into the fastening channel.
+-        const a=Math.PI*Math.max(0,Math.min(1,(7*t-1)*.2));
++        const a=Math.PI*Math.max(0,Math.min(1,(turns*t-1)/(turns-2)));
+         const base=t===0||t===1?-.033:dz+.049*Math.sin(a);
+         return [px,py-w*Math.cos(a),pz+side*base];
+       },side<0);
+@@ -84,7 +102,7 @@ function twin(y){
+   }
+   const cheek=x=>3.605-.91*Math.max(0,(x-5.2)/5.36)**2-.16*Math.max(0,(-x-8.75)/2.88)**2;
+   const deckX=t=>mix(-11.63,10.56,t);
+-  y.grid(m.plank,nx,y.fine?38:1,(u,v)=>{
++  y.grid(m.plank,nx,y.fine?28:1,(u,v)=>{
+     const x=deckX(u);
+     return [x,1,(v*2-1)*cheek(x)];
+   },true);
+@@ -165,6 +183,7 @@ function prow(y){
+ 
+ const aft=-8.83,fore=6.64,mid=(aft+fore)*.5;
+ const radius=2.412,sill=1.532;
++export const panoramaRoom=[aft,fore,3.719];
+ function shell(x,theta,offset=0){
+   const h=Math.sin(theta);
+   return [x-(x-mid)*h*.147,sill+h*(2.256+offset),Math.cos(theta)*(radius+offset)];
+@@ -214,12 +233,13 @@ function cabin(y){
+     const a=side>0?0:Math.PI;
+     pane(cover,aft,-.83,a,a+side*.813,0,steps,2);
+     pane(cover,.83,fore,a,a+side*.813,0,steps,2);
+-    pane(m.porcelain,aft-.047,fore+.047,a+side*.805,a+side*1.246,.026,
+-      y.close?6:3,y.fine?31:1);
++    const stripe=(mat,start,end,n)=>pane(mat,aft-.047,fore+.047,a+side*start,a+side*end,
++      .026,n,y.fine?31:1);
++    stripe(m.marine,.805,.994,y.close?3:2);
++    stripe(m.porcelain,y.close?1.01:.994,1.246,y.close?3:2);
+     if(y.close){
++      stripe(m.brass,.994,1.01,1);
+       pane(m.gasket,aft,fore,a+side*.78,a+side*.817,.013);
+-      pane(m.marine,aft-.05,fore+.05,a+side*.823,a+side*.884,.033);
+-      pane(m.brass,aft-.05,fore+.05,a+side*.888,a+side*.90,.029);
+       pane(m.gasket,aft,fore,a+side*1.232,a+side*1.255,.029);
+       pane(m.porcelain,aft-.041,fore+.041,a+side*.825,a+side*1.255,-.049,4,y.fine?21:1);
+       pane(m.sidelight,aft+.19,fore-.19,a+side*1.154,a+side*1.174,-.053,2);
+@@ -234,10 +254,14 @@ function cabin(y){
+     }
+   }
+   pane(cover,aft,fore,1.236,Math.PI-1.236,0,steps,1);
+-  if(!y.close)return;
++  if(!y.close){
++    y.box(m.porcelain,[-6.427,3.769,0],[1.34,.337,1.34]);
++    y.box(m.iron,[-6.427,3.951,0],[1.09,.052,1.04]);
++    return;
++  }
+   for(const x of frame){
+     const end=x===aft||x===fore;
+-    const w=end?.089:.049;
++    const w=end?.104:.061;
+     for(const d of sides){
+       pane(m.gasket,x-w-.018,x+w+.018,0,Math.PI,.009*d,steps*2);
+       pane(end?m.porcelain:m.alloy,x-w,x+w,0,Math.PI,.031*d,steps*2);
+@@ -258,35 +282,36 @@ function cabin(y){
+   }
+ }
+ 
+-function doorway(y,side,glass){
++export function doorway(y,side,glass,flat=false){
+   const depth=side*2.403;
+   const lip=side*2.446;
++  const pitch=step=>flat?.48:step;
+   // Splayed cheeks meet the curved glazed saloon exactly. A separate
+   // double leaf can slide behind them, leaving a flat, full-height opening.
+   for(const d of sides){
+-    for(const outside of [false,true]){
++    if(!flat)for(const outside of [false,true]){
+       y.grid(m.porcelain,y.fine?5:1,y.fine?14:5,(u,v)=>{
+         const a=(side>0?0:Math.PI)+side*.814*v;
+         const edge=shell(d*.83,a);
+         return [mix(edge[0],d*.832,u)+d*(outside?.019:0),edge[1],mix(edge[2],depth,u)];
+       },(d*side<0)!==outside);
+     }
+-    y.box(m.porcelain,[d*.855,2.081,depth],[.119,2.158,.149],.021,null,.233);
+-    y.box(m.charcoal,[d*.78,2.064,depth],[.052,2.105,.078],.014,null,.27);
++    y.box(m.porcelain,[d*.855,2.081,depth],[.119,2.158,.149],.021,null,pitch(.233));
++    y.box(m.charcoal,[d*.78,2.064,depth],[.052,2.105,.078],.014,null,pitch(.27));
+     y.leaf(side>0?d:0);
+     y.grid(glass,1,1,(u,v)=>[d*(.016+.745*u),1.15+1.924*v,depth],side*d<0);
+-    y.box(m.gasket,[d*.011,2.053,depth],[.021,1.948,.046],.006,null,.235);
+-    y.box(m.alloy,[d*.389,1.106,depth],[.758,.123,.072],.014,null,.286);
+-    y.box(m.charcoal,[d*.756,2.082,depth],[.016,1.912,.038],.006,null,.197);
++    y.box(m.gasket,[d*.011,2.053,depth],[.021,1.948,.046],.006,null,pitch(.235));
++    y.box(m.alloy,[d*.389,1.106,depth],[.758,.123,.072],.014,null,pitch(.286));
++    y.box(m.charcoal,[d*.756,2.082,depth],[.016,1.912,.038],.006,null,pitch(.197));
+     if(y.fine)for(const k of [0,1,2])y.box(m.gasket,[d*(.124+.249*k),1.072,side*2.442],[.14,.024,.01]);
+     y.leaf(0);
+   }
+-  y.box(m.porcelain,[0,3.168,side*2.046],[1.912,.168,.886],.047,null,.216);
++  y.box(m.porcelain,[0,3.168,side*2.046],[1.912,.168,.886],.047,null,pitch(.216));
+   // The boarding-side head contains the plug-door guide. Both leaves
+   // move out far enough to clear the fixed button and slide under it.
+   const guide=side>0;
+   const face=guide?2.647:-2.4575;
+-  y.box(m.charcoal,[0,3.031,guide?2.497:depth],guide?[3.151,.112,.30]:[1.524,.112,.109],.022,null,.21);
++  y.box(m.charcoal,[0,3.031,guide?2.497:depth],guide?[3.151,.112,.30]:[1.524,.112,.109],.022,null,pitch(.21));
+   if(!y.close)return;
+   if(guide)y.box(m.alloy,[0,3.106,2.517],[3.172,.067,.277],.014);
+   y.sign(m.ink,[0,3.031,face],.937,.089,side,10);
+@@ -314,17 +339,17 @@ function doorway(y,side,glass){
+   }
+ }
+ 
+-function saloon(y){
++export function saloon(y,back=aft,front=fore,ceiling=3.719){
+   if(!y.close)return;
+-  y.box(m.carpet,[mid,carpet-.0115,0],[fore-aft-.11,.023,4.69],0,null,.289);
++  y.box(m.carpet,[(front+back)*.5,carpet-.0115,0],[front-back-.11,.023,4.69],0,null,.289);
+   for(const side of sides){
+     for(let row=0;row<13;row++){
+       const x=rowX(row);
+-      if(Math.abs(x)<1.15)continue;
++      if(Math.abs(x)<1.15||x<back+.45||x>front-.72)continue;
+       const z=rowZ(side);
+       if(!y.fine){
+         y.box(m.teal,[x-.247,1.797,z],[.141,.81,1.457]);
+-        y.box(m.teal,[x-.046,cushion-.056,z],[.494,.112,1.442]);
++        y.box(m.teal,[x+pan.centre,cushion-.056,z],[pan.depth,.112,1.442]);
+         y.box(m.iron,[x-.122,1.199,z],[.214,.338,.271]);
+         continue;
+       }
+@@ -334,7 +359,7 @@ function saloon(y){
+       y.box(m.wood,[x-.319,1.808,z],[.085,.84,1.47],.031,[0,0,.125]);
+       for(let col=-1;col<=1;col++){
+         const l=z+col*.489;
+-        y.box(padding,[x-.046,cushion-.056,l],[.494,.112,.467],.044);
++        y.box(padding,[x+pan.centre,cushion-.056,l],[pan.depth,.112,.467],.044);
+         y.box(padding,[x-.258,1.839,l],[.117,.74,.466],.044,[0,0,.122]);
+         if(col!==0)y.box(m.leather,[x-.278,2.114,l],[.152,.174,.398],.041,[0,0,.122]);
+       }
+@@ -350,7 +375,7 @@ function saloon(y){
+     }
+     for(const x of [-1.289,1.297]){
+       const z=.646*side;
+-      y.rod(m.brass,[x,1.04,z],[x,3.719,z],.021);
++      y.rod(m.brass,[x,1.04,z],[x,ceiling,z],.021);
+       y.rod(m.iron,[x,1.022,z],[x,1.118,z],.055,8);
+     }
+   }
+@@ -391,15 +416,7 @@ function exterior(y,gate){
+   }
+   rail(y,[[10.197,1,-2.548],[10.334,1,-1.4],[10.334,1,1.4],[10.197,1,2.548]],{levels:[.215,.42,.625,.83]});
+   rail(y,[[-11.249,1,-3.103],[-11.35,1,-1.14],[-11.35,1,1.14],[-11.249,1,3.103]]);
+-  // The threshold and two bearings remain fixed when the plate rises.
+-  const {z,h}=step;
+-  y.box(m.alloy,[0,1.012,z-.099],[1.541,.018,.168],.006,[-.153,0,0]);
+-  y.box(m.iron,[-.853,1.011,3.42],[3.347,.024,.044],.006);
+-  y.box(m.gasket,[-.853,1.023,3.42],[3.322,.004,.015]);
+-  for(const d of sides){
+-    y.box(m.iron,[.805*d,1.024,z],[.053,.057,.121],.016);
+-    y.rod(m.bright,[.709*d,h,z],[.836*d,h,z],.021);
+-  }
++  threshold(y);
+   for(const [x,d] of [[7.059,1],[-9.245,-1]]){
+     y.box(m.chalk,[x,1.217,-.192],[.541,.434,3.21],.052,null,.34);
+     for(let i=-2;i<=2;i++){
+@@ -419,6 +436,18 @@ function exterior(y,gate){
+   }
+ }
+ 
++export function threshold(y){
++  // The threshold and two bearings remain fixed when the plate rises.
++  const {z,h}=step;
++  y.box(m.alloy,[0,1.012,z-.099],[1.541,.018,.168],.006,[-.153,0,0]);
++  y.box(m.iron,[-.853,1.011,3.42],[3.347,.024,.044],.006);
++  y.box(m.gasket,[-.853,1.023,3.42],[3.322,.004,.015]);
++  for(const d of sides){
++    y.box(m.iron,[.805*d,1.024,z],[.053,.057,.121],.016);
++    y.rod(m.bright,[.709*d,h,z],[.836*d,h,z],.021);
++  }
++}
++
+ export function gannet(lod,gate=false){
+   const y=new Yard(lod);
+   twin(y);
+diff --git a/src/flotilla/heron.js b/src/flotilla/heron.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b340d120331b75e61d2ae72fbe652e5cbd52d32
+--- /dev/null
++++ b/src/flotilla/heron.js
+@@ -0,0 +1,391 @@
++// Reed Line's shorter, square-sided commuter saloon. It shares its landing
++// gear, seat pitch, wet hull, rubbing belts and waterjets with the panoramas.
++// +X forward, +Z starboard. Heights are measured from the load waterline.
++import {mix} from '../base/space.js';
++import {Yard,m,sides,tau,halfPi} from './yard.js';
++import {cleat,lifebuoy,rail,vent,mast} from './hardware.js';
++import {twin,doorway,saloon,threshold} from './gannet.js';
++
++const aft=-5.676,fore=4.284,half=2.403;
++const sill=1.714,lintel=3.056,ceiling=3.172;
++export const commuterRoom=[aft,fore,ceiling];
++
++// A raked end post has thickness, returns and an inner face. Leave the
++// reveals at the edges of the opening visible above the cabin seats.
++function jamb(y,side,a,b,topA,topB){
++  const z=(half+.045)*side,t=.124*side;
++  const at=(u,v,w)=>[mix(mix(a,b,u),mix(topA,topB,u),v),mix(sill,lintel,v),z-t*w];
++  y.grid(m.porcelain,1,3,(u,v)=>at(u,v,0),side<0);
++  if(!y.close)return;
++  y.grid(m.chalk,1,3,(u,v)=>at(u,v,1),side>0);
++  for(const end of [0,1]){
++    y.grid(m.charcoal,1,1,(u,v)=>at(end,v,u),(end===0)!==(side<0));
++    y.grid(m.chalk,1,1,(u,v)=>at(u,end,v),(end===0)!==(side<0));
++  }
++}
++
++function windows(y,d,glass){
++  const z=half*d;
++  doorway(y,d,glass,true);
++  for(const [a,b] of [[aft,-.85],[.85,fore]]){
++    const x=.5*(a+b),w=b-a;
++    y.box(m.marine,[x,1.336,z-.032*d],[w,.685,.112],.018,null,.51);
++    y.box(m.charcoal,[x,1.666,z-.018*d],[w,.097,.143],.011);
++    y.box(m.charcoal,[x,3.121,z-.018*d],[w,.131,.175],.012);
++    if(y.close){
++      y.box(m.stripe,[x,1.534,z+.028*d],[w,.064,.022],.005);
++      y.box(m.wood,[x,1.682,z-.109*d],[w,.054,.128],.012);
++    }
++  }
++  const left=aft+.261,right=fore-.367;
++  jamb(y,d,aft,left,aft,left+.633);
++  jamb(y,d,right,fore,right-.712,fore);
++  for(const [a,b,deltaA,deltaB,n] of [[left,-.844,.633,0,3],[.844,right,0,-.712,2]]){
++    y.grid(glass,1,1,(u,v)=>[mix(a+v*deltaA,b+v*deltaB,u),mix(sill,lintel,v),z],d<0);
++    if(!y.close)continue;
++    for(let i=1;i<n;i++){
++      const x=mix(a,b,i/n);
++      y.box(m.gasket,[x,2.378,z],[.118,1.421,.037],.006);
++      y.box(m.iron,[x,2.378,z-.034*d],[.066,1.433,.132],.015);
++      if(y.fine)y.box(m.alloy,[x,2.378,z+.034*d],[.026,1.411,.011]);
++    }
++  }
++  if(!y.close)return;
++  // Rain channel above the door slide. Its casing projects beyond the sill.
++  y.box(m.marine,[-.951,3.064,d*2.623],[10.437,.113,.111],.016);
++}
++
++// The saloon ends at a weather door. The high ventilation trunk on its roof
++// leaves an inspection walkway on each side and drains outward at the eaves.
++function carriage(y){
++  const glass=y.close?m.grey:m.opaqueGlass;
++  for(const d of sides)windows(y,d,glass);
++  for(const x of [aft,fore]){
++    const d=x===aft?-1:1;
++    y.box(m.chalk,[x-d*.045,2.096,0],[.101,2.194,half*2],.035,null,.56);
++  }
++  if(y.close){
++    y.box(m.charcoal,[aft-.031,2.061,0],[.086,2.112,1.13],.021);
++    y.box(m.marine,[aft-.083,2.058,0],[.042,2.011,1.035],.014,null,.31);
++    y.box(m.rubber,[aft-.107,2.512,0],[.026,.718,.829],.012);
++    y.box(m.opaqueGlass,[aft-.119,2.512,0],[.011,.639,.756],.005);
++    y.rod(m.alloy,[aft-.187,1.921,.332],[aft-.187,2.268,.332],.027);
++    for(const h of [1.939,2.25])y.rod(m.alloy,[aft-.187,h,.332],[aft-.09,h,.332],.025);
++    for(const d of sides)vent(y,aft-.011,2.54,1.459*d,1.239,.68,-1,8,true);
++    if(y.fine){
++      for(const h of [1.311,2.697])
++        y.rod(m.bright,[aft-.096,h,-.527],[aft-.096,h+.124,-.527],.023);
++      // Fire locker against the forward bulkhead, clear of the aisle.
++      const z=1.606;
++      y.box(m.oxide,[4.114,1.84,z],[.155,.866,.442],.016);
++      y.box(m.rubber,[4.038,1.84,z],[.018,.792,.381]);
++      y.box(m.oxide,[4.022,1.84,z],[.026,.765,.354],.011);
++      y.rod(m.alloy,[4.004,1.715,z+.15],[4.004,1.866,z+.15],.013,7);
++      y.grid(m.ink,1,1,(u,v)=>[4.007,2.035+.054*(v-.5),z+.32*(u-.5)],false,null,
++        (u,v)=>[u,(16-v)/16]);
++    }
++  }
++  // A glazed hatch sits in a level collar on the arched saloon roof.
++  // Divide both skins at the coaming so daylight reaches the aisle.
++  const rib=(x,z,h)=>[x,h+.092*(1-(z/2.68)**2),z];
++  const end=-6.212,tip=4.293,edge=2.681;
++  const hatch=2.294,r=.311,span=y.fine?7:2;
++  const cuts=y.close?[[end,hatch-r,y.fine?19:5],[hatch-r,hatch+r,2,true],
++    [hatch+r,tip,y.fine?4:1]]:[[end,tip,2]];
++  const bands=y.close?[[-edge,-r,span],[-r,r,2,true],[r,edge,span]]:[[-edge,edge,2]];
++  for(const [a,b,n,hatchX] of cuts){
++    for(const [lower,upper,k,hatchZ] of bands){
++      if(hatchX&&hatchZ)continue;
++      const sheet=h=>(u,v)=>rib(mix(a,b,u),mix(lower,upper,v),h);
++      y.grid(m.marine,n,k,sheet(3.32),true);
++      y.grid(m.chalk,n,k,sheet(ceiling-.072));
++    }
++    for(const d of sides)y.grid(m.porcelain,n,1,
++      (u,v)=>rib(mix(a,b,u),edge*d,mix(ceiling-.072,3.32,v)),d<0);
++  }
++  for(const d of sides){
++    for(const [a,b,n] of bands)y.grid(m.porcelain,n,1,
++      (u,v)=>rib(d<0?end:tip,mix(a,b,u),mix(ceiling-.072,3.32,v)),d>0);
++    if(!y.close)continue;
++    y.rod(m.bright,[-6.19,3.312,2.677*d],[4.288,3.312,2.677*d],.025);
++    for(const x of [-4.326,-1.455,1.393,3.486]){
++      const z=1.513*d;
++      y.box(m.iron,[x,3.139,z],[1.196,.064,.174],.014);
++      y.box(m.sidelight,[x,3.103,z],[1.11,.017,.135],.006);
++    }
++  }
++  if(y.close){
++    for(const d of sides){
++      for(const [mat,h,t] of [[m.alloy,3.297,.246],[m.gasket,3.428,.016],[m.chalk,3.449,.027]]){
++        y.box(mat,[hatch+d*.329,h,0],[.036,t,.694]);
++        y.box(mat,[hatch,h,d*.329],[.622,t,.036]);
++      }
++      if(y.fine){
++        y.rod(m.alloy,[hatch-.33,3.462,d*.158],[hatch-.33,3.462,d*.243],.027,8);
++        y.rod(m.iron,[hatch+.284,3.401,d*.211],[hatch+.284,3.447,d*.211],.022,7);
++        y.rod(m.rubber,[hatch+.279,3.408,d*.211],[hatch+.168,3.408,d*.211],.019,7);
++      }
++    }
++    y.grid(m.grey,1,1,(u,v)=>[hatch+mix(-r,r,u),3.445,mix(-r,r,v)],true);
++  }
++  // The two air handlers sit well below the instrument mast. Recessed
++  // intake slots separate the supply and exhaust ends of each unit.
++  for(const x of [-3.814,-.941]){
++    y.box(m.charcoal,[x,3.447,0],[2.658,.188,2.342],.052);
++    y.box(m.chalk,[x,3.622,0],[2.592,.247,2.309],.093);
++    if(!y.close)continue;
++    for(const d of sides){
++      vent(y,x,3.481,d*1.176,2.065,.123,d,3);
++      y.box(m.vent,[x-.162,3.738,d*.527],[1.743,.032,.747],.012);
++      if(y.fine)for(let k=0;k<11;k++){
++        y.box(m.alloy,[x-.947+k*.157,3.757,d*.527],[.047,.033,.763],0,[0,0,.16]);
++      }
++    }
++  }
++}
++
++// Form the bridge and its visor from the same six-sided section. The upper
++// lights rake forward so reflected deck lights stay below the sightline.
++function sections(y){
++  const stations=(height,edge=0)=>{
++    const reach=Math.max(0,height-2.43)*.302;
++    const beam=1.669+reach*.23+edge;
++    const a=4.285-edge,b=7.671+reach+edge*.71,c=8.372+reach+edge;
++    const tip=1.03+reach*.21+edge*.67;
++    return [[a,beam],[b,beam],[c,tip],[c,-tip],[b,-beam],[a,-beam]];
++  };
++  const between=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)];
++  const point=(j,t,h,edge=0)=>{
++    const list=stations(h,edge);
++    const [x,z]=between(list[j],list[(j+1)%6],t);
++    return [x,h,z];
++  };
++  function band(mat,bottom,top,e0=0,e1=e0,inside=false){
++    for(let j=0;j<6;j++){
++      const n=y.fine?Math.ceil([4,1,2,1,4,3][j]/.39):1;
++      // The after face backs on to the saloon. Leave an opaque insulated
++      // bulkhead behind the equipment, with a narrow clerestory above.
++      if(j===5&&mat.coat[2]===8){
++        y.grid(m.chalk,n,2,(u,v)=>point(j,u,mix(bottom,3.461,v)),inside);
++        y.grid(mat,n,1,(u,v)=>point(j,u,mix(3.461,top,v)),inside);
++      }else{
++        y.grid(mat,n,y.fine?Math.ceil((top-bottom)/.39):1,
++          (u,v)=>point(j,u,mix(bottom,top,v),mix(e0,e1,v)),inside);
++      }
++    }
++  }
++  function cap(mat,h,e,under=false){
++    const rim=stations(h,e);
++    for(const j of [0,1]){
++      y.grid(mat,y.fine?10:1,y.fine?8:1,(u,v)=>{
++        const [x,z]=between(rim[j],rim[j+1],u);
++        return [x,h,z*(1-2*v)];
++      },under);
++    }
++  }
++  return {point,band,cap};
++}
++
++function bridge(y){
++  const {point,band,cap}=sections(y);
++  const glass=y.close?m.screen:m.opaqueGlass;
++  band(m.marine,1,1.938);
++  band(m.porcelain,1.938,2.356);
++  band(m.charcoal,2.356,2.48);
++  band(glass,2.48,3.763);
++  band(m.gasket,3.763,3.878);
++  cap(m.charcoal,3.861,.29,true);
++  band(m.porcelain,3.861,4.018,.29,.235);
++  cap(m.porcelain,4.018,.235);
++  if(!y.close)return;
++  cap(m.deck,1.594,-.014);
++  band(m.alloy,3.948,3.984,.263,.251);
++  band(m.charcoal,1.594,2.48,-.014,-.014,true);
++  for(let j=0;j<6;j++){
++    const count=[3,1,3,1,3,3][j];
++    for(let i=0;i<count;i++){
++      const a=point(j,i/count,2.47),b=point(j,i/count,3.79);
++      y.rod(m.charcoal,a,b,i===0?.071:.043,7);
++      if(y.fine)y.rod(m.alloy,point(j,i/count,2.47,.044),point(j,i/count,3.79,.044),.013,6);
++    }
++  }
++  // A maintenance door occupies the aftmost port pane, on the side away
++  // from the landing. Two non-slip steps reach its raised sill.
++  y.box(m.rubber,[4.875,2.037,-1.677],[1.12,.893,.028],.012);
++  y.box(m.porcelain,[4.875,2.047,-1.697],[1.041,.826,.019],.008);
++  for(let i=0;i<2;i++){
++    const z=-2.077+i*.263,top=1.198+.198*i;
++    y.box(m.marine,[4.881,.5*(top+1),z],[.982,top-1,.289],.016);
++    y.box(m.deck,[4.881,top-.006,z],[1.01,.028,.295],.007);
++    if(y.fine)y.box(m.alloy,[4.881,top-.005,z-.142],[1.026,.044,.027]);
++  }
++  if(y.fine){
++    for(const h of [1.818,2.231])y.rod(m.bright,[4.332,h,-1.721],[4.332,h+.102,-1.721],.029,8);
++    y.rod(m.brass,[5.271,2.226,-1.677],[5.271,2.226,-1.806],.027,8);
++    y.rod(m.brass,[5.282,2.226,-1.792],[5.081,2.226,-1.792],.017,7);
++    for(const h of [1.694,2.474])y.rod(m.iron,[5.568,h,-1.666],[5.568,h,-1.81],.024,7);
++    y.rod(m.bright,[5.568,1.688,-1.81],[5.568,2.48,-1.81],.024,7);
++  }
++  y.box(m.iron,[7.481,1.94,0],[.721,.717,2.173],.039);
++  y.box(m.charcoal,[7.418,2.341,0],[.94,.121,2.362],.044,[0,0,.149]);
++  // The line is automated. The maintenance station has a raised seat,
++  // a desk and two repeater screens within reach.
++  y.rod(m.alloy,[6.24,1.592,0],[6.24,2.069,0],.074);
++  y.box(m.teal,[6.24,2.072,0],[.536,.149,.652],.067);
++  y.box(m.teal,[5.989,2.428,0],[.156,.774,.652],.061,[0,0,.12]);
++  for(const d of sides){
++    y.box(m.iron,[7.525,2.544,d*.398],[.106,.512,.702],.032,[0,0,-.196]);
++    y.box(m.opaqueGlass,[7.473,2.557,d*.398],[.023,.444,.611],.009,[0,0,-.196]);
++    if(y.fine)for(let i=0;i<3;i++){
++      y.box(i===1?m.telltale:m.sidelight,[7.164,2.366,d*(.382+.073*i)],[.034,.019,.047]);
++    }
++    // Mooring cameras are mounted on fixed outriggers clear of the glass.
++    const z=1.795*d;
++    y.rod(m.alloy,[7.257,3.938,z],[7.257,3.938,2.218*d],.041,8);
++    y.rod(m.charcoal,[7.257,3.936,2.218*d],[7.257,3.747,2.218*d],.073,9);
++    y.box(m.porcelain,[7.257,3.747,2.218*d],[.295,.159,.194],.036);
++    y.rod(m.opaqueGlass,[7.155,3.743,2.218*d],[7.076,3.725,2.218*d],.067,8);
++  }
++  y.rod(m.iron,[5.41,4.013,0],[5.41,4.102,0],.375,12);
++  y.rod(m.white,[5.41,4.099,0],[5.41,4.338,0],.431,18,.375);
++  mast(y,7.033,4.013,0,.382);
++  if(!y.fine)return;
++  // Paired wiper arms follow the raked windscreen. A narrow lip shelters
++  // the motor pivots at the lower edge of the two outboard panes.
++  for(const d of sides){
++    const z=.703*d;
++    y.rod(m.iron,[8.358,2.414,z],[8.492,2.414,z],.062);
++    y.rod(m.charcoal,[8.462,2.409,z],[8.59,3.088,z-.153*d],.018);
++    y.rod(m.rubber,[8.469,2.689,z-.153*d],[8.727,3.546,z-.153*d],.022);
++  }
++}
++
++// A painted bulwark follows the cheek of the deck. The rolled top edge
++// rises towards the bow, turns into a rail and leaves the anchor accessible.
++function bulwark(y,d,points){
++  const gauge=.083;
++  const point=(a,b,u,v,inset=0)=>{
++    const x=mix(a[0],b[0],u),z=d*(mix(a[1],b[1],u)-inset);
++    // Keep a sample just above the toe board. Otherwise an unseen corner
++    // inside its channel casts a dark triangle the full height of the cheek.
++    const h=mix(a[2],b[2],u);
++    const level=v<=.5?mix(1.002,1.103,v*2):mix(1.103,h,v*2-1);
++    return [x,level,z];
++  };
++  for(let i=1;i<points.length;i++){
++    const a=points[i-1],b=points[i],length=b[0]-a[0];
++    const marked=y.close&&a[1]===3.557&&b[1]===3.557;
++    const n=marked?(y.fine?24:8):y.fine?Math.ceil(length/.324):1;
++    // Place the line and vessel names in the paint, using atlas coverage
++    // directly on the wall. Both edges land on the mesh grid at every LOD.
++    const uv=marked?(u,v)=>{
++      const s=a[0]<0?(u-.25)*4:(u-.25)*2;
++      return [Math.max(0,Math.min(1,d<0?1-s:s)),((a[0]<0?0:1)+Math.min(.999,2-2*v))/16];
++    }:null;
++    y.grid(marked?m.banner:m.porcelain,n,y.close?2:1,(u,v)=>point(a,b,u,v),d<0,null,uv);
++    y.grid(m.alloy,n,1,(u,v)=>point(a,b,u,1,v*gauge),d<0);
++    if(!y.close)continue;
++    y.grid(m.chalk,n,2,(u,v)=>point(a,b,u,v,gauge),d>0);
++    for(const edge of [0,1])if(edge?i===points.length-1:i===1){
++      y.grid(m.chalk,1,2,(u,v)=>point(a,b,edge,v,u*gauge),!!edge!==(d>0));
++    }
++    const count=y.fine?Math.ceil((b[0]-a[0])/1.17):1;
++    const post=u=>point(a,b,u,1,gauge*.5);
++    for(let j=i===1?0:1;j<=count;j++){
++      const [x,h,z]=post(j/count);
++      y.rod(m.iron,[x,h-.015,z],[x,2.043,z],.027,6,.023,false);
++      if(y.fine)y.rod(m.alloy,[x,h-.003,z],[x,h+.057,z],.038,7,.031);
++    }
++    const [xa,ha,za]=post(0),[xb,hb,zb]=post(1);
++    y.rod(m.wood,[xa,2.043,za],[xb,2.043,zb],.039,8);
++    if(y.fine){
++      y.rod(m.bright,[xa,(ha+2.043)*.5,za],[xb,(hb+2.043)*.5,zb],.014,7);
++      y.rod(m.rubber,[xa,1.148,za+d*.041],[xb,1.148,zb+d*.041],.027,7);
++    }
++  }
++}
++
++// Float-free hard shells strapped into cradles above the handrail. Each
++// inboard upright has a deck plate, a brace and a manual release.
++function escapeRaft(y,d){
++  const x=-8.021,h=2.568,z=d*3.074;
++  const n=y.fine?18:8;
++  y.rod(m.chalk,[x-.592,h,z],[x+.592,h,z],.395,n,.395,false);
++  for(const k of sides){
++    y.rod(m.porcelain,[x+.592*k,h,z],[x+.694*k,h,z],.395,n,.293);
++    const b=x+k*.392;
++    y.box(m.iron,[b,2.171,z],[.116,.119,.78],.019);
++    for(const side of sides){
++      const u=z+side*.278;
++      y.rod(m.alloy,[b,1,u],[b,2.153,u],.047,7,.042,false);
++      if(y.fine)y.box(m.iron,[b,1.026,u],[.169,.052,.149]);
++    }
++    if(y.fine){
++      y.ring(m.charcoal,[b,h,z],.395,.022,[0,halfPi,0],0,tau,n,6);
++      y.box(m.oxide,[b,2.326,z-d*.337],[.095,.161,.129],.018);
++      y.rod(m.alloy,[b,1.754,z-d*.278],[b,2.279,z+d*.337],.028,7);
++    }
++  }
++  if(y.fine){
++    y.box(m.ring,[x,h,z+d*.395],[.53,.096,.018]);
++    y.box(m.iron,[x,h+.054,z+d*.391],[.423,.049,.018]);
++    y.rod(m.charcoal,[x-.694,h,z],[x-.703,h,z],.097,8);
++  }
++}
++
++function openDeck(y,gate){
++  for(const d of sides){
++    const stern=[[-11.19,3.125,1.316],[-10.47,3.418,1.467],
++      [-8.789,3.557,1.471],[-.855,3.557,1.471]];
++    const head=[[.855,3.557,1.471],[5.295,3.557,1.471],
++      [7.11,3.412,1.684],[8.46,3.198,1.827],[9.424,2.967,1.91],[10.14,2.59,1.966]];
++    bulwark(y,d,stern);
++    bulwark(y,d,head);
++    if(!y.close){
++      y.box(m.chalk,[-8.021,2.568,d*3.074],[1.365,.737,.779]);
++      y.box(m.iron,[-8.021,1.585,d*3.074],[.867,1.207,.156]);
++      continue;
++    }
++    if(d<0||!gate)rail(y,[[-.855,1,3.512*d],[.855,1,3.512*d]]);
++    y.box(m.marine,[.926,1.715,3.512*d],[.154,.482,.132],.022);
++    y.box(d===1?m.starboard:m.port,[.926,1.958,3.512*d],[.164,.103,.141],.017);
++    lifebuoy(y,-1.696,1.598,d*3.63,d);
++    for(const k of sides)y.box(m.alloy,[-1.696+k*.235,1.391,d*3.561],[.054,.051,.108],.008);
++    escapeRaft(y,d);
++    if(y.fine){
++      cleat(y,9.641,1,2.315*d);
++      cleat(y,-10.37,1,2.701*d);
++      for(const x of [-8.312,-3.521,1.556,4.829]){
++        y.box(m.vent,[x,1.245,3.557*d],[.303,.091,.011],.005);
++        y.rod(m.bright,[x-.161,1.293,3.568*d],[x+.161,1.293,3.568*d],.012,6);
++      }
++    }
++  }
++  if(!y.close)return;
++  threshold(y);
++  rail(y,[[10.141,1,-2.548],[10.338,1,-1.243],[10.338,1,1.243],[10.141,1,2.548]]);
++  rail(y,[[-11.19,1,-3.087],[-11.35,1,-1.59],[-11.35,1,1.59],[-11.19,1,3.087]]);
++  // Back-to-deck benches sit over the machinery access boxes. The centre
++  // lane stays open to the aft exit, between the two raft cradles.
++  for(const d of sides){
++    const z=d*1.467;
++    y.box(m.marine,[-9.113,1.229,z],[.621,.467,1.454],.056,null,.274);
++    y.box(m.wood,[-9.113,1.478,z],[.658,.058,1.507],.017);
++    y.box(m.wood,[-9.444,1.812,z],[.071,.423,1.499],.022,[0,0,.163]);
++    for(const k of sides)y.rod(m.iron,[-9.378,1.404,z+k*.616],[-9.468,1.885,z+k*.616],.027,7);
++    if(y.fine){
++      vent(y,-8.798,1.234,z,.767,.218,1,5,true);
++      for(const k of [-.21,-.105,0,.105,.21])y.box(m.seal,[-9.113+k,1.509,z],[.005,.005,1.48]);
++    }
++  }
++}
++
++export function heron(lod,gate=false){
++  const y=new Yard(lod);
++  twin(y);
++  carriage(y);
++  saloon(y,aft,fore,ceiling+.025);
++  bridge(y);
++  openDeck(y,gate);
++  return y.finish();
++}
+diff --git a/src/flotilla/index.js b/src/flotilla/index.js
+index 8ccf4e79546cc99d27f2e915e26249a427cc083b..7bcc59d617975b836873b9fe4e88ca3f947656ed 100644
+--- a/src/flotilla/index.js
++++ b/src/flotilla/index.js
+@@ -1,24 +1,15 @@
+ import * as T from 'three';
+ import { Y, toXYZ,groundQuat,WATER,smooth,clamp } from '../base/space.js';
+-import { express,tender,quay,intake,navigation,boardingWalk,placeHull,stepAngle } from './navigation.js';
+-import { gannet,entry } from './gannet.js';
+-import { oriole,mooring } from './oriole.js';
++import { quay,intake,navigation,boardingWalk,placeHull,stepAngle } from './navigation.js';
++import { entry } from './gannet.js';
++import { mooring } from './oriole.js';
+ import { surface } from './surface.js';
+ import { solarDetail } from './solar.js';
+ import { brokenWater } from './spray.js';
+ import { saloonPassengers } from './cabin.js';
+ import {assetGzip} from '../base/unpack.js';
++import { manifest,plans } from './models.js';
+ 
+-const manifest=[
+-  {...express,name:'Gannet',color:0x17473e,trim:0x923d4e},
+-  {...tender,name:'Oriole',color:0x28554b,trim:0x884134},
+-  {...express,name:'Heron',color:0x84384b,trim:0xc88652,nameRow:2,loop:'west',offset:.031},
+-  {...tender,name:'Pilot 15',color:0x224c54,trim:0x994123,boardRow:5,loop:'west',offset:.358},
+-  {...express,name:'Egret',color:0x265553,trim:0xc7834c,nameRow:4,loop:'west',offset:.842},
+-  {...express,name:'Ibis',color:0x19483b,trim:0xc57550,nameRow:6,loop:'east',offset:.061},
+-  {...tender,name:'Pilot 19',color:0x7b3642,trim:0xb66c38,boardRow:8,loop:'east',offset:.413},
+-  {...express,name:'Tern',color:0x703941,trim:0xb0815a,nameRow:9,loop:'east',offset:.827}
+-];
+ const walk=boardingWalk;
+ const forward=new T.Quaternion().setFromAxisAngle(Y,-Math.PI*.5);
+ const rim=new T.Quaternion(),tmpQ=new T.Quaternion(),tmpV=new T.Vector3();
+@@ -26,9 +17,12 @@ const rim=new T.Quaternion(),tmpQ=new T.Quaternion(),tmpV=new T.Vector3();
+ function applyTransfer(models,data){
+   const header=new DataView(data.buffer,data.byteOffset,data.byteLength);
+   let index=0;
+-  for(const kind of ['express','tender'])for(const i of [0,1]){
+-    const g=models[kind][i].solid,count=header.getUint32(index,true);
+-    if(count!==g.attributes.position.count){console.warn('Stale vessel transfer, using diffuse fallback');return}
++  for(const kind of Object.keys(plans))for(const i of [0,1,2]){
++    const g=models[kind][i].solid,count=g.attributes.position.count;
++    if(index+4+4*count>data.byteLength||count!==header.getUint32(index,true)){
++      console.warn('Stale vessel transfer, using diffuse fallback');
++      return;
++    }
+     index+=4;
+     g.setAttribute('bounce',new T.BufferAttribute(data.subarray(index,index+4*count),4,true));
+     index+=4*count;
+@@ -48,10 +42,8 @@ export async function createFlotilla(options){
+   const detail=solarDetail(options.renderer,options.rig);
+   const loading=surface({...options,detail}),transfer=assetGzip('/flotilla/transfer.bin');
+   const routes=navigation(survey.river);
+-  const models={
+-    express:[0,1,2].map(n=>gannet(n,true)),
+-    tender:[0,1,2].map(n=>oriole(n))
+-  };
++  const models={};
++  for(const [plan,build] of Object.entries(plans))models[plan]=[0,1,2].map(n=>build(n,true));
+   const {gate,ramp}=entry(),lines=mooring();
+   const [finishes,lighting]=await Promise.all([loading,transfer]),all=new Set();
+   applyTransfer(models,lighting);
+@@ -69,17 +61,16 @@ export async function createFlotilla(options){
+   }
+   const spray=brokenWater(options);
+   const ships=manifest.map((style,i)=>{
+-    style.number=i;
+     const body=new T.Group();
+     body.name=style.name;
+     group.add(body);
+-    const levels=models[style.kind].map(model=>({
++    const levels=models[style.plan].map(model=>({
+       solid:add(model.solid,style,body),glass:add(model.glass,style,body,true)
+     }));
+     const gateMesh=style.kind==='express'?add(gate,style,body):null;
+     const rampMesh=style.kind==='express'?add(ramp,style,body):null;
+     const moored=i===1?add(lines,style,body):null;
+-    const proxy=new T.Mesh(models[style.kind][1].solid,levels[2].solid.material);
++    const proxy=new T.Mesh(models[style.plan][1].solid,levels[2].solid.material);
+     const shadow=shadows.add(proxy,{follow:true,side:T.DoubleSide});
+     const v={...style,s:0,z:0,ds:0,dz:0,speed:0,lateral:0,yaw:0};
+     vessels.push(v);
+@@ -142,7 +133,9 @@ export async function createFlotilla(options){
+       body.visible=dist<4200;
+       item.spray?.(elapsed,dist,level);
+       const near=(v.kind==='express'?83:69)*scale;
+-      const mid=(v.kind==='express'?435:318)*scale;
++      // At a 79° vertical field and 1080 high, a full catamaran still
++      // spans ~48 px at 320 m. Retain glazing through that interval.
++      const mid=v.kind==='express'?Math.max(320,435*scale):318*scale;
+       const lod=dist<near*(item.lod===0?1.16:1)?0:dist<mid*(item.lod<=1?1.12:1)?1:2;
+       item.lod=lod;
+       if(lod===0&&dist<range){nearest=i;range=dist}
+diff --git a/src/flotilla/models.js b/src/flotilla/models.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b1f0534d5227617660538ccea8ebf61a81e0ca5b
+--- /dev/null
++++ b/src/flotilla/models.js
+@@ -0,0 +1,19 @@
++import {gannet,panoramaRoom} from './gannet.js';
++import {oriole} from './oriole.js';
++import {heron,commuterRoom} from './heron.js';
++import {express,tender} from './navigation.js';
++
++// Draw batches and the diffuse-transfer file use this order. The deckhouse
++// variant changes the boarding-side silhouette, never the course or wake.
++export const plans={express:gannet,tender:oriole,commuter:heron};
++const rooms={express:panoramaRoom,commuter:commuterRoom};
++export const manifest=[
++  {...express,name:'Gannet',color:0x17473e,trim:0x923d4e},
++  {...tender,name:'Oriole',color:0x28554b,trim:0x884134},
++  {...express,name:'Heron',plan:'commuter',color:0x84384b,trim:0xc88652,nameRow:2,loop:'west',offset:.031},
++  {...tender,name:'Pilot 15',color:0x224c54,trim:0x994123,boardRow:5,loop:'west',offset:.358},
++  {...express,name:'Egret',color:0x265553,trim:0xc7834c,nameRow:4,loop:'west',offset:.842},
++  {...express,name:'Ibis',color:0x19483b,trim:0xc57550,nameRow:6,loop:'east',offset:.061},
++  {...tender,name:'Pilot 19',color:0x7b3642,trim:0xb66c38,boardRow:8,loop:'east',offset:.413},
++  {...express,name:'Tern',color:0x703941,trim:0xb0815a,nameRow:9,loop:'east',offset:.827}
++].map((v,number)=>({plan:v.kind,...v,number,room:rooms[v.plan||v.kind]}));
+diff --git a/src/flotilla/surface.js b/src/flotilla/surface.js
+index 0070eb7ad52c4da697a0f559c9e8aabe5e940d96..338107c0d4e4da3105ed4f8b56384c326d4d3583 100644
+--- a/src/flotilla/surface.js
++++ b/src/flotilla/surface.js
+@@ -52,7 +52,7 @@ uniform sampler2D fLetters;
+ uniform vec3 fAccent;
+ uniform vec3 fStripe;
+ uniform vec2 fNames;
+-uniform float fCabin;
++uniform vec3 fRoom;
+ varying vec3 vHull;
+ varying vec3 vPoint;
+ varying vec3 vNormalWorld;
+@@ -133,19 +133,26 @@ void main(){
+   float residue=.0;
+   float skyFactor=dot(normal,up)*.34+.64;
+   float footprint=max(length(dFdx(p)),length(dFdy(p)));
++  // Derivatives need all four lanes, including across the wet belt.
++  float spread=min(.285,.42*fwidth(p.y));
+   if(finish==1)col=fAccent;
+   if(finish==2)col=fStripe;
+   if(finish==10)lit=.084+1.32*uNight;
+   if(finish==11)lit=.563+4.23*uNight;
+   if(finish==12)lit=.14+2.*uNight;
+-  if(finish==13){
++  if(finish==13||finish==14){
+     vec2 coords=vLetter;
+     int row=int(coords.y*16.);
+     if(row==1)coords.y+=(fNames.x-1.)*.0625;
+     if(row==3)coords.y+=(fNames.y-3.)*.0625;
+     float mask=texture2D(fLetters,coords).r;
+-    if(mask<.42)discard;
++    if(finish==14){
++      if(coords.x>0.&&coords.x<1.)col*=1.-mask*vec3(.98,.925,.929);
++    }else if(row<=1){
++      col=mix(fAccent,col,mask);
++    }else if(mask<.42)discard;
+   }
++  vec2 wash=vec2(0.);
+   if(dist<128.){
+     // Directional fields are mapped with respect to the hull, so the
+     // annual rings, scuffs and spray marks travel with a moving vessel.
+@@ -153,6 +160,7 @@ void main(){
+     vec3 weather=texture2D(fFinish,st).rgb-.5;
+     float scale=1.-smoothstep(65.,128.,dist);
+     float d=weather.r*scale;
++    wash=weather.rb*scale;
+     rough+=d*.135;
+     col*=1.+.091*d;
+     height=d*.000105;
+@@ -215,7 +223,7 @@ void main(){
+       height+=residue*.000083;
+       rough=clamp(rough+residue*.32,.066,.182);
+     }
+-    if(fCabin<.5&&p.y<1.77){
++    if(fRoom.z<.5&&p.y<1.77){
+       // Abrasion runs lengthwise along the tug's fender and the feet of
+       // the handrails. Water dripping through the ports leaves vertical runs.
+       float band=1.-smoothstep(.059,.29,abs(p.y-.783));
+@@ -226,16 +234,16 @@ void main(){
+       if(finish==3)col+=stain*vec3(.039,.031,.024);
+       rough+=.134*stain;
+     }
+-    if(p.y<.67){
+-      // Biofilm near immersion, water marks in the spray belt, dark wet
+-      // paint and a lower roughness only below the running waterline.
+-      float wet=1.-smoothstep(.01,.167,p.y+d*.079);
+-      float belt=1.-smoothstep(.029,.225,abs(p.y-.078+weather.b*.122));
+-      col*=mix(vec3(1.),vec3(.63,.739,.52),belt*scale);
+-      col*=1.-wet*.29;
+-      rough=mix(rough,.164,wet);
+-      height+=belt*weather.b*.000861;
+-    }
++  }
++  if(p.y<.67){
++    // Keep the broad damp paint response as the pits and streaks merge
++    // at distance. Filter the waterline by its vertical pixel footprint.
++    float wet=1.-smoothstep(.01-spread,.167+spread,p.y+wash.x*.079);
++    float belt=1.-smoothstep(.029-spread,.225+spread,abs(p.y-.078+wash.y*.122));
++    col*=mix(vec3(1.),vec3(.63,.739,.52),belt);
++    col*=1.-wet*.29;
++    rough=mix(rough,.164,wet);
++    height+=belt*wash.y*.000861;
+   }
+   vec3 n=grainNormal(vPoint,normal,height);
+   vec3 dx=dFdx(normal),dy=dFdy(normal);
+@@ -256,16 +264,21 @@ void main(){
+   if((metal>.08||rough<.674||nv<.34)&&dist<675.)env=surroundings(vPoint,mirror,up,rough);
+   vec3 fill=uSkylight*(skyFactor*vTransfer.r)+uSkylight*vTransfer.gba;
+   vec3 ambient=mix(uSkylight*.043,fill,.956);
+-  float room=fCabin*(1.-smoothstep(2.23,2.6,abs(p.z)))*
+-    smoothstep(-9.25,-8.14,p.x)*(1.-smoothstep(5.66,6.732,p.x));
++  float bulkhead=min(p.x-fRoom.x,fRoom.y-p.x);
++  float ceiling=min(fRoom.z-p.y,2.456-abs(p.z));
++  float room=smoothstep(0.,.218,min(bulkhead,ceiling))*smoothstep(1.,1.104,p.y);
+   ambient+=vec3(.223,.137,.075)*room*uNight*(.253+.747*vTransfer.r);
+   vec3 diffuse=col*(1.-metal)*(1.-F)*(ambient*ao+uFlux*(nl*visibility/hPi));
+   vec3 c=diffuse+spec+env*F*(ao*(.54+.46*vTransfer.r)*(1.-.67*rough))+col*lit;
+   #ifdef LAMINATED
+     float f=1.-(1.-F.x)*(1.-F.x)*.973;
+-    float absorb=.348+residue*.32+.201*fifth(1.-nv);
++    // Two dielectric faces and the interlayer transmit .90046 at normal
++    // incidence. Separate clear bridge glass and grey passenger glazing.
++    float base=vCoat.w<.99?1.-vCoat.w/.90046:.348;
++    float absorb=base+residue*.32+.201*fifth(1.-nv);
+     float alpha=f+absorb*(1.-f);
+-    vec3 tint=vec3(.036,.092,.093)*(uSkylight+.149*uFlux*nl*visibility);
++    vec3 colour=vCoat.w<.99?vBase*vec3(.119,.138,.145):vec3(.036,.092,.093);
++    vec3 tint=colour*(uSkylight+.149*uFlux*nl*visibility);
+     c=(spec+env*f+tint*absorb*(1.-f))/max(alpha,.01);
+     gl_FragColor=vec4(lightThroughAir(c,vPoint),alpha);
+   #else
+@@ -297,7 +310,7 @@ export async function surface({rig,shadows,clouds,landMap,renderer,civic,detail}
+           fDoor:door,fStep:step,fBounds:{value:new T.Vector3(style.length*.5,style.airDraft,style.beam*.5)},
+           fLand:{value:landMap},fFinish:{value:grain},fLetters:{value:letters},
+           fAccent:{value:new T.Color(style.color)},fStripe:{value:new T.Color(style.trim)},
+-          fNames:{value:new T.Vector2(style.nameRow||1,style.boardRow||3)},fCabin:{value:style.kind==='express'?1:0}},
++          fNames:{value:new T.Vector2(style.nameRow||1,style.boardRow||3)},fRoom:{value:new T.Vector3(...(style.room||[0,0,0]))}},
+         defines:glass?{LAMINATED:1}:{},
+         vertexShader:vertex,fragmentShader:fragment,
+         transparent:glass,depthWrite:!glass,side:glass?T.DoubleSide:T.FrontSide,toneMapped:false
+diff --git a/src/flotilla/yard.js b/src/flotilla/yard.js
+index 1fac86eba0ba7188ec0be5300e4f0c054bb70e66..04a5fb3a22419f5ef0e0409a69a37839e2009891 100644
+--- a/src/flotilla/yard.js
++++ b/src/flotilla/yard.js
+@@ -20,12 +20,15 @@ export const m={
+   ochre:paint(0xdf9834,.409),oxide:paint(0xb0442d,.411),seal:paint(0x543e38,.62),
+   bilge:paint(0x1f2e30,.625),deck:paint(0x55685e,.669,0,15),
+   rope:paint(0xae9676,.803,0,7),line:paint(0x514b42,.808,0,7),
+-  glass:paint(0xb1d6d2,.086,0,8),opaqueGlass:paint(0x203536,.166,.31,9,.76),
++  // Laminated panes share a batch. Channel four encodes normal-incidence
++  // transmittance on the commuter's grey side glass and clear bridge screen.
++  glass:paint(0xb1d6d2,.086,0,8),grey:paint(0xb7c1c6,.086,0,8,.44),
++  screen:paint(0xdce5e1,.086,0,8,.80),opaqueGlass:paint(0x203536,.166,.31,9,.76),
+   sidelight:paint(0xffe5af,.354,.03,10),port:paint(0xff4631,.216,.02,11),
+   starboard:paint(0x73ffc2,.216,.02,11),headlight:paint(0xfff4cf,.196,.03,11),
+   telltale:paint(0xffb746,.27,0,12),ring:paint(0xf04922,.482),tape:paint(0xffecc7,.378,.17),
+   ink:paint(0xf8e7c5,.375,0,13),letter:paint(0x224942,.385,0,13),
+-  banner:paint(0xffffff,.44,0,14)
++  banner:paint(0xede4d1,.337,0,14)
+ };
+ export const sides=[-1,1],tau=TAU,halfPi=Math.PI*.5;
+ const p=new T.Vector3(),n=new T.Vector3(),q=new T.Quaternion();
+@@ -46,7 +49,7 @@ export class Yard {
+     this.solid.offset=this.glass.offset=direction;
+   }
+   batch(mat){
+-    return mat===m.glass?this.glass:this.solid;
++    return mat.coat[2]===8?this.glass:this.solid;
+   }
+   // Width parameter followed by height parameter. Explicit edge normals
+   // let adjacent painted bands share a tangent while retaining hard chines.
+@@ -100,10 +103,23 @@ export class Yard {
+       }
+       subdiv.push(axis);
+     }
++    // A fillet has continuous normals around all six faces, so share
++    // every edge sample. A sharp corner needs distinct face normals.
++    const stride=corner?[1,subdiv[0].length,subdiv[0].length*subdiv[1].length]:null;
++    const shell=corner?new Uint32Array(stride[2]*subdiv[2].length):null;
+     if(angles)q.setFromEuler(rot.set(...angles));
+     for(let k=0;k<3;k++)for(const side of sides){
+       const ix=(k+1)%3,iy=(k+2)%3,bx=subdiv[ix],by=subdiv[iy],base=batch.vertexCount;
+-      for(const y of by)for(const x of bx){
++      const face=corner?[]:null;
++      const layer=corner&&side>0?(subdiv[k].length-1)*stride[k]:0;
++      for(let j=0;j<by.length;j++)for(let i=0;i<bx.length;i++){
++        const x=bx[i],y=by[j];
++        if(corner){
++          const id=layer+i*stride[ix]+j*stride[iy];
++          if(shell[id]){face.push(shell[id]-1);continue}
++          face.push(batch.vertexCount);
++          shell[id]=batch.vertexCount+1;
++        }
+         p.setComponent(k,half[k]*side);
+         p.setComponent(ix,x);
+         p.setComponent(iy,y);
+@@ -119,7 +135,7 @@ export class Yard {
+         p.x+=center[0];p.y+=center[1];p.z+=center[2];
+         batch.add(p,n,mat);
+       }
+-      batch.connect(base,bx.length-1,by.length-1,side<0);
++      batch.connect(base,bx.length-1,by.length-1,side<0,face);
+     }
+   }
+   rod(mat,start,end,radius,segments=0,top=radius,cap=true){
+@@ -131,14 +147,18 @@ export class Yard {
+     const h=w.length();
+     q.setFromUnitVectors(up,w.normalize());
+     for(let i=0;i<2;i++){
+-      for(let j=0;j<=count;j++){
++      for(let j=0;j<count;j++){
+         const t=j/count*TAU,x=Math.sin(t),z=Math.cos(t),r=i?top:radius;
+         n.set(x,(radius-top)/h,z).normalize().applyQuaternion(q);
+         p.set(r*x,0,r*z).applyQuaternion(q).add(i?b:a);
+         target.add(p,n,mat);
+       }
+     }
+-    target.connect(base,count,1,false);
++    // The tube has no UV discontinuity. Wrap back to its first samples.
++    for(let j=0;j<count;j++){
++      const a=base+j,b=base+(j+1)%count;
++      target.index.push(a,b,a+count,b,b+count,a+count);
++    }
+     if(!cap)return;
+     for(let i=0;i<2;i++){
+       const offset=target.vertexCount;
+@@ -176,7 +196,7 @@ export class Yard {
+   // atlas, leaving all physical material coordinates in vessel space.
+   sign(mat,center,width,height,side,row,offset=.002){
+     const [x,y,z]=center;
+-    this.grid(mat,1,1,(s,t)=>[x+side*width*(s-.5),y+height*(t-.5),z+side*offset],side<0,null,
++    this.grid(mat,1,1,(s,t)=>[x+side*width*(s-.5),y+height*(t-.5),z+side*offset],false,null,
+       (s,t)=>[s,(row+1-t)/16]);
+   }
+   finish(){
+@@ -198,9 +218,11 @@ class Batch {
+     this.coat.push(...mat.coat);
+     this.uv.push(uv?uv[0]:0,uv?uv[1]:0);
+   }
+-  connect(base,nx,ny,flip){
++  connect(base,nx,ny,flip,face=null){
+     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+-      const a=base+j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;
++      const u=j*(nx+1)+i,v=u+nx+1;
++      const a=face?face[u]:base+u,b=face?face[u+1]:base+u+1;
++      const c=face?face[v]:base+v,d=face?face[v+1]:base+v+1;
+       if(flip)this.index.push(a,c,b,b,c,d);
+       else this.index.push(a,b,c,b,d,c);
+     }
+diff --git a/tests/ferry.mjs b/tests/ferry.mjs
+index 3494ef6a4c201d5c8d37f0800839f8e9ece4a347..26a24ce6c0bb79fcb305ef0b42b457a5011dc247 100644
+--- a/tests/ferry.mjs
++++ b/tests/ferry.mjs
+@@ -16,6 +16,37 @@ const tempo=async (expected)=>{
+   });
+   await step(1);
+ };
++// Two approaches cross the regular passenger circuit. Forecast encounters
++// along this leg, including the bend at the end of the pier. Yield to an
++// occupied path and check again as people move. The original walk still
++// verifies the exact destination and uses the actual controls.
++async function crossPier(x,z){
++  const conflict=()=>page.evaluate(({x,z})=>{
++    const p=app.user.p,seconds=Math.hypot(x-p.x,z-p.z)/1.54;
++    const walkers=app.crowd.live.filter(w=>w.actor.present&&w.actor.street==='Reed Line');
++    for(let i=0;i<=Math.ceil((seconds+.3)*10);i++){
++      const t=i*.1,u=Math.min(1,t/seconds);
++      const px=p.x+u*(x-p.x),pz=p.z+u*(z-p.z);
++      for(const w of walkers){
++        const q=w.path.at(w.actual+t*w.look.speed);
++        // 235 mm visitor radius, 213 mm person, plus stride and approach.
++        if(Math.hypot(q.x-px,q.z-pz)<.65)return w.actor.id;
++      }
++    }
++    return null;
++  },{x,z});
++  for(let n=0;;n++){
++    const id=await conflict();
++    if(id===null){
++      if(n)console.log('Crossing clear after',(.2*n).toFixed(1),'s');
++      break;
++    }
++    if(!n)console.log('Yielding on the pier to',id);
++    assert.ok(n<60,'Pier crossing remained occupied');
++    await advance(.2);
++  }
++  await walk(x,z);
++}
+ const justWalk=process.argv.includes('--walk');
+ const ramp=touch || process.argv.includes('--ramp');
+ try{
+@@ -40,7 +71,7 @@ try{
+  }else{
+    await walk(.468,-131.791);await face(0,-.341);await snap('top');
+    await walk(.468,-133.67);await snap('steps');
+-   await walk(.468,-138.812);await face(-Math.PI/2,-.082);
++   await crossPier(.468,-138.812);await face(-Math.PI/2,-.082);
+    await snap('pier');
+  }
+  await walk(13,-138.813);
+@@ -86,7 +117,7 @@ try{
+  }
+  await walk(13,-138.813);
+  if(ramp){
+-   await walk(.468,-138.811);
++   await crossPier(.468,-138.811);
+    await walk(.468,-131.231);
+    await walk(.468,-127.028);
+  }else{

@@ -1,0 +1,10 @@
+diff --git a/docs/index.md b/docs/index.md
+index 7765c2138564db6de68a9144684a03a678f60b87..da1a2cda77a80386118d71a81b6b77675f0c653c 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -43,4 +43,4 @@ The day starts in 17D. Beyond the apartment the documents contain spoilers. Foll
+ | Edit a surface | [Architectural finishes](surfaces.md) and [outdoor materials](fieldmats.md) |
+ | Rebuild indoor lighting | [Transport solver](../scripts/transport/README.md), [17D](room-light.md), [plants](planter-light.md), [light on leaves](leaf-field.md) and [compact devices](compact-light.md) |
+ | Rebuild outdoor lighting | [Peninsula](peninsula.md), [cooperative housing](housing-light.md), [streets](estate-light.md) and [filter beds](waterworks.md) |
+-| Test on a new device | [Startup](preflight.md), [GPU storage](memory.md), [compression](../scripts/portable/README.md), [browsers](browsers.md) and [full route tests](../README.md#check-a-build) |
++| Test on a new device | [Startup](preflight.md), [views through openings](apertures.md), [GPU storage](memory.md), [compression](../scripts/portable/README.md), [browsers](browsers.md) and [full route tests](../README.md#check-a-build) |

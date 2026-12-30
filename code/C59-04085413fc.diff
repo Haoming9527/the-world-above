@@ -1,0 +1,1387 @@
+diff --git a/docs/apertures.md b/docs/apertures.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..94419f749bcecbe88574ef9258e0a1f031af8997
+--- /dev/null
++++ b/docs/apertures.md
+@@ -0,0 +1,107 @@
++# Apartment culling
++
++The production candidate is based on e2f513b. Four runtime files implement the optimization. Six JavaScript checks and a Python report exercise the release bundle. The main bundle grows by 1.75 kB after gzip compression. All 327 Node tests, physical checks, credit checks and the Vite build pass.
++
++The visibility test treats both axial ends of 17D as fully open. The shell test ignores curtains, glass, grilles and door position. It clears at the near-plane guard before crossing either threshold. The new selection is restricted to reversed depth. With forced logarithmic depth, thin geometry produced isolated unstable samples, so that path retains its original draw stream. All 118 fallback comparisons have identical render counts and depth. A separate candidate repartitioned distant building and road buffers. Replaying the district selector revealed six extra updates during the walk, so those two files are unchanged.
++
++At the 1080p tier 2 starting view, submissions drop from 6,296,811 to 4,854,134 triangles and 1,182 to 776 calls. The 390 × 844 touch layout at tier 0 drops from 4,224,877 to 3,426,990 triangles and 985 to 641 calls. At z = −3.628 m and on the balcony the new test is disabled.
++
++In 713 production comparisons at four graphics tiers, including portrait, ultrawide, shifted-lens, 4K and fallback views, all 998,278,640 resolved depth samples matched. Of 880,966,560 display pixels, 568 changed by a single code. Repeating the control itself changed 573. The forward HDR maximum was two half-float codes.
++
++Ray tests against the actual room geometry stopped 22,591 rejected rays. All 331,776 boxes with a point visible through an opening survived. The room and bath reflection cubemaps, mirror and three shadow targets match exactly over 620,355,584 channel or depth values. Independent baseline and release replays match on all 970 movement, door and exposure samples. Only 38 of 41,800,320 displayed pixels across the 32 replay images changed, by one code at most.
++
++GL tracing during 639 frames of two first walks found no shader compilation or program linking after entry. Allocation and peak buffer update sizes at the release matched the original on both profiles. Touch results use Chrome emulation on the host GPU.
++
++## Measured frame costs
++
++Headless Chrome on NVIDIA GB10, OpenGL ANGLE, fixed render resolution. Each pair compares the same warmed production scene with culling off and on, in both orders. FPS uses the full elapsed time. GPU and CPU submission times are medians. The walk runs the normal movement update with fixed forward input. The timing harness calls the final approach at z = −3.38 m “track” and the outer balcony “rail”. Other checks use separate poses. The tier 2 render target is 1920 × 1080, tier 0 is 749 × 1620, both with four samples.
++
++| Preset | Camera | n per mode | FPS | GPU ms | CPU ms | Frame p99 ms |
++| --- | --- | ---: | ---: | ---: | ---: | ---: |
++| 2 | bed | 200 | 60.0 → 60.0 | 12.53 → 11.68 | 14.3 → 11.1 | 16.8 → 16.8 |
++| 2 | turn | 200 | 52.2 → 59.7 | 12.82 → 10.89 | 18.3 → 15.9 | 33.4 → 16.8 |
++| 2 | stand | 200 | 55.6 → 60.0 | 13.26 → 11.98 | 17.4 → 15.2 | 33.4 → 16.8 |
++| 2 | approach | 200 | 60.0 → 60.0 | 13.39 → 12.64 | 15.2 → 13.3 | 16.8 → 16.8 |
++| 2 | track | 200 | 60.0 → 60.0 | 14.34 → 14.32 | 14.8 → 15.0 | 16.8 → 16.8 |
++| 2 | walk | 612 | 57.9 → 59.9 | 13.82 → 12.92 | 15.8 → 14.3 | 33.4 → 16.8 |
++| 2 | rail | 200 | 60.0 → 60.0 | 13.81 → 13.48 | 9.8 → 9.8 | 16.8 → 16.8 |
++| 0 | bed | 188 | 60.0 → 60.0 | 7.28 → 6.69 | 11.0 → 9.4 | 16.8 → 16.8 |
++| 0 | turn | 188 | 60.0 → 60.0 | 8.40 → 5.70 | 13.9 → 10.1 | 16.8 → 16.8 |
++| 0 | walk | 306 | 60.0 → 60.0 | 9.87 → 10.42 | 12.8 → 10.7 | 16.8 → 16.8 |
++
++The native tier 2 walk released culling on frames lasting 16.6 and 16.7 ms. The balcony submitted identical geometry in both modes. At the threshold the gain approaches zero and tier 2 CPU time rose 0.2 ms. Six additional tier 0 walks per mode confirmed 60 FPS and a 16.8 ms p99 in both modes. Their GPU median increased slightly from 9.87 to 10.07 ms while GPU p95 fell from 12.64 to 12.03 ms and CPU median fell from 12.3 to 11.1 ms.
++
++With Chrome's frame cap removed, the five interior poses together delivered 60.9 → 66.6 FPS at tier 2 and 72.9 → 84.3 at tier 0. Tier 0 track throughput alone fell from 79.0 to 76.1 FPS. Uncapped walk throughput went from 61.0 to 65.0 at tier 2 and 83.8 to 98.6 at tier 0. These tests characterize reserve capacity on this host. They do not predict real phone performance.
++
++In the tier 2 component test, bed, standing and approach averaged 62.5 FPS with full submission, 69.7 with mesh rejection, 71.5 adding foliage and 70.3 adding terrain. A follow-up of four paired rounds isolated terrain at 70.0 → 70.2 FPS. Terrain saves 60,000 triangles on average with no consistent speed benefit here. Most of the measured benefit comes from meshes and foliage.
++
++Tier 3 at fixed 2560 × 1440 stayed below 60 FPS. The bed, turn and approach together improved from 39.95 to 42.35 FPS, with GPU median 21.88 → 20.57 ms. Eight completed runs yielded 19,772 measured frames with no disjoint or pending queries. An extra tier 1 timing run ended at the scheduled cutoff. Tier 1 is covered by 76 paired geometry and image checks, without a frame rate claim.
++
++## Reproducing the comparison
++
++Run these commands from the source root. For the exact baseline, use a separate e2f513b checkout with identical dependencies, then add the four runtime files only for the new build. Run npm test only on the candidate. The baseline uses the candidate harness for the input and allocation checks only. The tests write results beside the checkout. Set WORLD_URL in the test shell and use another shell for the preview server. Python 3.10+, NumPy and Pillow are needed for movement comparisons.
++
++```bash
++export WORLD_URL=http://127.0.0.1:5374/
++npm test
++npm run test:physical
++npm run test:credits
++./node_modules/.bin/vite build --configLoader native
++./node_modules/.bin/vite preview --configLoader native --host 127.0.0.1 --port 5374 --strictPort
++```
++
++### Surfaces
++
++```bash
++node tests/apertures.mjs ../v4-desk '{"depth":true,"profile":true}'
++node tests/apertures.mjs ../v4-phone '{"q":0,"width":390,"height":844,"touch":true,"dpr":2,"depth":true,"profile":true}'
++node tests/apertures.mjs ../v4-mid '{"q":1,"width":1440,"height":900,"depth":true,"profile":true}'
++node tests/apertures.mjs ../v4-wide '{"q":3,"width":2080,"height":872,"depth":true,"profile":true}'
++node tests/apertures.mjs ../v4-hero '{"width":3840,"height":2160,"q":3,"depth":true,"ids":["bed","panes","rail","approach","track","balcony","entry","bath"],"hours":[6.3],"warm":2}'
++node tests/apertures.mjs ../v4-focus '{"width":1440,"height":810,"q":2,"depth":true,"shift":[0.63,0.18],"fov":24,"random":60,"hours":[6.3],"warm":6,"seed":2023411}'
++node tests/apertures.mjs ../v4-fallback '{"width":1366,"height":768,"q":2,"fallback":true,"depth":true,"random":40,"hours":[6.3,17.66],"warm":2,"seed":92851}'
++node tests/aperture-aux.mjs ../v4-aux '{"q":2,"hours":[6.3,13.6,17.7,22.3]}'
++node tests/aperture-aux.mjs ../v4-aux0 '{"touch":true,"q":0,"hours":[6.3,13.6]}'
++node tests/apertures.mjs ../v4-tall '{"touch":true,"width":350,"height":950,"dpr":2,"q":0,"depth":true,"ids":["bed"],"ring":96,"warm":2,"hours":[6.3],"shift":[-0.37,0.11]}'
++node tests/apertures.mjs ../v4-orbit '{"width":1920,"height":540,"q":2,"depth":true,"shift":[-0.47,-0.33],"random":40,"hours":[21],"warm":2,"seed":635,"ring":48}'
++python3 tests/aperture-report.py surfaces ../v4-{desk,phone,mid,wide,hero,focus,fallback,tall,orbit,aux,aux0}
++```
++
++These controls alternate geometry on one running scene after the clock and camera settle. The raw forward plate is read before river processing and the display image after film. Eye depth and the actual directional depth map are copied through a single-texel shader preserving the float bit pattern. A non-comparison sampler reads PCF without changing the game's texture. The auxiliary test also forces both room probes, a fresh mirror when in view, and municipal shadow updates. The repeated control runs only at poses where a difference is detected.
++
++### Input and allocations
++
++Run the following on the untouched build with `variant=original` and `label=base`, then the candidate with `variant=candidate4` and `label=final`.
++
++```bash
++OUT=../movement/$variant node tests/wake.mjs
++OUT=../movement/$variant node tests/wake.mjs --touch
++OUT=../movement/$variant node tests/wake.mjs --run
++OUT=../movement/$variant node tests/wake.mjs --touch --run
++node tests/aperture-uploads.mjs ../$label-desktop '{"q":2}'
++node tests/aperture-uploads.mjs ../$label-touch '{"q":0,"touch":true}'
++```
++
++```bash
++python3 tests/aperture-report.py motion ../movement/original ../movement/candidate4
++python3 tests/aperture-report.py uploads ../base-desktop ../final-desktop
++python3 tests/aperture-report.py uploads ../base-touch ../final-touch
++```
++
++The four clean-process replays exercise the actual keyboard and synthetic touch listeners. The separate GL trace uses a fixed forward input for 7.1 seconds. It intercepts allocations, subdata, compilation and linking without taking frame timings. The 11-frame GL trace window is centered on z = −3.52 m.
++
++### Frame cost
++
++Run these one at a time on an idle GPU. The main benchmark alternates full submission and culling. Each run then reverses its order on the same warmed page. The terrain follow-up keeps mesh and foliage filtering on in both modes. Each pose gets a warmup and a fixed number of measured frames. The walk runs for 5.1 s of simulation at a fixed cadence. The camera follows an identical path in both directions of comparison. The adaptive resolution controller is disabled to keep the pixel workload comparable. Native tests use Chrome's ordinary animation frame cadence. Fast tests disable Chrome's frame limit and GPU vsync. They measure throughput. The parts and terrain controls use the uncapped mode too. The browser records disjoint timer queries, CPU submission time, animation frame intervals and renderer counters. A test only includes GPU times for completed valid queries.
++
++```bash
++node tests/apertures-rate.mjs ../native2 '{"frames":100,"rounds":2,"warm":28,"unlimited":false,"track":["bed","turn","stand","approach","track","rail","walk"]}'
++node tests/apertures-rate.mjs ../fast2 '{"frames":108,"rounds":2,"warm":28,"unlimited":true,"track":["bed","turn","stand","approach","track","rail","walk"]}'
++node tests/apertures-rate.mjs ../native0 '{"frames":94,"rounds":2,"warm":28,"unlimited":false,"track":["bed","turn","stand","approach","track","rail","walk"],"touch":true}'
++node tests/apertures-rate.mjs ../fast0 '{"frames":94,"rounds":2,"warm":28,"unlimited":true,"track":["bed","turn","stand","approach","track","rail","walk"],"touch":true}'
++node tests/apertures-rate.mjs ../repeat0 '{"frames":94,"rounds":6,"warm":28,"unlimited":false,"track":["walk"],"touch":true}'
++node tests/apertures-rate.mjs ../parts2 '{"unlimited":true,"frames":86,"rounds":2,"warm":24,"track":["bed","stand","approach"],"variants":{"full":{"enabled":false},"objects":{"trees":false,"terrain":false},"canopy":{"terrain":false},"cut":{"enabled":true}}}'
++node tests/apertures-rate.mjs ../native3 '{"frames":80,"rounds":2,"warm":28,"unlimited":false,"track":["bed","turn","approach","rail"],"q":3,"width":2560,"height":1440}'
++node tests/apertures-rate.mjs ../terrain2 '{"unlimited":true,"frames":59,"rounds":4,"warm":17,"track":["bed","stand","approach"],"variants":{"canopy":{"terrain":false},"cut":{"enabled":true}}}'
++python3 tests/aperture-report.py timing ../native2 ../fast2 ../native0 ../fast0 ../repeat0 ../parts2 ../native3 ../terrain2
++```
+diff --git a/src/grove/index.js b/src/grove/index.js
+index 52704a0ec1e54379c6678cb01c8d85a44728642e..cecb58d99ceacf531542d14d245703fd854d6a95 100644
+--- a/src/grove/index.js
++++ b/src/grove/index.js
+@@ -1,4 +1,5 @@
+ import * as T from 'three'
++import {activeOpening} from '../view/apertures.js'
+ import {loadGrove} from './decode.js'
+ import {woodlands,sampleLeaves,groveMask} from './material.js'
+ import {crownMaterial,crownShell} from './canopy.js'
+@@ -89,7 +90,13 @@ function publish(mesh){
+   }
+ }
+ 
+-function place(item,lod,fade){
++function place(item,lod,fade,tail){
++  // The surveyed sphere encloses the twig meshes. Shared horizon
++  // and shrub shells have their own silhouettes, so retain those.
++  if(tail&&(lod<2||(!item.horizon&&lod===2)||item.family.trained)){
++    tail.push(item,lod,fade)
++    return
++  }
+   const draw=item.family.layers[lod]
+   if(!draw)return
+   const matrix=lod>=2&&item.horizon&&!item.family.trained?item.horizon:item.matrix
+@@ -104,7 +111,7 @@ function place(item,lod,fade){
+ 
+ // Two draws overlap only in the transition bands. Both remain in the
+ // ordinary depth test, so opaque objects can still sit between the leaves.
+-function select(item,d,near,keep,lens,focal,clear){
++function select(item,d,near,keep,lens,focal,clear,tail){
+   const hold=Math.max(item.retain,Math.min(clear,item.height*focal))
+   const last=item.border?3:2
+   for(let layer=0;layer<=last;layer++){
+@@ -119,19 +126,19 @@ function select(item,d,near,keep,lens,focal,clear){
+     }
+     if(d>limit*1.13)continue
+     if(d<limit*.87){
+-      place(item,layer,keep)
++      place(item,layer,keep,tail)
+       return true
+     }
+     const mix=smooth((d/limit-.87)/.26)
+-    if(mix<.9999)place(item,layer,(1-mix)*keep)
++    if(mix<.9999)place(item,layer,(1-mix)*keep,tail)
+     // Numeric-reach shrubs can share their family with a border. The
+     // presence of a fourth batch must not extend their terminal fade.
+     const next=layer<last||!!item.horizon
+-    if(mix>.0001&&next)place(item,layer+1,-mix*keep)
++    if(mix>.0001&&next)place(item,layer+1,-mix*keep,tail)
+     return next||mix<.9999
+   }
+   if(!item.horizon)return false
+-  place(item,3,keep)
++  place(item,3,keep,tail)
+   return true
+ }
+ 
+@@ -162,7 +169,8 @@ export async function createGrove(assets,rig,{
+   const group=new T.Group()
+   group.name='Tamarind • planted canopy'
+   const families=new Map(),cells=new Map()
+-  const batches=[],casters=[]
++  const batches=[],casters=[],tail=[]
++  let active=null,primary=null
+   const eye=new T.Vector3(),shadowCentre=new T.Vector3()
+   const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
+   const stats={total:0,primed:0,depthTriangles:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
+@@ -293,6 +301,14 @@ export async function createGrove(assets,rig,{
+       }
+     }
+     batches.push(...common)
++    // Submit the visible prefix to the visitor. Every secondary view
++    // still receives the full selected population, including local casters.
++    for(const draw of batches){
++      const begin=function(r,s,camera){if(camera===primary&&active)this.count=draw.live}
++      const end=function(r,s,camera){if(camera===primary&&active)this.count=draw.total}
++      draw.mesh.onBeforeRender=begin;draw.mesh.onAfterRender=end
++      if(draw.cover){draw.cover.onBeforeRender=begin;draw.cover.onAfterRender=end}
++    }
+     stats.cells=cells.size
+     dirty=false
+   }
+@@ -345,7 +361,9 @@ export async function createGrove(assets,rig,{
+     if(dirty)commit()
+     camera.updateWorldMatrix(true,false)
+     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+-    if(!invalidate&&view.equals(previous))return stats
++    const gate=activeOpening(camera)
++    if(!invalidate&&gate===active&&view.equals(previous))return stats
++    active=gate;primary=camera
+     invalidate=false
+     previous.copy(view)
+     eye.setFromMatrixPosition(camera.matrixWorld)
+@@ -381,7 +399,13 @@ export async function createGrove(assets,rig,{
+           if(t>=1)continue
+           keep=1-smooth(t)
+         }
+-        if(select(row,scaled,near,keep,lens,focal,clearRange[quality])){
++        let queue=null
++        if(active){
++          // The measured sphere already includes 22 cm for twig sway.
++          const {x,y,z}=row.bounds.center,r=row.bounds.radius+1
++          if(!active.sees(x-r,y-r,z-r,x+r,y+r,z+r))queue=tail
++        }
++        if(select(row,scaled,near,keep,lens,focal,clearRange[quality],queue)){
+           stats.visible++
+           if(!prime&&eligible&&row.bounds.radius*focalScale>distance*.36){
+             // Off-screen plants can still cast a nearby shadow. Keep
+@@ -397,6 +421,12 @@ export async function createGrove(assets,rig,{
+       // Let the opaque street and shopfronts write depth first.
+       group.renderOrder=prime?1:0
+     }
++    if(active){
++      for(const draw of batches)draw.live=draw.mesh.count
++      for(let i=0;i<tail.length;i+=3)place(tail[i],tail[i+1],tail[i+2])
++      tail.length=0
++      for(const draw of batches)draw.total=draw.mesh.count
++    }
+     stats.primed=stats.depthTriangles=0
+     for(const {mesh,level,area,cover} of batches){
+       publish(mesh)
+diff --git a/src/land/visible.js b/src/land/visible.js
+index c91f8003c768cd05ecb9be9bb3d65906bb046a6d..bf8f7c8eee336cc868627459f300b25eab070713 100644
+--- a/src/land/visible.js
++++ b/src/land/visible.js
+@@ -137,7 +137,7 @@ function selection({g,tile,mesh},bounds,separate,index){
+   const other=separate?openGround(mesh,g,tile.count,normalOrder+.01*index):null;
+   const order=new Uint16Array(tile.count);
+   let version=-1,lastSplit=false,n=0;
+-  function crop(planes,changed,partition){
++  function crop(planes,changed,partition,opening){
+     if(!mesh.visible){version=-1;return 0}
+     // An inspection tool may substitute a different surface. Always draw
+     // the requested material on every tile in that case.
+@@ -160,6 +160,7 @@ function selection({g,tile,mesh},bounds,separate,index){
+         const m=6*j;
+         const x=volume[m],y=volume[m+1],z=volume[m+2];
+         const dx=volume[m+3],dy=volume[m+4],dz=volume[m+5];
++        if(opening&&!opening.sees(x-dx,y-dy,z-dz,x+dx,y+dy,z+dz))continue;
+         for(let k=0;k<6;k++){
+           const {normal:a,constant:b}=planes[k];
+           if(a.x*x+a.y*y+a.z*z+b+Math.abs(a.x)*dx+Math.abs(a.y)*dy+Math.abs(a.z)*dz<0)continue tiles;
+@@ -199,9 +200,9 @@ export function terrainView({ground,survey},camera,target,separate=true){
+   const bounds=terrainBounds(survey);
+   const bins=ground.parts.map((part,index)=>selection(part,bounds,separate,index));
+   const frustum=new T.Frustum(),last=new T.Matrix4(),next=new T.Matrix4();
+-  let count=0;
++  let count=0,previous=null;
+   const options={split:separate,get count(){return count},
+-    apply(){
++    apply(opening=null){
+       next.copy(camera.projectionMatrix);
+       // The exposure pass can shift the projection up to 7/16 of a pixel
+       // after this point. Expand by a full pixel on all four sides.
+@@ -210,13 +211,14 @@ export function terrainView({ground,survey},camera,target,separate=true){
+         next.elements[j]*=x;next.elements[j+1]*=y;
+       }
+       next.multiply(camera.matrixWorldInverse);
+-      const changed=!next.equals(last);
++      const changed=previous!==opening||!next.equals(last);
++      previous=opening;
+       if(changed){
+         frustum.setFromProjectionMatrix(next,camera.coordinateSystem,camera.reversedDepth);
+         last.copy(next);
+       }
+       count=0;
+-      for(const group of bins)count+=group.crop(frustum.planes,changed,options.split);
++      for(const group of bins)count+=group.crop(frustum.planes,changed,options.split,opening);
+     },
+     restore(){for(const group of bins)group.restore()}
+   };
+diff --git a/src/view/apertures.js b/src/view/apertures.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b19848f7483c731866716087534bf9e2c2743ba0
+--- /dev/null
++++ b/src/view/apertures.js
+@@ -0,0 +1,117 @@
++import {Vector3} from 'three';
++import {HOME} from '../base/space.js';
++import {depthLayer} from '../light/rigid.js';
++
++// Camera identity matters. A clone used for a reflection must not inherit this view.
++const openings=new WeakMap();
++export const activeOpening=camera=>openings.get(camera)?.live??null;
++
++// The opaque shell continues to the ends of the concrete party walls
++// beside the loggia. Treat both axial ends as open. The floor extends
++// farther than the walls. A ray going lower must pass over its lip or
++// above the solid side parapet. Ignore every slat, door and curtain.
++const front=-5.24,lip=-6.34,back=4.12,wall=HOME+.88;
++const left=-4.24,right=4.24,bottom=HOME-.08,top=HOME+3.04;
++
++// At depth z, any point seen through an end lies inside that end scaled
++// about the eye by the ratio of the two axial distances. For a box use
++// the largest ratio at either extreme. Never shrink below the room itself.
++export function roomCone(){
++  let low,high,west,east,forward,rear,down,side;
++  function fits(camera){
++    if(!camera.isPerspectiveCamera||camera.parent)return false;
++    const p=camera.position,e=camera.projectionMatrix.elements;
++    // Include 7/16 of a pixel of jitter even on a one-pixel dimension.
++    const r=.024+camera.near*Math.hypot(1,(1.875+Math.abs(e[8]))/e[0],(1.875+Math.abs(e[9]))/e[5]);
++    if(!(Math.abs(p.x)+r<4.2&&p.y-r>HOME&&p.y+r<HOME+3&&p.z-r> -3.64&&p.z+r<back))return false;
++    forward=1/(p.z-front);rear=1/(back-p.z);
++    low=p.y-bottom;high=top-p.y;
++    west=p.x-left;east=right-p.x;
++    down=low/(p.z-lip);side=Math.max(0,p.y-wall)*forward;
++    return true;
++  }
++  function sees(x0,y0,z0,x1,y1,z1){
++    const d=Math.max(0,(z1-back)*rear),k=Math.max(d,(front-z0)*forward);
++    const drop=Math.max(d*low,(lip-z0)*down,(front-z0)*side+(bottom-wall));
++    return y1>=bottom-drop&&y0<=top+high*k&&x1>=left-west*k&&x0<=right+east*k;
++  }
++  return {fits,sees};
++}
++
++// A render hook runs after Three has propagated every moving world
++// matrix. Change only the visitor's colour layer for this draw. The
++// directional light's camera still sees all casters on the depth layer.
++export function apartmentView({camera,scene,home,visitor,renderer}){
++  const cone=roomCone(),position=new Vector3(),size=new Vector3();
++  const hidden=[],layers=[];
++  let count=0;
++  const before=scene.onBeforeRender,after=scene.onAfterRender;
++  function check(o){
++    if(!o.isMesh||!o.frustumCulled||!(o.layers.mask&1)||o.isSkinnedMesh||o.isBatchedMesh)return;
++    const g=o.geometry;
++    if(g.isInstancedBufferGeometry||g.morphAttributes.position||o.material.displacementMap)return;
++    // Use the enclosing boxes of complete public works batches. With a
++    // moving instance stream, only its aggregate sphere could be valid.
++    const bound=o.isInstancedMesh?o.boundingBox:g.boundingBox;
++    const e=o.matrixWorld.elements;
++    let dx,dy,dz;
++    if(bound&&(!o.isInstancedMesh||g.hasAttribute('panelFinish'))){
++      if(bound.isEmpty())return;
++      bound.getCenter(position);bound.getSize(size).multiplyScalar(.5);
++      const {x,y,z}=size;
++      dx=Math.abs(e[0])*x+Math.abs(e[4])*y+Math.abs(e[8])*z;
++      dy=Math.abs(e[1])*x+Math.abs(e[5])*y+Math.abs(e[9])*z;
++      dz=Math.abs(e[2])*x+Math.abs(e[6])*y+Math.abs(e[10])*z;
++    }else{
++      const sphere=o.boundingSphere===undefined?g.boundingSphere:o.boundingSphere;
++      if(!sphere||sphere.isEmpty())return;
++      position.copy(sphere.center);
++      const r=sphere.radius;
++      dx=r*Math.sqrt(e[0]*e[0]+e[4]*e[4]+e[8]*e[8]);
++      dy=r*Math.sqrt(e[1]*e[1]+e[5]*e[5]+e[9]*e[9]);
++      dz=r*Math.sqrt(e[2]*e[2]+e[6]*e[6]+e[10]*e[10]);
++    }
++    // Each row of the world transform gives one projected half-width,
++    // even for non-uniform parent scaling. Allow another metre for motion.
++    const {x,y,z}=position.applyMatrix4(o.matrixWorld);
++    if(cone.sees(x-dx-1,y-dy-1,z-dz-1,x+dx+1,y+dy+1,z+dz+1))return;
++    hidden[count]=o;layers[count++]=o.layers.mask;
++    o.layers.set(depthLayer);
++  }
++  function release(){
++    while(count){
++      const i=--count;
++      hidden[i].layers.mask=layers[i];hidden[i]=null;
++    }
++  }
++  // A logarithmic fragment depth can disagree with geometric occlusion
++  // at the edge of thin, multisampled triangles. Keep the full original
++  // submission on that renderer, including distant foliage and terrain.
++  const logDepth=renderer?.capabilities.logarithmicDepthBuffer;
++  const inside=()=>!logDepth&&view.enabled&&home.room.visible&&camera.layers.mask===1&&cone.fits(camera);
++  const view={enabled:true,objects:true,terrain:true,trees:true,count:0,active:false,live:null,
++    track(){
++      view.count=0;
++      view.live=view.trees&&inside()?cone:null;
++    },
++    begin(){
++      view.active=inside();
++      return view.active&&view.terrain?cone:null;
++    },
++    restore(){view.active=false;release()}
++  };
++  scene.onBeforeRender=function(r,s,c,t){
++    before.call(this,r,s,c,t);
++    if(!view.active||!view.objects||c!==camera)return;
++    for(const child of scene.children){
++      if(child!==home.room&&child!==visitor.body)child.traverseVisible(check);
++    }
++    view.count=count;
++  };
++  scene.onAfterRender=function(r,s,c){
++    if(c===camera)release();
++    after.call(this,r,s,c);
++  };
++  openings.set(camera,view);
++  return view;
++}
+diff --git a/src/view/threshold.js b/src/view/threshold.js
+index 22752918808ce2497c6d4d818ac10076731c7a32..7093906c424873a0fa6360251539752f9285b096 100644
+--- a/src/view/threshold.js
++++ b/src/view/threshold.js
+@@ -2,6 +2,7 @@ import * as T from 'three';
+ import {homeTransfers} from './return.js';
+ import {HOME} from '../base/space.js';
+ import {terrainView} from '../land/visible.js';
++import {apartmentView} from './apertures.js';
+ import {roomMask} from './room-mask.js';
+ 
+ // The opaque shell of 17D has exactly two openings. Cull the exterior
+@@ -10,6 +11,7 @@ import {roomMask} from './room-mask.js';
+ export function threshold(app){
+   const {camera,home,land,sun,time,renderer}=app;
+   const maskRoom=roomMask(app);
++  const sight=apartmentView(app);
+   const transfer=homeTransfers(app);
+   const hills=terrainView(land,camera,app.view.target,renderer.capabilities.reversedDepthBuffer);
+   const updateOrder=(g,n=20)=>g.traverse(o=>{
+@@ -29,13 +31,14 @@ export function threshold(app){
+     // through the entrance. A narrow shell remains visible to aerial views.
+     home.room.visible=close<221;
+     transfer?.(close);
++    sight.track();
+     stats.apartment=home.room.visible;
+     stats.enclosed=false;
+     return stats;
+   }
+   function predraw(){
+     maskRoom.restrict(stats);
+-    if(!stats.enclosed)hills.apply();
++    if(!stats.enclosed)hills.apply(sight.begin());
+     const mask=renderer.shadowMap;
+     mask.autoUpdate=false;
+     const s=home.state;
+@@ -51,7 +54,7 @@ export function threshold(app){
+     }
+   }
+   function restore(){
+-    hills.restore();maskRoom.restore();renderer.shadowMap.autoUpdate=true;
++    sight.restore();hills.restore();maskRoom.restore();renderer.shadowMap.autoUpdate=true;
+   }
+-  return {residency,predraw,restore,stats,hills};
++  return {residency,predraw,restore,stats,hills,sight};
+ }
+diff --git a/tests/aperture-aux.mjs b/tests/aperture-aux.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4608bbac2386bdb45ecc3a045169ab83eceefec
+--- /dev/null
++++ b/tests/aperture-aux.mjs
+@@ -0,0 +1,77 @@
++import assert from 'node:assert/strict';
++import {writeFile,mkdir} from 'node:fs/promises';
++import {installDepthReader} from './aperture-depth.mjs';
++import {launch} from './browser.mjs';
++import {HalfFloatType,UnsignedByteType} from 'three';
++const dest=process.argv[2]||'../private/checks/aux';
++const {q=2,touch=false,options={},ids=['bed','entry','bath'],hours=[6.3,13.6]}=JSON.parse(process.argv[3]||'{}');
++const url=(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q='+q;
++await mkdir(dest,{recursive:true});
++const {page,browser,errors}=await launch({url,touch,width:touch?390:1280,height:touch?844:720,dpr:touch?2:1});
++try{
++  await page.evaluate(installDepthReader);
++  const report=await page.evaluate(({half,byte,ids,hours,options})=>{
++    const {camera,user,home,shadows,sun,renderer:r,studio,reflection,portals,time}=app;
++    const gl=r.getContext(),sight=portals.sight;
++    time.freeze=time.meter=time.snap=true;
++    app.quay.light.pause(true);
++    Object.assign(sight,options);
++    const plots={bed:null,entry:[[.112,54,-2.937],Math.PI,.061],bath:[[-2.43,54,3.074],Math.PI,-.065]};
++    const bind=r.setRenderTarget,cubes=new WeakMap();
++    r.setRenderTarget=function(rt,...args){
++      if(rt?.isWebGLCubeRenderTarget)cubes.set(rt.texture,rt);
++      return bind.call(this,rt,...args);
++    };
++    const sunMap=window.depthReader(sun.key.shadow.map);
++    let mirrors=0;
++    function draw(enabled){
++      sight.enabled=enabled;app.draw(0);
++      const result={directional:sunMap()};
++      shadows.update(camera,true);
++      studio.update(time.elapsed,true);
++      const n=reflection.draws;
++      reflection.render(camera);
++      const targets={room:cubes.get(studio.uniforms.uStudio.value),wash:cubes.get(studio.bath.uStudio.value),
++        street:shadows.target,river:shadows.waterfront.target};
++      if(reflection.draws>n){targets.mirror=reflection.mirror;mirrors++}
++      for(const [name,rt] of Object.entries(targets)){
++        if(!rt)throw Error('Missing target '+name);
++        const count=rt.isWebGLCubeRenderTarget?6:1;
++        const n=rt.width*rt.height*4;
++        const arr=rt.texture.type===half?Uint16Array:rt.texture.type===byte?Uint8Array:Float32Array;
++        const data=new arr(n*count);
++        for(let i=0;i<count;i++)r.readRenderTargetPixels(rt,0,0,rt.width,rt.height,data.subarray(n*i,n*(i+1)),i);
++        if(!data.some((x,i)=>i%4!==3&&x!==0))throw Error('Empty target '+name);
++        result[name]=data;
++      }
++      return result;
++    }
++    const rows=[];
++    for(const hour of hours)for(const id of ids){
++      time.choose(hour,0);
++      if(plots[id])user.pose(...plots[id]);else user.reset();
++      Object.assign(home.state,{bath:1,bathOpen:true,door:id==='entry',front:id==='entry'?1:0});
++      for(let i=0;i<3;i++)app.draw(0);
++      draw(true);
++      const a=draw(false),b=draw(true),c=draw(false);
++      for(const key in a){
++        const x=a[key],y=b[key],z=c[key];
++        let all=0,ctrl=0,diff=0,max=0;
++        for(let j=0;j<x.length;j++){
++          if(x[j]!==z[j])ctrl++;
++          if(x[j]===y[j])continue;
++          all++;
++          if(x[j]===z[j]){diff++;max=Math.max(max,Math.abs(x[j]-y[j]))}
++        }
++        rows.push({id,hour,key,n:x.length,all,ctrl,diff,max});
++      }
++    }
++    return {rows,mirrors,gl:gl.getError()};
++  },{half:HalfFloatType,byte:UnsignedByteType,ids,hours,options});
++  await writeFile(dest+'/aux.json',JSON.stringify({report,errors}));
++  console.log(report.mirrors,report.rows.length,report.rows.reduce((n,r)=>n+r.n,0),'compared values');
++  console.table(report.rows.filter(r=>r.all||r.ctrl));
++  assert.equal(report.gl,0);assert.deepEqual(errors,[]);
++  if(ids.includes('bath'))assert.ok(report.mirrors>0);
++  assert.ok(report.rows.every(r=>r.diff===0));
++}finally{await browser.close()}
+diff --git a/tests/aperture-depth.mjs b/tests/aperture-depth.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a2de01dcf07f5365217483e7584e055d256a1051
+--- /dev/null
++++ b/tests/aperture-depth.mjs
+@@ -0,0 +1,46 @@
++// Read the exact resolved eye depth or the actual directional light map
++// without loading another copy of Three into the production build.
++export function installDepthReader(){
++  const {home,reflection,camera,renderer:r}=app,gl=r.getContext();
++  window.depthReader=target=>{
++    const {width:w,height:h,depthTexture}=target;
++    const quad=home.bath.mirror;
++    const film=new reflection.mirror.constructor(w,h,{depthBuffer:false});
++    const material=new quad.material.constructor({
++      uniforms:{surface:{value:depthTexture}},depthTest:false,depthWrite:false,toneMapped:false,
++      vertexShader:'void main(){gl_Position=vec4(uv*2.-1.,.5,1.);}',
++      fragmentShader:`
++        uniform highp sampler2D surface;
++        void main(){
++          uint code=floatBitsToUint(texelFetch(surface,ivec2(gl_FragCoord.xy),0).r);
++          uvec4 words=uvec4(code,code>>8u,code>>16u,code>>24u);
++          gl_FragColor=vec4(words&uvec4(255u))/255.;
++        }`
++    });
++    const plane=new quad.constructor(quad.geometry,material);
++    plane.frustumCulled=false;
++    // A non-comparison sampler on the single texture unit permits a
++    // PCF depth read without modifying the production shadow texture.
++    const sampler=gl.createSampler();
++    gl.samplerParameteri(sampler,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
++    gl.samplerParameteri(sampler,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
++    gl.samplerParameteri(sampler,gl.TEXTURE_COMPARE_MODE,gl.NONE);
++    return (out=new Uint8Array(w*h*4))=>{
++      const last=r.getRenderTarget();
++      const unit=gl.getParameter(gl.ACTIVE_TEXTURE);
++      gl.activeTexture(gl.TEXTURE0);
++      const old=gl.getParameter(gl.SAMPLER_BINDING);
++      gl.activeTexture(unit);
++      try{
++        gl.bindSampler(0,sampler);
++        r.setRenderTarget(film);r.render(plane,camera);
++        r.readRenderTargetPixels(film,0,0,w,h,out);
++      }finally{
++        r.setRenderTarget(last);gl.bindSampler(0,old);
++      }
++      const words=new Uint32Array(out.buffer);
++      if(!words.some(n=>n!==words[0]))throw Error('Empty depth probe');
++      return words;
++    };
++  };
++}
+diff --git a/tests/aperture-report.py b/tests/aperture-report.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ac7d05bd1d446e54f3c3fe5eccbbfe336a397bbf
+--- /dev/null
++++ b/tests/aperture-report.py
+@@ -0,0 +1,161 @@
++"""Summarize paired aperture runs. See docs/apertures.md for the commands."""
++import json
++import math
++from pathlib import Path
++import statistics as stats
++import sys
++
++
++def load(path):
++    data = json.loads(path.read_text())
++    assert not data.get('errors'), (path, data['errors'])
++    return data
++
++
++def surfaces(paths):
++    pairs = samples = depth = 0
++    channels = {'rgb': [0, 0, 0, 0], 'hdr': [0, 0, 0, 0]}
++    aux = {}
++    for path in paths:
++        if (path / 'aux.json').exists():
++            report = load(path / 'aux.json')['report']
++            assert not report['gl']
++            for row in report['rows']:
++                assert not (row['all'] or row['ctrl']), row
++                name = row['key']
++                aux[name] = aux.get(name, 0) + row['n']
++            continue
++        report = load(path / 'report.json')
++        assert not report['gl'] and all(report['check'])
++        first = report['rows'][0]
++        print(path, 'Q', report['q'], report['tw'], report['th'], report['msaa'],
++              first['id'], first['a'], first['b'])
++        for row in report['rows']:
++            pairs += 1
++            plate = report['tw'] * report['th']
++            screen = report['w'] * report['h']
++            if not report['reverse']:
++                assert row['a'] == row['b']
++            if row['surfaces']:
++                samples += plate
++                depth += row['surfaces']['changed']
++            for key, data in channels.items():
++                colors = row[key]
++                if colors:
++                    data[0] += plate if key == 'hdr' else screen
++                    data[1] += colors['pixels']
++                    data[2] += colors.get('control', {}).get('pixels', 0)
++                    data[3] = max(data[3], colors['max'])
++    print(pairs, 'pairs, depth samples', samples, 'changed', depth)
++    print('auxiliary channels', sum(aux.values()), aux)
++    print('pixels / changed / repeated control / peak', channels)
++    assert not depth and channels['rgb'][3] <= 1
++
++
++def motion(reference, changed):
++    from PIL import Image
++    import numpy as np
++
++    frames = images = area = different = peak = 0
++    for mode in ['desktop', 'desktop-run', 'touch', 'touch-run']:
++        a, b = [p / mode for p in (reference, changed)]
++        control, result = [load(p / 'walk.json') for p in (a, b)]
++        assert not control['gl'] and not result['gl']
++        assert control['size'] == result['size']
++        assert control['samples'] == result['samples'], mode
++        frames += len(control['samples'])
++        names = sorted(p.name for p in a.glob('*.png'))
++        assert len(names) == 8
++        for name in names:
++            left, right = [np.asarray(Image.open(p / name), dtype=np.int16)[:, :, :3] for p in (a, b)]
++            delta = np.max(np.abs(left - right), axis=-1)
++            count, top = int(np.count_nonzero(delta)), int(delta.max())
++            print(mode, name, 'pixels changed', count, 'peak', top)
++            area += delta.size
++            different += count
++            peak = max(peak, top)
++            images += 1
++            assert top <= 1, name
++    print(frames, 'identical steps,', images, 'images,', different, '/', area, 'changed pixels, peak', peak)
++
++
++def uploads(reference, changed):
++    runs = []
++    for path in (reference, changed):
++        data = load(path / 'uploads.json')['log']
++        assert not data['gl']
++        trace = data['trace']
++        runs.append(trace)
++        enter = next(row['i'] for row in trace if row['z'] < -3.52)
++        print(path, len(trace), 'frames, at track', enter)
++        for key in ['alloc', 'update', 'newBuffers', 'link', 'compile', 'textures']:
++            total = sum(row[key] for row in trace)
++            passage = [row[key] for row in trace if abs(row['i'] - enter) < 6]
++            print(key, 'total', total, 'crossing total', sum(passage), 'peak', max(passage))
++            if key in ('compile', 'link'):
++                assert total == 0
++    assert [row['z'] for row in runs[0]] == [row['z'] for row in runs[1]]
++    for key in ('alloc', 'newBuffers', 'textures'):
++        differences = [(a['i'], a[key], b[key]) for a, b in zip(*runs) if a[key] != b[key]]
++        print(key, 'mismatches', len(differences), differences[:10])
++
++
++def timing(paths):
++    def percentile(values, f=.5):
++        return sorted(values)[math.floor(len(values)*f)] if values else math.nan
++
++    def show(name, variant, samples):
++        if not samples:
++            return
++        def series(key):
++            return [s[key] for s in samples if key in s]
++        frame, gpu, cpu = series('frame'), series('gpu'), series('cpu')
++        values = [1000 / stats.mean(frame), percentile(frame, .95), percentile(frame, .99),
++                  percentile(gpu), percentile(gpu, .95), percentile(cpu), percentile(cpu, .95),
++                  stats.mean(series('calls')), stats.mean(series('faces')) / 1e6]
++        print(f'{name:12s}{variant:8s}{len(samples):4d}', *(f'{x:7.2f}' for x in values))
++
++    for path in paths:
++        data = load(path / 'timing.json')
++        result, cfg = data['result'], data['config']
++        rows = result['rows']
++        assert not result['glError']
++        print(path, 'Q', cfg['q'], result['card'], result['size'], result['plate'],
++              'disjoint', sum(r['lost'] for r in rows), 'pending', sum(r['pending'] for r in rows))
++        print('GPU samples', sum('gpu' in s for row in rows for s in row['seq']),
++              'of', sum(len(r['seq']) for r in rows), 'measured frames')
++        print('View        Variant    N     FPS   f95ms   f99ms   gpu50   gpu95   cpu50   cpu95   calls  M tris')
++        positions = None
++        for variant in cfg['variants']:
++            groups = {view: [s for row in rows if row['id'] == view and row['variant'] == variant
++                             for s in row['seq']] for view in cfg['track']}
++            for view, samples in groups.items():
++                show(view, variant, samples)
++            show('interior', variant, [s for name in ('bed', 'turn', 'stand', 'approach', 'track')
++                                       for s in groups.get(name, [])])
++            if 'walk' in groups:
++                walk = groups['walk']
++                axis = [s['z'] for s in walk]
++                assert positions is None or axis == positions
++                positions = axis
++                show('inside', variant, [s for s in walk if s['z'] > -3.52])
++                show('crossing', variant, [s for s in walk if -3.95 <= s['z'] <= -3.05])
++                show('release', variant, [s for s in walk if s['transition']])
++                for row in rows:
++                    if row['variant'] == variant and row['id'] == 'walk':
++                        show('walk #'+str(row['round'] + 1), variant, row['seq'])
++
++
++if __name__ == '__main__':
++    command, *args = sys.argv[1:]
++    paths = list(map(Path, args))
++    if command == 'surfaces':
++        surfaces(paths)
++    elif command == 'motion':
++        motion(*paths)
++    elif command == 'uploads':
++        uploads(*paths)
++    elif command == 'timing':
++        timing(paths)
++    else:
++        raise SystemExit('Choose surfaces, motion, uploads or timing')
+diff --git a/tests/aperture-uploads.mjs b/tests/aperture-uploads.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6afd4bc2565e5c79cf76822adb297979b643606c
+--- /dev/null
++++ b/tests/aperture-uploads.mjs
+@@ -0,0 +1,51 @@
++// Record actual GL traffic, including first allocation, while walking
++// out of a freshly loaded production build. No timing queries.
++import {mkdir,writeFile} from 'node:fs/promises';
++import assert from 'node:assert/strict';
++import {launch} from './browser.mjs';
++const out=process.argv[2];
++const {touch=false,run=false,q=touch?0:2}=JSON.parse(process.argv[3]||'{}');
++await mkdir(out,{recursive:true});
++const url=(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q='+q;
++const {page,browser,errors}=await launch({url,width:touch?390:1920,height:touch?844:1080,touch,dpr:touch?2:1});
++try{
++  const log=await page.evaluate(({run,touch})=>{
++    const {user,camera,time,settings,renderer:r,display,portals}=app;
++    const gl=r.getContext(),hz=touch?30:60,h=1/hz;
++    Object.assign(settings,{freeze:false,adaptive:false,reduce:false});
++    display.resize();user.reset();time.meter=true;time.snap=true;app.draw(0);time.snap=false;
++    let row;
++    function size(data,offset=0,length=0){
++      if(typeof data==='number')return data;
++      const stride=data?.BYTES_PER_ELEMENT??1;
++      return length?length*stride:(data?.byteLength??0)-offset*stride;
++    }
++    function count(method,callback){
++      const fn=gl[method];
++      gl[method]=function(...args){if(row)callback(...args);return fn.apply(this,args)};
++    }
++    count('bufferData',(target,data,usage,offset,length)=>{row.alloc+=size(data,offset,length);row.newBuffers++});
++    count('bufferSubData',(target,where,data,offset,length)=>{row.update+=size(data,offset,length);row.writes++});
++    count('compileShader',()=>row.compile++);
++    count('linkProgram',()=>row.link++);
++    count('texImage2D',()=>row.textures++);
++    count('texStorage2D',()=>row.textures++);
++    const trace=[];
++    for(let i=0;i<Math.ceil(hz*(run?3.7:7.1));i++){
++      row={i,alloc:0,update:0,newBuffers:0,writes:0,compile:0,link:0,textures:0};
++      app.step(h,{x:0,z:i<Math.round(hz*.4)?0:-1,run});
++      trace.push({...row,z:camera.position.z,hidden:portals.sight?.count??0,programs:r.info.programs.length,
++        triangles:r.info.render.triangles,calls:r.info.render.calls});
++    }
++    return {trace,gl:gl.getError()};
++  },{run,touch});
++  await writeFile(out+'/uploads.json',JSON.stringify({log,errors,q,touch,run}));
++  const rows=log.trace,all=key=>rows.reduce((n,v)=>n+v[key],0);
++  const hit=rows.findIndex(v=>v.z< -3.52);
++  console.log(rows.length,'steps to',rows.at(-1).z,'new shaders',all('compile'),'linked',all('link'),
++    'allocated',all('alloc'),'uploaded',all('update'));
++  console.table(rows.slice(hit-2,hit+3));
++  assert.ok(hit>0&&rows.at(-1).z< -6.15);
++  assert.ok(rows.every(v=>Number.isFinite(v.alloc+v.update)));
++  assert.equal(log.gl,0);assert.deepEqual(errors,[]);
++}finally{await browser.close()}
+diff --git a/tests/apertures-rate.mjs b/tests/apertures-rate.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d6abda8fc480d86bdd9ec6d0285bea36e1566ac4
+--- /dev/null
++++ b/tests/apertures-rate.mjs
+@@ -0,0 +1,110 @@
++// Matched sequences on the same warmed device and canvas. Alternate the
++// order to offset startup and thermal drift. Keep native pacing separate
++// from unrestricted GPU timestamp samples. Use only on an idle device.
++import assert from 'node:assert/strict';
++import {writeFile,mkdir} from 'node:fs/promises';
++import {resolve} from 'node:path';
++import {launch} from './browser.mjs';
++const dest=resolve(process.argv[2]||'../private/checks/openings-rate');
++const options=JSON.parse(process.argv[3]||'{}');
++const {touch=false,q=touch?0:2,width=touch?390:1920,height=touch?844:1080,dpr=touch?2:1,
++  frames=108,warm=29,rounds=2,unlimited=false,track=['bed','turn','stand','approach','track','rail','walk'],
++  variants={full:{enabled:false},cut:{enabled:true}},hz=touch?30:60}=options;
++const url=(process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q='+q;
++await mkdir(dest,{recursive:true});
++const {page,browser,errors}=await launch({width,height,dpr,url,touch,unlimited});
++try{
++  const config={touch,q,width,height,dpr,frames,warm,rounds,unlimited,track,variants,hz};
++  const result=await page.evaluate(async({frames,warm,rounds,track,variants,hz})=>{
++    const {camera,user,settings,display,renderer:r,view,home,time,portals}=window.app;
++    const gl=r.getContext(),sight=portals.sight;
++    const debug=gl.getExtension('WEBGL_debug_renderer_info');
++    const card=gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL??gl.RENDERER);
++    const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
++    const base={enabled:true,terrain:true,objects:true,trees:true};
++    // The standing viewpoints follow the first continuous keyboard walk.
++    const starts={bed:null,turn:null,stand:[[-1.517,54,.984],-.284,-.095],
++      approach:[[-.769,54,-1.549],-.267,-.008],track:[[-.375,54,-3.38],-.158,.095],
++      wall:[[-3.544,54,.454],-.641,.043],rail:[[-.11,54,-6.169],-.037,.211],walk:null};
++    const initial={...home.state};
++    Object.assign(settings,{freeze:false,adaptive:false,reduce:false});
++    display.resize();Object.assign(time,{freeze:true,meter:true,snap:false,rate:1});
++    const tick=()=>new Promise(ok=>requestAnimationFrame(ok));
++    const byte=new Uint8Array(4),rows=[];
++    const dt=1/hz,still={x:0,z:0,run:false},walk={...still,z:-1};
++    const sequence=Object.entries(variants);
++    for(let round=0;round<rounds;round++){
++      for(const id of track){
++        for(const [variant,overrides] of sequence){
++          Object.assign(sight,base,overrides);
++          const start=starts[id];
++          if(start)user.pose(...start);else user.reset();
++          Object.assign(home.state,initial);
++          if(id==='approach'||id==='track'||id==='rail')Object.assign(home.state,{slide:1,slider:true});
++          time.elapsed=1.625;time.choose(6.3,0);time.snap=true;app.draw(0);time.snap=false;
++          const n=id==='walk'?Math.ceil(hz*5.1):frames;
++          const seq=[],queue=[];
++          let lost=0;
++          const poll=()=>{
++            if(!ext||!queue.length)return;
++            const bad=gl.getParameter(ext.GPU_DISJOINT_EXT);
++            while(queue[0]&&gl.getQueryParameter(queue[0].query,gl.QUERY_RESULT_AVAILABLE)){
++              const {query,sample}=queue.shift();
++              if(!bad)sample.gpu=gl.getQueryParameter(query,gl.QUERY_RESULT)*1e-6;
++              else lost++;
++              gl.deleteQuery(query);
++            }
++          };
++          let previous=null,zone=sight.live;
++          for(let i=-warm;i<n;i++){
++            const clock=await tick();
++            if(previous)previous.frame=clock-previous.start;
++            const step=id==='walk';
++            if(!step){
++              time.elapsed+=dt;
++              if(id==='turn'||id==='stand'||id==='approach'||id==='track'){
++                user.look(Math.sin(i*.092)*.006,Math.cos(i*.049)*.00095);
++                user.align(0,true);
++              }
++            }
++            const query=ext&&i>=0?gl.createQuery():null;
++            const t=performance.now();
++            if(query)gl.beginQuery(ext.TIME_ELAPSED_EXT,query);
++            if(step)app.step(dt,i>=0?walk:still);else app.draw(dt);
++            if(query)gl.endQuery(ext.TIME_ELAPSED_EXT);
++            const cpu=performance.now()-t;
++            if(i>=0){
++              const sample={i,start:clock,cpu,faces:r.info.render.triangles,calls:r.info.render.calls,
++                objects:sight.count,tiles:portals.hills.count,z:camera.position.z,transition:zone!==sight.live};
++              previous=sample;seq.push(sample);
++              if(query)queue.push({query,sample});
++            }
++            zone=sight.live;
++            poll();
++          }
++          previous.frame=(await tick())-previous.start;
++          gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,byte);
++          for(let i=0;queue.length&&i<32;i++){await tick();poll()}
++          rows.push({id,round,variant,lost,pending:queue.length,seq});
++        }
++      }
++      sequence.reverse();
++    }
++    return {card,timer:!!ext,rows,glError:gl.getError(),size:[gl.drawingBufferWidth,gl.drawingBufferHeight],
++      plate:[view.target.width,view.target.height,view.target.samples]};
++  },config);
++  await writeFile(resolve(dest,'timing.json'),JSON.stringify({config,result,errors}));
++  assert.ok(!result.glError);
++  assert.deepEqual(errors,[]);
++  const report=[];
++  for(const id of track)for(const variant in variants){
++    const all=result.rows.filter(x=>x.id===id&&x.variant===variant).flatMap(x=>x.seq);
++    const by=key=>all.map(s=>s[key]).filter(Number.isFinite).sort((a,b)=>a-b);
++    const mean=key=>by(key).reduce((a,b)=>a+b,0)/by(key).length;
++    const quant=(key,f)=>by(key)[Math.floor(f*by(key).length)]?.toFixed(2);
++    report.push({id,variant,n:all.length,triangles:Math.round(mean('faces')),calls:Math.round(mean('calls')),
++      fps:(1000/mean('frame')).toFixed(1),gpu:quant('gpu',.5),gpu95:quant('gpu',.95),
++      cpu:quant('cpu',.5),cpu95:quant('cpu',.95),frame95:quant('frame',.95)});
++  }
++  console.log(result.card,result.size,result.plate,result.timer);console.table(report);
++}finally{await browser.close()}
+diff --git a/tests/apertures.mjs b/tests/apertures.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0b37c9001edc9995f3062802aacefc5a33fceda9
+--- /dev/null
++++ b/tests/apertures.mjs
+@@ -0,0 +1,185 @@
++// Hold the running camera, clock and contacts fixed. Alternate full and
++// clipped geometry and compare the actual device image and linear plate.
++import assert from 'node:assert/strict';
++import {writeFile,mkdir} from 'node:fs/promises';
++import {resolve} from 'node:path';
++import {HalfFloatType} from 'three';
++import {launch} from './browser.mjs';
++import {rng} from '../src/base/space.js';
++import {installDepthReader} from './aperture-depth.mjs';
++import {installFrameProbe} from './raw-frame.mjs';
++
++const directory=resolve(process.argv[2]||'../work/openings');
++const defaults=JSON.parse(process.argv[3]||'{}');
++const {width=1920,height=1080,dpr=1,touch=false,q=2,hours=[6.3,11.8,17.7,22.3],
++  ids=null,profile=false,plate=true,options={},warm=3,shift=[0,0],live=true,random=0,ring=0,seed=65552,fallback=false,depth=false,fov=null}=defaults;
++const views={
++  bed:[],
++  edge:[-2.028,1.666,-.105,-.017,1.55],
++  panes:[-1.859,2.45,-.186,.057,1.61,{slide:0,front:1,gather:1}],
++  wall:[-3.53,.506,-.618,.043,1.53,{gather:.47}],
++  right:[3.162,-.826,.824,-.056,1.502],
++  ceiling:[.255,1.834,-.209,.858,1.587,{front:1}],
++  low:[-.885,1.777,-.015,-.185,.18],
++  high:[1.235,2.468,.16,-.353,2.683],
++  rail:[-.201,-1.559,-.063,.017,1.584,{slide:1}],
++  approach:[.067,-3.351,.036,-.221,1.636,{slide:1}],
++  track:[.097,-3.628,-.076,.047,1.61,{slide:1}],
++  balcony:[.132,-4.535,-.064,.141,1.598,{slide:1}],
++  east:[3.052,-1.877,2.689,-.063,1.61,{front:.47}],
++  entry:[.095,-2.575,Math.PI,.004,1.654,{front:1}],
++  bath:[-2.69,3.665,3.16,-.195,1.595,{front:1,bath:1}],
++  corner:[.115,3.499,1.354,.092,1.331,{front:1,bath:1}],
++  upper:[.123,3.713,-2.739,.15,1.658,{front:1}],
++  hallway:[.225,5.046,-.149,.295,1.622,{front:1}],
++  square:[-.282,.339,-.212,.232,1.61,{},0]
++};
++const inspect=ids?ids.map(id=>[id,views[id]]):Object.entries(views);
++const rand=rng(seed);
++for(let i=0;i<random;i++){
++  const x=rand(-4.027,4.027),z=rand(-3.41,3.985),h=rand(.207,2.794);
++  const yaw=i%3===0?Math.atan2(x-.21,z-4.23):Math.atan2(x,z+4.27);
++  inspect.push(['p'+i,[x,z,yaw+rand(-.97,.97),rand(-.727,.717),h,{
++    bath:rand(0,1),front:i%2?1:rand(.05,.98),slide:rand(0,1),gather:rand(0,1)}]]);
++}
++// Rotate through every bearing while repeatedly crossing the guarded
++// boundaries and changing the apparent width of both openings.
++for(let i=0;i<ring;i++){
++  const a=2*Math.PI*i/ring;
++  inspect.push(['ring'+i,[4.15*Math.sin(2*a),.23+3.98*Math.cos(3*a),4*a,1.18*Math.sin(4*a),
++    1.5+1.38*Math.sin(5*a),{bath:1,front:1,slide:1,gather:.5+.5*Math.sin(a)}]]);
++}
++await mkdir(directory,{recursive:true});
++const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++const url=base+'?freeze&q='+q;
++const {page,browser,errors}=await launch({url:fallback?null:url,width,height,dpr,touch});
++try{
++  if(fallback){
++    await page.addInitScript(()=>{
++      const p=WebGL2RenderingContext.prototype,get=p.getExtension;
++      p.getExtension=function(name){return name==='EXT_clip_control'?null:get.call(this,name)};
++    });
++    await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
++    await page.waitForFunction(()=>window.app,{},{timeout:60000});
++  }
++  await page.evaluate(installFrameProbe);
++  if(depth)await page.evaluate(installDepthReader);
++  const report=await page.evaluate(({profile,plate,hours,inspect,options,half,warm,shift,live,depth,fov})=>{
++    const {camera,home,scene,renderer:r,portals,user,time,view}=app;
++    const gl=r.getContext(),sight=portals.sight;
++    const initial={...home.state};
++    Object.assign(sight,options);
++    if(live){app.settings.freeze=false;app.settings.adaptive=false;app.display.resize()}
++    if(fov){camera.fov=fov;camera.updateProjectionMatrix()}
++    camera.projectionMatrix.elements[8]+=shift[0];camera.projectionMatrix.elements[9]+=shift[1];
++    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
++    Object.assign(time,{meter:true,snap:true,freeze:true,elapsed:1.625});
++    app.quay.light.pause(true);
++    const restore=r.renderBufferDirect;
++    let audit=null;
++    if(profile)r.renderBufferDirect=function(c,w,g,m,o,...rest){
++      const a=r.info.render,p=a.calls,f=a.triangles;
++      const v=restore.call(this,c,w,g,m,o,...rest);
++      if(audit&&c===camera&&w===scene&&a.calls>p){
++        let root=o;
++        while(root.parent&&root.parent!==scene)root=root.parent;
++        const shape=o.isInstancedMesh?'i':g.isInstancedBufferGeometry?'g':'m';
++        const kind=shape+(o.frustumCulled?'c':'a');
++        const key=[root.name||root.id,kind,o.name||m.name||''].join(' / ');
++        const row=audit[key]??={n:0,f:0};
++        row.n+=a.calls-p;row.f+=a.triangles-f;
++      }
++      return v;
++    };
++    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
++    const tw=view.target.width,th=view.target.height;
++    const buffer=()=>new Uint8Array(w*h*4);
++    const rb=()=>view.target.texture.type===half?new Uint16Array(tw*th*4):new Uint8Array(tw*th*4);
++    const first=buffer(),second=buffer(),u=plate?rb():null,v=plate?rb():null;
++    const bytes=()=>new Uint8Array(tw*th*4);
++    const mapA=depth?bytes():null,mapB=depth?bytes():null;
++    const readDepth=depth?window.depthReader(view.target):null;
++    function compareDepth(a,b,control=null){
++      const x=new Uint32Array(a.buffer),y=new Uint32Array(b.buffer);
++      const z=control&&new Uint32Array(control.buffer);
++      let changed=0,peak=0,unstable=0,repeatable=0,at=null;
++      for(let i=0;i<x.length;i++){
++        if(z&&x[i]!==z[i])unstable++;
++        if(x[i]===y[i])continue;
++        changed++;if(z&&x[i]===z[i])repeatable++;
++        const n=Math.abs(x[i]-y[i]);
++        if(n>peak){peak=n;at=[i%tw,th-1-Math.floor(i/tw)]}
++      }
++      return {changed,peak,at,repeatable,unstable};
++    }
++    let third,aux,mapC;
++    function digest(a,b,n){
++      let max=0,pixels=0,count=0,at=null,err=0;
++      for(let i=0;i<a.length;i+=4){
++        const d=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
++        if(!d)continue;
++        pixels++;count+=d;err+=d*d;
++        if(d>max){max=d;at=[(i>>2)%n,Math.floor((a.length-i-1)/(4*n))]}
++      }
++      return {pixels,max,count,at,rms:Math.sqrt(err/(a.length/4))};
++    }
++    function sample(cut,screen,raw,map){
++      sight.enabled=cut;
++      window.drawForwardFrame(raw);
++      if(screen)gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,screen);
++      const stats={calls:r.info.render.calls,tris:r.info.render.triangles,objects:sight.count,
++        tiles:portals.hills.count,mask:portals.stats.mask};
++      if(map)readDepth(map);
++      return stats;
++    }
++    const rows=[],profiles={};
++    for(const hour of hours){
++      time.hour=hour;
++      for(const [id,p] of inspect){
++        if(!p.length)user.reset();
++        else user.pose([p[0],p[6]??54,p[1]],p[2],p[3],p[4]);
++        Object.assign(home.state,initial,p[5]||{});
++        // Populate any cubemap faces, rail histories or shadow resources
++        // before switching the primary geometric selection.
++        for(let i=0;i<warm;i++){sample(false);sample(true)}
++        const probes=profile&&hour===hours[0]?(profiles[id]={}):null;
++        if(probes)audit=probes.whole={};
++        const a=sample(false,first,u,mapA);
++        if(probes)audit=probes.clipped={};
++        const b=sample(true,second,v,mapB);
++        audit=null;
++        const rgb=digest(first,second,w),hdr=plate?digest(u,v,tw):null;
++        let surfaces=depth?compareDepth(mapA,mapB):null;
++        if(rgb.pixels||hdr?.pixels||surfaces?.changed){
++          third??=buffer();if(plate)aux??=rb();
++          if(depth)mapC??=bytes();
++          sample(false,third,aux,mapC);
++          if(depth)surfaces=compareDepth(mapA,mapB,mapC);
++          rgb.control=digest(first,third,w);rgb.repeat=digest(third,second,w);
++          if(plate){hdr.control=digest(u,aux,tw);hdr.repeat=digest(aux,v,tw)}
++        }
++        rows.push({hour,id,pose:p,a,b,rgb,hdr,surfaces});
++      }
++    }
++    r.renderBufferDirect=restore;
++    return {rows,profiles,gl:gl.getError(),w,h,tw,th,msaa:view.target.samples,reverse:r.capabilities.reversedDepthBuffer,fov:camera.fov,shift,live,
++      check:[first.some(x=>x>1),!plate||u.some(x=>x>1)]};
++  },{profile,plate,hours,inspect,options,half:HalfFloatType,warm,shift,live,depth,fov});
++  const file=resolve(directory,'report.json');
++  await writeFile(file,JSON.stringify({width,height,touch,dpr,q,errors,...report}));
++  const rows=report.rows;
++  const failed=rows.filter(x=>x.rgb.max>1||x.rgb.rms>.007||x.surfaces?.repeatable>0);
++  console.table(rows.filter(x=>x.hour===hours[0]).map(({id,a,b})=>({
++    id,whole:a.calls,clipped:b.calls,objects:b.objects,tiles:a.tiles-b.tiles,faces:a.tris-b.tris
++  })));
++  console.log(rows.length+' comparisons, '+rows.filter(x=>x.rgb.pixels).length+' with any RGB difference, '+
++    rows.filter(x=>x.hdr?.pixels).length+' with any raw RGB difference');
++  if(depth)console.log(rows.reduce((n,r)=>n+r.surfaces.changed,0)+' resolved depth differences');
++  if(failed.length)console.log(failed.slice(0,3));
++  assert.deepEqual(report.check,[true,true]);assert.equal(report.gl,0);assert.deepEqual(errors,[]);
++  if(fallback){
++    assert.equal(report.reverse,false);
++    for(const row of rows)assert.deepEqual(row.b,row.a,'Logarithmic depth '+row.id);
++  }
++  assert.equal(failed.length,0);
++}finally{await browser.close()}
+diff --git a/tests/apertures.test.mjs b/tests/apertures.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d0381ae14ffe99f3d7e67f394599ee31811aca2
+--- /dev/null
++++ b/tests/apertures.test.mjs
+@@ -0,0 +1,261 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import * as T from 'three';
++import {HOME,rng} from '../src/base/space.js';
++import {loggia} from '../src/home/glazing.js';
++import {finishes,shell} from '../src/home/shell.js';
++import {apartmentView,roomCone} from '../src/view/apertures.js';
++import {depthLayer} from '../src/light/rigid.js';
++import {defaultFov} from '../src/controls/walk.js';
++
++function eye(aspect=16/9){
++  const camera=new T.PerspectiveCamera(defaultFov(aspect),aspect,.038,26000);
++  camera.position.set(-2.028,HOME+.928,1.666);
++  camera.updateMatrixWorld();
++  return camera;
++}
++
++test('The four continuous walls of 17D stop rays outside both open ends',t=>{
++  const room=new T.Group();
++  room.position.y=HOME;
++  const m=finishes(()=>new T.MeshStandardMaterial());
++  const g=shell(room,m);
++  const deck=loggia(room,m,{},new T.MeshStandardMaterial());
++  room.updateMatrixWorld(true);
++  const barriers=g.children.filter(o=>o.material===m.soffit||o.material===m.concrete||
++    o.material===m.dark&&o.position.y<0||o.material===m.plaster&&Math.abs(o.position.x)>4.1);
++  barriers.push(...deck.children.filter(o=>o.material===m.concrete||o.material===m.tile||o.material===m.clay));
++  assert.ok(barriers.every(o=>o.material.depthWrite&&!o.material.transparent));
++  const camera=eye(),cone=roomCone(),random=rng(204552),caster=new T.Raycaster();
++  const q=new T.Vector3(),d=new T.Vector3();
++  let covered=0;
++  // Probe both sides of every structural joint, the party walls as
++  // they become slats, and the complete floor out to the channel.
++  const axial=[-6.34,-5.28,-5.24,-4.2,-4.11,-3.98,-3.91,-3.88,-3.82,-3.73,-3.67,-3.59,0,4.12];
++  for(const station of axial)for(const delta of [-.002,0,.002]){
++    const z=station+delta;
++    for(const sign of [-1,1]){
++      for(const x of [-4.18,-3.927,0,3.927,4.18]){
++        if(sign===1&&z< -5.24)continue;
++        q.set(x,HOME+1.28,z);d.set(0,sign,0);caster.set(q,d);
++        const hit=caster.intersectObjects(barriers,false)[0];
++        assert.ok(hit?.distance<(sign===1?1.76:1.36));covered++;
++      }
++      for(const y of [.0002,.015,.88,1.44,2.428,2.999]){
++        if(y>.88&&z< -5.24)continue;
++        q.set(0,HOME+y,z);d.set(sign,0,0);caster.set(q,d);
++        assert.ok(caster.intersectObjects(barriers,false)[0]?.distance<4.24);covered++;
++      }
++    }
++  }
++  t.diagnostic(covered+' structural cross-section samples');
++  let hidden=0,seen=0;
++  for(let i=0;i<18;i++){
++    if(i)camera.position.set(random(-4,4),HOME+random(.18,2.82),random(-3.45,3.93));
++    assert.ok(cone.fits(camera));
++    const p=camera.position;
++    for(let j=0;j<2048;j++){
++      // Uniform directions include steep ceiling and floor hits and
++      // test both ends without assuming any one horizontal field of view.
++      const z=random(-1,1),a=random(-Math.PI,Math.PI),r=Math.sqrt(1-z*z);
++      d.set(Math.sin(a)*r,Math.cos(a)*r,z);
++      const dist=2**random(-3,14);
++      q.copy(p).addScaledVector(d,dist);
++      if(cone.sees(q.x,q.y,q.z,q.x,q.y,q.z)){seen++;continue}
++      caster.set(p,d);
++      const hit=caster.intersectObjects(barriers,false)[0];
++      assert.ok(hit?.distance>camera.near&&hit.distance<dist);
++      hidden++;
++    }
++  }
++  assert.ok(hidden>18000&&seen>4000);
++  t.diagnostic(hidden+' rays hit the opaque shell before reaching the rejected point');
++});
++
++test('Whole opening, rim and tangents survive at every tested range and field of view',t=>{
++  const cone=roomCone(),random=rng(601241),point=new T.Vector3();
++  let tested=0;
++  for(const aspect of [.31,390/844,1,16/9,2.41,3.556]){
++    const c=eye(aspect),p=c.position;
++    for(const r of [0,.9,-.9]){
++      c.projectionMatrix.elements[8]=r;c.projectionMatrix.elements[9]=-r;
++      for(let k=0;k<8;k++){
++        p.set(random(-3.91,3.91),HOME+random(.301,2.699),random(-3.21,3.703));
++        assert.ok(cone.fits(c));
++        for(const z of [-6.34,-5.24,4.12])for(let j=0;j<128;j++){
++          const x=j%7<2?(j%7?4.2:-4.2):random(-4.2,4.2);
++          const base=z===-5.24?.88:-.0165;
++          const y=HOME+(j%11<2?(j%11?3:base):random(base,3));
++          const q=point.set(x,y,z).sub(p);
++          for(const d of [1,8,120,510,2500,14160]){
++            const a=p.x+q.x*d,b=p.y+q.y*d,u=p.z+q.z*d;
++            const w=random(.0001,40);
++            // The point is on a different corner of each box.
++            const x0=a-(j&1?w:0),y0=b-(j&2?w:0),z0=u-(j&4?w:0);
++            assert.ok(cone.sees(x0,y0,z0,x0+w,y0+w,z0+w));
++            tested++;
++          }
++        }
++      }
++    }
++  }
++  t.diagnostic(tested+' boxes containing a ray through an open end');
++});
++
++test('The near plane guard disables culling at every boundary and on alternate cameras',()=>{
++  const cone=roomCone();
++  for(const aspect of [.35,1,16/9,4,12]){
++    const c=eye(aspect);
++    for(const [x,y,z] of [[0,.031,0],[0,2.97,0],[0,1.6,-3.62],[0,1.6,4.09],[4.167,1.6,0],[-4.16,1.6,0]]){
++      c.position.set(x,HOME+y,z);
++      assert.equal(cone.fits(c),false);
++    }
++    c.position.set(0,HOME+1.2,0);c.near=1.25;
++    assert.equal(cone.fits(c),false);
++    c.near=.038;new T.Group().add(c);
++    assert.equal(cone.fits(c),false);
++  }
++  assert.equal(cone.fits(new T.OrthographicCamera()),false);
++});
++
++test('Only the visitor loses hidden meshes and every solar and mirror layer survives',()=>{
++  const scene=new T.Scene(),camera=eye(),shadow=new T.OrthographicCamera();
++  shadow.layers.enable(depthLayer);
++  const room=new T.Group(),body=new T.Group(),street=new T.Group();
++  scene.add(room,body,street);
++  function model(root,z){
++    const shape=new T.BoxGeometry(1,2,3);
++    shape.computeBoundingBox();shape.computeBoundingSphere();
++    const o=new T.Mesh(shape,new T.MeshStandardMaterial());
++    o.position.set(0,0,z);o.layers.enable(11);o.castShadow=true;root.add(o);
++    return o;
++  }
++  const hidden=model(street,-50),far=model(street,-860),rear=model(street,1280);
++  const near=model(room,-50),bird=model(body,-50),manual=model(street,-48);
++  manual.frustumCulled=false;
++  const shifted=model(street,-50),morph=model(street,-50);
++  shifted.material.displacementMap=new T.Texture();
++  morph.geometry.morphAttributes.position=[morph.geometry.attributes.position];
++  const saved=hidden.layers.mask;
++  const mask=apartmentView({camera,scene,home:{room},visitor:{body}});
++  assert.ok(mask.begin());scene.updateMatrixWorld(true);
++  const on=c=>scene.onBeforeRender(null,scene,c),off=c=>scene.onAfterRender(null,scene,c);
++  on(shadow);assert.equal(hidden.layers.mask,saved);off(shadow);
++  on(camera);
++  assert.equal(mask.count,1);assert.equal(hidden.layers.test(camera.layers),false);
++  assert.equal(hidden.layers.test(shadow.layers),true);
++  assert.ok([far,rear,near,bird,manual,shifted,morph].every(m=>m.layers.mask===saved));
++  off(camera);assert.equal(hidden.layers.mask,saved);
++  on(camera);mask.restore();assert.equal(hidden.layers.mask,saved);
++  assert.ok(mask.begin());
++  street.position.y=HOME;scene.updateMatrixWorld(true);on(camera);
++  assert.equal(hidden.layers.mask,saved);off(camera);mask.restore();
++  room.visible=false;assert.equal(mask.begin(),null);
++  room.visible=true;camera.layers.set(9);assert.equal(mask.begin(),null);
++});
++
++test('Primary clipping leaves the complete shadow and mirror populations in the woodland',async t=>{
++  const {readFile}=await import('node:fs/promises');
++  const {createGrove}=await import('../src/grove/index.js');
++  const {lightRig}=await import('../src/base/day.js');
++  t.mock.method(globalThis,'fetch',async url=>new Response(await readFile('public'+url)));
++  const scene=new T.Scene(),room=new T.Group(),body=new T.Group(),shadows={scene:new T.Scene(),dirty(){}};
++  const assets={loader:{loadAsync:async()=>new T.Texture()}};
++  const grove=await createGrove(assets,lightRig(),{shadows});
++  t.after(()=>grove.dispose());
++  const camera=eye(),alternate=camera.clone();
++  camera.lookAt(0,54,-12);
++  const sight=apartmentView({camera,scene,home:{room},visitor:{body}});
++  const frame=(id,x,y,z)=>grove.add(id,new T.Vector3(x,y,z),new T.Quaternion(),1,0);
++  for(const x of [0,3,-4])for(const z of [-4,-6,-9,-14,-25,-60,-115,-260]){
++    for(const y of [0,16,32,36,38,40,43,45,48,49,51,53,54]){
++      frame('shrub',x,y,z);
++      frame('pear',x+2,y,z);
++    }
++  }
++  grove.commit();scene.add(grove.group);
++  function data(group,eye){
++    const records=[];
++    for(const m of group.children)if(m.visible){
++      m.onBeforeRender(null,scene,eye);
++      const n=m.count;
++      const attrs=[m.instanceMatrix,m.instanceColor];
++      for(let i=0;i<n;i++){
++        const row=[m.geometry.name||m.name];
++        for(const a of attrs){
++          const size=a.itemSize;
++          row.push(...a.array.subarray(size*i,size*(i+1)));
++        }
++        records.push(row.join('/'));
++      }
++      m.onAfterRender(null,scene,eye);
++    }
++    return records.sort();
++  }
++  const take=enabled=>{
++    sight.enabled=enabled;
++    sight.track();
++    grove.update(camera);
++    const primary=data(grove.group,camera),second=data(grove.group,alternate);
++    assert.deepEqual(data(grove.group,camera),primary);
++    assert.deepEqual(data(grove.group,alternate),second);
++    return {primary,second};
++  };
++  const before=take(false),after=take(true);
++  assert.deepEqual(before.second,after.second);
++  assert.ok(after.primary.length>0&&after.primary.length<before.primary.length);
++  const control=new Set(before.primary);
++  assert.ok(after.primary.every(record=>control.has(record)));
++  t.diagnostic(before.primary.length+' to '+after.primary.length+
++    ' visible entries, all '+after.second.length+' unchanged in auxiliary views');
++  assert.deepEqual(take(false),before);
++});
++
++test('Rigged world transforms retain every actual mesh point inside either cone',t=>{
++  const scene=new T.Scene(),camera=eye(),room=new T.Group(),body=new T.Group();
++  const mask=apartmentView({camera,scene,home:{room},visitor:{body}}),rand=rng(153672);
++  const shape=new T.BoxGeometry(3.2,4.7,2.03),sphere=shape.clone();
++  shape.computeBoundingBox();sphere.computeBoundingSphere();
++  const mat=new T.MeshBasicMaterial(),objects=[];
++  for(let i=0;i<256;i++){
++    const parent=new T.Group(),mesh=new T.Mesh(i%2?shape:sphere,mat);
++    parent.position.set(rand(-174,115),rand(-15,119),rand(-230,211));
++    parent.rotation.set(rand(-1,1),rand(-2,2),rand(-1,1));
++    parent.scale.set(rand(.6,4.6),rand(.6,7.5),rand(.6,4.6));
++    mesh.rotation.set(rand(-3,3),rand(-2,2),rand(-3,3));
++    mesh.position.set(rand(-3,3),rand(-2,2),rand(-3,3));
++    parent.add(mesh);scene.add(parent);objects.push(mesh);
++  }
++  scene.updateMatrixWorld(true);
++  const point=new T.Vector3(),a=shape.attributes.position;
++  let tested=0,culled=0;
++  for(const x of [-3.8,0,2.95])for(const z of [-3.4,-.86,1.6,3.84]){
++    camera.position.set(x,HOME+rand(.19,2.8),z);
++    const gate=mask.begin();assert.ok(gate);
++    scene.onBeforeRender(null,scene,camera);
++    for(const m of objects)if(!m.layers.test(camera.layers)){
++      culled++;
++      for(let i=0;i<a.count;i++){
++        point.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld);
++        const {x,y,z}=point;
++        assert.equal(gate.sees(x,y,z,x,y,z),false);tested++;
++      }
++    }
++    scene.onAfterRender(null,scene,camera);mask.restore();
++    assert.ok(objects.every(m=>m.layers.mask===1));
++  }
++  assert.ok(culled>400);t.diagnostic(tested+' rejected vertices in '+culled+' sheared assemblies');
++});
++
++test('Logarithmic fragment depth retains the original command stream',()=>{
++  const camera=eye(),scene=new T.Scene(),home={room:new T.Group()},visitor={body:new T.Group()};
++  const renderer={capabilities:{logarithmicDepthBuffer:true}};
++  const sight=apartmentView({camera,scene,home,visitor,renderer});
++  const mesh=new T.Mesh(new T.BoxGeometry(1,2,3),new T.MeshStandardMaterial());
++  mesh.geometry.computeBoundingBox();mesh.position.z=-50;
++  scene.add(home.room,visitor.body,mesh);scene.updateMatrixWorld(true);
++  sight.track();assert.equal(sight.live,null);assert.equal(sight.begin(),null);
++  scene.onBeforeRender(null,scene,camera);
++  assert.equal(mesh.layers.mask,1);assert.equal(sight.count,0);
++  scene.onAfterRender(null,scene,camera);sight.restore();
++});

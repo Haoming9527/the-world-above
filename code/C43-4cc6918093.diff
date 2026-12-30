@@ -1,0 +1,413 @@
+diff --git a/docs/estate-light.md b/docs/estate-light.md
+index 51e601b7a2d0d2b40e212ede7c37860a546e4268..5e7078542ddad72b3132f0c385d4513bbc6d06fe 100644
+--- a/docs/estate-light.md
++++ b/docs/estate-light.md
+@@ -16,7 +16,11 @@ F     = (A(d) - d A(r) / r) / (2 pi)
+ 
+ At the centre of a long wall the limit at contact is one half. At a corner both exposed faces contribute. The calculation projects the cylindrical coordinates into the local tangent frame, contracts the arc and includes the leading curvature contribution to the height of the visible skyline. The search radius ranges from 18 to 188 m with a smooth falloff. Overlapping buildings use the first azimuthal moment of coverage to suppress stacked rows. A wall coefficient accounts for the lower diffuse reflectance of glazing and for the wall seeing only part of the sky. Weighted first and second moments of the wall normals preserve the direction of the sunlight reflected onto the ground at changing hours. The first moment gives the signed cosine. The root mean square approximates the mean absolute cosine. Together they estimate the mean positive cosine.
+ 
+-The canopy fit uses both full-detail meshes of each species, including the actual alpha-tested leaf cards. At 18 distances, twelve bearings and 2,048 cosine-weighted rays per bearing, the geometric reference includes 4,423,680 paths. The profiles use a projected crown lobe and a separate flare at the root. The measured RMS error of the paired mean geometric occlusion was 0.01182, with a maximum of 0.04589. The lighting model separately allows a small return from the wood and leaves. A near-root tint changes the exposed soil. Existing grass geometry, moving sun shadows, courtyard walls, rail shelter, agricultural treatments, road paint and the central quarter light maps keep their own responses. The central quarter remains protected by its surveyed boundary and a 9 m transition.
++The canopy fit uses both full-detail meshes of each species and samples the opacity of each leaf. Pruning and changes in the pear and willow branches exposed more sky. The earlier approximation gave an RMS occlusion error of 0.03328 with those meshes. A shared radial transition at the trunk missed the distance at which light reaches the soil between the roots.
++
++Each species now has a measured crown profile and its own flare around the trunk. The stored stem radius still determines the footprint in the soil. The fit uses 78 distances, 256 bearings and 256 cosine-weighted directions at each origin, or 51,118,080 paths. The solver rotates the directions at every bearing. A separate check at 18 different distances uses twelve bearings and 2,048 rays per bearing for 4,423,680 paths. The revised RMS error of the paired mean geometric occlusion was 0.00879 over the fit and 0.01363 on this check. The largest error on the check was 0.05251.
++
++The [reference sampler](../scripts/estate/ground-light/canopy.py) reads the actual runtime coefficients and includes the outer fade used by the shader. The `--fit` option recomputes the coefficients from the dense set alone. The lighting model separately allows a small return from the wood and leaves. A near-root tint changes the exposed soil. Existing grass geometry, moving sun shadows, courtyard walls, rail shelter, agricultural treatments, road paint and the central quarter light maps keep their own responses. The central quarter remains protected by its surveyed boundary and a 9 m transition.
+ 
+ ## Runtime
+ 
+@@ -46,16 +50,18 @@ Before the hillside planting, registration took about 18–21 ms in Chrome durin
+ 
+ | Site | Receivers | Old sky-cut MAE | New sky-cut MAE | Three-bounce sky RGB MAE |
+ | --- | ---: | ---: | ---: | ---: |
+-| Shore | 1,050 | 0.14948 | 0.01607 | 0.01592 |
+-| Ridge | 1,060 | 0.11201 | 0.01104 | 0.01317 |
+-| Heights | 1,369 | 0.10619 | 0.01891 | 0.01872 |
+-| Town | 1,349 | 0.06099 | 0.00576 | 0.00623 |
++| Shore | 1,050 | 0.15685 | 0.01826 | 0.01502 |
++| Ridge | 1,060 | 0.11201 | 0.01104 | 0.01072 |
++| Heights | 1,369 | 0.10655 | 0.01906 | 0.01669 |
++| Town | 1,349 | 0.06099 | 0.00576 | 0.00522 |
+ 
+-The largest site mean absolute RGB error across three unit-irradiance solar directions was 0.00136. That test compares the model with unattenuated solar access against reflected paths occluded by the neighbouring structures. It checks magnitudes and directionality. It does not validate every moving shadow. The terrain model uses a horizontal receiver, coarse distant sampling, an approximate overlap of façades, and the principal lease envelope for stepped towers. Foliage represents average diffuse obstruction over the two mesh variants. Individual leaves still cast their own direct shadows.
++The largest site mean absolute RGB error across three unit-irradiance solar directions was 0.00413. That test compares the model with unattenuated solar access against reflected paths occluded by the neighbouring structures. It checks magnitudes and directionality. It does not validate every moving shadow. The terrain model uses a horizontal receiver, coarse distant sampling, an approximate overlap of façades, and the principal lease envelope for stepped towers. Foliage represents average diffuse obstruction over the two mesh variants. Individual leaves still cast their own direct shadows.
+ 
+ ## WebGL verification
+ 
+-Desktop Chrome on the GB10 ran the actual scene at fixed camera exposure. Each control was re-rendered after the enabled shot. No control drift exceeded one 8-bit code. The central quarter view remained byte-identical. At 1920 × 1080 a luminance-difference mask above 1.05 display codes covered 19.97% of the frontal image, with a mean change of −12.04 codes among those pixels. The effect fell to 3.67% of the frame across the water. In the reverse-light corner view the 99th percentile among affected pixels was +6.91 codes as the opposing walls returned sunlight.
++Desktop Chrome on the GB10 ran the actual scene at fixed camera exposure. Each control was re-rendered after the enabled shot. No control drift exceeded one 8-bit code. The central quarter showed no change above the 1.05-code luminance threshold.
++
++At the original market frontage, isolating the regional estimator covered 19.53% of the 1920 × 1080 frame with a mean change of −13.01 codes. With the [denser waterfront field](waterworks.md) in place only 0.19% of that same view changed. In the 896 × 448 compact view those numbers were 18.35% and 0.23% respectively. The test keeps the same camera for each measurement. It disables the dense field on the road and terrain in the last triplet to expose the regional treatment beneath it.
+ 
+ The following figures are median paired GPU-time differences in milliseconds across 16 pairs per camera. The order alternates each pair. They measure the extra terrain and street draws' shader work without the occasional grid updates. The API was WebGL 2 with timer queries on the NVIDIA GB10. Compact means touch emulation on that desktop GPU. Physical phone timings remain unknown.
+ 
+diff --git a/scripts/estate/ground-light/canopy.cpp b/scripts/estate/ground-light/canopy.cpp
+index 061f93b3675741f06f65a60b0f27d32b15321ee5..d221e02b80a40ecc1ff2182810b27fdcf9e1da29 100644
+--- a/scripts/estate/ground-light/canopy.cpp
++++ b/scripts/estate/ground-light/canopy.cpp
+@@ -1,10 +1,11 @@
+-// Independent opaque-silhouette reference at 18 ground radii, 12 azimuths
+-// and 2,048 cosine-weighted directions per azimuth. In this test the input
++// Alpha-tested silhouettes for the fit and an independent reference at
++// 18 different ground radii. In this test the input
+ // material slots hold three U and three V values. A negative U marks bark.
+ #include "bvh.h"
+ #include "intersect.h"
+ #include <fstream>
+ #include <cstdio>
++#include <cstring>
+ #include <algorithm>
+ #include <array>
+ #include <vector>
+@@ -34,31 +35,42 @@ bool blocks(V p,V d,const bake::Geometry& g){
+ int main(int argc,char **argv){
+   if(argc<3)return 1;
+   std::ifstream(argv[1],std::ios::binary).read((char*)alpha.data(),alpha.size());
+-  for(int arg=2;arg<argc;arg++){
++  const bool fit=std::strcmp(argv[2],"--fit-grid")==0;
++  for(int arg=fit?3:2;arg<argc;arg++){
+     std::ifstream file(argv[arg],std::ios::binary);
+     float r,trunk,n;file.read((char*)&r,4);file.read((char*)&trunk,4);file.read((char*)&n,4);
+     std::vector<InputFace> mesh((int)n);
+     file.read((char*)mesh.data(),mesh.size()*sizeof(InputFace));
+     bake::Geometry geometry(mesh);
+-    constexpr int A=12,Q=2048;
+-    const std::array<float,18> x{1.23f*trunk,1.6f*trunk,2*trunk,2.4f*trunk,3*trunk,4*trunk,5*trunk,.32f*r,.45f*r,.61f*r,.75f*r,.86f*r,r,1.22f*r,1.47f*r,1.78f*r,2.05f*r,2.5f*r};
+-    std::array<float,x.size()> y{};
++    // The sparse bearings are the original independent acceptance test.
++    // For the fit use more spatial origins around the buttresses. Rotate
++    // and stratify the hemisphere separately at each azimuth.
++    const std::array<float,18> sparse{1.23f*trunk,1.6f*trunk,2*trunk,2.4f*trunk,3*trunk,4*trunk,5*trunk,.32f*r,.45f*r,.61f*r,.75f*r,.86f*r,r,1.22f*r,1.47f*r,1.78f*r,2.05f*r,2.5f*r};
++    const int A=fit?256:12,Q=fit?256:2048;
++    std::vector<float> x(sparse.begin(),sparse.end());
++    if(fit) {
++      x.clear();
++      for(int i=0;i<43;i++) x.push_back((1175+100*i)*.001f*trunk);
++      for(int i=0;i<35;i++) x.push_back((293+93*i)*.001f*r);
++    }
++    std::vector<float> y(x.size());
+     #pragma omp parallel for schedule(dynamic)
+     for(int i=0;i<int(x.size());i++){
+       int hits=0;
+       for(int a=0;a<A;a++){
+-        const float b=(a+.718f)*2*PI/A;
++        const float b=(a+(fit ? .328f : .718f))*2*PI/A;
+         V p{cosf(b)*x[i],.01f,sinf(b)*x[i]};
+         for(int q=0;q<Q;q++){
+-          const float az=q*2.39996323f+b;
+-          const float s=(q+.5f)/Q,radius=sqrtf(s);
++          const float az=q*2.39996323f+(fit?(a%251)*1.07774837f:0.f)+b;
++          const float offset=fit?((a*151)%256+.5f)/256.f:.5f;
++          const float s=(q+offset)/Q,radius=sqrtf(s);
+           const V d{radius*cosf(az),sqrtf(1-s),radius*sinf(az)};
+           hits+=blocks(p,d,geometry);
+         }
+       }
+       y[i]=hits/float(A*Q);
+     }
+-    for(int i=0;i<int(x.size());i++)printf("%s %.4f %.4f %.4f\n",argv[arg],x[i]/r,x[i]/trunk,y[i]);
++    for(int i=0;i<int(x.size());i++)printf("%s %.8f %.8f %.8f\n",argv[arg],x[i]/r,x[i]/trunk,y[i]);
+     fflush(stdout);
+   }
+ }
+diff --git a/scripts/estate/ground-light/canopy.py b/scripts/estate/ground-light/canopy.py
+index 088c52e04c319a1a691aa78c5a85bc4b6e43b7b2..70aff2e09540415210a50d682cc5728180e1051e 100644
+--- a/scripts/estate/ground-light/canopy.py
++++ b/scripts/estate/ground-light/canopy.py
+@@ -12,12 +12,6 @@ from PIL import Image
+ HERE = Path(__file__).resolve().parent
+ APP = HERE.parents[2]
+ NAMES = ("pear", "pine", "plane", "shrub", "willow")
+-# Peak fraction, shape, then the shared radial falloff of the trunk flare.
+-PARAMETERS = np.array([
+-    .269120, .132185, .232425, .861579, .316394,
+-    .386848, .247635, .360784, .863120, .426505,
+-    .396, .721, 1.477, 4.702,
+-])
+ 
+ 
+ def smooth(a, b, p):
+@@ -40,35 +34,47 @@ def measure():
+             command.append('-fopenmp')
+         subprocess.run(command, check=True)
+         names = [f'{species}{variant}-0.bin' for species in NAMES for variant in (0, 1)]
+-        text = subprocess.check_output([binary, 'alpha.bin', *names], cwd=directory,
+-                                       env={**os.environ, 'OMP_NUM_THREADS': os.getenv('OMP_NUM_THREADS', '4')})
+-        data = np.loadtxt(text.splitlines(), usecols=(1, 2, 3))
+-    return data.reshape(len(NAMES), 2, 18, 3).mean(axis=1)
++        def sample(radii, *args):
++            text = subprocess.check_output([binary, 'alpha.bin', *args, *names], cwd=directory,
++                                           env={**os.environ, 'OMP_NUM_THREADS': os.getenv('OMP_NUM_THREADS', '4')})
++            data = np.loadtxt(text.splitlines(), usecols=(1, 2, 3))
++            return data.reshape(len(NAMES), 2, radii, 3).mean(axis=1)
+ 
++        shipped = json.loads((directory/'profiles.json').read_text())
++        parameters = np.array([shipped['profiles'][k] for k in NAMES]).T.ravel()
++        return sample(18), sample(78, '--fit-grid'), np.append(parameters, shipped['trunk'])
+ 
+-def main():
+-    data = measure()
+-    x = data[:, :, 0]**2
++
++def residual(data, p):
++    peak, shape, start, finish = p[:-1].reshape(4, 5, 1)
++    x = shape*data[:, :, 0]**2
+     root = data[:, :, 1]**2
+-    blocked = data[:, :, 2]
++    canopy = peak/(1+x)**2
++    wood = np.clip(p[-1]/np.sqrt(root) + 1-smooth(start, finish, root), 0, 1)
++    taper = 1-smooth(2.89, 4.41, x)
++    return 1-(1-wood*taper)*(1-canopy*taper)-data[:, :, 2]
++
+ 
+-    def residual(p):
+-        peak, shape = p[:5, None], p[5:10, None]
+-        a, b, start, finish = p[10:]
+-        canopy = peak/(1+shape*x)**2
+-        trunk = np.clip(a/np.sqrt(root) + b*(1-smooth(start, finish, root)), 0, 1)
+-        return 1-(1-trunk)*(1-canopy)-blocked
++def statistics(data, p):
++    err = residual(data, p)
++    return dict(rms=float(np.sqrt((err**2).mean())), maxError=float(np.abs(err).max()))
+ 
+-    p = PARAMETERS
++
++def main():
++    check, observations, p = measure()
+     if '--fit' in sys.argv:
+         from scipy.optimize import least_squares
+-        p = least_squares(lambda v: residual(v).ravel(), p).x
+-    err = residual(p)
+-    rms, worst = np.sqrt((err**2).mean()), np.abs(err).max()
+-    print(json.dumps(dict(profiles={name: [p[i], p[5+i]] for i, name in enumerate(NAMES)},
+-                          flare=p[10:].tolist(), rms=rms, maxError=worst), indent=2))
+-    if '--fit' not in sys.argv:
+-        assert rms < .018 and worst < .066
++        seed = [.2]*5+[.4]*5+[.6]*5+[4.8]*5+[.4]
++        fit = least_squares(lambda v: residual(observations, v).ravel(), seed,
++                            bounds=(np.zeros(21), [1]*5+[1.6]*5+[2]*5+[8]*5+[.65]))
++        assert fit.success
++        p = fit.x.round(6)
++    assert np.all(p[10:15] < p[15:20])
++    training, audit = statistics(observations, p), statistics(check, p)
++    print(json.dumps(dict(profiles={name: p[i:20:5].tolist() for i, name in enumerate(NAMES)},
++                          trunk=float(p[-1]), observations=training, check=audit), indent=2))
++    assert audit['rms'] < .018 and audit['maxError'] < .066
++    assert training['rms'] < .012 and training['maxError'] < .052
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/scripts/estate/ground-light/check.mjs b/scripts/estate/ground-light/check.mjs
+index 70178920ad75b5c0fe8cf4e20370ba2ca2e40ed0..adbc0fefdd51824a2cd1b18ce3876b7ccc601af0 100644
+--- a/scripts/estate/ground-light/check.mjs
++++ b/scripts/estate/ground-light/check.mjs
+@@ -1,8 +1,9 @@
+ import assert from 'node:assert/strict';
+ import {readFileSync} from 'node:fs';
+-import {register} from '../../../src/land/estate/diffuse.js';
++import {skyCover,register} from '../../../src/land/estate/diffuse.js';
+ import {trees,species} from '../../../src/land/estate/trees.js';
+ import {readSites} from '../../../src/land/estate/yards/grid.js';
++import {GROVE} from '../../../src/grove/index.js';
+ import {C} from '../../../src/base/space.js';
+ import {assemble} from './site.mjs';
+ 
+@@ -41,7 +42,9 @@ for(let z=0;z<640;z++)for(let x=0;x<512;x++){
+       planting=true;
+       const index=-key-root;
+       assert.ok(index>=0&&index<stats.trees);
+-      assert.ok(data[-4*key+3]>0);
++      const record=-4*key,tag=data[record+2],stem=tag-Math.floor(tag);
++      assert.ok(tag>=0&&tag<Object.keys(skyCover.profiles).length&&stem>0&&stem<1);
++      assert.ok(data[record+3]>0);
+       roots.add(index);
+     }else{
+       assert.ok(!planting,'The distant solar walk stops at the first planting');
+@@ -55,6 +58,12 @@ for(let j=0;j<trees.byteLength;j+=6){
+   const s=trees.getInt16(j,true)/3,z=trees.getInt16(j+2,true)/3;
+   assert.ok(Math.abs(data[4*(root+j/6)]-s)<.001);
+   assert.ok(Math.abs(data[4*(root+j/6)+1]-z)<.001);
++  const kind=species[trees.getUint8(j+4)],size=trees.getUint8(j+5)/159;
++  const pitch=GROVE[kind],entry=skyCover.profiles[kind];
++  const k=4*(root+j/6),tag=data[k+2],index=Math.floor(tag);
++  assert.equal(Object.keys(skyCover.profiles)[index],kind);
++  assert.ok(Math.abs(tag-index-pitch.trunk*size)<.000001);
++  assert.ok(Math.abs(data[k+3]*(pitch.radius*size)**2-entry[1])<.000001);
+   if(parcel.clearance(s,z)>=.19)planted++;
+ }
+ assert.equal(references+dense,stats.span);
+diff --git a/scripts/estate/ground-light/masks.py b/scripts/estate/ground-light/masks.py
+index 432a3fe0beb3225d976e0ffc1f4e10aaa4574e25..d3ff38c2372c769d66322fc9566b24eb7d2af48c 100644
+--- a/scripts/estate/ground-light/masks.py
++++ b/scripts/estate/ground-light/masks.py
+@@ -32,7 +32,7 @@ def compare(path):
+     affected = np.mean(mask)
+     if name == 'quarter':
+         assert affected == 0
+-    if name == 'front':
++    if name == 'regional':
+         assert affected > .06
+     pixels = change[mask]
+     return dict(name=name, baselineDrift=float(drift), changedPercent=100*float(affected),
+@@ -42,6 +42,11 @@ def compare(path):
+ 
+ report = [compare(path) for path in sorted(ROOT.glob('*-base.png'))]
+ assert report, 'No camera triplets found'
++by_name = {row['name']: row['changedPercent'] for row in report}
++if 'front' in by_name:
++    # The denser lighting covers this patch. Distant ground beyond the
++    # north bank can still pick up light from the regional estimate.
++    assert by_name['front'] < .1*by_name['regional'], by_name
+ for row in report:
+     print(f"{row['name']:<11} {row['changedPercent']:5.2f}% "
+           f"{row['meanDelta']:+6.2f} codes   baseline drift {row['baselineDrift']:.0f}")
+diff --git a/scripts/estate/ground-light/trees.mjs b/scripts/estate/ground-light/trees.mjs
+index 1b7c453a9b66104aa55e232bce7c58342336ccec..e9819072a70fe6ecb4fa1583028dfd2bb3c2b4c8 100644
+--- a/scripts/estate/ground-light/trees.mjs
++++ b/scripts/estate/ground-light/trees.mjs
+@@ -1,6 +1,8 @@
+ import {GROVE} from '../../../src/grove/index.js';
+ import {decodeGrove} from '../../../src/grove/decode.js';
+ import {readFileSync,writeFileSync} from 'node:fs';
++import {skyCover} from '../../../src/land/estate/diffuse.js';
++writeFileSync(process.argv[2]+'/profiles.json',JSON.stringify(skyCover));
+ const meshes=await decodeGrove(readFileSync(new URL('../../../public/grove/grove.bin',import.meta.url)));
+ for(const [name,g]of meshes)if(name.endsWith('-0')){
+   const id=name.slice(0,-3),spec=GROVE[id];
+diff --git a/scripts/estate/ground-light/verify.mjs b/scripts/estate/ground-light/verify.mjs
+index 9d0c065e148bd911213df562b5dc51c1ef5990c2..f7f5b2888dcc5f0130fb519c7be87da16871867c 100644
+--- a/scripts/estate/ground-light/verify.mjs
++++ b/scripts/estate/ground-light/verify.mjs
+@@ -77,6 +77,9 @@ try{
+     console.log('Grid overlap exact, mean update ms per 0.75m step',mean);
+     await writeFile(resolve(q.output,'walk.json'),JSON.stringify(report.travel,null,2));
+   }
++  // In the lower market the high-density Strand field now replaces the
++  // regional estimate. Keep the original camera and expose both stages.
++  if(shots.front&&!q.timing)shots.regional=shots.front;
+   for(const [name,shot] of Object.entries(shots)){
+     if(!shot)throw Error('Unknown camera '+name);
+     if(q.timing){
+@@ -93,6 +96,12 @@ try{
+       await writeFile(resolve(q.output,'timings.json'),JSON.stringify(report,null,2));
+       continue;
+     }
++    if(name==='regional')await page.evaluate(()=>{
++      const ground=app.land.ground.parts[0].mesh.material.uniforms;
++      const road=app.ways.roads.mesh.material.uniforms;
++      if(!ground.uBasin?.value||road.uBasin!==ground.uBasin)throw Error('No shared Strand field');
++      ground.uBasin.value=0;
++    });
+     const ev=await page.evaluate(shot=>{
+       const {time,view,renderer,user,draw,land,ways}=app;
+       const terrain=land.ground.parts[0].mesh.material;
+@@ -121,20 +130,34 @@ try{
+       const gl=renderer.getContext(),units={};
+       for(const m of [land.ground.parts[0].mesh.material,ways.roads.mesh.material]){
+         const p=renderer.properties.get(m).currentProgram?.program;if(!p)continue;
+-        const count=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);const ss=[];
++        const count=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS),ss=[],labels=[];
+         for(let i=0;i<count;i++){
+           const {name,type}=gl.getActiveUniform(p,i);
+           if(![gl.SAMPLER_2D,gl.SAMPLER_2D_ARRAY,gl.SAMPLER_2D_SHADOW,gl.UNSIGNED_INT_SAMPLER_2D,gl.SAMPLER_3D,gl.SAMPLER_CUBE].includes(type))continue;
+-          ss.push(gl.getUniform(p,gl.getUniformLocation(p,name)));
++          const value=gl.getUniform(p,gl.getUniformLocation(p,name));
++          const size=gl.getActiveUniform(p,i).size;
++          const k=name.replace(/\[0\]$/,'');
++          labels.push([k,size]);
++          if(size===1)ss.push(value);
++          else for(let j=0;j<size;j++)ss.push(gl.getUniform(p,gl.getUniformLocation(p,k+'['+j+']')));
++        }
++        // A program may bind 32 texture units on minimum WebGL 2.
++        // Count the vertex and fragment stage declarations separately.
++        const stages={};
++        for(const shader of gl.getAttachedShaders(p)){
++          const source=gl.getShaderSource(shader);
++          const role=gl.getShaderParameter(shader,gl.SHADER_TYPE)===gl.VERTEX_SHADER?'vertex':'fragment';
++          stages[role]=labels.reduce((n,[label,size])=>n+(source.includes(label)?size:0),0);
+         }
+-        units[m.name]=[ss.length,new Set(ss).size,Math.max(...ss)];
++        units[m.name]=[ss.length,new Set(ss).size,Math.max(...ss),stages.vertex,stages.fragment];
+       }
+       return {eye:camera.position.toArray(),axis:camera.quaternion.toArray(),units,gl:gl.getError()};
+     }));
+     if(row.gl)errors.push('GL '+row.gl+' at '+name);
+-    for(const [count,unique,last] of Object.values(row.units)){
++    for(const [count,unique,last,vert,frag] of Object.values(row.units)){
+       assert.equal(count,unique);
+-      if(q.limited)assert.ok(count<=16&&last<16);
++      assert.ok(vert+frag>=count);
++      if(q.limited)assert.ok(count<=32&&last<32&&vert<=16&&frag<=16,JSON.stringify(row.units));
+     }
+     assert.equal(row.frame.calls,row['frame-base'].calls);
+     assert.equal(row.frame.tris,row['frame-base'].tris);
+diff --git a/src/land/estate/diffuse.js b/src/land/estate/diffuse.js
+index 0e73522bafc23665d22c42746b5308ea09255fd7..caa914a8c4035470d6175f5a4ebfdc21d3846143 100644
+--- a/src/land/estate/diffuse.js
++++ b/src/land/estate/diffuse.js
+@@ -9,13 +9,26 @@ import {gardensAtTheBend} from './yards/bend.js';
+ // A single address into the leased plots texture for each occupied 4 × 4
+ // group of 31.4 × 32 m cells. All addresses are integral float32 values.
+ // Positive records point to existing triplets (bounds, pose, cladding).
+-// Negative records point to surveyed trees. Each pair below is a fit to
+-// cosine-weighted rays cast through both actual nursery meshes, sampling
+-// the full-resolution leaf alpha channel. See scripts/estate/ground-light.
+-const lobes={
+-  plane:[.232425,.360784],pine:[.132185,.247635],willow:[.316394,.426505],
+-  pear:[.269120,.386848],shrub:[.861579,.863120]
++// Negative records point to surveyed trees. See scripts/estate/ground-light.
++// Keep the physical trunk radius for the soil footprint. A broad crown
++// and a low flare hide different sets of directions. The two squared
++// distance limits of the flare depend on the root meshes of each species.
++// Fields are peak crown projection, width factor, flare start and end.
++export const skyCover={
++  trunk:.430506,
++  profiles:{
++    pear:[.170930,.336613,.918564,4.584616],
++    pine:[.131547,.266889,.502454,4.866780],
++    plane:[.200886,.360574,.439058,5.110386],
++    shrub:[.849245,.849370,0,4.808262],
++    willow:[.270662,.473369,.360473,4.806332]
++  }
+ };
++const crownNames=Object.keys(skyCover.profiles);
++const limbTable=crownNames.map(k=>{
++  const [peak,,begin,end]=skyCover.profiles[k];
++  return 'vec3('+[peak,begin,end].map(v=>v.toFixed(6)).join(',')+')';
++}).join(',\n  ');
+ const NX=512,NZ=640,W=1024,coarse=NX*NZ/16;
+ export function register(parcel,trees,species,side=256){
+   const start=performance.now();
+@@ -48,10 +61,10 @@ export function register(parcel,trees,species,side=256){
+   const garden=new Float32Array(n*4);
+   function plant(i,kind,s,z,size){
+     const r=i*4,spec=GROVE[kind];
+-    const [peak,shape]=lobes[kind],radius=spec.radius*size;
++    const shape=skyCover.profiles[kind][1],radius=spec.radius*size;
+     const reach=2.13*radius/Math.sqrt(shape);
+     garden[r]=s;garden[r+1]=z;
+-    garden[r+2]=Math.round(1024*peak)+spec.trunk*size;
++    garden[r+2]=crownNames.indexOf(kind)+spec.trunk*size;
+     garden[r+3]=shape/(radius*radius);
+     broad(count+i,s,z,reach*1.22,reach);
+   }
+@@ -110,6 +123,8 @@ float estateWeight(vec2 p,float y,float dist){
+ }
+ `;
+ const integrator=/*glsl*/`
++const vec3 branchProfile[${crownNames.length}]=vec3[${crownNames.length}](
++  ${limbTable});
+ // A vertical rectangle projects onto a horizontal receiver. Integrating
+ // d*y/(d*d+t*t+y*y)^2 over 0..rise and t over the two jambs gives the
+ // difference of angles below. Infinite frontage at contact occupies 1/2.
+@@ -143,8 +158,9 @@ void integrate(vec2 p,float y,inout vec3 sky,inout vec3 beam,inout float stain,i
+       float sigma=fract(body.z),root=d2/(sigma*sigma);
+       float fraction=1./(1.+x);
+       float taper=1.-smoothstep(2.89,4.41,x);
+-      float crown=floor(body.z)*(1./1024.)*fraction*fraction;
+-      float wood=.396*inversesqrt(max(.01,root))+.721*(1.-smoothstep(1.477,4.702,root));
++      vec3 lobe=branchProfile[int(body.z)];
++      float crown=lobe.x*fraction*fraction;
++      float wood=${skyCover.trunk}*inversesqrt(max(.01,root))+1.-smoothstep(lobe.y,lobe.z,root);
+       leaf*=1.-.956*taper*crown;
+       trunk*=1.-.936*taper*min(1.,wood);
+       litter=max(litter,exp2(-.077*root));

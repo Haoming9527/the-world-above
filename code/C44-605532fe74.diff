@@ -1,0 +1,330 @@
+diff --git a/docs/browsers.md b/docs/browsers.md
+index 819d0b04dcd4a1bacbdf1688d7d22133ba6d527b..a2e3122ab03eb510b1b88fa3e89a6e88490bf4ff 100644
+--- a/docs/browsers.md
++++ b/docs/browsers.md
+@@ -72,3 +72,19 @@ The [socket tests](../tests/transfer.test.mjs) drop local connections before the
+ The [asset reader](../src/base/transfer.js) allows two more attempts for a same-origin HTTP(S) GET, after 200 and 800 ms. A rejected network read or HTTP 408, 502, 503 or 504 can trigger the next attempt. A visible `Retry-After` header, a redirected response or an abort ends the sequence. Each managed asset stays pending through the delay. Parsing and decompression errors do not trigger a new download. Existing alternatives such as the WebP fallback for an invalid compressed texture packet are separate assets.
+ 
+ [Native images](../src/base/images.js) keep browser preloading and sharing. An image error alone cannot distinguish a lost connection from a missing or corrupt file. A retry requires a matching resource timing entry with status zero or one of the transient statuses above. Engines without `PerformanceResourceTiming.responseStatus` retain native image handling. The reader still covers their fetched images, geometry, audio and other data. Document, script and worker startup remain browser-managed.
++
++## Full aerial detail at the WebGL 2 minimum
++
++High quality on a 16-slot desktop needed 16 fragment textures and three vertex textures, with two in common. The program linked and rendered. Three counted all 17 against the fragment limit and emitted a warning on every terrain draw. Standard compact settings already use 16 shared units.
++
++The [narrow desktop layout](../src/land/solar-plate.js) retains the four 4096 × 4096 aerial tiles. It stores three measured horizon angles in the unused alpha plane of the 2049 × 2049 crop map. The two outward-looking end rows are both empty. The cross-valley angle closes on its first column, so the shader interpolates explicitly over that join. The shader samples the angles at the original resolution. The crop channels retain their original mip chain. Layouts on 17- and 18-unit systems share a texture array for soil normals and keep the original angle map.
++
++The 16-slot test on Chrome with a GB10 reported 16 distinct terrain bindings, 15 fragment samplers and three vertex samplers. The road surface used 15 bindings, 13 fragment samplers and three vertex samplers. No crop bytes changed. A comparison to the native texture found no half-code differences at the 1,050,625 texel centres. Five grids including subpixel offsets and edge samples gave an RMS difference of 0.00048 and a maximum of 0.164 on a 0–255 channel scale. This test constrains reported capabilities on a larger GPU.
++
++Run these with the development server active.
++
++```sh
++node --test tests/solar-plate.test.mjs
++node scripts/estate/ground-light/horizon.mjs
++node scripts/estate/ground-light/verify.mjs --q 2 --limited --views front,foot,quarter --output ../scratch/horizon
++```
+diff --git a/scripts/estate/ground-light/horizon.js b/scripts/estate/ground-light/horizon.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..28cf79f31b363cc536122a33fdb9a9584112c221
+--- /dev/null
++++ b/scripts/estate/ground-light/horizon.js
+@@ -0,0 +1,65 @@
++import * as T from 'three';
++import {sampleHorizon} from '../../../src/land/solar-plate.js';
++
++// Decode level zero at texel centres, across both boundaries and at
++// fractional offsets. Subtract in linear light before the display curve.
++export async function check(app){
++  const {renderer:r,land:{ground,survey}}=app;
++  const {uCover}=ground.uniforms;
++  if(!ground.parts.every(p=>p.mesh.material.defines.PACKED_HORIZON&&!p.mesh.material.defines.BASE_MAP_ONLY))
++    throw Error('Expected narrow desktop path with the full aerial overlay');
++  await ground.pendingDetail;
++  const width=Math.min(...ground.parts.map(p=>p.u.uTile.value.image.width));
++  const n=survey.horizon.image.width;
++  const target=new T.WebGLRenderTarget(n,n,{type:T.FloatType,depthBuffer:false});
++  const camera=new T.OrthographicCamera(-1,1,1,-1,.01,2),scene=new T.Scene(),shift=new T.Vector2();
++  const mat=new T.ShaderMaterial({
++    uniforms:{uCover,raw:{value:survey.horizon},offset:{value:shift}},
++    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
++    fragmentShader:`
++      uniform vec2 offset;
++      uniform sampler2D uCover,raw;
++      ${sampleHorizon}
++      void main(){
++        vec2 uv=(gl_FragCoord.xy+offset)/1025.;
++        vec3 reference=textureLod(raw,uv,0.).xyz;
++        gl_FragColor=vec4(abs(reference-packedHorizon(uv))*255.,1.);
++      }
++    `
++  });
++  const panel=new T.PlaneGeometry(2,2);
++  const face=new T.Mesh(panel,mat);
++  face.frustumCulled=false;
++  scene.add(face);
++  const original=r.getRenderTarget();
++  let centres=0,cover=0,total=0,worst=0,squares=0;
++  try{
++    const values=new Float32Array(n*n*4);
++    for(const [x,y] of [[0,0],[.5,.5],[-.5,.5],[.23,-.34],[-1.42,1.71]]){
++      shift.set(x,y);
++      r.setRenderTarget(target);r.render(scene,camera);
++      r.readRenderTargetPixels(target,0,0,n,n,values);
++      total+=n*n;
++      for(let i=0;i<values.length;i+=4){
++        if(values[i+3]!==1)throw Error('Invalid readback');
++        for(let j=i;j<i+3;j++){
++          const e=values[j];
++          if(!x&&!y&&e>.5)centres++;
++          worst=Math.max(worst,e);
++          squares+=e*e;
++        }
++      }
++    }
++    const c=document.createElement('canvas');
++    c.width=c.height=survey.cover.image.width;
++    const ctx=c.getContext('2d');
++    ctx.drawImage(survey.cover.image,0,0);
++    const source=ctx.getImageData(0,0,c.width,c.height).data;
++    const now=uCover.value.image.data;
++    for(let i=0;i<source.length;i+=4)for(let j=i;j<i+3;j++)if(source[j]!==now[j])cover++;
++  }finally{
++    r.setRenderTarget(original);
++    target.dispose();panel.dispose();mat.dispose();
++  }
++  return {total,worst,centres,cover,width,rms:Math.sqrt(squares/(3*total)),gl:r.getContext().getError()};
++}
+diff --git a/scripts/estate/ground-light/horizon.mjs b/scripts/estate/ground-light/horizon.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4f8601e3ffad7fc5a7cf93eb3313cc535b16c54
+--- /dev/null
++++ b/scripts/estate/ground-light/horizon.mjs
+@@ -0,0 +1,34 @@
++// A narrow desktop renderer with the full aerial survey enabled. Compare
++// the decoder against the native texture in the same graphics context.
++import assert from 'node:assert/strict';
++import {launch} from '../../../tests/browser.mjs';
++
++const {browser,page,errors,log}=await launch({url:null,width:1440,height:810});
++const base=process.env.WORLD_URL||'http://127.0.0.1:5178/';
++try{
++  await page.addInitScript(()=>{
++    const p=WebGL2RenderingContext.prototype,get=p.getParameter;
++    p.getParameter=function(id) {
++      const n=get.call(this,id);
++      if(id===this.MAX_TEXTURE_IMAGE_UNITS||id===this.MAX_VERTEX_TEXTURE_IMAGE_UNITS)return Math.min(16,n);
++      if(id===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return Math.min(32,n);
++      return n;
++    };
++  });
++  await page.goto(new URL('?q=2&freeze',base).href,{waitUntil:'domcontentloaded'});
++  await page.waitForFunction(()=>window.app,null,{timeout:95000});
++  const result=await page.evaluate(async()=>{
++    const {check}=await import('/scripts/estate/ground-light/horizon.js');
++    return check(app);
++  });
++  console.log(JSON.stringify(result,null,2));
++  assert.equal(result.total,1025**2*5);
++  assert.equal(result.cover,0,'Cover channels were modified');
++  assert.equal(result.centres,0,'Missing or transposed solar samples');
++  assert.ok(result.worst<=1,'Filtered difference exceeds one UNORM8 step');
++  assert.ok(result.rms<.025);
++  assert.equal(result.width,4096);
++  assert.equal(result.gl,0);
++  assert.equal(log.filter(s=>/Trying to use .*texture units/i.test(s)).length,0);
++  assert.deepEqual(errors,[]);
++}finally{await browser.close()}
+diff --git a/scripts/estate/ground-light/verify.mjs b/scripts/estate/ground-light/verify.mjs
+index f7f5b2888dcc5f0130fb519c7be87da16871867c..9bf52d82a149ec0bd42be43d79709a5ef0d20653 100644
+--- a/scripts/estate/ground-light/verify.mjs
++++ b/scripts/estate/ground-light/verify.mjs
+@@ -157,7 +157,7 @@ try{
+     for(const [count,unique,last,vert,frag] of Object.values(row.units)){
+       assert.equal(count,unique);
+       assert.ok(vert+frag>=count);
+-      if(q.limited)assert.ok(count<=32&&last<32&&vert<=16&&frag<=16,JSON.stringify(row.units));
++      if(q.limited)assert.ok(count<=16&&last<16&&vert<=16&&frag<=16,JSON.stringify(row.units));
+     }
+     assert.equal(row.frame.calls,row['frame-base'].calls);
+     assert.equal(row.frame.tris,row['frame-base'].tris);
+@@ -167,4 +167,5 @@ try{
+   }
+   await writeFile(resolve(q.output,'report.json'),JSON.stringify(report,null,2));
+ }finally{await browser.close()}
++if(q.limited)assert.equal(log.filter(s=>/Trying to use .*texture units/i.test(s)).length,0);
+ if(errors.length||log.some(s=>s.includes('INVALID_OPERATION')))throw Error(errors.join(','));
+diff --git a/src/land/relief.js b/src/land/relief.js
+index 6b6a2a84dff1ed7873ca0ecc3fabb3cdd3127ed3..f9806bc70a521f0508c67d10feab3f20a7458d36 100644
+--- a/src/land/relief.js
++++ b/src/land/relief.js
+@@ -1,5 +1,6 @@
+ import {seatCoverage} from '../sky/coverage.js';
+ import {bearingShade} from '../sky/umbra.js';
++import {sampleHorizon,solarCover} from './solar-plate.js';
+ import {terrainPlates} from './plates.js';
+ import {soilMaps,groundSkin} from './soil.js';
+ import {fieldAccess,cropsGLSL} from './crops.js';
+@@ -91,10 +92,9 @@ vec3 groundReceiver(vec3 n){
+ }
+ `;
+ 
+-export const reliefShadow=/*glsl*/`
+-uniform sampler2D uHorizon;
++const access=/*glsl*/`
+ float solarAccess(vec2 uv,vec3 normal,vec3 sun){
+-  vec3 horizon=textureLod(uHorizon,uv,0.).xyz*1.5707963;
++  vec3 horizon=readHorizon(uv)*1.5707963;
+   float elevation=asin(clamp(dot(normal,sun),-1.,1.));
+   float azimuth=abs(sun.z);
+   float rim=mix(horizon.y,horizon.x,step(0.,sun.z*-1.));
+@@ -103,6 +103,12 @@ float solarAccess(vec2 uv,vec3 normal,vec3 sun){
+ }
+ `;
+ 
++export const reliefShadow=/*glsl*/`
++uniform sampler2D uHorizon;
++vec3 readHorizon(vec2 uv){return textureLod(uHorizon,uv,0.).xyz;}
++${access}
++`;
++
+ export const surveyNormals=/*glsl*/`
+ // The displacement mesh can be several hectares per face at the far side.
+ // Use the native survey slopes while a 16–20 m landform still resolves.
+@@ -134,7 +140,14 @@ ${cloudShadowGLSL}
+ ${shadowGLSL}
+ ${groundReceiverGLSL}
+ ${localSunGLSL}
++uniform sampler2D uCover;
++#ifdef PACKED_HORIZON
++${sampleHorizon}
++vec3 readHorizon(vec2 uv){return packedHorizon(uv);}
++${access}
++#else
+ ${reliefShadow}
++#endif
+ ${groundSkin}
+ #ifdef SOIL
+ ${parkGLSL}
+@@ -152,7 +165,6 @@ ${cropsGLSL}
+ uniform sampler2D uTile;
+ uniform float uOpacity;
+ uniform vec2 uQuadrant;
+-uniform sampler2D uCover;
+ ${surveyNormals}
+ float r21(vec2 p) {
+   vec3 q=fract(vec3(p.xyx)*vec3(.14321,.11369,.13787));
+@@ -293,10 +305,16 @@ export function countryside(scene,depot,rig,survey,clouds,shadows,quality=2){
+   const defines={GROUND_CASTER:1};
+   if(depot.field)defines.SOIL=1;
+   if(depot.compact)defines.BASE_MAP_ONLY=1;
+-  if(depot.field&&depot.ready&&(depot.maxTextures<=17||depot.compact)){
++  if(depot.field&&depot.ready&&(depot.maxTextures<=18||depot.compact)){
+     defines.NORMAL_LAYERS=1;
+     soilLayers(depot,uniforms);
+   }
++  // Three counts the vertex slot used for displacement against the same
++  // limit as the fragment set. Keep full aerial detail on narrow desktops.
++  if(!depot.compact&&depot.maxTextures<=16&&depot.field&&depot.ready){
++    uniforms.uCover.value=solarCover(survey.cover,survey.horizon);
++    defines.PACKED_HORIZON=1;
++  }
+   const albedo=t=>{
+     t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.anisotropy=depot.compact?4:12;
+     return t;
+diff --git a/src/land/solar-plate.js b/src/land/solar-plate.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c694638a43d941915bb5aa704b8b695fbe6603a
+--- /dev/null
++++ b/src/land/solar-plate.js
+@@ -0,0 +1,54 @@
++import * as T from 'three';
++
++// The end facing away from the sun has no occluders beyond it. Red at
++// the first row and green at the last row therefore share an empty row.
++// Blue wraps around the cylinder, so its last column is the first one.
++// Use the spare alpha channel in the cover map. RGB and the native
++// filtering of the crop survey stay intact.
++export function insertHorizon(rgba,sky,n) {
++  const size=2*n-1;
++  if(n!==1025||rgba.length!==size*size*4||sky.length!==n*n*4)throw Error('Survey resolution mismatch');
++  for(let y=0;y<n;y++){
++    const source=y*n*4,upper=y*size*4+3,lower=upper+(n-1)*size*4;
++    for(let x=0;x<n;x++){
++      const k=source+x*4;
++      rgba[upper+x*4]=sky[k+1];
++      rgba[lower+x*4]=sky[k];
++      if(x<n-1)rgba[upper+(x+n)*4]=sky[k+2];
++    }
++  }
++}
++
++export function solarCover(cover,horizon) {
++  const c=document.createElement('canvas');
++  c.width=c.height=cover.image.width;
++  const context=c.getContext('2d',{willReadFrequently:true});
++  const plane=({image})=>{
++    context.drawImage(image,0,0);
++    return context.getImageData(0,0,image.width,image.height).data;
++  };
++  const size=c.width,rgba=plane(cover);
++  insertHorizon(rgba,plane(horizon),horizon.image.width);
++  c.width=c.height=0;
++  const map=new T.DataTexture(new Uint8Array(rgba.buffer),size,size);
++  map.name='Survey · cover and horizon';
++  map.magFilter=cover.magFilter;
++  map.minFilter=cover.minFilter;
++  map.generateMipmaps=cover.generateMipmaps;
++  map.needsUpdate=true;
++  return map;
++}
++
++export const sampleHorizon=/*glsl*/`
++vec3 packedHorizon(vec2 uv){
++  vec2 p=clamp(uv*1025.,vec2(.5),vec2(1024.5));
++  float east=textureLod(uCover,(p+vec2(0.,1024.))/2049.,0.).a;
++  float west=textureLod(uCover,p/2049.,0.).a;
++  float rim=textureLod(uCover,(p+vec2(1025.,0.))/2049.,0.).a;
++  if(p.x>1023.5){
++    float seam=textureLod(uCover,vec2(1025.5,p.y)/2049.,0.).a;
++    rim=mix(rim,seam,p.x-1023.5);
++  }
++  return vec3(east,west,rim);
++}
++`;
+diff --git a/tests/solar-plate.test.mjs b/tests/solar-plate.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..900910040b61765ccd6ffdc71c3229df35875b7e
+--- /dev/null
++++ b/tests/solar-plate.test.mjs
+@@ -0,0 +1,32 @@
++import assert from 'node:assert/strict';
++import {test} from 'node:test';
++import {insertHorizon} from '../src/land/solar-plate.js';
++
++test('The horizon fits beside the crop survey with a continuous periodic meridian',()=>{
++  const n=1025,size=2*n-1;
++  const sky=new Uint8Array(n*n*4);
++  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
++    const k=4*(y*n+x),s=x%(n-1);
++    sky[k]=y===0?0:(s+3*y)%161;
++    sky[k+1]=y===n-1?0:(13*s+5*y)%159;
++    sky[k+2]=(s*17+y*127)%219;
++    sky[k+3]=255;
++  }
++  const cover=new Uint8Array(size*size*4);
++  for(let i=0;i<cover.length;i++)cover[i]=(i*17)%251;
++  insertHorizon(cover,sky,n);
++  for(let i=0;i<cover.length;i+=4)for(let k=i;k<i+3;k++){
++    if(cover[k]!==k*17%251)assert.fail('Changed the crop index at byte '+k);
++  }
++  const read=(x,y)=>cover[(x+y*size)*4+3];
++  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
++    const k=4*(y*n+x);
++    if(read(x,y+n-1)!==sky[k]||read(x,y)!==sky[k+1]||read(n+x%(n-1),y)!==sky[k+2])
++      assert.fail('Horizon mismatch at '+x+', '+y);
++  }
++});
++
++test('Packing refuses partial and wrongly scaled survey data',()=>{
++  assert.throws(()=>insertHorizon(new Uint8Array(4),new Uint8Array(4),1),/resolution/);
++  assert.throws(()=>insertHorizon(new Uint8Array(4),new Uint8Array(4),1025),/resolution/);
++});

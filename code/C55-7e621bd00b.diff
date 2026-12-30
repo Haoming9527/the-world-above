@@ -1,0 +1,218 @@
+diff --git a/docs/room-light.md b/docs/room-light.md
+index cdd9f2d1da812da76e8de52b9c9f263391ab3bf9..eeb4155630776fbb485dd2b99f40d465390099de 100644
+--- a/docs/room-light.md
++++ b/docs/room-light.md
+@@ -56,3 +56,16 @@ The [shade](../src/home/lantern.js) has six paper panels over 32 courses of spli
+ A low-order fit estimates the light reaching the inside from the opposite sheet. It integrates the room’s four lighting channels across the paper triangles, accounting for both openings and approximating the globe as a 62 mm occluder. Recheck the fit if the pendant moves or the window changes substantially.
+ 
+ Run `node --test tests/mulberry.test.mjs` to check ceiling contact, socket overlap, rim seating and course registration. The test also installs the full and compact room materials and checks the automatic dimmer and both switch positions.
++
++## The joint beside the curtain
++
++The skim coat meets a 320 mm wide concrete pier beside each curtain. The original shadow pass used the far face of the pier as seen from the sun. At the intersection with plaster, the depth margin falls to zero. Individual taps of the shadow filter then admitted sunlight, drawing a dotted line up the jamb. Using both faces of the visible pier removed that line but incorrectly darkened exposed concrete.
++
++[The two interior depth sections](../src/home/jamb.js) record an additional depth inside the solid. Each fits inside the real pier, with 68 mm clearance to the open side and 70 mm to the front and back faces. The outer edge has 8 mm clearance inside the party wall. They contribute 24 triangles in one shadow draw. The sections stay off the colour, reflection and diffuse bake paths.
++
++Run the second test with a local development server. It isolates the same pier, renderer and directional light. Five sun angles, four map sizes and three receiver planes sample 3,686,400 points per configuration. The real pier with only back-face depth had 70,826 samples over 10% error on the plaster. The two-sided alternative lost 42.6% of the incident light on the exposed edge on average. The interior sections preserved every expected lit and occluded value at the eight-bit readback precision of this check. The test does not measure silhouettes or penumbra width.
++
++```sh
++node --test tests/jamb.test.mjs
++node tests/jamb.mjs
++```
+diff --git a/src/home/jamb.js b/src/home/jamb.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..478c0b79fad9003c7c4b052f6a757955ae0ed124
+--- /dev/null
++++ b/src/home/jamb.js
+@@ -0,0 +1,28 @@
++import {BoxGeometry,DoubleSide,Mesh,MeshBasicMaterial} from 'three';
++import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
++import {depthLayer} from '../light/rigid.js';
++import {box} from '../base/form.js';
++
++export function castJamb(parent,material,side){
++  return box(parent,material,[side*4.09,1.509,-3.892],[.32,3.08,.62],.005);
++}
++
++// The plaster intersects the inside of each concrete pier. Back faces keep
++// shallow light from mottling the outside, but a few filter taps on the
++// plaster can land behind that nearest back face. Record a second depth
++// inside the closed section, well clear of the two exposed surfaces.
++// Its 8 mm outer margin is in the solid return shared with the party wall.
++export function pierDepth(parent){
++  const parts=[-1,1].map(side=>
++    new BoxGeometry(.244,2.94,.48).translate(side*4.12,1.509,-3.892));
++  const g=mergeGeometries(parts,false);
++  for(const p of parts)p.dispose();
++  const mesh=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}));
++  mesh.name='Light · jamb interiors';
++  mesh.castShadow=true;
++  mesh.layers.set(depthLayer);
++  mesh.userData.depthOnly=true;
++  mesh.userData.skipBake=true;
++  parent.add(mesh);
++  return mesh;
++}
+diff --git a/src/home/shell.js b/src/home/shell.js
+index f48da51b84ba3058e72584cc4d4525aa933655f3..196156ccbd4cbd928e92c8e9709ad30677cd2869 100644
+--- a/src/home/shell.js
++++ b/src/home/shell.js
+@@ -1,5 +1,6 @@
+ import * as T from 'three';
+ import {add,group,box,quad,cyl,panel,material,wire,ring,peg,ball,visualOnly,luminary} from '../base/form.js';
++import {castJamb,pierDepth} from './jamb.js';
+ import {seams,roundover} from './staves.js';
+ import {rng} from '../base/space.js';
+ import {entranceX,bathZ} from '../controls/physics.js';
+@@ -70,12 +71,13 @@ export function shell(room,m){
+     b(m.oil,sign*4.185,2.989,.26,.034,.021,7.96);
+     b(m.light,sign*4.178,2.95,.27,.044,.061,7.91,.003,{swap:'z'});
+     // The structural reveal carries the head, the track recess and jamb.
+-    b(m.concrete,sign*4.09,1.509,-3.892,.32,3.08,.62,.005);
++    castJamb(apartment,m.concrete,sign);
+     b(m.oak,sign*3.976,1.488,-3.551,.25,2.977,.077,.004);
+     b(m.dark,sign*4.138,1.468,-3.553,.048,2.939,.067,.002);
+     b(m.oak,sign*3.88,1.375,-3.746,.061,2.75,.375,.004);
+   }
+ 
++  pierDepth(apartment);
+   // Rear wall and shallow inset bathroom. Wall partitions finish to doors on both sides.
+   for(const [xmin,xmax] of [[-4.21,entranceX-.54],[entranceX+.54,4.21]]){
+     const x=(xmin+xmax)/2,w=xmax-xmin;
+diff --git a/tests/jamb.mjs b/tests/jamb.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ab82c956357353604a6938c51591e3923c94c0d
+--- /dev/null
++++ b/tests/jamb.mjs
+@@ -0,0 +1,92 @@
++import {launch} from './browser.mjs';
++import assert from 'node:assert/strict';
++const {page,browser,errors}=await launch({url:null,width:256,height:256});
++try{
++  const url=new URL('reveal.html',process.env.WORLD_URL||'http://127.0.0.1:5178/');
++  await page.route(url.href,r=>r.fulfill({contentType:'text/html',body:'<link rel="icon" href="data:,">'}));
++  await page.goto(url.href);
++  const records=await page.evaluate(async()=>{
++    const T=await import('/tests/engine.js');
++    const {lightRig}=await import('/src/base/day.js');
++    const {solar}=await import('/src/light/solar.js');
++    const {depthLayer}=await import('/src/light/rigid.js');
++    const {castJamb,pierDepth}=await import('/src/home/jamb.js');
++    const rig=lightRig(),scene=new T.Scene(),renderer=new T.WebGLRenderer();
++    const sun=solar(scene,renderer,rig,2);
++    const camera=new T.OrthographicCamera(-1,1,1,-1,.1,15);
++    camera.position.set(0,55.5,1);
++    camera.lookAt(0,55.5,-3.5);
++    const width=320,height=192;
++    const rt=new T.WebGLRenderTarget(width,height);
++    renderer.setRenderTarget(rt);
++    const pixels=new Uint8Array(width*height*4);
++    const assembly=new T.Group();
++    assembly.position.y=54;
++    scene.add(assembly);
++    const pier=castJamb(assembly,new T.MeshStandardMaterial(),-1);
++    pier.layers.set(depthLayer);
++    const under=pierDepth(assembly);
++    const mat=new T.MeshStandardMaterial({color:0xffffff});
++    mat.onBeforeCompile=s=>{
++      s.vertexShader=s.vertexShader.replace('#include <project_vertex>',
++        '#include <project_vertex>\n gl_Position=vec4(uv*2.-1.,0.,1.);');
++      s.fragmentShader=s.fragmentShader.replace('#include <shadowmap_pars_fragment>',
++        '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
++        .replace('#include <opaque_fragment>','outgoingLight=vec3(getShadowMask());\n#include <opaque_fragment>');
++    };
++    const probe=new T.Mesh(new T.PlaneGeometry(1,1),mat);
++    probe.receiveShadow=true;probe.frustumCulled=false;
++    scene.add(probe);
++    const fixture=[
++      ['return',-4.2,-3.533,.098,Math.PI/2,0],
++      ['face',-4.09,-4.202,.26,Math.PI,1],
++      ['edge',-3.93,-3.892,.56,Math.PI/2,1]
++    ];
++    const out=[];
++    for(const method of ['back','both','core']){
++      pier.material.shadowSide=method==='both'?T.DoubleSide:T.BackSide;
++      under.visible=method==='core';
++      for(const tier of [0,1,2,3]){
++        sun.setQuality(tier);
++        for(const hour of [6.3,6.83,7.4,7.7,7.94]){
++          rig.set(hour);sun.update();
++          for(const [name,x,z,w,angle,reference] of fixture){
++            probe.position.set(x,55.5,z);
++            probe.scale.set(w,2.28,1);
++            probe.rotation.y=angle;
++            probe.updateMatrix();
++            renderer.render(scene,camera);
++            renderer.readRenderTargetPixels(rt,0,0,width,height,pixels);
++            let total=0,peak=0,count=0,miss=0;
++            for(let i=0;i<pixels.length;i+=4){
++              const delta=Math.abs(pixels[i]/255-reference);
++              total+=delta;peak=Math.max(delta,peak);
++              if(delta>.10)count++;
++              if(delta>.50)miss++;
++            }
++            out.push({method,tier,hour,name,mean:total/(height*width),peak,count,miss});
++          }
++        }
++      }
++    }
++    if(renderer.getContext().getError())throw Error('GL error');
++    return out;
++  });
++  assert.deepEqual(errors,[]);
++  for(const method of ['back','both','core'])for(const name of ['return','face','edge']){
++    const recordsFor=records.filter(e=>e.method===method&&e.name===name);
++    console.log(method,name,'average',recordsFor.reduce((s,r)=>s+r.mean,0)/recordsFor.length,
++                'peak',Math.max(...recordsFor.map(r=>r.peak)),'bad',recordsFor.reduce((s,r)=>s+r.count,0),
++                'miss',recordsFor.reduce((s,r)=>s+r.miss,0));
++  }
++  const totals=(method,name)=>records.filter(r=>r.method===method&&r.name===name)
++    .reduce((s,r)=>s+r.count,0);
++  // Positive controls. A receiver exactly at the backing plane picks up
++  // light through the uncovered samples of the back-face depth comparison.
++  assert.ok(totals('back','return')>100);
++  assert.ok(totals('both','edge')>100);
++  for(const row of records.filter(v=>v.method==='core')){
++    assert.equal(row.miss,0);
++    assert.ok(row.peak<.01,JSON.stringify(row));
++  }
++}finally{await browser.close()}
+diff --git a/tests/jamb.test.mjs b/tests/jamb.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a8bf45abc6c8e33b1270126390dec75a219f15d7
+--- /dev/null
++++ b/tests/jamb.test.mjs
+@@ -0,0 +1,33 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {Group,MeshStandardMaterial,Box3,Vector3,PerspectiveCamera} from 'three';
++import {castJamb,pierDepth} from '../src/home/jamb.js';
++import {depthLayer} from '../src/light/rigid.js';
++import {staticTree} from '../src/base/form.js';
++
++test('Both interior depth sections stay wholly inside the rounded window piers',()=>{
++  const shape=new Group(),m=new MeshStandardMaterial();
++  const pieces=[-1,1].map(side=>castJamb(shape,m,side));
++  const core=pierDepth(shape);
++  shape.updateMatrixWorld(true);
++  const piers=pieces.map(o=>new Box3().setFromObject(o).expandByScalar(-.005));
++  const v=new Vector3(),positions=core.geometry.attributes.position;
++  const used=[0,0];
++  for(let i=0;i<positions.count;i++){
++    v.fromBufferAttribute(positions,i);
++    const j=Number(v.x>0);
++    assert.ok(piers[j].containsPoint(v));
++    assert.ok(Math.abs(v.x)>3.9979);
++    assert.ok(v.z< -3.6519&&v.z> -4.1321);
++    used[j]++;
++  }
++  assert.deepEqual(used,[24,24]);
++  assert.equal(core.geometry.index.count,72);
++  const camera=new PerspectiveCamera();
++  assert.equal(camera.layers.test(core.layers),false);
++  camera.layers.enable(depthLayer);
++  assert.ok(camera.layers.test(core.layers)&&core.castShadow);
++  const casters=[];
++  staticTree(shape,o=>casters.push(o));
++  assert.deepEqual(casters,pieces);
++});
