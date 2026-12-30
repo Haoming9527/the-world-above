@@ -16,7 +16,11 @@ F     = (A(d) - d A(r) / r) / (2 pi)
 
 At the centre of a long wall the limit at contact is one half. At a corner both exposed faces contribute. The calculation projects the cylindrical coordinates into the local tangent frame, contracts the arc and includes the leading curvature contribution to the height of the visible skyline. The search radius ranges from 18 to 188 m with a smooth falloff. Overlapping buildings use the first azimuthal moment of coverage to suppress stacked rows. A wall coefficient accounts for the lower diffuse reflectance of glazing and for the wall seeing only part of the sky. Weighted first and second moments of the wall normals preserve the direction of the sunlight reflected onto the ground at changing hours. The first moment gives the signed cosine. The root mean square approximates the mean absolute cosine. Together they estimate the mean positive cosine.
 
-The canopy fit uses both full-detail meshes of each species, including the actual alpha-tested leaf cards. At 18 distances, twelve bearings and 2,048 cosine-weighted rays per bearing, the geometric reference includes 4,423,680 paths. The profiles use a projected crown lobe and a separate flare at the root. The measured RMS error of the paired mean geometric occlusion was 0.01182, with a maximum of 0.04589. The lighting model separately allows a small return from the wood and leaves. A near-root tint changes the exposed soil. Existing grass geometry, moving sun shadows, courtyard walls, rail shelter, agricultural treatments, road paint and the central quarter light maps keep their own responses. The central quarter remains protected by its surveyed boundary and a 9 m transition.
+The canopy fit uses both full-detail meshes of each species and samples the opacity of each leaf. Pruning and changes in the pear and willow branches exposed more sky. The earlier approximation gave an RMS occlusion error of 0.03328 with those meshes. A shared radial transition at the trunk missed the distance at which light reaches the soil between the roots.
+
+Each species now has a measured crown profile and its own flare around the trunk. The stored stem radius still determines the footprint in the soil. The fit uses 78 distances, 256 bearings and 256 cosine-weighted directions at each origin, or 51,118,080 paths. The solver rotates the directions at every bearing. A separate check at 18 different distances uses twelve bearings and 2,048 rays per bearing for 4,423,680 paths. The revised RMS error of the paired mean geometric occlusion was 0.00879 over the fit and 0.01363 on this check. The largest error on the check was 0.05251.
+
+The [reference sampler](../scripts/estate/ground-light/canopy.py) reads the actual runtime coefficients and includes the outer fade used by the shader. The `--fit` option recomputes the coefficients from the dense set alone. The lighting model separately allows a small return from the wood and leaves. A near-root tint changes the exposed soil. Existing grass geometry, moving sun shadows, courtyard walls, rail shelter, agricultural treatments, road paint and the central quarter light maps keep their own responses. The central quarter remains protected by its surveyed boundary and a 9 m transition.
 
 ## Runtime
 
@@ -46,16 +50,18 @@ Before the hillside planting, registration took about 18–21 ms in Chrome durin
 
 | Site | Receivers | Old sky-cut MAE | New sky-cut MAE | Three-bounce sky RGB MAE |
 | --- | ---: | ---: | ---: | ---: |
-| Shore | 1,050 | 0.14948 | 0.01607 | 0.01592 |
-| Ridge | 1,060 | 0.11201 | 0.01104 | 0.01317 |
-| Heights | 1,369 | 0.10619 | 0.01891 | 0.01872 |
-| Town | 1,349 | 0.06099 | 0.00576 | 0.00623 |
+| Shore | 1,050 | 0.15685 | 0.01826 | 0.01502 |
+| Ridge | 1,060 | 0.11201 | 0.01104 | 0.01072 |
+| Heights | 1,369 | 0.10655 | 0.01906 | 0.01669 |
+| Town | 1,349 | 0.06099 | 0.00576 | 0.00522 |
 
-The largest site mean absolute RGB error across three unit-irradiance solar directions was 0.00136. That test compares the model with unattenuated solar access against reflected paths occluded by the neighbouring structures. It checks magnitudes and directionality. It does not validate every moving shadow. The terrain model uses a horizontal receiver, coarse distant sampling, an approximate overlap of façades, and the principal lease envelope for stepped towers. Foliage represents average diffuse obstruction over the two mesh variants. Individual leaves still cast their own direct shadows.
+The largest site mean absolute RGB error across three unit-irradiance solar directions was 0.00413. That test compares the model with unattenuated solar access against reflected paths occluded by the neighbouring structures. It checks magnitudes and directionality. It does not validate every moving shadow. The terrain model uses a horizontal receiver, coarse distant sampling, an approximate overlap of façades, and the principal lease envelope for stepped towers. Foliage represents average diffuse obstruction over the two mesh variants. Individual leaves still cast their own direct shadows.
 
 ## WebGL verification
 
-Desktop Chrome on the GB10 ran the actual scene at fixed camera exposure. Each control was re-rendered after the enabled shot. No control drift exceeded one 8-bit code. The central quarter view remained byte-identical. At 1920 × 1080 a luminance-difference mask above 1.05 display codes covered 19.97% of the frontal image, with a mean change of −12.04 codes among those pixels. The effect fell to 3.67% of the frame across the water. In the reverse-light corner view the 99th percentile among affected pixels was +6.91 codes as the opposing walls returned sunlight.
+Desktop Chrome on the GB10 ran the actual scene at fixed camera exposure. Each control was re-rendered after the enabled shot. No control drift exceeded one 8-bit code. The central quarter showed no change above the 1.05-code luminance threshold.
+
+At the original market frontage, isolating the regional estimator covered 19.53% of the 1920 × 1080 frame with a mean change of −13.01 codes. With the [denser waterfront field](waterworks.md) in place only 0.19% of that same view changed. In the 896 × 448 compact view those numbers were 18.35% and 0.23% respectively. The test keeps the same camera for each measurement. It disables the dense field on the road and terrain in the last triplet to expose the regional treatment beneath it.
 
 The following figures are median paired GPU-time differences in milliseconds across 16 pairs per camera. The order alternates each pair. They measure the extra terrain and street draws' shader work without the occasional grid updates. The API was WebGL 2 with timer queries on the NVIDIA GB10. Compact means touch emulation on that desktop GPU. Physical phone timings remain unknown.
 

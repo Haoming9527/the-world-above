@@ -12,12 +12,6 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 APP = HERE.parents[2]
 NAMES = ("pear", "pine", "plane", "shrub", "willow")
-# Peak fraction, shape, then the shared radial falloff of the trunk flare.
-PARAMETERS = np.array([
-    .269120, .132185, .232425, .861579, .316394,
-    .386848, .247635, .360784, .863120, .426505,
-    .396, .721, 1.477, 4.702,
-])
 
 
 def smooth(a, b, p):
@@ -40,35 +34,47 @@ def measure():
             command.append('-fopenmp')
         subprocess.run(command, check=True)
         names = [f'{species}{variant}-0.bin' for species in NAMES for variant in (0, 1)]
-        text = subprocess.check_output([binary, 'alpha.bin', *names], cwd=directory,
-                                       env={**os.environ, 'OMP_NUM_THREADS': os.getenv('OMP_NUM_THREADS', '4')})
-        data = np.loadtxt(text.splitlines(), usecols=(1, 2, 3))
-    return data.reshape(len(NAMES), 2, 18, 3).mean(axis=1)
+        def sample(radii, *args):
+            text = subprocess.check_output([binary, 'alpha.bin', *args, *names], cwd=directory,
+                                           env={**os.environ, 'OMP_NUM_THREADS': os.getenv('OMP_NUM_THREADS', '4')})
+            data = np.loadtxt(text.splitlines(), usecols=(1, 2, 3))
+            return data.reshape(len(NAMES), 2, radii, 3).mean(axis=1)
+
+        shipped = json.loads((directory/'profiles.json').read_text())
+        parameters = np.array([shipped['profiles'][k] for k in NAMES]).T.ravel()
+        return sample(18), sample(78, '--fit-grid'), np.append(parameters, shipped['trunk'])
+
+
+def residual(data, p):
+    peak, shape, start, finish = p[:-1].reshape(4, 5, 1)
+    x = shape*data[:, :, 0]**2
+    root = data[:, :, 1]**2
+    canopy = peak/(1+x)**2
+    wood = np.clip(p[-1]/np.sqrt(root) + 1-smooth(start, finish, root), 0, 1)
+    taper = 1-smooth(2.89, 4.41, x)
+    return 1-(1-wood*taper)*(1-canopy*taper)-data[:, :, 2]
+
+
+def statistics(data, p):
+    err = residual(data, p)
+    return dict(rms=float(np.sqrt((err**2).mean())), maxError=float(np.abs(err).max()))
 
 
 def main():
-    data = measure()
-    x = data[:, :, 0]**2
-    root = data[:, :, 1]**2
-    blocked = data[:, :, 2]
-
-    def residual(p):
-        peak, shape = p[:5, None], p[5:10, None]
-        a, b, start, finish = p[10:]
-        canopy = peak/(1+shape*x)**2
-        trunk = np.clip(a/np.sqrt(root) + b*(1-smooth(start, finish, root)), 0, 1)
-        return 1-(1-trunk)*(1-canopy)-blocked
-
-    p = PARAMETERS
+    check, observations, p = measure()
     if '--fit' in sys.argv:
         from scipy.optimize import least_squares
-        p = least_squares(lambda v: residual(v).ravel(), p).x
-    err = residual(p)
-    rms, worst = np.sqrt((err**2).mean()), np.abs(err).max()
-    print(json.dumps(dict(profiles={name: [p[i], p[5+i]] for i, name in enumerate(NAMES)},
-                          flare=p[10:].tolist(), rms=rms, maxError=worst), indent=2))
-    if '--fit' not in sys.argv:
-        assert rms < .018 and worst < .066
+        seed = [.2]*5+[.4]*5+[.6]*5+[4.8]*5+[.4]
+        fit = least_squares(lambda v: residual(observations, v).ravel(), seed,
+                            bounds=(np.zeros(21), [1]*5+[1.6]*5+[2]*5+[8]*5+[.65]))
+        assert fit.success
+        p = fit.x.round(6)
+    assert np.all(p[10:15] < p[15:20])
+    training, audit = statistics(observations, p), statistics(check, p)
+    print(json.dumps(dict(profiles={name: p[i:20:5].tolist() for i, name in enumerate(NAMES)},
+                          trunk=float(p[-1]), observations=training, check=audit), indent=2))
+    assert audit['rms'] < .018 and audit['maxError'] < .066
+    assert training['rms'] < .012 and training['maxError'] < .052
 
 
 if __name__ == '__main__':

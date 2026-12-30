@@ -9,13 +9,26 @@ import {gardensAtTheBend} from './yards/bend.js';
 // A single address into the leased plots texture for each occupied 4 × 4
 // group of 31.4 × 32 m cells. All addresses are integral float32 values.
 // Positive records point to existing triplets (bounds, pose, cladding).
-// Negative records point to surveyed trees. Each pair below is a fit to
-// cosine-weighted rays cast through both actual nursery meshes, sampling
-// the full-resolution leaf alpha channel. See scripts/estate/ground-light.
-const lobes={
-  plane:[.232425,.360784],pine:[.132185,.247635],willow:[.316394,.426505],
-  pear:[.269120,.386848],shrub:[.861579,.863120]
+// Negative records point to surveyed trees. See scripts/estate/ground-light.
+// Keep the physical trunk radius for the soil footprint. A broad crown
+// and a low flare hide different sets of directions. The two squared
+// distance limits of the flare depend on the root meshes of each species.
+// Fields are peak crown projection, width factor, flare start and end.
+export const skyCover={
+  trunk:.430506,
+  profiles:{
+    pear:[.170930,.336613,.918564,4.584616],
+    pine:[.131547,.266889,.502454,4.866780],
+    plane:[.200886,.360574,.439058,5.110386],
+    shrub:[.849245,.849370,0,4.808262],
+    willow:[.270662,.473369,.360473,4.806332]
+  }
 };
+const crownNames=Object.keys(skyCover.profiles);
+const limbTable=crownNames.map(k=>{
+  const [peak,,begin,end]=skyCover.profiles[k];
+  return 'vec3('+[peak,begin,end].map(v=>v.toFixed(6)).join(',')+')';
+}).join(',\n  ');
 const NX=512,NZ=640,W=1024,coarse=NX*NZ/16;
 export function register(parcel,trees,species,side=256){
   const start=performance.now();
@@ -48,10 +61,10 @@ export function register(parcel,trees,species,side=256){
   const garden=new Float32Array(n*4);
   function plant(i,kind,s,z,size){
     const r=i*4,spec=GROVE[kind];
-    const [peak,shape]=lobes[kind],radius=spec.radius*size;
+    const shape=skyCover.profiles[kind][1],radius=spec.radius*size;
     const reach=2.13*radius/Math.sqrt(shape);
     garden[r]=s;garden[r+1]=z;
-    garden[r+2]=Math.round(1024*peak)+spec.trunk*size;
+    garden[r+2]=crownNames.indexOf(kind)+spec.trunk*size;
     garden[r+3]=shape/(radius*radius);
     broad(count+i,s,z,reach*1.22,reach);
   }
@@ -110,6 +123,8 @@ float estateWeight(vec2 p,float y,float dist){
 }
 `;
 const integrator=/*glsl*/`
+const vec3 branchProfile[${crownNames.length}]=vec3[${crownNames.length}](
+  ${limbTable});
 // A vertical rectangle projects onto a horizontal receiver. Integrating
 // d*y/(d*d+t*t+y*y)^2 over 0..rise and t over the two jambs gives the
 // difference of angles below. Infinite frontage at contact occupies 1/2.
@@ -143,8 +158,9 @@ void integrate(vec2 p,float y,inout vec3 sky,inout vec3 beam,inout float stain,i
       float sigma=fract(body.z),root=d2/(sigma*sigma);
       float fraction=1./(1.+x);
       float taper=1.-smoothstep(2.89,4.41,x);
-      float crown=floor(body.z)*(1./1024.)*fraction*fraction;
-      float wood=.396*inversesqrt(max(.01,root))+.721*(1.-smoothstep(1.477,4.702,root));
+      vec3 lobe=branchProfile[int(body.z)];
+      float crown=lobe.x*fraction*fraction;
+      float wood=${skyCover.trunk}*inversesqrt(max(.01,root))+1.-smoothstep(lobe.y,lobe.z,root);
       leaf*=1.-.956*taper*crown;
       trunk*=1.-.936*taper*min(1.,wood);
       litter=max(litter,exp2(-.077*root));

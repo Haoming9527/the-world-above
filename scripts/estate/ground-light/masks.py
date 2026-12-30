@@ -32,7 +32,7 @@ def compare(path):
     affected = np.mean(mask)
     if name == 'quarter':
         assert affected == 0
-    if name == 'front':
+    if name == 'regional':
         assert affected > .06
     pixels = change[mask]
     return dict(name=name, baselineDrift=float(drift), changedPercent=100*float(affected),
@@ -42,6 +42,11 @@ def compare(path):
 
 report = [compare(path) for path in sorted(ROOT.glob('*-base.png'))]
 assert report, 'No camera triplets found'
+by_name = {row['name']: row['changedPercent'] for row in report}
+if 'front' in by_name:
+    # The denser lighting covers this patch. Distant ground beyond the
+    # north bank can still pick up light from the regional estimate.
+    assert by_name['front'] < .1*by_name['regional'], by_name
 for row in report:
     print(f"{row['name']:<11} {row['changedPercent']:5.2f}% "
           f"{row['meanDelta']:+6.2f} codes   baseline drift {row['baselineDrift']:.0f}")

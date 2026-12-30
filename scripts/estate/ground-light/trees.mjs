@@ -1,6 +1,8 @@
 import {GROVE} from '../../../src/grove/index.js';
 import {decodeGrove} from '../../../src/grove/decode.js';
 import {readFileSync,writeFileSync} from 'node:fs';
+import {skyCover} from '../../../src/land/estate/diffuse.js';
+writeFileSync(process.argv[2]+'/profiles.json',JSON.stringify(skyCover));
 const meshes=await decodeGrove(readFileSync(new URL('../../../public/grove/grove.bin',import.meta.url)));
 for(const [name,g]of meshes)if(name.endsWith('-0')){
   const id=name.slice(0,-3),spec=GROVE[id];

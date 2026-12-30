@@ -77,6 +77,9 @@ try{
     console.log('Grid overlap exact, mean update ms per 0.75m step',mean);
     await writeFile(resolve(q.output,'walk.json'),JSON.stringify(report.travel,null,2));
   }
+  // In the lower market the high-density Strand field now replaces the
+  // regional estimate. Keep the original camera and expose both stages.
+  if(shots.front&&!q.timing)shots.regional=shots.front;
   for(const [name,shot] of Object.entries(shots)){
     if(!shot)throw Error('Unknown camera '+name);
     if(q.timing){
@@ -93,6 +96,12 @@ try{
       await writeFile(resolve(q.output,'timings.json'),JSON.stringify(report,null,2));
       continue;
     }
+    if(name==='regional')await page.evaluate(()=>{
+      const ground=app.land.ground.parts[0].mesh.material.uniforms;
+      const road=app.ways.roads.mesh.material.uniforms;
+      if(!ground.uBasin?.value||road.uBasin!==ground.uBasin)throw Error('No shared Strand field');
+      ground.uBasin.value=0;
+    });
     const ev=await page.evaluate(shot=>{
       const {time,view,renderer,user,draw,land,ways}=app;
       const terrain=land.ground.parts[0].mesh.material;
@@ -121,20 +130,34 @@ try{
       const gl=renderer.getContext(),units={};
       for(const m of [land.ground.parts[0].mesh.material,ways.roads.mesh.material]){
         const p=renderer.properties.get(m).currentProgram?.program;if(!p)continue;
-        const count=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);const ss=[];
+        const count=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS),ss=[],labels=[];
         for(let i=0;i<count;i++){
           const {name,type}=gl.getActiveUniform(p,i);
           if(![gl.SAMPLER_2D,gl.SAMPLER_2D_ARRAY,gl.SAMPLER_2D_SHADOW,gl.UNSIGNED_INT_SAMPLER_2D,gl.SAMPLER_3D,gl.SAMPLER_CUBE].includes(type))continue;
-          ss.push(gl.getUniform(p,gl.getUniformLocation(p,name)));
+          const value=gl.getUniform(p,gl.getUniformLocation(p,name));
+          const size=gl.getActiveUniform(p,i).size;
+          const k=name.replace(/\[0\]$/,'');
+          labels.push([k,size]);
+          if(size===1)ss.push(value);
+          else for(let j=0;j<size;j++)ss.push(gl.getUniform(p,gl.getUniformLocation(p,k+'['+j+']')));
         }
-        units[m.name]=[ss.length,new Set(ss).size,Math.max(...ss)];
+        // A program may bind 32 texture units on minimum WebGL 2.
+        // Count the vertex and fragment stage declarations separately.
+        const stages={};
+        for(const shader of gl.getAttachedShaders(p)){
+          const source=gl.getShaderSource(shader);
+          const role=gl.getShaderParameter(shader,gl.SHADER_TYPE)===gl.VERTEX_SHADER?'vertex':'fragment';
+          stages[role]=labels.reduce((n,[label,size])=>n+(source.includes(label)?size:0),0);
+        }
+        units[m.name]=[ss.length,new Set(ss).size,Math.max(...ss),stages.vertex,stages.fragment];
       }
       return {eye:camera.position.toArray(),axis:camera.quaternion.toArray(),units,gl:gl.getError()};
     }));
     if(row.gl)errors.push('GL '+row.gl+' at '+name);
-    for(const [count,unique,last] of Object.values(row.units)){
+    for(const [count,unique,last,vert,frag] of Object.values(row.units)){
       assert.equal(count,unique);
-      if(q.limited)assert.ok(count<=16&&last<16);
+      assert.ok(vert+frag>=count);
+      if(q.limited)assert.ok(count<=32&&last<32&&vert<=16&&frag<=16,JSON.stringify(row.units));
     }
     assert.equal(row.frame.calls,row['frame-base'].calls);
     assert.equal(row.frame.tris,row['frame-base'].tris);

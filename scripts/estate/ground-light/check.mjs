@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {register} from '../../../src/land/estate/diffuse.js';
+import {skyCover,register} from '../../../src/land/estate/diffuse.js';
 import {trees,species} from '../../../src/land/estate/trees.js';
 import {readSites} from '../../../src/land/estate/yards/grid.js';
+import {GROVE} from '../../../src/grove/index.js';
 import {C} from '../../../src/base/space.js';
 import {assemble} from './site.mjs';
 
@@ -41,7 +42,9 @@ for(let z=0;z<640;z++)for(let x=0;x<512;x++){
       planting=true;
       const index=-key-root;
       assert.ok(index>=0&&index<stats.trees);
-      assert.ok(data[-4*key+3]>0);
+      const record=-4*key,tag=data[record+2],stem=tag-Math.floor(tag);
+      assert.ok(tag>=0&&tag<Object.keys(skyCover.profiles).length&&stem>0&&stem<1);
+      assert.ok(data[record+3]>0);
       roots.add(index);
     }else{
       assert.ok(!planting,'The distant solar walk stops at the first planting');
@@ -55,6 +58,12 @@ for(let j=0;j<trees.byteLength;j+=6){
   const s=trees.getInt16(j,true)/3,z=trees.getInt16(j+2,true)/3;
   assert.ok(Math.abs(data[4*(root+j/6)]-s)<.001);
   assert.ok(Math.abs(data[4*(root+j/6)+1]-z)<.001);
+  const kind=species[trees.getUint8(j+4)],size=trees.getUint8(j+5)/159;
+  const pitch=GROVE[kind],entry=skyCover.profiles[kind];
+  const k=4*(root+j/6),tag=data[k+2],index=Math.floor(tag);
+  assert.equal(Object.keys(skyCover.profiles)[index],kind);
+  assert.ok(Math.abs(tag-index-pitch.trunk*size)<.000001);
+  assert.ok(Math.abs(data[k+3]*(pitch.radius*size)**2-entry[1])<.000001);
   if(parcel.clearance(s,z)>=.19)planted++;
 }
 assert.equal(references+dense,stats.span);
