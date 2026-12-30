@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {groundCourses,wards} from './frontages/surface.js';
+import {surveyFrontages} from './frontages/index.js';
 import {shortlist} from './lookout.js';
 import {R,C,L} from '../../base/space.js';
 
@@ -41,10 +43,12 @@ export function lots(total){
     const entries=count+table.length;
     const mirrors=Math.ceil((entries+span)/4);
     const cores=mirrors+4*total;
-    const rows=Math.ceil((cores+(solids?.length??0)/4)/W);
+    const gates=surveyFrontages(),top=4*cores+(solids?.length??0);
+    const rows=Math.ceil((top+gates.memory)/(4*W));
     const data=new Float32Array(W*rows*4);
     data.set(table,count);
     if(solids)data.set(solids,4*cores);
+    const frontages=gates.pack(data,top);
     let tail=entries;
     for(let i=0;i<count;i++){
       const list=address[i];if(!list)continue;
@@ -54,13 +58,14 @@ export function lots(total){
     const map=new T.DataTexture(data,W,rows,T.RGBAFormat,T.FloatType);
     map.name='Parcels · thresholds and reflected volumes';map.needsUpdate=true;
     const u={uLots:{value:map},uLotBegin:{value:entries},uMirrorBegin:{value:mirrors},uCoreBegin:{value:solids?cores:-1}};
+    u.uFrontages={value:new T.Vector2(frontages.head,frontages.links)};
     // Return the signed offset from the nearest occupied wall and its
     // drained apron. Beyond the 5 m index margin, clearance is unbounded.
     function clearance(s,z){
       const x=Math.floor((s/C+.5)*NX)&511,y=Math.floor((z/L+.5)*NZ);
       if(y<0||y>=NZ)return Infinity;
       const header=data[x+y*NX],at=entries+(header>>6),end=at+(header&63);
-      let best=Infinity;
+      let best=frontages.clearance(s,z);
       for(let j=at;j<end;j++){
         const k=count+12*data[j];
         const dx=(R-data[k+6])*Math.sin((s-data[k])/R);
@@ -90,7 +95,7 @@ export function lots(total){
         }
       }
     }
-    const parcel={u,table:data.subarray(count,entries),count:total,span,max,bytes:data.byteLength,clearance,visit};
+    const parcel={u,frontages,table:data.subarray(count,entries),count:total,span,max,bytes:data.byteLength,clearance,visit};
     shortlist(parcel,data,mirrors*4);
     return parcel;
   }
@@ -148,6 +153,7 @@ vec3 porchLight(vec2 loc,float y,float dist){
 `;
 const apronGLSL=/* glsl */`
 ${lantern}
+${wards}
 float apronLine(float d,float width,float px){
   return clamp((width-abs(d))/max(px,.001)+.5,0.,1.)*min(1.,width*2./max(px,.001));
 }
@@ -202,6 +208,17 @@ void footprint(vec2 loc,float dist,float y,vec2 px,inout vec3 base,inout vec3 sk
     float tint=r21(parcelAt(chosen).xy);
     vec3 granite=mix(vec3(.138,.118,.096),vec3(.242,.207,.163),tint);
     granite=mix(granite,vec3(.24,.236,.217),broad?.463:.04);
+    float ward=worksWard(loc);
+    if(broad&&ward>.001){
+      // Sheltered wall course, exposed limestone drip and an alternating
+      // run of stone at the entrance. Keep the original 2.31 m width.
+      float chase=apronLine(d-.294,.239,pixel);
+      float doorway=apronLine(clearance,2.52,pixel);
+      vec3 cap=mix(vec3(.308,.277,.224),vec3(.468,.421,.355),smoothstep(16.,57.,pose.w));
+      cap*=1.-.578*chase-.282*apronLine(d-.65,.044,pixel);
+      cap*=1.+.137*doorway;
+      granite=mix(granite,cap*(.948+.108*tint),ward);
+    }
     float pale=1.-smoothstep(.031,.189+.217*pixel,abs(gap+.127));
     float bands=1.-.155*joint-.484*curb-.45*drain+.062*pores+.133*pale;
     // Repeated trips from the entrance brighten the centres of the
@@ -240,8 +257,17 @@ export function attachAprons(ground,parcel){
     Object.assign(mat.uniforms,parcel.u);
     const start='void main(){',finish='light*=shelter.y;sky*=shelter.x;';
     if(!mat.fragmentShader.includes(finish))throw Error('Missing terrain sky term');
-    mat.fragmentShader=mat.fragmentShader.replace(start,apronGLSL+'\n'+start)
-      .replace(finish,finish+'\n  vec3 footLamp;footprint(loc,dist,vHeight,fwidth(loc),base,sky,light,footLamp);')
+    mat.uniforms.uFrontRain=mat.uniforms.uWet??{value:0};
+    mat.fragmentShader=mat.fragmentShader.replace(start,apronGLSL+'\n'+groundCourses+'\n'+start)
+      .replace(finish,finish+`
+  vec2 courseX=dFdx(loc),courseZ=dFdy(loc);
+  plantedSlopes(loc,courseX,courseZ,dist,orientation,base,norm);
+  vec3 footLamp;footprint(loc,dist,vHeight,fwidth(loc),base,sky,light,footLamp);
+  float hard=dressGround(loc,courseX,courseZ,dist,orientation,incident,sky,light,base,norm,footLamp);
+  #ifdef SOIL
+    moisture*=1.-hard;
+  #endif
+`)
       .replace('vec3 col=max(base','vec3 col=footLamp+max(base');
     mat.needsUpdate=true;
   }

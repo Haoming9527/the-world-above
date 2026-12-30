@@ -1,5 +1,7 @@
 import {assetBytes} from '../base/transfer.js';
 import * as T from 'three';
+import {wards} from '../land/estate/frontages/surface.js';
+import {notices} from '../land/estate/frontages/index.js';
 import {parcelGLSL} from '../land/estate/lots.js';
 import {uplandGLSL} from '../land/estate/upland.js';
 import {C,L,R,toSHZ,toXYZ,wrap} from '../base/space.js';
@@ -53,6 +55,14 @@ ${localSunGLSL}
 ${reliefShadow}
 ${forestShadeGLSL}
 ${fieldGLSL}
+${wards}
+// The narrow feeder roads use a pale chip seal. Through roads have a
+// binder-rich running course and a limestone shoulder behind the kerb.
+vec3 dressing(float halfWidth){
+  return mix(vec3(1.562,1.496,1.489),vec3(.623,.664,.738),smoothstep(2.16,2.93,halfWidth));
+}
+const vec3 paverTint=vec3(1.366,1.394,1.472);
+const vec3 finesTint=vec3(1.304,1.388,1.397);
 varying vec2 vT;
 varying vec3 vP;
 varying vec3 vN;
@@ -91,13 +101,23 @@ float intact(float x){
 const remote=pavingGLSL+/*glsl*/`
 ${parcelGLSL}
 ${uplandGLSL}
-vec4 pathSample(int tag,float edge,float halfWidth,vec2 line,vec2 dx,vec2 dy){
+vec4 pathSample(int tag,float edge,float halfWidth,vec2 line,vec2 dx,vec2 dy,float ward){
   vec2 transverse=normalize(vec2(-line.y,line.x));
   float footprint=linearSize(transverse,dx,dy);
   float halfPixel=min(3.5,.578*footprint);
-  float cover=(min(edge+halfPixel,2.*halfWidth)-max(edge-halfPixel,0.))/(2.*halfPixel);
-  cover*=1.-smoothstep(6.1,13.8,footprint);
+  float width=min(edge+halfPixel,2.*halfWidth)-max(edge-halfPixel,0.);
+  float cover=width/(2.*halfPixel)*(1.-smoothstep(6.1,13.8,footprint));
   vec3 dry=tag==0?vec3(.294,.262,.205):tag==1?vec3(.106,.101,.088):vec3(.218,.193,.149);
+  if(ward>.0&&cover>.0){
+    vec3 mixin=tag==0?vec3(.222,.173,.113)*finesTint:vec3(.257,.226,.178)*paverTint;
+    if(tag==1||tag==2){
+      float walk=smoothstep(2.16,2.78,halfWidth)*(.68+.52*smoothstep(2.9,4.72,halfWidth));
+      float lane=max(.0,min(edge+halfPixel,2.*halfWidth-walk)-max(edge-halfPixel,walk));
+      vec3 tar=vec3(.106,.101,.088)*dressing(halfWidth);
+      mixin=mix(mixin,tar,clamp(lane/width,.0,1.));
+    }
+    dry=mix(dry,mixin,ward);
+  }
   return vec4(dry,max(0.,cover));
 }
 vec4 litStrip(vec4 gravel,float dist,float pixel,float pitch,vec3 receiver){
@@ -129,6 +149,7 @@ void main(){
   int n=int(record>>24u);
   if(n==0)discard;
   int offset=int(record&0xffffffu);
+  float ward=worksWard(loc);
   vec4 gravel=vec4(0.);
   // The index counts down as references are written. Reading it in
   // source order lets us end the scan before private paths and lamps.
@@ -144,7 +165,7 @@ void main(){
     vec2 line=path.zw;
     float t=clamp(dot(line,d)/dot(line,line),0.,1.);
     float edge=halfWidth-length(d-line*t);
-    vec4 sampleRoad=pathSample(tag,edge,halfWidth,line,dx,dy);
+    vec4 sampleRoad=pathSample(tag,edge,halfWidth,line,dx,dy,ward);
     if(sampleRoad.w>=gravel.w)gravel=sampleRoad;
   }
   if(gravel.w<.0001)discard;
@@ -301,6 +322,9 @@ void main(){
     }
     pigment=mix(pigment,tex,detail);
   }
+  // Keep the surface texture and the wheel wear through a renewal.
+  vec3 dress=mix(finesTint,dressing(lane),road);
+  pigment*=mix(vec3(1.),mix(dress,paverTint,paving),worksWard(loc));
   // Compaction, resurfacing and dust tint each approach. At a corner
   // the marks follow the swept road envelope and soften into the turn.
   float drivable=central*road*(1.-plaza);
@@ -560,7 +584,7 @@ export async function streets(app,group,routes){
   }
   app.world.places.push({describe(p){
     if(Math.abs(p.y-height(p.x,p.z))>.13)return null;
-    return labels[streetAt(map,p.x,p.z)]??null;
+    return labels[streetAt(map,p.x,p.z)]??notices[app.land.city?.parcel?.frontages?.at(p.x,p.z)]??null;
   }});
   setQuality(app.settings.tier);
   return {mesh:near.mesh,g:near.g,remote:far.g,map,curb,update,setQuality};
