@@ -2,9 +2,9 @@
 // distances, three material blends, traffic wear and a sky mask. Consecutive
 // charts include identical shared edge samples for bilinear reconstruction.
 // Packed values are unsigned 24-bit integers exact in highp float.
-export const columns=84,rows=35,width=25;
-const step=3,size=width*width,words=2*size+2;
-const tx=288,tz=456,cell=8;
+export const columns=90,rows=46,width=23;
+export const tx=288,tz=544,cell=8;
+const step=(width-1)/cell,size=width*width,words=2*size+2;
 const ease=(a,b,v)=>{
   const t=Math.max(0,Math.min(1,(v-a)/(b-a)));
   return t*t*(3-2*t);
@@ -20,8 +20,8 @@ function block(data,at,x,z,active,planes){
   // Every channel except shade starts at the maximum representable
   // distance. Restrict work to the measured extent of each surface.
   planes.fill(5);
-  const cover=6*size,tread=7*size;
-  planes.fill(0,cover);
+  const cover=6*size,tread=7*size,quarry=8*size;
+  planes.fill(0,cover,quarry);
   for(const p of active){
     const spread=p.kind>7?4.72:p.kind>5?2.641:2.01;
     const a=.5*(Math.abs(p.c)*p.w+Math.abs(p.si)*p.d)+spread;
@@ -31,11 +31,11 @@ function block(data,at,x,z,active,planes){
     const top=Math.max(0,Math.ceil((p.z-b-z)*step));
     const bottom=Math.min(width-1,Math.floor((p.z+b-z)*step));
     const layer=(p.kind<=1?0:p.kind<=2?1:p.kind<3?2:p.kind<=3?3:
-      p.kind<=5?4:p.kind<=7?5:6)*size;
+      p.kind===3.5?8:p.kind<=5?4:p.kind<=7?5:6)*size;
     for(let k=top;k<=bottom;k++)for(let i=left;i<=right;i++){
       const index=layer+k*width+i;
       const d=sdf(p,x+i/step,z+k/step);
-      if(layer<cover){
+      if(layer<cover||layer===quarry){
         if(d<planes[index])planes[index]=d;
         if(p.tread){
           const radius=Math.min(p.r*.855,1.858);
@@ -54,15 +54,19 @@ function block(data,at,x,z,active,planes){
   for(let i=0;i<size;i++){
     const lane=planes[i],square=planes[size+i],garden=planes[2*size+i];
     const edge=Math.min(lane,square,garden,planes[3*size+i]);
-    const bed=planes[4*size+i];
+    const gardenBed=planes[4*size+i],riprap=planes[quarry+i];
+    const bed=Math.min(gardenBed,riprap);
+    const pitching=riprap<2&&riprap<gardenBed?64:0;
     const seal=planes[5*size+i];
     const shade=Math.max(planes[cover+i],seal<1.51?.236*Math.exp(-4.1*Math.max(0,seal)):0);
     const w=Math.round(31*(1-ease(-.756,1.127,lane)));
     const h=Math.round(15*(1-ease(-.213,.316,square)));
-    const g=Math.round(15*(1-ease(-.076,.339,garden)));
+    // Gravel terminates against laid stone and brick. Older garden
+    // trails sometimes cross a newer terrace to reach a side door.
+    const g=Math.round(15*(1-ease(-.076,.339,garden))*ease(-.121,.143,Math.min(lane,square,planes[3*size+i])));
     data[at+i*2]=fixed(edge)+(fixed(bed)<<12);
     const wear=Math.round(15*planes[tread+i]);
-    data[at+i*2+1]=Math.round(shade*127)+(w<<7)+(h<<12)+(g<<16)+(wear<<20);
+    data[at+i*2+1]=Math.round(shade*63)+pitching+(w<<7)+(h<<12)+(g<<16)+(wear<<20);
   }
 }
 export function buildGrid(items){
@@ -89,7 +93,7 @@ export function buildGrid(items){
   for(const list of rays)shadows+=list.length;
   const memory=2*n+count*words+8*shadows;
   function pack(data,base){
-    const planes=new Float32Array(size*8);
+    const planes=new Float32Array(size*9);
     let at=base+2*n;
     for(let i=0;i<n;i++)if(chart[i].length){
       data[base+i]=at;

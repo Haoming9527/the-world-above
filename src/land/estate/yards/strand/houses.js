@@ -1,3 +1,4 @@
+import {drainage} from './drainage.js';
 import {currentMarker} from './sleeve.js';
 import {displayGate} from './wicket.js';
 import {canoes} from './wherry.js';
@@ -208,6 +209,7 @@ export function arcades(app,plan,courts){
   cloth(app,b,plan,courts.curtains,courts.parasols,courts.stall,courts.awning);
   signs.install();goods.finish(courts);
   const settle=currentMarker(app,b);
+  drainage(app,b);
   b.commit();
   b.lightCount=lightCounters(b.group.children);
   const cull=details(b.parts);

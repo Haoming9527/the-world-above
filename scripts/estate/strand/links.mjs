@@ -26,6 +26,14 @@ export function itinerary(survey=measure()){
   ['stores',run('stores')],
   ['between courts',run('mill to cafe')]
  ];
+ // Traverse the change of ownership at every junction in one
+ // continuous sweep from the feathered bridge joint.
+ const villas=[[82.667,-349.51],...landing.slice(4,7),...run('terrace green'),
+   ...run('yards').slice(4).reverse(),...run('elms').slice(1),
+   ...run('mews 3').slice(1),...run('entry 6863').slice(2,-1).reverse()];
+ cases.push(['bridge to villa',[...villas,...run('entry 6863').slice(0,2).reverse()]]);
+ cases.push(['bridge to steps',[...villas,...run('terrace incline').slice().reverse(),
+   ...run('terrace ramp').slice().reverse()]]);
  const homes=[
   ['tea',[east.at(-1),...run('yards').slice(1,5)]],
   ['winter',[run('yards')[4]]],
@@ -43,6 +51,7 @@ export function itinerary(survey=measure()){
   cases.push([type,[...join,...run(tag).slice().reverse(),...(type==='grocer'?[row.spot(.65,2.332)]:[]),goal],row.id]);
  }
  for(const {name,points} of lines)if(name.startsWith('allotment ')||name.startsWith('entry ')||name.startsWith('mews ')||
+   name.startsWith('terrace ')||
    ['training','avenue','slot','elms','upper','bridgeW','bridgeE'].includes(name))cases.push([name,points]);
  const cut=run('workshop').slice();
  cut[5]=[245.812,-323.825];cut[6]=[246.908,-324.885];

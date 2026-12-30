@@ -3,22 +3,25 @@ import {itinerary} from './links.mjs';
 import {measure} from '../survey.mjs';
 import {district,pathDistance} from '../../../src/land/estate/yards/strand/plan.js';
 import {placeCourts} from '../../../src/land/estate/yards/strand/courts.js';
-import {columns,rows,width,buildGrid} from '../../../src/land/estate/yards/strand/page.js';
+import {columns,rows,width,buildGrid,tx,tz,cell} from '../../../src/land/estate/yards/strand/page.js';
 const survey=measure(),p=district(survey);placeCourts(survey,p);
 const grid=buildGrid(p.surface),base=4;
 const data=new Float32Array(grid.memory+base);
 const ray=grid.pack(data,base);
 const n=columns*rows;
-let pairs=0,divergence=0,samples=0,peak=0;
+let pairs=0,divergence=0,samples=0,peak=0,joins=0,pitched=0;
 const nearest=(x,z)=>{
- let path=2,bed=2;
+ let hard=2,gravel=2,bed=2,stone=2;
  for(const item of p.surface){
    if(item.kind>5)continue;
    if(Math.abs(x-item.s)+Math.abs(z-item.z)>item.w+item.d+3.2)continue;
    const d=pathDistance(item,x,z);
-   if(item.kind<=3)path=Math.min(path,d);else bed=Math.min(bed,d);
+   if(item.kind===2.5)gravel=Math.min(gravel,d);
+   else if(item.kind===3.5)stone=Math.min(stone,d);
+   else if(item.kind<=3)hard=Math.min(hard,d);
+   else bed=Math.min(bed,d);
  }
- return [Math.max(-2,path),Math.max(-2,bed)];
+ return [Math.max(-2,Math.min(hard,gravel)),Math.max(-2,Math.min(bed,stone)),hard,gravel,stone];
 };
 for(let index=0;index<n;index++){
  const at=data[base+index];
@@ -39,12 +42,24 @@ for(let index=0;index<n;index++){
    }
    const j=(index+17*k)%width;
    const pair=data[at+(k*width+j)*2];
-   const actual=nearest(col*8-288+j*8/(width-1),row*8-456+k*8/(width-1));
+   const actual=nearest(col*cell-tx+j*cell/(width-1),row*cell-tz+k*cell/(width-1));
    const err=Math.max(Math.abs((pair&4095)/1024-2-actual[0]),Math.abs((pair>>12)/1024-2-actual[1]));
+   const weights=data[at+(k*width+j)*2+1];
+   const [,,hard,gravel,stone]=actual;
+   if(hard<-.14&&gravel<-.05){
+     joins++;
+     assert.equal((weights>>16)&15,0,'Gravel on laid paving');
+   }
+   if(stone<-.1){
+     pitched++;
+     assert.ok(weights&64,'Lost a pitched face');
+   }
+   if(stone>.1&&actual[1]<-.1)assert.equal(weights&64,0,'Pitching in a planted bed');
    samples++;peak=Math.max(peak,err);
  }
 }
-console.log({pairs,divergence,samples,peak,bytes:grid.memory*4});
+console.log({pairs,divergence,samples,peak,joins,pitched,bytes:grid.memory*4});
+assert.ok(joins>0&&pitched>0);
 assert.equal(divergence,0);
 assert.ok(peak<=.001);
 
@@ -52,7 +67,7 @@ assert.ok(peak<=.001);
 // oblique margins and junctions. Round corners are continuous shared
 // stones, so the largest differences should occur at acute intersections.
 const unroll=(x,z,shift=0)=>{
-  const chart=(x+288)/8,axis=(z+456)/8;
+  const chart=(x+tx)/cell,axis=(z+tz)/cell;
   const at=data[base+Math.floor(chart)+Math.floor(axis)*columns];
   if(!at)return 2;
   const u=(chart%1)*(width-1),v=(axis%1)*(width-1);

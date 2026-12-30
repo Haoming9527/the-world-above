@@ -10,7 +10,7 @@ try{
  if(process.argv.includes('--inventory'))await page.route(/\/src\/land\/orchards\.js(?:\?.*)?$/,async route=>{
   const response=await route.fetch();
   const body=(await response.text()).replace('const spec=GROVE[species];',`const spec=GROVE[species];
-   if(s>-296&&s<366&&z>=-483&&z<=-159&&h<8)(window.auditStems??=[]).push({species,s,z,h,size,theta,r:size*spec.trunk,height:size*spec.height,solid});`);
+   if(s>-296&&s<442&&z>=-550&&z<=-159&&h<16)(window.auditStems??=[]).push({species,s,z,h,size,theta,r:size*spec.trunk,height:size*spec.height,solid});`);
   await route.fulfill({response,body});
  });
  await page.goto(url,{waitUntil:'domcontentloaded'});
@@ -100,6 +100,17 @@ try{
   pose('glasslot',-127,-339,-130.7,-368.53,18,-.612,7.451);
   pose('mapW',-198,-380,-198,-400,129,-1.56,9.35,50);
   pose('mapE',226,-325,226,-352,158,-1.56,9.35,50);
+  pose('easternGate',120,-370,143,-364,0,-.196,6.30);
+  pose('spindle',82.667,-347,104,-347,.078,-.17,7.13);
+  pose('glow',168,-342,114,-345,0,-.157,16.38);
+  pose('workyard',282,-410,308,-403,0,-.172,9.23);
+  pose('express',303,-323,356,-401,31,-.218,6.301);
+  pose('throat',85,-302,77,-356,21,-.322,8.132);
+  pose('inlet',289.967,-413.48,291.314,-412.387,0,-.572,8.03);
+  pose('inlet2',340.378,-364.564,341.838,-362.957,0,-.471,9.05);
+  pose('foot',86.41,-348.785,87.412,-346.23,0,-.429,7.03);
+  pose('coating',330.572,-382.285,339.768,-379.11,0,-.274,12.44);
+  pose('backStreet',273.152,-370.645,262.675,-393.734,0,-.142,8.12);
   if (land.city.riverFront)diagnostics.push(land.city.riverFront.stats,land.city.riverFront.plan.figures.map(({id,doorway})=>({id,doorway})));
   const shell=scene.getObjectByName('North strand · porches and shops');
   if(shell){
@@ -112,8 +123,9 @@ try{
     const z=Math.max(...bounds.map(r=>r.z));
     diagnostics.push({north:-271,z,count:bounds.length,inner:bounds.filter(r=>r.z> -271)});
   }
-  const solids=barriers.items.filter(o=>o.x>-285&&o.x<353&&o.z<-188&&o.z>-465&&!o.active);
+  const solids=barriers.items.filter(o=>o.x>-285&&o.x<442&&o.z<-188&&o.z>-550&&!o.active);
   const plants=window.auditStems??[];
+  for(const p of land.city.service?.planting?.beds??[])if(!p.tree)plants.push({...p,species:'shrub'});
   return {shots,solids,plants,diagnostics};
  });
  if(process.argv.includes('--inventory')){
