@@ -35,7 +35,7 @@ export class Frame {
 }
 
 const shapeID=new Map();
-function surface(g,type,source){
+function surface(g,type,source,profile){
   const mat=source.clone();
   mat.color.set(0xffffff);
   mat.roughness=1;mat.metalness=1;
@@ -44,7 +44,7 @@ function surface(g,type,source){
   mat.name='Masonry · '+(source.userData?.surface||source.name||'paint');
   const key=type==='box'||type==='soil'?'box':type.startsWith('t')?'lathe':'face';
   mat.userData.inhabited=key==='face'&&!!source.userData.privateGlass;
-  mat.customProgramCacheKey=()=> 'works-surface-3-'+key;
+  mat.customProgramCacheKey=()=> 'works-surface-3-'+key+(profile?'-stock':'');
   const uv=T.ShaderChunk.uv_vertex
     .replace('vec3( MAP_UV, 1 )','vec3( placeUV, 1 )')
     .replace('vec3( NORMALMAP_UV, 1 )','vec3( placeUV, 1 )')
@@ -55,7 +55,23 @@ function surface(g,type,source){
         vec3 extents=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
         vec2 metres=${key==='box'?'abs(normal.x)>.51?extents.zy:abs(normal.y)>.51?extents.xz:extents.xy':key==='lathe'?'vec2(3.141593*extents.x,extents.y)':'extents.xy'};
         vec2 placeUV=uv*metres;
-        if(panelFinish.w<0.)placeUV=placeUV.yx;
+        ${profile?`
+          // On a Z rafter the grain follows U on the cheek, V on
+          // the soffit. On an X header it follows U on both faces.
+          bool exchange=panelFinish.w<0.;
+          if(panelProfile.x>0.){
+            bool alongZ=panelProfile.x>1.;
+            float end=alongZ?normal.z:normal.x;
+            if(abs(end)>.51)placeUV.x+=placeUV.y*end*(.24+.43*fract(panelFinish.x));
+            exchange=alongZ==(abs(normal.x)>.51);
+          }
+          vec2 local=(uv-.5)*metres;
+          workEdge=panelProfile.y>0.?vec4(local,.5*metres)/panelProfile.y:vec4(0.,0.,2.,2.);
+          if(exchange){
+            placeUV=placeUV.yx;
+            workEdge=workEdge.yxwz;
+          }
+        `:'if(panelFinish.w<0.)placeUV=placeUV.yx;'}
         placeUV+=panelFinish.xy;
         layerFinish=vec2(panelFinish.z,abs(panelFinish.w));
         ${uv}
@@ -63,6 +79,24 @@ function surface(g,type,source){
     program.fragmentShader='varying vec2 layerFinish;\n'+program.fragmentShader
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor*=layerFinish.x;')
       .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=layerFinish.y;');
+    if(profile){
+      const edge='varying vec4 workEdge;\n';
+      program.vertexShader='attribute vec2 panelProfile;'+edge+program.vertexShader;
+      program.fragmentShader=edge+program.fragmentShader.replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          // Ease a few millimetres of each arris in the existing
+          // normal-map basis. Filter the turn as it falls below a pixel.
+          vec2 distanceToEdge=workEdge.zw-abs(workEdge.xy);
+          vec2 footprint=fwidth(workEdge.xy);
+          if(min(distanceToEdge.x,distanceToEdge.y)<1.){
+            vec2 slope=sign(workEdge.xy)*(1.-smoothstep(vec2(.0),vec2(1.),distanceToEdge));
+            slope/=max(footprint,vec2(1.));
+            normal=normalize(normal+tbn[0]*slope.x+tbn[1]*slope.y);
+          }
+        #endif
+      `);
+    }
   };
   return mat;
 }
@@ -115,7 +149,7 @@ export function works(app,{parent=app.scene,light=app.quay.light,name='Quayside'
     get frame(){return frame},
     detail(l){band=l;return a},
     patch(i){sub=i;return a},
-    item(type,mat,place,{level=band,tone=1,color=null,u=null,v=null,swap=false}={}){
+    item(type,mat,place,{level=band,tone=1,color=null,u=null,v=null,swap=false,grain=null,roundover=0}={}){
       const store=bucket(type,mat,level),m=place.elements;
       const i=store.color.length/3;
       if(!(store.subsets.has(sub)))store.subsets.set(sub,[]);
@@ -125,6 +159,11 @@ export function works(app,{parent=app.scene,light=app.quay.light,name='Quayside'
       if(color!==null)tint.multiply(dark.set(color));
       store.color.push(tint.r*tone,tint.g*tone,tint.b*tone);
       const x=m[12],y=m[13],z=m[14];
+      // Only the batches using a shaped finish receive the additional
+      // stream. The profile belongs to the instance, like its stain.
+      const axis=grain==='x'?1:grain==='z'?2:0;
+      if((axis||roundover)&&!store.profile)store.profile=new Array(i*2).fill(0);
+      store.profile?.push(axis,roundover);
       store.paint.push(u??(x*.713+y*.216)%4.83,v??(z*.268+y*.412)%3.79,mat.roughness,(swap?-1:1)*Math.max(.00001,mat.metalness));
       nParts++;
       return a;
@@ -172,7 +211,8 @@ export function works(app,{parent=app.scene,light=app.quay.light,name='Quayside'
       const {type,mat,level}=kit;
       const n=kit.color.length/3;
       const geometry=shell(type);
-      const material=surface(geometry,type,mat);
+      const material=surface(geometry,type,mat,!!kit.profile);
+      if(kit.profile)geometry.setAttribute('panelProfile',new T.InstancedBufferAttribute(new Float32Array(kit.profile),2));
       const mesh=new T.InstancedMesh(geometry,material,n);
       mesh.name=name+' · '+type+' × '+n;
       mesh.castShadow=!mat.transparent&&depth&&level<4;

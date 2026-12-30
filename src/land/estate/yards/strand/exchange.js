@@ -43,7 +43,7 @@ function butterfly(b,m,paint){
     const dx=Math.abs(x-centre),dy=height(x)-low;
     const length=Math.hypot(dx,dy),angle=Math.atan(dy/(x-centre));
     const rot=[0,0,angle],u=(x+centre)*.5,y=low+.5*dy;
-    b.box(m.oak,u,y,0,length,.182,3.02,{rot,tone:.87});
+    b.box(m.oak,u,y,0,length,.182,3.02,{rot,tone:.87,grain:'x'});
     b.box(paint,u,y+.116,0,length,.077,3.094,{rot,color:verdigris});
     for(const k of sides){
       b.box(paint,u,y+.056,k*1.54,length+.035,.242,.057,{rot,color:verdigris});
@@ -54,7 +54,7 @@ function butterfly(b,m,paint){
     for(let i=0;i<19;i++){
       const t=(i-9)*.156;
       b.box(m.oak,u,y-.099,t,length-.021,.031,.15,
-        {rot,tone:.617+.207*Math.cos(i*2.34),level:2,u:.789*i});
+        {rot,tone:.617+.207*Math.cos(i*2.34),level:2,u:.789*i,v:.614*i,grain:'x'});
     }
     b.box(paint,x,height(x)+.019,0,.081,.347,3.144,{color:verdigris});
   }
@@ -73,19 +73,19 @@ function casework(b,m,paint,signs){
   const x=centre,z=-.641;
   b.box(m.limestone,x,.173,z,1.556,.492,.763,{tone:.75});
   b.box(m.walnut,x,1.406,-.478,1.348,2.039,.419);
-  b.box(m.oak,x,2.249,z,1.366,.412,.714,{tone:.518});
+  b.box(m.oak,x,2.249,z,1.366,.412,.714,{tone:.518,grain:'x'});
   b.box(paint,x,2.48,z,1.475,.114,.88,{color:verdigris});
   b.box(paint,x,2.295,-1.007,1.324,.361,.064,{color:0x26544c});
   signs?.books(b.at(x,2.295,-1.042,Math.PI),1.254,.303);
-  b.box(m.oak,x,.559,z,1.357,.286,.723,{tone:.795});
+  b.box(m.oak,x,.559,z,1.357,.286,.723,{tone:.795,grain:'x'});
   for(const s of sides){
     b.box(m.oak,x+s*.651,1.389,z,.078,2.116,.754,{tone:.821});
     b.box(m.brass,x+s*.651,1.498,-1.028,.052,1.788,.029,{level:2});
   }
   for(let j=0;j<5;j++){
     const y=.713+j*.342;
-    b.box(m.oak,x,y,z,1.297,.042,.798,{tone:.846});
-    b.box(m.walnut,x,y-.008,-1.04,1.255,.033,.019,{level:3});
+    b.box(m.oak,x,y,z,1.297,.042,.798,{tone:.846,grain:'x',u:.574*j,v:.763*j});
+    b.box(m.walnut,x,y-.008,-1.04,1.255,.033,.019,{level:3,grain:'x'});
     if(j===4)continue;
     let u=-.591;
     while(u<.514){
@@ -123,7 +123,7 @@ export function exchange(app,b,site,signs){
     b.box(m.limestone,x,.103,back,.426,.47,.592,{tone:.768});
     b.box(paint,x,.454,back,.252,.367,.344,{color:verdigris});
     b.box(m.oak,x,.5*h,back,.184,h,.293,{tone:.712});
-    b.box(m.rail,x,h-.04,0,.147,.142,2.956,{color:0x525f50});
+    b.box(paint,x,h-.04,0,.147,.142,2.956,{color:0x496860});
     for(const k of sides){
       const u=x-k*.054;
       b.peg(paint,[u,h-.897,back],[u,h-.111,k*1.322],.046,{color:verdigris});
@@ -131,12 +131,12 @@ export function exchange(app,b,site,signs){
     }
     const a=centre+.722*Math.sign(x),length=Math.abs(x-a),mid=(x+a)*.5;
     const span=length-.11;
-    b.box(m.walnut,mid,.406,back,span,.931,.094);
+    b.box(m.walnut,mid,.406,back,span,.931,.094,{grain:'x'});
     const count=Math.ceil(span/.138),w=span/count;
     for(let i=0;i<count;i++){
       const p=mid+w*(i+.5-count*.5);
       for(const k of sides)b.box(m.oak,p,.44,back+k*.062,w-.008,.891,.034,
-        {tone:.654+.176*Math.cos(i*3.17+k),level:2,swap:true});
+        {tone:.654+.176*Math.cos(i*3.17+k),level:2});
     }
     for(const y of [.927,2.518]){
       b.box(paint,mid,y,back,span,.093,.203,{color:verdigris});

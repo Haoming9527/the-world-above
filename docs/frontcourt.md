@@ -56,7 +56,21 @@ node scripts/estate/strand/gate-light.mjs public/estate/basin.bin --profile --ch
 VIEWS=gardenGateE,gateFloor OUT="$OUT/portal" node scripts/estate/strand/watch.mjs
 ```
 
-The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. With the rebuilt bank light the median is 1.003 and the minimum is 0.950. At the same position the three readings are 0.631 at the centre and 0.561 and 0.646 on either side. The gate and paving views show the joints between the flags continuing across the former wall without a line of dark marks. The `--check` flag tests for a median below half the adjacent values.
+The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. With the painted gate and rebuilt bank light the median is 1.003 and the minimum is 0.949. At the same position the three readings are 0.631 at the centre and 0.562 and 0.646 on either side. The gate and paving views show the joints between the flags continuing across the former wall without a line of dark marks. The `--check` flag tests for a median below half the adjacent values.
+
+### Checking the ironwork and timber
+
+The [painted gates on page 37 of Lost Art’s survey](https://www.lostart.co.uk/pdf/fencing-gates-and-railings.pdf#page=37) show broad green faces and much brighter highlights on the folded rims. The garden gate retains the small-scale steel texture under a dielectric coat. The bronze pins and hanging rings have their own material. Look at the upper anchor in the brick, the lower anchor in the projecting stone plinth and the opening through each key plate.
+
+[Bespoke Green Oak’s photographs](https://bespokegreenoak.wordpress.com/2012/11/28/green-oak-pergola-installation/) show where the pegs emerge on a knee brace. [Barnwood’s examples](https://barnwoodcarpentry.co.uk/portfolio/oak-pergola/) show how the rafters bear on a header. Follow the grain along each beam, up the brace and across the exposed ends. The bookcase, its shelves and the lining of the shelter use the same directional mapping.
+
+```sh
+export VIEWS=gardenGateE,gardenGlance,gardenFootPin,gardenEscutcheon,gardenRafter,gardenTenon,gardenShoe,winders,books,soffit
+OUT="$OUT/fittings" node scripts/estate/strand/watch.mjs --inventory --links --doors --tables
+OUT="$OUT/portrait-fittings" node scripts/estate/strand/watch.mjs --touch --device --inventory --links --doors --tables
+```
+
+Only the boxes requesting a grain axis or an eased edge need the additional finish data. The surface normal turns near the edge and the turn is filtered to the projected pixel footprint. The outlines, contact surfaces, collision boxes and light solver positions stay fixed. The small hardware is separate geometry that receives exterior light and drops out with distance. The transport solver uses the corrected diffuse reflectance of the full-sized painted steel members. A material change there requires a new bank solve.
 
 ## Same-camera measurements
 

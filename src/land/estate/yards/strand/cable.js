@@ -189,16 +189,18 @@ export function winders(app,b,list){
         b.post(m.rail,x+.119*i*Math.sin(phi),h-.119*i*Math.cos(phi),zTag+.009*sign,.01,.012,
           {seg:8,rot:[Math.PI*.5,0,0],level:3});
       }
-      const iron=0x47524d;
-      b.box(m.rail,0,.099,z,1.809*r,.208,.166,{color:iron});
-      b.box(m.steel,0,y,z,.298,.29,.177,{color:0x343e38});
+      // Coating continues down the bearing cradles and the jacks.
+      // The axle, clamp and mechanical fasteners remain bare.
+      const iron=0x52615d;
+      b.box(paint,0,.099,z,1.809*r,.208,.166,{color:iron});
+      b.box(paint,0,y,z,.298,.29,.177,{color:0x43504a});
       b.box(m.rail,0,y+.157,z,.346,.052,.209,{color:0xafa389,level:2});
       axis(z+.109*sign,.109,.039,0xa79c86,2);
       for(const k of [-1,1]){
         const dx=r*.773*k,angle=Math.atan2(dx,y-.142);
-        b.box(m.rail,dx*.5,(y+.142)*.5,z,.115,Math.hypot(dx,y-.142),.114,{color:iron,rot:[0,0,angle]});
-        if(sign>0)b.box(m.rail,dx,.039,0,.163,.076,w+.497,{color:iron,level:2});
-        b.box(m.steel,dx,.229,z,.203,.091,.189,{color:0xb68639,level:2});
+        b.box(paint,dx*.5,(y+.142)*.5,z,.115,Math.hypot(dx,y-.142),.114,{color:iron,rot:[0,0,angle]});
+        if(sign>0)b.box(paint,dx,.039,0,.163,.076,w+.497,{color:iron,level:2});
+        b.box(paint,dx,.229,z,.203,.091,.189,{color:0xb68639,level:2});
         b.post(m.guard,dx,.298,z,.028,.053,{seg:12,level:3});
       }
     }

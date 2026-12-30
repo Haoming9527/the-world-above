@@ -523,3 +523,104 @@ test('Each cloth spine matches its book, with inset labels and two closed headba
     }
   }
 });
+
+test('Coated garden iron receives diffuse light. Sawn oak presents its long grain on all four sides',()=>{
+  const gate=new T.Matrix4(),back=plan.works.shade.mat.clone().invert();
+  let iron=0,headers=0;
+  const rafters=new Set();
+  const beams=[];
+  for(const mesh of site.stock){
+    const finish=mesh.geometry.attributes.panelFinish;
+    if(!finish)continue;
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,gate);gate.premultiply(back);
+      const [x,y,z]=gate.elements.slice(12,15);
+      if(x< -2.6||x>20.2||z< -3.37||z>.38)continue;
+      const key=mesh.material.userData.surface;
+      if(key==='steel'&&mesh.geometry.index.count===36){
+        const tint=new T.Color();mesh.getColorAt(i,tint);
+        const a=tint.toArray().map((c,j)=>c*m.steel.userData.albedo[j]);
+        assert.ok(Math.abs(finish.getW(i))<.02,'Bare metal in painted gate');
+        assert.ok(finish.getZ(i)>.8&&finish.getZ(i)<1.5,'Glassy or matte enamel');
+        assert.ok(a[1]>.042&&a[1]<.124&&a[1]>a[0]&&a[1]>a[2]);
+        iron++;
+      }
+      if(key!=='oak'||y<2.58)continue;
+      const size=new T.Vector3().setFromMatrixScale(gate);
+      const alongZ=size.z>size.x;
+      const profile=mesh.geometry.attributes.panelProfile;
+      assert.equal(profile.getX(i),alongZ?2:1);
+      assert.ok(profile.getY(i)>.002&&profile.getY(i)<.005);
+      if(alongZ)rafters.add(finish.getY(i));
+      else headers++;
+      beams.push([x,y,z]);
+    }
+  }
+  assert.equal(iron,50);
+  assert.equal(rafters.size,32);
+  assert.equal(headers,2);
+  assert.equal(beams.length,34);
+});
+
+test('Folded gate hardware remains clear of pedestrians and fixed to its own frame',()=>{
+  const gate=plan.works.shade.mat.clone().invert(),p=new T.Vector3();
+  for(const key of ['enamel and sockets','pins and rings','drawbores']){
+    const part=site.parts.find(({mesh})=>mesh.name==='Garden · '+key);
+    assert.ok(part&&part.limit<36);
+    const {mesh}=part;
+    assert.ok(mesh.receiveShadow&&mesh.castShadow);
+    assert.equal(mesh.parent.userData.peninsulaIgnore,true);
+    for(const [name,v] of Object.entries(mesh.geometry.attributes)){
+      assert.ok(v.array.every(Number.isFinite),name);
+    }
+    const pos=mesh.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      p.fromBufferAttribute(pos,i).applyMatrix4(gate);
+      if(p.x<2.75){
+        assert.ok(Math.abs(p.x)>1.78,'Hardware projects into the centre opening');
+        assert.ok(p.z> -2.12&&p.z<.35,'Hardware clear of the leaf or pier');
+      }else assert.ok(p.y>.329,'Anchor below plinth');
+    }
+  }
+});
+
+test('Both lock covers are pierced. The rings hang free and the lower plates land on stone',()=>{
+  const shade=plan.works.shade;
+  function tree(label){
+    return new MeshBVH(site.parts.find(({mesh})=>mesh.name==='Garden · '+label).mesh.geometry);
+  }
+  const bronze=tree('pins and rings'),iron=tree('enamel and sockets');
+  for(const s of [-1,1]){
+    const ray=new T.Ray(undefined,new T.Vector3(s,0,0).applyQuaternion(shade.q));
+    function at(part,y,z){
+      shade.point(s*1.5,y,z,ray.origin);
+      const hit=part.raycastFirst(ray,T.DoubleSide);
+      return hit?1.5+hit.distance:Infinity;
+    }
+    assert.equal(at(bronze,1.076,-2.020),Infinity,'Key opening blocked by metal');
+    assert.ok(at(bronze,1.076,-2.036)<1.852,'Bronze cover missing');
+    assert.ok(at(iron,1.076,-2.020)>1.852&&at(iron,1.076,-2.020)<1.856,'Cylinder behind opening');
+    assert.equal(at(bronze,1.02,-1.893),Infinity,'Closed ring');
+    assert.ok(at(bronze,.965,-1.893)<1.82,'Open lower arc');
+    assert.ok(Math.abs(at(iron,.444,-.060)-1.9335)<.001,'Lower anchor');
+    assert.ok(Math.abs(at(iron,1.684,-.060)-1.987)<.001,'Upper anchor');
+  }
+});
+
+test('A finish can share its instance stream with unmodified stock without changing the old UV convention',()=>{
+  const group=works(app);
+  group.box(m.oak,0,0,0,1,.12,.15);
+  group.box(m.oak,2,0,0,1,.12,.15,{swap:'z'});
+  group.box(m.oak,4,0,0,1,.12,.15,{grain:'x',roundover:.003});
+  group.box(m.oak,6,0,0,1,.12,.15);
+  group.box(m.steel,8,0,0,1,.12,.15,{swap:true});
+  group.commit();
+  const [wood,steel]=group.stock;
+  const profile=wood.geometry.attributes.panelProfile;
+  assert.equal(profile.count,4);
+  assert.deepEqual([...profile.array],[0,0,0,0,1,Math.fround(.003),0,0]);
+  const finish=wood.geometry.attributes.panelFinish;
+  assert.ok(finish.getW(1)<0&&finish.getW(2)>0);
+  assert.equal(steel.geometry.attributes.panelProfile,undefined);
+  assert.ok(steel.geometry.attributes.panelFinish.getW(0)<0);
+});

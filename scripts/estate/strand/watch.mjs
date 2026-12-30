@@ -180,6 +180,27 @@ try{
   pose('winders',356.116,-385.78,352.639,-384.473,0,.068,8.963);
   pose('serviceGate',184.779,-371.319,169.882,-376.111,0,-.039,8.527);
   pose('gardenGateE',170.474,-374.094,169.61,-382.031,0,.027,9.117);
+  const arch=land.city.riverFront.plan.works.shade;
+  function archway(name,u,v,x,z,pitch,hour=9.117,dy=0){
+    const eye=arch.intrinsic(u,0,v),target=arch.intrinsic(x,0,z);
+    pose(name,eye.x,eye.z,target.x,target.z,dy,pitch,hour);
+  }
+  archway('gardenPin',1.13,.29,1.919,-.221,.012);
+  archway('gardenLatch',1.246,-2.548,1.919,-1.925,-.579);
+  archway('gardenBack',.321,-3.892,1.919,-.823,-.126,15.629);
+  archway('gardenBlade',.46,-1.354,1.919,-1.299,-.334,11.972);
+  archway('gardenGlance',-1.42,.604,-1.919,-1.263,-.077,16.052);
+  archway('gardenDusk',.361,2.376,1.919,-.85,-.098,19.14);
+  archway('gardenCap',1.328,.678,2.251,0,.384,8.334);
+  archway('gardenRun',4.135,-1.773,11,-1.93,.147,8.53);
+  archway('gardenPost',4.225,-1.964,3.216,-.675,.455,8.924);
+  archway('gardenRafter',6.766,.978,7.365,-.932,.457,9.571);
+  archway('gardenEnd',1.46,-1.395,3.295,-.609,.534,10.515);
+  archway('gardenShoe',4.021,-1.776,3.074,-.639,-.649,12.19);
+  archway('gardenFootPin',1.036,-.214,1.919,-.224,-.934,8.59);
+  archway('gardenEscutcheon',1.334,-2.049,1.919,-1.948,-.792,10.245);
+  archway('gardenTenon',7.943,-1.663,7.423,-.639,.709,9.27);
+  archway('gardenFold',2.721,1.01,2.251,0,.394,12.34);
   pose('gateFloor',170.474,-374.094,169.61,-382.031,0,-.564,9.117);
   pose('lowerBend',318.637,-345.198,337.631,-352.73,0,.075,7.671);
   pose('workyard',282,-410,308,-403,0,-.172,9.23);
