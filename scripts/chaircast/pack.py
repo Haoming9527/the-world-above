@@ -18,7 +18,7 @@ def smooth(p,faces,rounds):
     W=sparse.diags(1/W.sum(1).A1)@W
     for _ in range(rounds):p=p*.62+.38*(W@p)
     return p
-def make(data,args):
+def make(data,args,*,particles=None):
     f=data['faces'];p=data['mesh']
     norm=data['norm'];where=data['uv'];panels=data['surface']
     if getattr(args,'support',False):
@@ -61,6 +61,9 @@ def make(data,args):
         color=np.array([.467,.651,.724])*base
         if band==1:color=np.array([.901,.837,.708])*base
         if band:st=(st[0]*1.336,st[1]*1.03)
+        # Keep the longer sleeve links in signed 16-bit UV range. Shift the
+        # whole chart by two repeats to preserve phase at the wrist seam.
+        if band and section and panel==2 and axis!=0:st=(st[0]-.192*section,st[1])
         coords.append(st);points.append(p[i]);vectors.append(n[i]);tints.append(color)
         return idx
     for q,(section,panel) in zip(f,panels):
@@ -73,13 +76,58 @@ def make(data,args):
         if np.linalg.norm(p[q[0]]-p[q[2]])<np.linalg.norm(p[q[1]]-p[q[3]]):
             faces.extend([[a,b,c],[a,c,d]])
         else:faces.extend([[b,c,d],[b,d,a]])
+    if particles is not None:
+        # Use the first knitted face per particle, before rolled edges and
+        # the repair introduce extra vertices with separate shading normals.
+        for (i,*_),index in mapped.items():
+            if particles[i]<0: particles[i]=index
     from trim import rolled,darning
     builder=(points,vectors,coords,tints,faces)
     rolled(builder,p,n,f,where)
     darning(builder,p,n,where,f)
     return [np.array(x) for x in builder]
+def corner_normals(p, normals, triangles):
+    """Keep shading normals on the visible side of every incident triangle.
+
+    At a linked corner a diagonal may change after smoothing. Work in
+    the actual 20 micron lattice and respect the snorm8 direction grid.
+    Project only the affected corner into the common normal cone.
+    """
+    from scipy.optimize import LinearConstraint, minimize
+    points=np.rint((p-[0,.5,0])*50000)/50000
+    a,b,c=points[triangles].transpose(1,0,2)
+    sides=np.cross(b-a,c-a)
+    sides/=np.linalg.norm(sides,axis=1,keepdims=True)
+    encoded=np.rint(normals*127)/127
+    agreement=np.einsum('ij,ikj->ik',sides,encoded[triangles])
+    result=normals.copy()
+    for index in np.unique(triangles[agreement<.01]):
+        faces=sides[(triangles==index).any(1)]
+        base=normals[index]
+        def loss(x):
+            shift=x-base
+            return .5*shift@shift, shift
+        fit=minimize(loss,base,method='SLSQP',jac=True,
+                     constraints=LinearConstraint(faces,.05,np.inf))
+        if not fit.success:
+            raise ValueError(f'Folded corner has no admissible normal at {index}')
+        direction=fit.x/np.linalg.norm(fit.x)
+        # Choose the closest representable direction. A very narrow crease
+        # can require a neighbouring code after rounding.
+        code=np.rint(127*direction)
+        if np.min(faces@code)<=0:
+            step=np.indices((5,5,5)).reshape(3,-1).T-2
+            choices=np.clip(code+step,-127,127)
+            valid=choices[np.min(choices@faces.T,axis=1)>0]
+            if not len(valid):
+                raise ValueError(f'Corner {index} requires a wider roll')
+            code=valid[np.argmin(np.linalg.norm(valid-127*direction,axis=1))]
+        result[index]=code/127
+    return result
+
 def write(name,sets):
     p,n,uv,c,t=sets
+    n=corner_normals(p,n,t)
     raw=bytearray(struct.pack('<II',len(p),t.size))
     for a,scale,fmt in [(p-[0,.5,0],50000,'<i2'),(n,127,'<i1'),(uv,32000,'<i2'),(c,255,'|u1'),(t,1,'<u2')]:
         channel=np.rint(a*scale)

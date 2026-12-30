@@ -29,6 +29,11 @@ def rolled(builder,p,n,f,where):
             shade=np.array([.381,.529,.584]) if not wrist else np.array([.359,.414,.432])
             normal=n[item];t=unit(p[after]-p[before]);out=unit(np.cross(t,normal))
             radius=min(.00133,.285*np.linalg.norm(p[after]-p[item]),.285*np.linalg.norm(p[before]-p[item]))
+            if wrist:
+                # The two sides meet more tightly at the linked seam.
+                # Taper the roll as the edge turns, keeping the inside clear.
+                cosine=unit(p[item]-p[before]) @ unit(p[after]-p[item])
+                radius*=max(.32,.5+.5*cosine)
             if j==0 and not wrist and abs(i)==8:radius=0.
             for l in range(5):
                 theta=l*pi*.237
@@ -68,7 +73,7 @@ def darning(builder,p,n,where,f):
             P=point(u0+.01*long,v0+.01*(1-long))[0]
             across=unit(np.cross(normal,P-wp))
             bend=1-ratio*ratio*3.7
-            lift=.000146+bend*.00048
+            lift=.000245+bend*.00043
             for j in range(4):
                 offset=(j/3-.5)*2.
                 q=len(pts)

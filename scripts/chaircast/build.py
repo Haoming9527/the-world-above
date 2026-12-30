@@ -1,4 +1,4 @@
-"""Cook the accepted cloth into its runtime geometry and maps.
+"""Cook the selected cloth into its runtime geometry and maps.
 
 Run this file with --help for source and output options. The original particle
 positions accompany the source because cloth friction accumulates very small
@@ -15,16 +15,17 @@ import numpy as np
 from pattern import pattern, chair_shell, HERE, SMOCK
 from pack import make,write
 from yarn import bake
+from balance import survey
 
-PARAMETERS=['--slouch','.174','--pliancy','.235','--twist','.122','--x','.359',
-    '--offset','-.094','--z','-.327','--front','.38','--fold','.293','--wave','1.45',
-    '--gather','.153','--compress','.30','--standoff','.0084','--thickness','.01133',
-    '--steps','812','--over','-1']
+PARAMETERS=['--slouch','.174','--pliancy','.222','--twist','.093','--x','.342',
+    '--offset','-.105','--z','-.336','--front','.38','--fold','.299','--wave','1.4',
+    '--gather','.153','--compress','.384','--standoff','.0084','--thickness','.01133',
+    '--steps','812','--over','1','--length','.54','--bias','.23','--skew','.24']
 
 def build(args, work):
     chair_shell(work)
     cloth=dict(zip(PARAMETERS[::2],PARAMETERS[1::2]))
-    data=pattern(*(float(cloth[key]) for key in ('--pliancy','--gather','--slouch')))
+    data=pattern(*(float(cloth[key]) for key in ('--pliancy','--gather','--slouch','--length')))
     pose=np.ascontiguousarray(np.load(args.pose)['mesh'],dtype=np.float64)
     if pose.shape!=data['norm'].shape or not np.isfinite(pose).all():
         raise ValueError('Pose must contain one finite XYZ position for each garment point')
@@ -34,10 +35,12 @@ def build(args, work):
                         *PARAMETERS],check=True)
         test=np.load(work/'candidate.npz')['mesh']
         delta=np.linalg.norm(test-data['mesh'],axis=1)
-        print('Replayed release. RMS distance from approved pose in mm',float(np.mean(delta**2)**.5*1e3))
+        print('Replayed release. RMS distance from stored pose in mm',float(np.mean(delta**2)**.5*1e3))
     shape=SimpleNamespace(smooth=8,support=True,slack=True,work=work)
     target=work/'boatneck.bin'
-    write(target,make(data,shape))
+    particles=np.full(len(pose),-1,dtype=int)
+    write(target,make(data,shape,particles=particles))
+    survey(target,work,particles,data)
     subprocess.run(['node',str(HERE/'clearance.mjs'),str(work/'chair.json'),str(target)],check=True)
     bake(work)
     args.destination.mkdir(exist_ok=True,parents=True)

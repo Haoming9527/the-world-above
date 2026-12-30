@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 import numpy as np
 from numpy.ctypeslib import ndpointer as nd
-from math import sin,cos,pi,exp
+from math import sin,cos,pi
 
 HERE=Path(__file__).resolve().parent
 SMOCK=HERE.parents[1]
@@ -45,8 +45,8 @@ def nearest(kernel,p,tris):
     kernel.closest(len(p),np.ascontiguousarray(p,dtype=np.float64),len(tris),tris,d,ids,n)
     return d,ids,n
 
-def cut(i,j,k):
-    # Long drop-shoulder sleeves taper to a 206 mm wrist. The straight
+def cut(i,j,k,length=.468):
+    # Sleeves taper over 39 courses to a narrow ribbed wrist. The straight
     # neckline is raised on the back side with denser short rows.
     diameter=max(0,(abs(i)-BODY)/(EXTENT-BODY))
     h=max(0,1-(i/LIP)**2)
@@ -55,9 +55,11 @@ def cut(i,j,k):
     width=1-.346*diameter**.92-.082*cuff
     v=H*(.5*ARM+(j-.5*ARM)*width)+throat+.024*diameter
     u=H*i*(1-.044*max(0,min(1,(j-TORSO+5)/2)))
+    # Lengthen only the sleeves, keeping panel indices and the waist fixed.
+    u+=math.copysign(diameter,i)*(length-H*(EXTENT-BODY))
     return np.array([u,v,H*(k-.5)])
 
-def pattern(pliancy=1.,gather=0,slouch=0):
+def pattern(pliancy=1.,gather=0,slouch=0,length=.468):
     lookup={};norm=[];panels=[];where=[];surface=[]
     pairs={};skip=defaultdict(set)
     def tie(a,b,k):
@@ -71,7 +73,7 @@ def pattern(pliancy=1.,gather=0,slouch=0):
             bound=EXTENT if j<=ARM else BODY
             for i in range(-bound,bound+1):
                 a=lookup[i,j,k]=len(norm)
-                norm.append(cut(i,j,k)); where.append((i,j,k))
+                norm.append(cut(i,j,k,length)); where.append((i,j,k))
     for k in (0,1):
         for j in range(TORSO):
             bound=EXTENT if j<ARM else BODY
@@ -131,17 +133,18 @@ def drape(p,opt):
     for u,v,r in p:
         # Lay the hem loosely underneath the front with a single fold.
         # Hand placement is asymmetric. All supports are removed at t=0.
-        s=u-opt.offset
-        forward=s>0
-        arc=opt.front if forward else opt.back
         radius=.263
-        a=min(abs(s)/radius,arc)
-        extra=max(abs(s)-radius*a,0.)
         curl=.030
-        fold=opt.fold+.021*sin(3+12*u)
+        fold=opt.fold+.021*sin(3+12*u)+opt.skew*u
         r=r*opt.over
         t=max(0,min(pi,(v-fold)/curl))
         lateral=min(fold,v)+(curl+r)*sin(t)-max(0,v-fold-pi*curl)
+        # The bias of the folded hem determines how much material the
+        # shoulder can feed onto the palm rest before the post takes load.
+        s=u-opt.offset+opt.bias*(.172-lateral)
+        arc=opt.front if s>0 else opt.back
+        a=min(abs(s)/radius,arc)
+        extra=max(abs(s)-radius*a,0.)
         warp=lateral
         h=opt.over*((curl+r)*cos(t)-curl)+opt.wave*(.026*sin(48*warp+.4+10*u)+.009*sin(81*warp+3*u)+.016*sin(18*warp-17*u))
         # Let the outer cuff twist slightly as the fingers release it.
@@ -156,10 +159,10 @@ def drape(p,opt):
 def run(opt):
     out=Path(opt.out)
     out.mkdir(parents=True,exist_ok=True)
-    if min(opt.steps,opt.passes,opt.report,opt.pliancy,opt.thickness,opt.standoff,opt.dt)<=0:
+    if min(opt.steps,opt.passes,opt.report,opt.pliancy,opt.thickness,opt.standoff,opt.dt,opt.length)<=0:
         raise ValueError('Time, solve counts, spacing and stiffness must be positive')
     kernel=solver(out); tris,labels=chair_shell(out)
-    data=pattern(opt.pliancy,opt.gather,opt.slouch); p=drape(data['norm'],opt)
+    data=pattern(opt.pliancy,opt.gather,opt.slouch,opt.length); p=drape(data['norm'],opt)
     d,ids,n=nearest(kernel,p,tris)
     print('release',p.shape,'bounds',p.min(0),p.max(0),'minimum clearance',d.min(),flush=True)
     steps,passes=opt.steps,opt.passes
@@ -180,6 +183,6 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('--out',default='art');ap.add_argument('--name',default='study')
     for k,v in dict(steps=580,passes=10,report=58,dt=.0036,thickness=.0101,standoff=.0065,air=2.3,friction=.645,
-                      offset=-.012,front=.447,back=1.135,fold=.266,x=.349,y=1.016,z=-.336,twist=.050,wave=1.,compress=.19,pliancy=.45,gather=.093,over=1.,slouch=0.).items():
+                      offset=-.012,front=.447,back=1.135,fold=.266,x=.349,y=1.016,z=-.336,twist=.050,wave=1.,compress=.19,pliancy=.45,gather=.093,over=1.,slouch=0.,length=.468,bias=0.,skew=0.).items():
         ap.add_argument('--'+k,default=v,type=type(v))
     run(ap.parse_args())

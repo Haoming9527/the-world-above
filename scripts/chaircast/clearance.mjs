@@ -85,23 +85,31 @@ const run=(path)=>{
     const position=gar.getAttribute('position'),uv=gar.getAttribute('uv');
     const point=new T.Vector3(),hull=new T.Box3();
     for(let i=0;i<position.count;i++)hull.expandByPoint(point.fromBufferAttribute(position,i).applyMatrix4(chairFrame).project(camera));
-    const screen=hull.getSize(point).multiply(new T.Vector3(960,540,1));
+    const screen=hull.getSize(new T.Vector3()).multiply(new T.Vector3(960,540,1));
     assert(hull.max.x<1&&hull.min.x>0&&screen.x>40&&screen.x<200,'Opening silhouette cropped or too large');
     for(const attribute of [position,uv,gar.getAttribute('normal'),gar.getAttribute('color')]){
         assert(attribute.array.every(Number.isFinite),'Nonfinite garment attribute');
     }
     const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
-    let minArea=Infinity,totalArea=0;
+    const normal=gar.getAttribute('normal');
+    let minArea=Infinity,totalArea=0,minNormal=Infinity;
     const indices=gar.index.array;
     for(let i=0;i<indices.length;i+=3){
         a.fromBufferAttribute(position,indices[i]);
         b.fromBufferAttribute(position,indices[i+1]);
         c.fromBufferAttribute(position,indices[i+2]);
-        const area=b.sub(a).cross(c.sub(a)).length()*.5;
+        const face=b.sub(a).cross(c.sub(a));
+        const area=face.length()*.5;
+        face.normalize();
+        for(let j=i;j<i+3;j++){
+            const n=point.fromBufferAttribute(normal,indices[j]).normalize();
+            minNormal=Math.min(minNormal,face.dot(n));
+        }
         minArea=Math.min(minArea,area);totalArea+=area;
     }
     assert(minArea>0,'Collapsed triangle');
+    assert(minNormal>0,'Shading normal faces away from the incident triangle');
     console.log(JSON.stringify({triangles:indices.length/3,vertices:position.count,minEye,trigger,passage,openingPixels:[screen.x,screen.y],
-        totalArea,minArea,clearance:nearest.distance,rugDistance:gar.boundingBox.min.y}));
+        totalArea,minArea,minNormal,clearance:nearest.distance,rugDistance:gar.boundingBox.min.y}));
 };
 for(const n of process.argv.slice(3))run(n);
