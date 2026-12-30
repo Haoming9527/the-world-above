@@ -13,8 +13,10 @@ from functools import lru_cache
 import cv2
 import numpy as np
 from cloth import CACHE, HERE, flat, ramp
+from fringe import INTERVALS, counts
 from PIL import Image
 from scipy.ndimage import gaussian_filter
+from wool import weave
 
 
 @lru_cache(maxsize=1)
@@ -49,11 +51,42 @@ def bytes_rgb(rgb):
     return np.rint(rgb).clip(0, 255).astype(np.uint8)
 
 
+def check_bands(path, panel):
+    """Measure the decoded border in mm at each end of the cut cloth."""
+    data = linear(Image.open(path).convert("RGB"))
+    light = data @ np.float32([0.2126, 0.7152, 0.0722])
+    step = panel[2] * 1000 / light.shape[1]
+    u = (np.arange(light.shape[1]) + 0.5) * step + panel[0] * 1000
+    rows = np.arange(len(light))
+    shifts = []
+    # The 111 mm meeting of the pale and dark bands is the highest
+    # contrast transition. Interpolate the half-contrast crossing to
+    # separate the intended slow meander from single-row aliasing.
+    for field in (light, light[:, ::-1]):
+        pale = field[:, (u > 98) & (u < 106)].mean(axis=1)
+        dark = field[:, (u > 113) & (u < 117)].mean(axis=1)
+        assert (pale - dark).mean() > 0.45
+        half = 0.5 * (pale + dark)
+        mask = (u > 106) & (u < 115)
+        values = field[:, mask]
+        first = np.argmax(values < half[:, None], axis=1)
+        assert np.all(first > 0)
+        left = values[rows, first - 1]
+        right = values[rows, first]
+        edge = u[mask][first] - step * (half - right) / (left - right)
+        assert abs(edge.mean() - 111) < 0.5
+        shifts.append(np.quantile(abs(np.diff(edge)), 0.95))
+    print(f"    {path.name:<29} 95th percentile edge step in mm {shifts[0]:.3f}, {shifts[1]:.3f}")
+    assert max(shifts) < 0.32
+
+
 def write_texture(fn, rgb, normal=False):
     # Both tiers quantize tangent vectors directly. Conventional lossy
     # WebP subsamples the two slope channels and blurs the fine yarn.
     path = CACHE / fn
     size = (rgb.shape[1] // 2, rgb.shape[0] // 2)
+    dye = fn == "throw-dye.webp"
+    method = 5 if dye else 4
     if normal:
         rgb7 = bytes_rgb(np.rint((np.float32(rgb) - 128) / 7) * 7 + 128)
         Image.fromarray(rgb7).save(path, lossless=True, method=6, quality=90)
@@ -61,11 +94,11 @@ def write_texture(fn, rgb, normal=False):
         half /= np.maximum(np.linalg.norm(half, axis=-1, keepdims=True), 1.0e-8)
         compact = bytes_rgb(half * 127.5 + 127.5)
     else:
-        Image.fromarray(rgb).save(path, quality=88, method=4)
+        Image.fromarray(rgb).save(path, quality=96 if dye else 88, method=method)
         compact = bytes_rgb(srgb(cv2.resize(linear(rgb), size, interpolation=cv2.INTER_AREA)))
     small = CACHE / ("compact-" + fn)
     if not normal:
-        Image.fromarray(compact).save(small, quality=87, method=4)
+        Image.fromarray(compact).save(small, quality=95 if dye else 87, method=method)
     else:
         rgb9 = bytes_rgb(np.rint((np.float32(compact) - 128) / 9) * 9 + 128)
         Image.fromarray(rgb9).save(small, lossless=True, method=6, quality=90)
@@ -374,36 +407,43 @@ class Textile:
 
     def warp(self, rgb, normal=False):
         # Preserve a continuous UV domain beyond the tied ends. One dye
-        # interval follows one of the three warp bundles in each knot.
+        # interval follows each of the cords emerging from its own knot.
         pad = self.extension
         if not pad:
             return rgb
         rng = np.random.default_rng(226)
         t, v = np.meshgrid((np.arange(pad) + 0.5) * self.su, (np.arange(self.nv) + 0.5) * self.sv)
         fade = ramp((t - 0.0035) / 0.0055)[:, :, None]
-        q = v / self.d * 114
-        a = q % 1
+        q = v / self.d * INTERVALS
+        row = q.astype(int)
         threads = []
         for side in (-1, 1):
-            pitch = rng.uniform(0.0027, 0.0046, 114)
-            phase = 2 * np.pi * (t / pitch[q.astype(int)] + a * 0.51)
-            variation = rng.normal(size=q.shape) * 0.092
+            per_knot = counts(side)
+            cord = (q - row) * per_knot[row]
+            lane = np.r_[0, np.cumsum(per_knot)][row] + cord.astype(int)
+            pitch = rng.uniform(0.0032, 0.0051, per_knot.sum())
+            phase = 2 * np.pi * (t / pitch[lane] + (cord % 1) * 0.51)
+            variation = rng.normal(size=q.shape) * 0.069
             border = np.float32(rgb[:, 0:1] if side < 0 else rgb[:, -1:])
             if normal:
                 col = np.stack(
                     [
-                        127 + 24 * np.cos(phase) + 88 * variation,
-                        127 - 35 * np.sin(phase) + 92 * variation,
+                        127 + 16 * np.cos(phase) + 72 * variation,
+                        127 - 23 * np.sin(phase) + 81 * variation,
                         251 + variation * 17,
                     ],
                     axis=-1,
                 )
             else:
                 colors = np.array(
-                    [[188, 145, 109], [113, 63, 38], [199, 164, 127], [92, 59, 42], [171, 93, 54]]
+                    [[192, 156, 118], [149, 91, 62], [214, 183, 147], [125, 81, 56], [180, 110, 74]]
                 )
-                yarn = colors[rng.choice(5, size=114, p=[0.18, 0.31, 0.24, 0.11, 0.16])][q.astype(int)]
-                col = yarn * (1 + 0.043 * np.sin(phase) + variation)[:, :, None]
+                picks = rng.choice(len(colors), size=per_knot.sum(), p=[0.16, 0.33, 0, 0.21, 0.30])
+                # One pale thread follows the middle of each group from
+                # the woven field through the cinch into the open fringe.
+                picks[np.cumsum(per_knot) - 1 - per_knot // 2] = 2
+                yarn = colors[picks[lane]]
+                col = yarn * (1 + 0.032 * np.sin(phase) + variation)[:, :, None]
             end = np.clip(np.rint(border + fade * (col - border)), 0, 255).astype(np.uint8)
             threads.append(end[:, ::-1] if side < 0 else end)
         return np.concatenate([threads[0], rgb, threads[1]], axis=1)
@@ -413,7 +453,11 @@ class Textile:
         if self.tag not in ("right", "throw"):
             return
         color = self.fiber_tile("c")
-        u = self.u + self.rough(0.12) * 0.00066 + self.rough(0.005) * 0.00013
+        u = (
+            self.u
+            + self.rough(0.12) * 0.00066
+            + self.rough(0.009 if self.tag == "throw" else 0.005) * 0.00013
+        )
         if self.tag == "right":
             p = ((u + 0.004) / 0.0197 + 0.5) % 1 - 0.5
             band = np.maximum(1 - (np.abs(p) - 0.027) * 22, 0).clip(max=1)
@@ -421,36 +465,57 @@ class Textile:
             stripe = 0.31 * band + 0.163 * fine
             color *= 1 - stripe[:, :, None] * np.array([1, 0.81, 0.66], np.float32)
         else:
+            # A dyed pick can straddle two texels. Integrate each contiguous
+            # interval at its two edges. The pale and dark bands share a
+            # single transition, with no exposed ground at their junction.
             end = np.minimum(u, self.w - u)
-            scale = np.zeros_like(color)
-            scale[:] = [1.231, 0.81, 0.624]
-            # Fine undyed warp around two broad clay and tobacco bands.
-            for center, width, tint in [
-                (0.011, 0.022, [1.05, 0.62, 0.528]),
-                (0.032, 0.004, [1.63, 1.451, 1.29]),
-                (0.094, 0.050, [1.71, 1.59, 1.44]),
-                (0.115, 0.008, [0.578, 0.499, 0.425]),
-                (0.154, 0.014, [1.68, 1.57, 1.38]),
-                (0.197, 0.003, [1.68, 1.57, 1.38]),
-                (0.211, 0.005, [1.57, 1.41, 1.17]),
-                (0.271, 0.002, [0.68, 0.54, 0.46]),
+            # The repeating swatch supplies the fine yarns. Keep only
+            # broader variation in this layer of dyed pigment.
+            broad = cv2.GaussianBlur(linear(color), (0, 0), 0.00186 / self.su)
+            color = srgb(broad)
+            color *= 1 + 0.012 * self.rough(0.006)[:, :, None]
+            body = linear(color * np.array([1.231, 0.81, 0.624], np.float32))
+            mixed = body.copy()
+            radius = np.hypot(0.65 * self.su, 0.00042)
+            for a, b, tint in [
+                (-0.010, 0.022, [1.05, 0.62, 0.528]),
+                (0.030, 0.034, [1.63, 1.451, 1.29]),
+                (0.069, 0.111, [1.71, 1.59, 1.44]),
+                (0.111, 0.119, [0.578, 0.499, 0.425]),
+                (0.147, 0.161, [1.68, 1.57, 1.38]),
+                (0.1955, 0.1985, [1.68, 1.57, 1.38]),
+                (0.2085, 0.2135, [1.57, 1.41, 1.17]),
+                (0.270, 0.272, [0.68, 0.54, 0.46]),
             ]:
-                scale[np.abs(end - center) <= width * 0.5] = tint
-            color *= scale * (1 + 0.035 * self.rough(0.003)[:, :, None])
+                cover = ramp(0.5 + (end - a) / (2 * radius)) - ramp(0.5 + (end - b) / (2 * radius))
+                target = linear(color * np.array(tint, np.float32))
+                mixed += cover[:, :, None] * (target - body)
+            color = srgb(mixed)
         fn = self.tag + "-dye.webp"
         rgb = bytes_rgb(color)
         write_texture(fn, self.warp(rgb))
+        if self.tag == "throw":
+            check_bands(CACHE / fn, self.sizes)
+            check_bands(CACHE / ("compact-" + fn), self.sizes)
         self.info["colormap"] = fn
         self.info["albedo"] = np.mean(linear(rgb), axis=(0, 1), dtype=np.float64).tolist()
 
     def bake(self):
         self.color()
+        if self.tag == "throw":
+            self.info.update(weave())
         h = self.relief
         # Let the coarse mesh carry broad silhouettes. The baked normal carries
         # only the residual. Seeded yarn variation breaks up specular glints.
         low = cv2.GaussianBlur(h, (0, 0), sigmaX=0.010 / self.su, sigmaY=0.010 / self.sv)
         self.coarse = low * 0.78
         detail = h - self.coarse
+        if self.tag == "throw":
+            # Submillimeter tucks where the warp draws into each tie.
+            pitch = self.d / INTERVALS
+            distance = np.minimum(self.u, self.w - self.u)
+            phase = 2 * np.pi * (self.v / pitch + 0.026 * self.rough(0.014))
+            detail -= 0.000418 * np.cos(phase) * np.exp(-distance / 0.012)
         warp = self.fiber_tile("n")[:, :, :2] / 127.5 - 1.0
         nx = -np.gradient(detail, self.su, axis=1) + warp[:, :, 0] * 1.42
         ny = -np.gradient(detail, self.sv, axis=0) + warp[:, :, 1] * 1.42

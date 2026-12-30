@@ -65,7 +65,7 @@ export function carded(m,loader,compact,cut,tint,r){
       float yarn=dot(ply,vec3(.299,.587,.114));
       vec2 turn=.68*(ply.rb-yarn);
       normal=normalize(normal+tbn*vec3(turn,0.));
-      diffuseColor.rgb*=1.+1.32*yarn;
+      diffuseColor.rgb=min(vec3(1.),diffuseColor.rgb*(1.+1.32*yarn));
       roughnessFactor=clamp(roughnessFactor+.18*yarn,.56,.99);
     `).replace('#include <lights_physical_fragment>',/*glsl*/`
       #include <lights_physical_fragment>

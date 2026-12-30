@@ -18,7 +18,7 @@ The unresolved brush and rounded edges use average lobes. The narrow shoulders u
 
 * The geometric integral was compared with 72 × 72 rays for each of 679 projected footprints across the actual central sections of seven rounded extrusions. The maximum discrepancy in material area was 0.061 percentage point, measured before adding the optical width near the sampling limit.
 * Five panel positions and ten sun angles exercised the moving wheel seats. All 24,300 mid-tread rays beneath panels encountered a solid. The undercut horizon agreed with the local cassette on 46,200 shoulder rays away from the ends. Of those, 1,417 rays clear of the local cassette also encountered another panel.
-* The room export at 58 samples per metre retained identical triangle data, sample data and metadata. The light hash remained `c8be01ea`.
+* The sill-only comparison at 58 samples per metre retained identical triangle data, sample data and metadata, with light signature `c8be01ea` on both sides. The later [textile rebuild](room-light.md) has its own signature.
 
 ## Image checks
 

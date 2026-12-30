@@ -10,7 +10,7 @@ const ext = 'EXT_meshopt_compression';
 const asset = {
   asset: { version: '2.0', generator: 'The World Above / Linens' },
   extensionsUsed: [ext,'KHR_texture_transform'], extensionsRequired: [ext],
-  samplers:[{wrapS:33071,wrapT:33071}],
+  samplers:[{wrapS:33071,wrapT:33071},{wrapS:10497,wrapT:10497}],
   scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [],
   bufferViews: [], accessors: [],
 };
@@ -73,7 +73,7 @@ for (const item of items) {
     attributes[key] = attribute(ordered,size,name);
   }
   const mat = { name: item.tag, pbrMetallicRoughness: {metallicFactor:0, roughnessFactor:.86} };
-  const load = name=>{
+  const load = (name,tile=null)=>{
     if (!item[name]) return undefined;
     if (!asset.textures) {
       asset.textures = []; asset.images=[];
@@ -82,13 +82,17 @@ for (const item of items) {
     const bytes = readFileSync(join(folder, (tier==='compact' ? 'compact-' : '')+item[name]));
     const view = asset.bufferViews.push({buffer:0, byteOffset:append(bytes), byteLength:bytes.length})-1;
     const source = asset.images.push({bufferView:view, mimeType:'image/webp'})-1;
-    const index = asset.textures.push({sampler:0, extensions:{EXT_texture_webp:{source}}})-1;
-    const [x,y,w,d] = item.panel;
+    const index = asset.textures.push({sampler:tile?1:0, extensions:{EXT_texture_webp:{source}}})-1;
+    const [x,y,w,d] = tile?[0,0,...tile]:item.panel;
     return {index, extensions:{KHR_texture_transform:{scale:[1/w,1/d],offset:[-x/w,-y/d]}}};
   };
   mat.normalTexture = load('normalmap');
   mat.pbrMetallicRoughness.baseColorTexture = load('colormap');
-  mat.extras = {panel:item.panel, albedo:item.albedo};
+  if(item.yarnmap){
+    mat.pbrMetallicRoughness.metallicRoughnessTexture = load('yarnmap',item.repeat);
+    mat.pbrMetallicRoughness.roughnessFactor = 1;
+  }
+  mat.extras = {panel:item.panel, albedo:item.albedo, repeat:item.repeat};
   const material = asset.materials.push(mat)-1;
   const primitive = {attributes, indices:attribute(indices,1,'indices'), material};
   const mesh = asset.meshes.push({name:item.tag, primitives:[primitive]})-1;

@@ -1,6 +1,7 @@
-import { Group, Mesh, CylinderGeometry, ClampToEdgeWrapping } from 'three';
+import { Group, Mesh, CylinderGeometry, ClampToEdgeWrapping, RepeatWrapping, ShaderChunk } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pile } from '../surfaces/pile.js';
 
 // Room coordinate convention: the pillows face +Z and the long sides follow Z.
 // Furniture UVs are in metres, with V parallel to the board grain.
@@ -90,6 +91,55 @@ function joinery(surface) {
   return group;
 }
 
+// The repeat follows the cut pattern in metres. Green is conventional
+// roughness. Red and blue carry the crossing yarn normals, and alpha the
+// linear, mean-one variation in fibre colour and interstitial visibility.
+function wool(mat, source, compact) {
+  const { panel, repeat } = source.userData;
+  const tile = mat.roughnessMap = source.roughnessMap;
+  tile.wrapS = tile.wrapT = RepeatWrapping;
+  tile.repeat.set(1/repeat[0],1/repeat[1]);
+  tile.anisotropy = mat.map.anisotropy = compact ? 4 : 8;
+  tile.updateMatrix();
+  mat.customProgramCacheKey = ()=>'handwoven wool';
+  mat.onBeforeCompile = shader=>{
+    // A narrow cord can cover a sample while missing the pixel centre.
+    // Interpolate its radial normal at a covered location. Extrapolation
+    // across the edge can otherwise reverse it and flash in raking light.
+    for (const stage of ['vertex','fragment']) {
+      const chunk = 'normal_pars_'+stage;
+      const key = stage+'Shader';
+      shader[key] = shader[key].replace('#include <'+chunk+'>',
+        ShaderChunk[chunk].replace('varying vec3 vNormal;', 'centroid varying vec3 vNormal;'));
+    }
+    shader.uniforms.clothSpan = {value:[panel[2],panel[0]]};
+    shader.fragmentShader = 'uniform vec2 clothSpan;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',/* glsl */`
+        vec4 strands = texture2D(roughnessMap,vRoughnessMapUv);
+        float fromTie = min(vNormalMapUv.x,1.-vNormalMapUv.x)*clothSpan.x+clothSpan.y;
+        float woven = smoothstep(-.004,.004,fromTie);
+        // Keep the same mean dye reflectance across mip levels. A pale
+        // yarn has less headroom in its red channel than the rust field.
+        vec3 variation = min(diffuseColor.rgb*vec3(.84,1.,1.10),.88*(1.-diffuseColor.rgb));
+        diffuseColor.rgb += variation*(strands.a/.47 - 1.)*woven;
+        float roughnessFactor = mix(.91,strands.g,woven);
+      `)
+      .replace('#include <lights_physical_fragment>',/* glsl */`
+        #include <lights_physical_fragment>
+        #ifdef USE_SHEEN
+          // The tightly twisted ends have a lower nap than the broad cloth.
+          material.sheenColor *= mix(.30,1.,woven);
+        #endif
+      `)
+      .replace('#include <normal_fragment_maps>',/* glsl */`
+        vec3 crease = texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
+        vec2 slope = crease.xy/max(.25,crease.z)+.52*woven*(strands.rb*2.-1.);
+        normal = normalize(tbn*vec3(slope*normalScale,1.));
+      `);
+  };
+  pile(mat,[.288,.19,.144],.65);
+}
+
 const finishes = {
   left:   ['linen', 0xf4f6f8],
   right:  ['linen', 0xffffff],
@@ -130,6 +180,7 @@ export async function createBed({ surface,loadGLB,compact=false }) {
         mat.userData.albedo=albedo;
       }
     }
+    if (source.userData.repeat) wool(mat,source,compact);
     mesh.material=mat;
     source.dispose();
     mesh.name=`Bed • ${tag}`;

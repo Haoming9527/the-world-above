@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {strict as assert} from 'node:assert';
 import {
   Box3, BufferAttribute, BufferGeometry, Group, Line3, Matrix4, Mesh,
-  MeshStandardMaterial, SRGBColorSpace, Texture, Vector3,
+  MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture, Vector3,
 } from 'three';
 import {MeshBVH} from 'three-mesh-bvh';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -90,6 +90,17 @@ function payload(path) {
       mat.map=texture(material.pbrMetallicRoughness.baseColorTexture);
       mat.map.colorSpace=SRGBColorSpace;
     }
+    if (material.name==='throw') {
+      const yarn=material.pbrMetallicRoughness.metallicRoughnessTexture;
+      const [width,depth]=mat.userData.repeat;
+      assert.deepEqual(yarn.extensions.KHR_texture_transform.scale,[1/width,1/depth]);
+      assert.deepEqual(spec.samplers[spec.textures[yarn.index].sampler],{wrapS:10497,wrapT:10497});
+      const image=spec.textures[yarn.index].extensions.EXT_texture_webp.source;
+      const [tileX,tileY]=images[image];
+      assert.ok(tileX===tileY && tileX>=192);
+      mat.roughnessMap=new Texture();
+      mat.roughnessMap.userData.repeat=mat.userData.repeat;
+    }
     const mesh=new Mesh(geo,mat);
     mesh.name=specMesh.name;
     group.add(mesh);
@@ -99,7 +110,7 @@ function payload(path) {
 
 const full=payload(location);
 const compact=payload(location.replace(/\.glb$/,'-compact.glb'));
-assert.ok(full.size+compact.size<=5_000_000);
+assert.ok(full.size+compact.size<=5_850_000);
 assert.deepEqual(compact.images,full.images.map(([w,h])=>[w/2,h/2]));
 assert.equal(full.group.children.length,6);
 for (const [i,mesh] of full.group.children.entries()) {
@@ -192,6 +203,12 @@ const assembly=async (compactMode,group)=>{
     assert.ok(o.castShadow && o.receiveShadow);
     assert.ok(m.map && m.roughnessMap && m.normalMap && m.metalness===0);
     assert.ok(m.userData.albedo.every(c=>c>0 && c<=1));
+    if (m.name==='Bed • throw') {
+      const map=m.roughnessMap;
+      assert.ok(map.wrapS===RepeatWrapping && map.wrapT===RepeatWrapping);
+      assert.deepEqual(map.repeat.toArray(),map.userData.repeat.map(x=>1/x));
+      assert.equal(map.anisotropy,compactMode?4:8);
+    }
   });
   assert.equal(calls,9);
   return root;
@@ -247,7 +264,7 @@ const bounds=new Box3().setFromObject(root,true);
 assert.ok(bounds.min.y>=-1e-6 && bounds.max.y<1);
 assert.ok(bounds.min.x>=-.925 && bounds.max.x<=.925);
 assert.ok(bounds.min.z>=-1.125 && bounds.max.z<=1.125);
-assert.ok(total<=110000);
+assert.ok(total<=123000);
 console.log(stock.length,'pieces of timber, total',total,'triangles, bounds',
             bounds.min.toArray().map(v=>+v.toFixed(5)),bounds.max.toArray().map(v=>+v.toFixed(5)));
 
@@ -261,4 +278,82 @@ function contact(above,below,toleranceMM) {
 contact('sheet','oak',.01);
 contact('left','oak',.4);
 for (const tag of ['left','right','accent','duvet']) contact(tag,'sheet',.3);
-contact('throw','duvet',1.8);
+contact('throw','duvet',.3);
+
+// Follow the material cut through the decoded mesh. The optimizer can
+// reorder vertices and faces, so recover the cords by connectivity.
+function checkEnds() {
+  const {geo,faces}=parts.find(a=>a.tag==='throw');
+  const {bvh}=parts.find(a=>a.tag==='duvet');
+  const {position,uv}=geo.attributes;
+  const point=i=>new Vector3().fromBufferAttribute(position,i);
+  const outside=i=>Math.max(-uv.getX(i),uv.getX(i)-1.979);
+  const neighbors=Array.from({length:uv.count},()=>[]);
+  for (let i=0;i<faces.length;i+=3) {
+    for (let j=0;j<3;j++) neighbors[faces[i+j]].push(faces[i+(j+1)%3]);
+  }
+  function components(cut) {
+    const open=new Set();
+    for (let i=0;i<uv.count;i++) if (outside(i)>cut) open.add(i);
+    const groups=[];
+    for (const start of open) {
+      open.delete(start);
+      const group=[start];
+      for (const i of group) for (const j of neighbors[i]) {
+        if (open.delete(j)) group.push(j);
+      }
+      groups.push(group);
+    }
+    return groups;
+  }
+  const knots=components(.001);
+  const cords=components(.012);
+  assert.equal(knots.length,72);
+  assert.equal(cords.length,303);
+  const tips=new Set();
+  const gaps=[];
+  for (const cord of cords) {
+    assert.equal(cord.length,21);
+    cord.sort((a,b)=>outside(a)-outside(b));
+    const tip=cord.at(-1);
+    tips.add(tip);
+    const first=cord.slice(0,4).reduce((y,i)=>y+.25*position.getY(i),0);
+    assert.ok(first-position.getY(tip)>.018,'Loose cord turns back into the binding');
+    if (uv.getX(tip)>0 && uv.getY(tip)>.375) {
+      gaps.push(1000*Math.min(...cord.map(i=>bvh.closestPointToPoint(point(i)).distance)));
+    }
+  }
+  for (const knot of knots) {
+    const ends=knot.filter(i=>tips.has(i)).length;
+    assert.ok(ends>=3 && ends<=5);
+  }
+  // The free fringe overhangs the duvet. Where the corner turns onto
+  // the upholstery, most of its cords should come to rest against it.
+  const close=gaps.filter(g=>g<1).length;
+  assert.equal(gaps.length,50);
+  assert.ok(close>=40);
+  const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)];
+  function thickness(station) {
+    const pairs=new Map();
+    for (let i=0;i<uv.count;i++) {
+      if (Math.abs(outside(i)+station)>.0001) continue;
+      const v=uv.getY(i);
+      if (v<.015 || v>.543) continue;
+      const key=String(uv.getX(i))+','+v;
+      if (!pairs.has(key)) pairs.set(key,[]);
+      pairs.get(key).push(point(i));
+    }
+    assert.ok(pairs.size>=68);
+    return 1000*median([...pairs.values()].map(pair=>{
+      assert.equal(pair.length,2);
+      return pair[0].distanceTo(pair[1]);
+    }));
+  }
+  const raised=thickness(.0057);
+  const stitch=thickness(.0142);
+  assert.ok(raised>8 && raised<13 && stitch>4 && stitch<raised*.78);
+  console.log(knots.length,'knots,',cords.length,'cords,',close,'of',gaps.length,
+              'corner cords within 1 mm of duvet, median gap',+median(gaps).toFixed(3),'mm');
+  console.log('Median hem thickness in mm, folded edge',+raised.toFixed(2),'stitch',+stitch.toFixed(2));
+}
+checkEnds();

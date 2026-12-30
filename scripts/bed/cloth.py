@@ -95,7 +95,38 @@ def compile_so():
         + [c.c_int, c.c_int]
     )
     solve.restype = None
-    return solve
+    lib.surface_tree.argtypes = [c.c_void_p, c.c_void_p, c.c_int]
+    lib.surface_tree.restype = c.c_void_p
+    lib.nearest_surface.argtypes = [c.c_void_p, c.c_void_p, c.c_int, c.c_void_p, c.c_void_p]
+    lib.nearest_surface.restype = None
+    lib.release_surface.argtypes = [c.c_void_p]
+    lib.release_surface.restype = None
+    return lib
+
+
+class Support:
+    """Static collision surface for the final, finite-thickness drape."""
+
+    def __init__(self, p, faces):
+        self.lib = compile_so()
+        points = np.ascontiguousarray(p, dtype=np.float64)
+        triangles = np.ascontiguousarray(faces, dtype=np.int32)
+        assert points.ndim == triangles.ndim == 2
+        assert points.shape[1] == triangles.shape[1] == 3
+        assert len(triangles) > 0 and 0 <= np.min(triangles) and np.max(triangles) < len(points)
+        self.tree = self.lib.surface_tree(points.ctypes.data, triangles.ctypes.data, len(triangles))
+
+    def near(self, q):
+        pts = np.ascontiguousarray(q, dtype=np.float64)
+        assert pts.shape[-1] == 3
+        normals = np.empty_like(pts)
+        gap = np.empty(pts.shape[:-1])
+        self.lib.nearest_surface(self.tree, pts.ctypes.data, gap.size, gap.ctypes.data, normals.ctypes.data)
+        return gap, normals
+
+    def __del__(self):
+        if getattr(self, "tree", None):
+            self.lib.release_surface(self.tree)
 
 
 def springs(ids, dx, dz, stretch=0.88, shear=0.42, bend=0.08):
@@ -175,7 +206,7 @@ def settle(
         for i, (v, size) in enumerate(zip(params, sizes))
     ]
     assert x.shape == uv.shape and len(r) == len(x)
-    f = compile_so()
+    f = compile_so().drape
     f(
         x.ctypes.data,
         len(x),

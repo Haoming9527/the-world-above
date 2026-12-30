@@ -6,11 +6,13 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+from binding import press, rollover
 from cloth import (
     BLOCKS,
     CACHE,
     HERE,
     OUT,
+    Support,
     bedding,
     box_gap,
     flat,
@@ -42,7 +44,7 @@ class Pack:
         self.items = []
         self.total = 0
 
-    def add(self, tag, p, uv, f, n=None, col=None, cloth=None):
+    def add(self, tag, p, uv, f, n=None, col=None, cloth=None, rounds=None):
         p, uv, f = flat(p), flat(uv), np.array(f).reshape(-1, 3)
         p[:, 1] -= recovery(p)
         if n is None:
@@ -51,6 +53,8 @@ class Pack:
             fn = np.cross(b - a, c - a)
             for i in f.T:
                 np.add.at(n, i, fn)
+        if rounds is not None:
+            n[-len(rounds) :] = rounds
         n = unit(flat(n))
         # Area-weighted normals favor the broad face of folded cloth.
         # Keep the interpolated normal in the visible hemisphere on tiny
@@ -201,18 +205,20 @@ def cover(pack, tag, g, throw=None, base=None):
     p = smooth(g["surface"], 0.80)
     n = unit(smooth(normal(p), 0.85))
     u, v = g["u"], g["v"]
+    textile = Textile(tag, np.stack([u, v], axis=-1), p)
+    if tag == "throw":
+        up, lo, idx, uv = press(g, p, n, clearance(p, n), textile, base)
+        points = np.r_[flat(up), flat(lo)]
+        coords = rollover(uv)
+        points, coords, faces, rounds = hem(points, coords, idx, base)
+        pack.add(tag, points, coords, faces, cloth=textile, rounds=rounds)
+        return
     w, d = u.max(), v.max()
     edge = np.minimum.reduce([u, w - u, v, d - v])
     idx = np.arange(u.size).reshape(u.shape)
-    loop = perimeter(idx)
-    r = g["r"].copy()
-    if tag == "throw":
-        r *= 0.64
-    else:
-        r *= 0.85
-        r += ramp(edge / 0.04) * noise(45, p.shape[:2], 2.3) * 0.004
+    r = g["r"] * 0.85
+    r += ramp(edge / 0.04) * noise(45, p.shape[:2], 2.3) * 0.004
     r[edge < 0.0001] = 0.0017
-    textile = Textile(tag, np.stack([u, v], axis=-1), p)
     disp = textile.displacement(np.stack([u, v], axis=-1))[:, :, 0]
     disp *= ramp(edge / 0.027)
     r += disp
@@ -244,16 +250,9 @@ def cover(pack, tag, g, throw=None, base=None):
         side[:] = surface.reshape(side.shape)
     uv = np.c_[u.ravel(), v.ravel()]
     points = np.r_[flat(up), flat(lo)]
-    if tag == "throw":
-        coords = np.r_[uv, uv]
-        cap = strip(loop + u.size, loop)
-        cap = cap[np.ptp(coords[cap, 0], axis=1) > 0.0001]
-        points, coords, cap = hem(points, coords, idx, cap, base)
-        faces = np.r_[quads(idx), quads(idx)[:, ::-1] + u.size, cap]
-    else:
-        points, coords, faces = flange(tag, idx, points, uv)
+    points, coords, faces = flange(tag, idx, points, uv)
     pack.add(tag, points, coords, faces, cloth=textile)
-    return up, lo
+    return Support(np.float32(points), faces)
 
 
 def mattress(pack):

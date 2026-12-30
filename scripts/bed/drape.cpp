@@ -188,3 +188,119 @@ extern "C" void drape(V* x,int np,const V* uv,const double* radii,
         }
     }
 }
+
+// Once the thickened duvet has been sewn, the throw and the loose ends
+// can settle against the actual triangles. A sphere grid like the coarse
+// solver's would leave noticeable gaps between threads and their support.
+namespace {
+struct Face {
+    V a,b,c,n;
+    V midpoint()const{return (a+b+c)/3.;}
+    static V edge(V p,V a,V b){
+        V d=b-a;
+        return a+d*std::clamp((p-a).dot(d)/d.len2(),0.,1.);
+    }
+    V closest(V p)const{
+        if((b-a).cross(p-a).dot(n)>=0 && (c-b).cross(p-b).dot(n)>=0 && (a-c).cross(p-c).dot(n)>=0)
+            return p-n*(p-a).dot(n);
+        V q=edge(p,a,b),r=edge(p,b,c),s=edge(p,c,a);
+        if((p-r).len2()<(p-q).len2())q=r;
+        return (p-s).len2()<(p-q).len2()?s:q;
+    }
+};
+struct Node {
+    V lo={1e10,1e10,1e10},hi={-1e10,-1e10,-1e10};
+    int first=0,last=0,left=-1,right=-1;
+    void include(V p){
+        lo={min(lo.x,p.x),min(lo.y,p.y),min(lo.z,p.z)};
+        hi={max(hi.x,p.x),max(hi.y,p.y),max(hi.z,p.z)};
+    }
+    double gap2(V p)const{
+        V d=lo-p,e=p-hi;
+        return V{max(0.,max(d.x,e.x)),max(0.,max(d.y,e.y)),max(0.,max(d.z,e.z))}.len2();
+    }
+};
+struct Hit {
+    double best=1.e18;
+    V delta,n;
+};
+struct Support {
+    vector<Face> faces;
+    vector<Node> tree;
+    int branch(int first,int last){
+        Node node;
+        node.first=first;node.last=last;
+        for(int j=first;j<last;j++){
+            const auto &f=faces[j];
+            node.include(f.a);node.include(f.b);node.include(f.c);
+        }
+        if(last-first>8){
+            V d=node.hi-node.lo;
+            auto measure=[d](V p){
+                return d.x>=max(d.y,d.z)?p.x:d.y>=d.z?p.y:p.z;
+            };
+            int middle=(first+last)/2;
+            std::nth_element(faces.begin()+first,faces.begin()+middle,faces.begin()+last,
+                [measure](const Face& a,const Face& b){
+                    return measure(a.midpoint())<measure(b.midpoint());
+                });
+            node.left=branch(first,middle);
+            node.right=branch(middle,last);
+        }
+        tree.push_back(node);
+        return int(tree.size())-1;
+    }
+    void search(int id,V p,Hit& h)const{
+        const auto& node=tree[id];
+        if(node.left<0){
+            for(int i=node.first;i<node.last;i++){
+                const Face& f=faces[i];
+                V q=f.closest(p),d=p-q;
+                double dist=d.len2();
+                if(dist>h.best+1e-18)continue;
+                // At a shared edge or corner any one arbitrarily chosen
+                // incident face can give the wrong side. Accumulate the
+                // incident normals, weighted by angle at shared vertices.
+                V n=f.n;
+                for(V a:{f.a,f.b,f.c}){
+                    if((q-a).len2()>1e-22)continue;
+                    V u=a-f.a,v=a-f.b,w=a-f.c;
+                    if(u.len2()<1e-22)u=w;
+                    else if(v.len2()<1e-22)v=w;
+                    n=n*std::atan2(std::sqrt(u.cross(v).len2()),u.dot(v));
+                    break;
+                }
+                if(dist<h.best-1e-18)h={dist,d,n};
+                else h.n+=n;
+            }
+            return;
+        }
+        int left=node.left,right=node.right;
+        double a=tree[left].gap2(p),b=tree[right].gap2(p);
+        if(a>b){std::swap(left,right);std::swap(a,b);}
+        if(a<h.best+1e-18)search(left,p,h);
+        if(b<h.best+1e-18)search(right,p,h);
+    }
+};
+}
+
+extern "C" Support* surface_tree(const V* x,const Tri* tri,int nt){
+    auto* m=new Support();
+    m->faces.reserve(nt);
+    for(int i=0;i<nt;i++){
+        auto [a,b,c]=tri[i];
+        V n=(x[b]-x[a]).cross(x[c]-x[a]);
+        m->faces.push_back({x[a],x[b],x[c],n/std::sqrt(n.len2())});
+    }
+    m->branch(0,nt);
+    return m;
+}
+extern "C" void nearest_surface(const Support* m,const V* p,int count,double* gap,V* outward){
+    for(int i=0;i<count;i++){
+        Hit h;
+        m->search(int(m->tree.size())-1,p[i],h);
+        gap[i]=std::copysign(std::sqrt(h.best),h.delta.dot(h.n));
+        outward[i]=h.best>1.e-24?h.delta/gap[i]:h.n/max(std::sqrt(h.n.len2()),1.e-18);
+    }
+}
+extern "C" void release_surface(Support* m){delete m;}
