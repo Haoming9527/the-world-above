@@ -164,6 +164,31 @@ function unpin(map,w,h,draw){
     });
   };
 }
+// WebKit can hold canvas backing stores past the end of a frame. Paint a
+// reproducible print only when Three actually asks for its pixels. WebGL
+// has copied the source by onUpdate, so reset its backing store immediately.
+// A later upload (including a shared clone) can request the same pixels.
+function stagedPrint(w,h,draw){
+  const map=new T.CanvasTexture(null);
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=8;
+  let pending;
+  Object.defineProperty(map.source,'data',{
+    configurable:true,enumerable:true,
+    get(){return pending??=raster(w,h,draw)},
+    set(value){
+      pending=undefined;
+      map.onUpdate=null;
+      Object.defineProperty(this,'data',{configurable:true,enumerable:true,writable:true,value});
+    }
+  });
+  map.onUpdate=()=>{
+    if(!pending)return;
+    pending.width=pending.height=1;
+    pending=undefined;
+  };
+  return map;
+}
 // Draw static signs in their original design coordinates. A coarse pointer
 // selects a smaller backing store independently of orientation or HUD state.
 // Use fullResolution for fine type and retainCanvas for a painter that
@@ -177,8 +202,9 @@ export function paper(w,h,draw,{fullResolution=false,retainCanvas=false,...param
   const render=scale<1?g=>{
     g.save();g.scale(width/w,height/h);draw(g,w,h);g.restore();
   }:draw;
-  const map=painted(width,height,render);
-  if(coarse&&!retainCanvas&&typeof WeakRef==='function')unpin(map,width,height,render);
+  const staged=lean&&!retainCanvas;
+  const map=staged?stagedPrint(width,height,render):painted(width,height,render);
+  if(!staged&&coarse&&!retainCanvas&&typeof WeakRef==='function')unpin(map,width,height,render);
   const mat=material(0xffffff,.78,0,{map,...params});
   mat.userData.albedo=[.49,.45,.38];
   return mat;

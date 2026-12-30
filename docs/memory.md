@@ -444,3 +444,24 @@ DIST=dist NATIVE=1 NO_ASTC=1 node tests/sign-memory.mjs ../prints-byte
 Seven paired runs sampled 703 simulation frames per visit at 390 × 844 CSS pixels with touch emulation. The order alternated within pairs. Ordinary stages averaged 58.01 FPS before and 57.98 FPS after this change. In both groups the 95th percentile frame interval was 21.10 ms. All intervals over 33.33 ms occurred during the move to the street or on return. Peak intervals were 66.90 and 72.70 ms, respectively. The advantage was reduced canvas storage.
 
 With the final lettering in place the same allocator check found 39 releasable canvases on entry and 59 after travel. A second run first lost the WebGL context and recovered on Lite. Both runs verified all 612 mip levels of the 59 signs after reconstruction. The journey and apartment reflection needed no repaints.
+
+### WebKit startup and source lifetime
+
+Compared to the Safari compatibility release (cca338f), static artwork now
+paints on demand and relinquishes its canvas after upload. Live displays and
+one-off paintings retain their canvas. The room batches retain their CPU
+arrays until the first reflection has partitioned the mesh. Immutable fields
+of at least 64 KiB then use the existing GPU copy. CPU inspection or disposal
+restores the original typed data synchronously. A lost context still rebuilds
+the whole world.
+
+With TEST_BROWSER pointing to a Playwright WebKit executable, run
+`npm run build`, `node tests/safari.mjs` and `node tests/resident.mjs`.
+WebKit 27.2 on Linux under the iPad configuration recorded 42.73 MiB
+of peak canvas backing area versus 63.50 MiB in the same simulated
+128 MiB allocation test. The separate frozen phone test verified all
+45,308,490 bytes across 139 released attributes against the original
+arrays using GPU readback. These measure storage by component and cannot
+be summed to infer peak process memory or physical iOS device limits.
+The six frozen phone PNGs from `tests/engines.mjs webkit --touch --walk`
+were byte-identical to the preceding release.

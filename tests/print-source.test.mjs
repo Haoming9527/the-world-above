@@ -85,3 +85,21 @@ test('Missing weak references, texture replacement and non-configurable data nev
   assert.equal(fallback.onUpdate,null);
   assert.deepEqual(fallback.image.marks,first.marks);
 });
+test('Staged prints release their canvas and redraw at exactly the same dimensions',t=>{
+  const {install,paint}=fixture(t);
+  install('location',{search:'?safe=1'});
+  let paints=0;
+  const map=paper(800,560,(...a)=>{paints++;paint(...a)}).map;
+  assert.equal(paints,0);
+  const first=map.image,size=[first.width,first.height];
+  assert.equal(map.image,first);
+  map.onUpdate();
+  assert.deepEqual([first.width,first.height],[1,1]);
+  const next=map.image;
+  assert.deepEqual([next.width,next.height],size);
+  assert.deepEqual(next.marks,first.marks);
+  assert.equal(paints,2);
+  map.image=next;
+  assert.equal(map.onUpdate,null);
+  assert.equal(map.image,next);
+});

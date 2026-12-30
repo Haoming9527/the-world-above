@@ -54,6 +54,7 @@ export function batchRoom(root,records=surfaceSet(root),gi=null){
   group.name='17D · rigid assemblies';
   root.add(group);
   const copies=new Map(),streams=gi?.compact?new Map():null;
+  if(streams)group.userData.fixedPages=true;
   function merged(parts){
     const geo=parts.length===1?parts[0]:mergeGeometries(parts,false);
     geo.computeBoundingSphere();

@@ -1,3 +1,4 @@
+import {residentRooms} from './view/resident.js';
 import './style.css';
 import {sounding} from './soundings/index.js';
 import {lightComponents} from './light/components.js';
@@ -152,6 +153,7 @@ async function enter(){
   if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
   aheadOfStreet(depot,'trees');
   const finishUploads=firstPass(app,peninsula);
+  const releaseRooms=settings.lean?residentRooms(scene,renderer.getContext()):null;
   dawn(.69);
   if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
   crowd.start();
@@ -252,6 +254,7 @@ async function enter(){
   log('compiled');dawn(.94,'First light');
   if(time.freeze)await land.detail(renderer,true);
   draw();
+  releaseRooms?.();
   log('first frame submitted');dawn(1);
   if(startup.lost)return;
   window.app=app;
