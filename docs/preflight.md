@@ -240,7 +240,7 @@ python3 tests/preflight-compare.py ../private/checks/images-native.json ../priva
 unset DWELL UPLOADS PIXELS WALK SIGNATURE LEDGER
 ```
 
-The test reads each monitored RGBA8 or sRGB store through a temporary framebuffer, at every mip level. Each level uses one order-sensitive checksum and a second sum. The comparison includes dimensions, internal format, source path and duplicate stores. It also checks resource timing entries, released bitmaps, endpoint poses, program signatures, live GL storage by object kind and cumulative uploads.
+The test reads every mip level of each monitored texture through a temporary framebuffer. Since `16cbcfd` the inventory includes both resolutions of the curtain plate and nine extra compact images. The Lido faience mask uses normalized RG8. Its RGBA readback supplies blue zero and opaque alpha alongside the original two channels. Each level uses one order-sensitive checksum and a second sum. The comparison includes dimensions, internal format, source path and duplicate stores. It also checks resource timing entries, released bitmaps, endpoint poses, program signatures, live GL storage by object kind and cumulative uploads.
 
 ## Preparing for an early exit or flight
 
@@ -254,7 +254,7 @@ For a deliberate failure comparison choose a fresh control output and two fresh 
 
 ## Cold connections and progress
 
-One very early batch of 65 preload hints competed with the forest survey and delayed the first street. It finished downloading about a second sooner, with almost no improvement in first frame time. Starting to compile the interior before its final neighbours also increased waiting on the rendering thread. The shipping schedule instead starts three short groups of independent requests alongside construction of the preceding district. The current fourteen hints cover four light tables and ten binary responses. Each uses the application's own URL resolver and the request mode of its eventual loader. Browsers can skip these hints.
+One very early batch of 65 preload hints competed with the forest survey and delayed the first street. It finished downloading about a second sooner, with almost no improvement in first frame time. Starting to compile the interior before its final neighbours also increased waiting on the rendering thread. The first revision started three short groups of independent requests alongside construction of the preceding district. Those fourteen hints covered four light tables and ten binary responses. Each used the application's own URL resolver and the request mode of its eventual loader.
 
 A matched local network test used isolated Chrome processes and a loopback HTTP/2 server, a simulated 96 Mbit/s downstream link and 80 ms of added latency. It included a one-use local certificate, normal loading, CPU and GPU setup. Between the updated progress indicator alone and adding the three batches, the first frame was submitted at 17.092 and 15.861 seconds on desktop, then 12.910 and 12.136 seconds on touch emulation. Desktop ran first without the hints. Touch ran first with them. There were no duplicate file requests, GL errors or loading failures. These are single observations of each combination. They do not predict Internet or handset latency.
 
@@ -267,3 +267,18 @@ MBPS=96 RTT=80 node tests/first-visit.mjs ../scratch/first-desktop.json
 TOUCH=1 MBPS=96 RTT=80 node tests/first-visit.mjs ../scratch/first-touch.json
 DIST=dist node tests/playback.mjs ../scratch/walk
 ```
+
+## Starting the next district
+
+When the terrain survey finishes, the browser can request the grove, wave field, forest plots and branch geometry while the application builds the ground and settlements. The four shop lighting payloads start after the forest and river are ready. The transit group now starts before intake assembly. Two Snyder blossom textures join the planting group. All 24 hints are optional. Each of the five groups uses the original request destination and URL resolver. The loaders, retries, readiness checks, shader warmup and first draw are unchanged.
+
+The following medians use the cold HTTP/2 fixture above in fresh Chrome processes on the GB10. Each block ran both builds twice with the order reversed in the second pair. Each comparison uses identical art and a 96 Mbit/s connection with 80 ms added latency. The figures measure navigation through first frame submission, in seconds.
+
+| Revision | Display | Visits per build | Previous | Revised |
+|---|---|---:|---:|---:|
+| `6a4d618` | Desktop | 4 | 17.090 | 16.220 |
+| `6a4d618` | Touch emulation | 4 | 12.852 | 12.413 |
+| `16cbcfd` | Desktop | 4 | 17.201 | 16.469 |
+| `16cbcfd` | Touch emulation | 4 | 12.999 | 12.260 |
+
+The matched runs had no duplicate requests, failed transfers or GL errors. On a separate attempt Chrome reported ERR_NETWORK_CHANGED for thirteen images. Each image retried once and the world opened, with the first frame submitted at 16.447 s. The affected block was restarted on a stable connection. Chrome sometimes warned about preloads awaiting a later builder. Separate request tracing confirmed that the corresponding consumers used those resources. These are loopback measurements. The portrait profile emulates touch on the same computer.

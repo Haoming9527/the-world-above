@@ -96,7 +96,7 @@ async function enter(){
   const weather=createClouds({renderer,uniforms:rig.uniforms});
   const [home,land,cache,clouds,visitor,topCache,windows,yard,peninsula,houses]=await Promise.all([
     createHome(scene,depot,rig,barriers),
-    initialLand(scene,depot,rig,weather,quality,barriers,shadows),
+    initialLand(scene,depot,rig,weather,quality,barriers,shadows,()=>aheadOfStreet(depot,'valley')),
     loadCache(depot),weather,createVisitor(depot,rig),loadCache(depot,'/light/gallery'),loadWindows(depot),loadYard(depot),loadPeninsula(depot),loadHouses(depot)
   ]);
   if(startup.lost)return;
@@ -116,6 +116,7 @@ async function enter(){
   await depot.ready();if(startup.lost)return;
   log('assets ready');
   dawn(.37,'Opening Tamarind Quay');
+  aheadOfStreet(depot,'shops');
   const world=localWorld(land,home);world.obstacles=woods.collide;
   const actions=attention(user,camera,world,sound);
   const points=controlsForHome(actions,home,rig,sound);
@@ -133,8 +134,8 @@ async function enter(){
   aheadOfStreet(depot,'water');
   const ward=app.ward=await arcade;
   dawn(.48);
-  const works=app.intake=await intake(app);
   aheadOfStreet(depot,'routes');
+  const works=app.intake=await intake(app);
   dawn(.51);
   const baths=app.lido=await lido(app);
   dawn(.54);
