@@ -44,6 +44,18 @@ export function trackWear(s,z,read){
 export function fieldAccess(map){
   let x0=-3000,y0=-3000,patch=null,context;
   let ripe=null;
+  // Adjacent seeds often sample the same four survey pixels. Cache
+  // full-precision coverage for 16 rows without keeping another chart.
+  const keys=new Int16Array(2048),growth=new Float64Array(keys.length);
+  function value(k,code){
+    if(patch[4*k+3]!==code)return 0;
+    const slot=k&2047;
+    if(keys[slot]!==k){
+      keys[slot]=k;
+      growth[slot]=phenology(patch[4*k],patch[4*k+1],patch[4*k+2]);
+    }
+    return growth[slot];
+  }
   const read=(i,j)=>patch[4*((i-x0)+(j-y0)*128)+3];
   function find(x,y){
     if(x<1||x>=2047||y<1||y>=2047)return 0;
@@ -60,6 +72,7 @@ export function fieldAccess(map){
       x0=Math.max(0,Math.min(1920,x-64));y0=Math.max(0,Math.min(1920,y-64));
       context.drawImage(image,x0,y0,128,128,0,0,128,128);
       ripe=null;
+      keys.fill(-1);
       patch=context.getImageData(0,0,128,128).data;
     }
     return 1;
@@ -75,12 +88,9 @@ export function fieldAccess(map){
     const a=u-.5-i,b=v-.5-j;
     // Keep directions discrete even when two plots meet. Filter only
     // the species coverage and decline gently near the headland.
-    const mode=(xx,yy)=>{
-      const k=4*((xx-x0)+(yy-y0)*128);
-      return patch[k+3]===code?phenology(patch[k],patch[k+1],patch[k+2]):0;
-    };
     out[0]=bearing[0];out[1]=bearing[1];out[2]=code;
-    return (1.-b)*((1.-a)*mode(i,j)+a*mode(i+1,j))+b*((1.-a)*mode(i,j+1)+a*mode(i+1,j+1));
+    const k=(i-x0)+(j-y0)*128;
+    return (1.-b)*((1.-a)*value(k,code)+a*value(k+1,code))+b*((1.-a)*value(k+128,code)+a*value(k+129,code));
   }
   function wear(s,z){
     const x=Math.floor((s/C+.5)*2048),y=Math.floor((z/L+.5)*2048);

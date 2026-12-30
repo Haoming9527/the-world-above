@@ -88,6 +88,38 @@ function station(m,root,motor,index,titles,levels,keep=false,place){
   }};
 }
 
+// Only the guides and cable extensions depend on the stop heights.
+// Share immutable rigid batches, keeping the changing transforms and
+// per-lift material decoration separate from their original assembly.
+const drives=new WeakMap();
+function drive(m){
+  if(drives.has(m))return drives.get(m).map(part=>part.clone());
+  const ballast=group(null,'Counterweight');
+  box(ballast,m.sable,[-1.425,0,1.818],[.144,2.899,.91],.007);
+  for(let i=0;i<15;i++)box(ballast,m.concrete,[-1.425,-1.221+i*.174,1.818],[.161,.167,.849],.003);
+  for(const side of sides)box(ballast,m.ochre,[-1.425,0,1.818+side*.408],[.191,2.98,.047]);
+  // Steel ropes share a suspension plate at the balance point of the car.
+  // A pair of deflectors below the housing leads them back to the weight.
+  const rope=group(null,'Hoist cables'),returning=group(null,'Return cables');
+  for(let i=0;i<6;i++){
+    const dz=(i-2.5)*.029;
+    cyl(rope,m.seal,[0,.5,1.321+dz],.0101,1,10);
+    cyl(returning,m.seal,[-1.425,.5,1.817+dz],.0101,1,10);
+  }
+  const machinery=group(null,'Drive and transfer sheaves');
+  box(machinery,m.powder,[.55,0,.881],[.453,.454,.781],.035);
+  for(const [x,z] of [[.224,1.32],[-1.188,1.817]]){
+    cyl(machinery,m.steelBlue,[x,0,z],.234,.33,32,undefined,[half,0,0]);
+    for(let i=0;i<6;i++)ring(machinery,m.seal,[x,0,z+(i-2.5)*.029],.222,.015,[0,0,0]);
+    cyl(machinery,m.sable,[x,0,z],.057,.563,20,undefined,[half,0,0]);
+  }
+  box(machinery,m.rail,[-.474,.004,1.575],[.355,.656,1.103],.017);
+  join(machinery);join(rope);join(returning);join(ballast);
+  const parts=[ballast,rope,returning,machinery];
+  drives.set(m,parts.map(part=>part.clone()));
+  return parts;
+}
+
 function service(root,m,motor){
   const [a,b]=motor.stops,h=b-a,mid=(a+b)*.5;
   const posts=group(root,'Type 6 · external guide tower');
@@ -133,27 +165,9 @@ function service(root,m,motor){
   box(posts,m.ribbed,[0,b+3.79,2.686],[2.975,.979,.094],.006);
   for(const side of sides)box(posts,m.ribbed,[side*1.511,b+3.789,1.402],[.107,.982,2.48],.007);
   join(posts);
-  const ballast=group(root,'Counterweight');
-  box(ballast,m.sable,[-1.425,0,1.818],[.144,2.899,.91],.007);
-  for(let i=0;i<15;i++)box(ballast,m.concrete,[-1.425,-1.221+i*.174,1.818],[.161,.167,.849],.003);
-  for(const side of sides)box(ballast,m.ochre,[-1.425,0,1.818+side*.408],[.191,2.98,.047]);
-  // Steel ropes share a suspension plate at the balance point of the car.
-  // A pair of deflectors below the housing leads them back to the weight.
-  const rope=group(root,'Hoist cables'),returning=group(root,'Return cables');
-  for(let i=0;i<6;i++){
-    const dz=(i-2.5)*.029;
-    cyl(rope,m.seal,[0,.5,1.321+dz],.0101,1,10);
-    cyl(returning,m.seal,[-1.425,.5,1.817+dz],.0101,1,10);
-  }
-  const machinery=group(root,'Drive and transfer sheaves',[0,b+3.741,0]);
-  box(machinery,m.powder,[.55,0,.881],[.453,.454,.781],.035);
-  for(const [x,z] of [[.224,1.32],[-1.188,1.817]]){
-    cyl(machinery,m.steelBlue,[x,0,z],.234,.33,32,undefined,[half,0,0]);
-    for(let i=0;i<6;i++)ring(machinery,m.seal,[x,0,z+(i-2.5)*.029],.222,.015,[0,0,0]);
-    cyl(machinery,m.sable,[x,0,z],.057,.563,20,undefined,[half,0,0]);
-  }
-  box(machinery,m.rail,[-.474,.004,1.575],[.355,.656,1.103],.017);
-  join(machinery);join(rope);join(returning);join(ballast);
+  const [ballast,rope,returning,machinery]=drive(m);
+  machinery.position.y=b+3.741;
+  root.add(ballast,rope,returning,machinery);
   function update(){
     ballast.position.y=b-motor.h+a+1.011;
     rope.position.y=motor.h+2.712;rope.scale.y=machinery.position.y-rope.position.y;

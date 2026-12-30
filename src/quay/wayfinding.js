@@ -1,7 +1,10 @@
 import * as T from 'three';
-import {box,painted,paper,mobile,leaf,group,cyl,ring,panel,material} from '../base/form.js';
+import {add,box,painted,paper,mobile,leaf,group,cyl,ring,panel,material} from '../base/form.js';
 import {clamp} from '../base/space.js';
 
+// All lift buttons share a bezel profile. Build these three shapes
+// once, keeping the moving parts, finish and light state independent.
+let surround,inset,halo;
 const turn=Math.PI/2;
 export const paint={
   enamel:'#193d3a',ivory:'#efe6cd',chalk:'#fbf5e4',brass:'#d1a567',ligne:'#eb7547',
@@ -99,10 +102,13 @@ export function statusBand(root,m,position,motor,{rot=0,target=-1,titles=['Quay'
 
 export function callSwitch(root,m,pos,rot=0,dir=1){
   const q=group(root,'Call station',pos,rot);
-  panel(q,m.champagne,[0,0,0],[.126,.369,.018],.034,.0025);
-  panel(q,m.oil,[0,0,.008],[.108,.35,.007],.029,.0015);
+  surround??=panel(null,m.champagne,null,[.126,.369,.018],.034,.0025).geometry;
+  inset??=panel(null,m.oil,null,[.108,.35,.007],.029,.0015).geometry;
+  add(q,surround,m.champagne,[0,0,0]);
+  add(q,inset,m.oil,[0,0,.008]);
   const lit=material(0xffd397,.34,.09,{emissive:0xffb35b,emissiveIntensity:.42});
-  ring(q,lit,[0,0,.019],.038,.00385,[0,0,0]);
+  halo??=ring(null,lit,null,.038,.00385).geometry;
+  add(q,halo,lit,[0,0,.019]);
   const switchPlate=cyl(q,m.brass,[0,0,.018],.0336,.012,48,.0336,[turn,0,0]);
   const glyph=paper(192,192,(g,w,h)=>{
     g.fillStyle='#bb894c';g.fillRect(0,0,w,h);

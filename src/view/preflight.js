@@ -129,11 +129,46 @@ export async function preflight({renderer,scene,camera,view,quay,land,fleet,orch
   if(!gl.isContextLost())for(const p of programs)p.getUniforms();
 }
 
+// Keep GL allocation demand-driven. Reserve a bitmap's pixels during
+// decode and release them on upload or expiry. On compact, the first five
+// sources fit together. The café normals can follow as space comes free.
+function nearbyTransfers({renderer,user,quay,ward},tiles){
+  if(!tiles?.length)return;
+  const {well}=quay,{motor}=well;
+  const capacity=4*1024*1024;
+  let expires=0,free=capacity;
+  return ()=>{
+    if(!tiles.length)return;
+    if(!expires){
+      const riding=motor.phase==='moving'&&motor.target===0&&well.aboard();
+      const near=ward.market.grafts.group.visible&&(user.flight||user.p.y<motor.stops[1]-2);
+      if(!riding&&!near)return;
+      // Allow the full walking window after the actual 54 m ride.
+      expires=performance.now()+18000+1000*motor.seconds;
+    }
+    const keep=expires-performance.now();
+    if(keep<=0){tiles.length=0;return}
+    while(tiles.length){
+      const t=tiles.at(-1);
+      const area=(t.image?.width||0)*(t.image?.height||0);
+      if(!area||area>capacity||renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture){
+        tiles.pop();continue;
+      }
+      if(area>free)return;
+      tiles.pop();
+      free-=area;
+      const release=()=>{free+=area};
+      ahead(renderer,t,keep,release).then(ok=>{if(!ok)release()});
+      return;
+    }
+  };
+}
+
 // A flight to the water can put the shops into a reflection probe
 // before the first lift ride. Start warming that district between
 // frames once the opening settles. A drawing material always has
 // an ordinary image available if it beats the queue.
-function districtTransfers({renderer,settings,user,home,quay},tiles){
+function districtTransfers({renderer,settings,user,home,quay},tiles,nearby){
   const ready=t=>renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture;
   const {well}=quay;
   let elapsed=0,delay=0,queue,preparing=false;
@@ -165,7 +200,8 @@ function districtTransfers({renderer,settings,user,home,quay},tiles){
     preparing=false;
   }
   return (dt=0)=>{
-    if(!dt||settings.tier<2||queue?.length===0)return;
+    if(!dt||settings.tier<2)return;
+    if(queue?.length===0&&!preparing)return nearby?.();
     elapsed+=Math.min(.125,dt);
     const close=user.flight||home.state.door||well.motor.phase==='moving'&&well.motor.target===0;
     if(!close&&elapsed<3.4)return;
@@ -185,7 +221,9 @@ function districtTransfers({renderer,settings,user,home,quay},tiles){
 export function streetTransfers(app){
   const {quay,ward,civic,herbs,renderer,settings}=app;
   const tiles=app.depot?.loader?.district;
-  if(tiles?.length&&!settings.compact)return districtTransfers(app,tiles);
+  const nearby=nearbyTransfers(app,app.depot?.loader?.nearby);
+  if(tiles?.length&&!settings.compact)return districtTransfers(app,tiles,nearby);
+  if(nearby)return nearby;
   const {well}=quay,{motor}=well;
   let pending,queued=false;
   const prepared=new Map();

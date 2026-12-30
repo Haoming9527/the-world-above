@@ -1,7 +1,7 @@
 import {Vector3,DataUtils} from 'three'
 import {C,L,R,TAU,WATER,clamp,mix,smooth,toXYZ,wrap} from '../base/space.js'
 import {seedCell} from './sowing.js'
-import {streetAt} from '../ways/survey.js'
+import {streetAt,touches} from '../ways/survey.js'
 import {contactGrid} from './contact.js'
 
 // Use an integer number of cells around the entire ring. Every cell is
@@ -159,18 +159,26 @@ export function nursery(app,options){
   function saveTrunk(species,x,z,r){posts.push({x,z,r})}
   const gather=(s,z,r=2.85)=>{
     posts.length=nearby.length=0
-    exclusion.sample(s,z,forbidden)
-    lawns.sample(s,z,mown)
-    verges.sample(s,z,uncut)
     if(!(s>-219&&s<169&&z>-127&&z<147)){
       app.woods?.forest?.query(s,z,r,saveTrunk)
     }
     for(const rect of barriers.huge){
-      if(rect.active)continue
+      // A rotated box plus its margin cannot reach farther along the
+      // axis than both half-extents and two margins.
+      if(rect.active||Math.abs(rect.z-z)>(rect.r??rect.a+rect.b)+2*r)continue
       if(clearance(rect,s,z)<r)nearby.push(rect)
     }
   }
-  function reserved(s,z,h,margin,tall=.69){
+  // Check the whole planting cell once. Expand the square in both
+  // directions for the road margin and the eight-point drill clearance.
+  // Most remote cells then need no street lookup for individual stems.
+  function nearRoad(s,z,radius){
+    const map=app.ways?.roads?.map
+    if(!map)return
+    const half=(radius+.78)/C
+    if(touches(map,s/C+.5-half,z/L+.5-half,2*half))return map
+  }
+  function reserved(s,z,h,margin,roads,tall=.69){
     const bin=barriers.grid.get(Math.floor(s/8)*65536+Math.floor(z/8))
     if(bin)for(const rect of bin){
       if(h+tall>=rect.low&&h-.05<=rect.high&&clearance(rect,s,z)<margin)return true
@@ -181,7 +189,6 @@ export function nursery(app,options){
     for(const post of posts)if(clearance(post,s,z)<margin)return true
     const deck=app.ward?.access?.floor(s,z,h+.59,true)
     if(deck&&deck.h>h-.11)return true
-    const roads=app.ways?.roads?.map
     if(roads&&streetAt(roads,s,z,margin)>=0)return true
     return false
   }
@@ -235,10 +242,14 @@ export function nursery(app,options){
     const beds=[[],[],[],[],[],[],[]]
     const range={centre,radius:1.90,partial,detailed,rows:[empty,empty,empty,empty,empty,empty,empty]}
     if(z< -L*.5+2||z>L*.5-2)return range
-    gather(s,z)
+    exclusion.sample(s,z,forbidden)
     for(const box of forbidden)if(clearance(box,s,z)<-1.44)return range
     const lots=land.city?.parcel
     if(lots?.clearance(s,z)<-1.62)return range
+    gather(s,z)
+    lawns.sample(s,z,mown)
+    verges.sample(s,z,uncut)
+    const roads=nearRoad(s,z,.5*Math.max(stepS,stepZ))
     const floor=land.height
     let flat=h===0&&Math.abs(s)<672&&Math.abs(z)<672
     if(flat){
@@ -286,7 +297,7 @@ export function nursery(app,options){
           for(const box of forbidden)if(clearance(box,x,y)<pad)return
           if(!flat)elevation(x,y,origin)
           const height=flat?0:origin[0],dx=flat?0:origin[1],dz=flat?0:origin[2]
-          if(height<WATER+.55||dx*dx+dz*dz>.12||reserved(x,y,height,pad,1.07))return
+          if(height<WATER+.55||dx*dx+dz*dz>.12||reserved(x,y,height,pad,roads,1.07))return
           const size=rise*(.712+.288*smooth(.08,.65,level))*(.951+.10*shear)
           toXYZ(x,height-.0055,y,point)
           beds[detail?5:6].push(point.x,point.y,point.z,width,
@@ -304,6 +315,13 @@ export function nursery(app,options){
       if(rand()>density)continue
       const x=(i+rand())*stepS
       const y=(j+rand())*stepZ
+      // The crop decision uses this seed and plot alone. Reject covered
+      // ground before surveying elevation, traffic and foundations.
+      if(fieldState!==0){
+        const planted=Math.abs(tracks.parcel(x,y,plan))
+        const amount=smooth(.015,.49,planted)
+        if(hash(state^239047)<amount*(fieldState>0?.966:.90))continue
+      }
       if(!flat)elevation(x,y,origin)
       const H=flat?0:origin[0],dx=flat?0:origin[1],dz=flat?0:origin[2]
       if(H<WATER-.067||H>601)continue
@@ -313,14 +331,9 @@ export function nursery(app,options){
       const margin=.125+.087*shore
       let edge=lots?.clearance(x,y)??Infinity
       for(const box of forbidden)edge=Math.min(edge,clearance(box,x,y))
-      if(edge<.018||reserved(x,y,H,margin))continue
+      if(edge<.018||reserved(x,y,H,margin,roads))continue
       const wear=land.survey.fieldTracks?.(x,y)??0
       if(wear>.55)continue
-      if(fieldState!==0){
-        const planted=Math.abs(tracks.parcel(x,y,plan))
-        const amount=smooth(.015,.49,planted)
-        if(hash(state^239047)<amount*(fieldState>0?.966:.90))continue
-      }
       let border=Infinity
       for(const box of mown)border=Math.min(border,clearance(box,x,y))
       let verge=Infinity
@@ -344,7 +357,6 @@ export function nursery(app,options){
         const spread=Math.min(broad,.081+1.53*edge)
         const id=(wetland?12:cut>.52?0:6)+Math.floor(rand()*6)
         if(k<16&&slope<.885&&edge>.22){
-          const roads=app.ways?.roads?.map
           if(!roads||streetAt(roads,x,y,.225)<0){
             // Keep the entire wind-swept tuft inside the verge. Even the
             // second, offset spray must clear paving at maximum deflection.
@@ -405,10 +417,12 @@ export function nursery(app,options){
       }
       if(seed<.016)return cell
     }
-    gather(s,z,7.7)
     cropBorders.sample(s,z,forbidden)
     for(const box of forbidden)if(clearance(box,s,z)<-5.9)return cell
-    const items=[],lots=land.city?.parcel,roads=app.ways?.roads?.map
+    gather(s,z,7.7)
+    const pad=level<2?1.58:1.34
+    const roads=nearRoad(s,z,2*Math.max(stepS,stepZ)+pad-.47)
+    const items=[],lots=land.city?.parcel
     const count=level<2?6:8
     const scale=4/count
     for(let iy=0;iy<count;iy++)for(let ix=0;ix<count;ix++){
@@ -424,12 +438,11 @@ export function nursery(app,options){
       if(density<=.02||hash(key^57391)>smooth(.011,.462,density)||tracks(x,y)>.35)continue
       // Keep the full breadth of the broadest, tilted spray off paths,
       // utility reservations, occupied parcels and neighbouring trunks.
-      const pad=level<2?1.58:1.34
       if(lots?.clearance(x,y)<pad)continue
       if(forbidden.some(box=>clearance(box,x,y)<pad))continue
       elevation(x,y,origin)
       const [height,dx,dz]=origin
-      if(height<WATER+.51||dx*dx+dz*dz>.12||reserved(x,y,height,pad,1.07))continue
+      if(height<WATER+.51||dx*dx+dz*dz>.12||reserved(x,y,height,pad,roads,1.07))continue
       if(roads){
         let blocked=false
         const q=pad-.47

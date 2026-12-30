@@ -44,7 +44,7 @@ export function createAudio({ portable } = {}) {
       if (!Context) return Promise.resolve(false)
       try {
         ctx = new Context({ latencyHint:'interactive' })
-        mixer = createMixer(ctx,ctx.destination,portable)
+        mixer = createMixer(ctx,ctx.destination,portable,true)
         field = createField(ctx,mixer)
         loader = createLoader(ctx,mixer.install,portable)
         document.addEventListener('visibilitychange', visibility)

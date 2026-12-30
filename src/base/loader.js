@@ -46,15 +46,20 @@ async function habitat(loader,signal){
 // durable Three source, including context restore. Blobs let the browser
 // decode off the GL thread, even if its image cache has evicted a surface.
 const opening=/^\/(?:residents\/(?:compact\/)?(?:cloth|weave)|geography\/(?:land|cover|horizon)|botany\/(?:compact\/)?(?:garden|garden-nr|sill|sill-nr)|(?:surfaces|fieldmats)\/[a-z0-9]+-c|visitor\/(?:plumage|relief)|archive\/(?:compact\/)?folio|cafe\/signs|workshop\/stock|grove\/(?:compact\/)?sprigs|atelier\/print|estate\/privet|library\/press|plummet\/dial|breakfast\/(?:relief|colour|index)|flowers\/press|scope\/marks-c)\.(webp|jpg)$/;
-const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears)|cafe\/(?:sand|harvest))\.webp$/;
+const delayed=/^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|ears)|cafe\/(?:sand|harvest))\.webp$/;
 // A pear illustration and a copper normal map each appear in two
 // independently loaded rooms. Let the native image cache share those.
 const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|cafe\/(?:sand-n|harvest-n|kiln-n)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/;
+// The reflection and first street view can arrive together. Prepare
+// these smaller, already requested surfaces for a normal first draw.
+const relief=/^\/(?:grafts\/pot-n|cafe\/(?:copper|copper-rm)|archive\/notices|workshop\/powder-[nr])\.webp$/;
+const compactRelief=/^\/cafe\/(?:sand-n|harvest-n|kiln-n)\.webp$/;
 const advances=new WeakMap();
 class AdvanceLoader extends LocalTextureLoader{
   constructor(manager,compact){super(manager);this.compact=compact}
   early=[];
   district=[];
+  nearby=[];
   async warm(renderer,start,progress){
     if(!this.early)return;
     const items=this.early.filter(t=>{
@@ -88,44 +93,63 @@ class AdvanceLoader extends LocalTextureLoader{
     }
   }
   load(url,ok,progress,fail){
-    const early=opening.test(url),street=delayed.test(url)||(!this.compact&&transfer.test(url));
+    const early=opening.test(url),extra=(this.compact?compactRelief:relief).test(url);
+    const street=extra||delayed.test(url)||(!this.compact&&transfer.test(url));
     if(!this.early||typeof createImageBitmap!=='function'||typeof ImageBitmap!=='function'||(!early&&!street))
       return super.load(url,ok,progress,fail);
     const t=new Texture(),key=this.manager.resolveURL(url);
     if(early)this.early.push(t);
+    else if(extra)this.nearby.unshift(t);
     else if(!this.compact)this.district.push(t);
-    const signal=this.manager.abortController.signal;
-    const native=()=>imageSource(this,key,signal,progress);
-    const original=async()=>{
-      let blob;
-      try{blob=await assetBlob(key,{signal,priority:this.priority})}
-      catch(error){
-        // Keep the older image path if fetch itself is unavailable.
-        if(signal.aborted||error.name!=='Error'||error.status!==undefined)throw error;
-        return native();
-      }
-      const image=new Image();
-      let link;
-      try{
-        link=URL.createObjectURL(blob);
-        await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=link});
-      }catch{
-        // A restrictive page may block object URLs. Only try the direct
-        // image path if we can actually decode the downloaded bytes.
-        const bitmap=await createImageBitmap(blob);
-        bitmap.close();
-        if(signal.aborted)throw signal.reason;
-        return native();
-      }finally{if(link)URL.revokeObjectURL(link)}
-      advances.set(t.source,blob);
-      return image;
-    };
-    return fillImage(this.manager,key,t,original,ok,fail);
+    else this.nearby.push(t);
+    return buffered(this,t,key,ok,progress,fail);
   }
 }
+function buffered(loader,t,key,ok,progress,fail){
+  const signal=loader.manager.abortController.signal;
+  const native=()=>imageSource(loader,key,signal,progress);
+  const original=async()=>{
+    let blob;
+    try{blob=await assetBlob(key,{signal,priority:loader.priority})}
+    catch(error){
+      // Keep the older image path if fetch itself is unavailable.
+      if(signal.aborted||error.name!=='Error'||error.status!==undefined)throw error;
+      return native();
+    }
+    const image=new Image();
+    let link;
+    try{
+      link=URL.createObjectURL(blob);
+      await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=link});
+    }catch{
+      // A restrictive page may block object URLs. Only try the direct
+      // image path if we can actually decode the downloaded bytes.
+      const bitmap=await createImageBitmap(blob);
+      bitmap.close();
+      if(signal.aborted)throw signal.reason;
+      return native();
+    }finally{if(link)URL.revokeObjectURL(link)}
+    advances.set(t.source,blob);
+    return image;
+  };
+  return fillImage(loader.manager,key,t,original,ok,fail);
+}
+
+// The maintenance finish streams on approach. Its shader can link in
+// parallel with the bitmap decode, outside the one-shot startup queue.
+export async function streamedPlate(renderer,url,flipY){
+  const loader=nativeTextures();
+  const texture=typeof createImageBitmap==='function'&&typeof ImageBitmap==='function'
+    ?await new Promise((ok,fail)=>buffered(loader,new Texture(),loader.manager.resolveURL(url),ok,undefined,fail))
+    :await loader.loadAsync(url);
+  texture.flipY=flipY;
+  await ahead(renderer,texture);
+  return texture;
+}
+
 // Three ignores unpack orientation for ImageBitmap sources. Old engines
 // skipping the orientation option must upload their original HTML image.
-export async function ahead(renderer,t){
+export async function ahead(renderer,t,keep=18000,release){
   const blob=advances.get(t.source);
   if(!blob)return;
   advances.delete(t.source);
@@ -148,11 +172,12 @@ export async function ahead(renderer,t){
   const cleanup=()=>{
     if(t.image===bitmap)t.image=original;
     if(t.onUpdate===done)t.onUpdate=previous;
-    clearTimeout(limit);bitmap.close();
+    clearTimeout(limit);bitmap.close();release?.();
   };
   const done=image=>{cleanup();previous?.call(t,image)};
-  const limit=setTimeout(cleanup,18000);
+  const limit=setTimeout(cleanup,keep);
   t.onUpdate=done;t.image=bitmap;
+  return true;
 }
 
 class BlockLoader extends AdvanceLoader{

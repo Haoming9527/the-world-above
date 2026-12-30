@@ -1,4 +1,4 @@
-import {nativeTextures} from '../base/images.js';
+import {streamedPlate} from '../base/loader.js';
 import * as T from 'three';
 import {primaryFinish} from './rivets.js';
 import {supportRings} from './anchors.js';
@@ -98,21 +98,6 @@ async function prepare(host,template,material){
   linked?.getAttributes?.();
 }
 
-async function decode(texture){
-  const original=texture.image;
-  if(typeof createImageBitmap==='function'){
-    try{
-      const bitmap=await createImageBitmap(original,{
-        imageOrientation:'none',colorSpaceConversion:'none',premultiplyAlpha:'none'
-      });
-      return {texture,original,bitmap};
-    }catch{
-      // A browser without bitmap support uploads the decoded element.
-    }
-  }
-  return {texture,original};
-}
-
 export async function condition({ground,depot,parent,host,group,coat,template}){
   const links=seats(parent);
   const mat=primaryFinish(ground,depot,{vertexHeader,vertexBody,whenDistant,endDistant,fragmentHeader,fragmentBody,linkFinish});
@@ -120,7 +105,7 @@ export async function condition({ground,depot,parent,host,group,coat,template}){
   mat.defaultAttributeValues.facing=[-2,1,1];
   const field=depot.field;
   const active=depot.compact?'shelter-small':'shelter';
-  const atlas=nativeTextures().loadAsync('/sky/'+active+'.webp').then(decode);
+  const atlas=streamedPlate(host.renderer,'/sky/'+active+'.webp',false);
   // The scans already serve the streets. Share exactly the same textures,
   // including the compact equivalents and their linear roughness channels.
   const u=mat.uniforms;
@@ -136,18 +121,12 @@ export async function condition({ground,depot,parent,host,group,coat,template}){
     sWalk:vector(),sSpan:vector(),sPosts:array(2,T.Vector3),
     sEntry:array(4),sJamb:array(4,T.Vector3),sHeight:array(4,T.Vector3)
   });
-  const [{texture,original,bitmap}]=await Promise.all([atlas,prepare(host,template,mat)]);
-  texture.flipY=false;texture.colorSpace=T.NoColorSpace;
+  const [texture]=await Promise.all([atlas,prepare(host,template,mat)]);
+  texture.colorSpace=T.NoColorSpace;
   texture.name='Maintenance • two local ranges and precipitation';
   texture.anisotropy=depot.compact?2:4;
   u.sSky.value=texture;
-  try{
-    if(bitmap)texture.image=bitmap;
-    host.renderer.initTexture(texture);
-  }finally{
-    texture.image=original;
-    bitmap?.close();
-  }
+  host.renderer.initTexture(texture);
   let prior=null,zone=null,last=null,hanger=null;
   const acquired=performance.now();
   return (station,part,details)=>{

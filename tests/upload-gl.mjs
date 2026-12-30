@@ -9,10 +9,11 @@ export function installReadback({fail}) {
     /^\/(?:surfaces|fieldmats)\/[a-z0-9]+-c\.webp$/,
     /^\/(?:visitor\/(?:plumage|relief)|archive\/(?:compact\/)?folio|cafe\/signs|workshop\/stock)\.(?:webp|jpg)$/,
     /^\/(?:atelier\/print|estate\/privet|library\/press|plummet\/dial|flowers\/press|scope\/marks-c)\.(?:webp|jpg)$/,
-    /^\/breakfast\/(?:relief|colour|index|snyder)\.(?:webp|jpg)$/,
+    /^\/sky\/shelter(?:-small)?\.webp$/,
+    /^\/breakfast\/(?:relief|colour|index|snyder|compact\/snyder)\.(?:webp|jpg)$/,
     /^\/(?:grafts\/(?:compact\/)?register|archive\/(?:compact\/)?bindings|understory\/(?:compact|herbarium|(?:compact\/)?ears))\.webp$/,
-    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot)|workshop\/powder|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/,
-    /^\/cafe\/(?:sand|harvest|sand-n|harvest-n|kiln-n|copper-n)\.webp$/
+    /^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|pot|pot-n)|archive\/notices|workshop\/powder(?:-[nr])?|civic\/(?:n|rm|c|paving)|riparian\/(?:stone|mineral))\.webp$/,
+    /^\/cafe\/(?:sand|harvest|sand-n|harvest-n|kiln-n|copper|copper-n|copper-rm)\.webp$/
   ];
   const watch=path=>inventory.some(re=>re.test(path));
   const paths=new WeakMap(),urlPath=new Map(),managed=new WeakSet(),live=new Set();

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {group,cyl,ball,peg,wire,quad,material} from '../base/form.js';
 import {box,turn,both,H,dye,paint,wood,print,registerUV,timber,grid} from './common.js';
 import {bottle,brassLabel} from './wares.js';
+import {snyderPrint} from '../surfaces/snyder.js';
 import {pencil} from './sample.js';
 
 const height=.904;
@@ -87,8 +88,7 @@ function lamp(g,p){
 
 function printStudy(g,p,{loader,compact}){
   const pos=group(g,'Earth study • 1900',[-.206,1.855,-.441]);
-  const map=loader.load('/breakfast/'+(compact?'compact/snyder.webp':'snyder.jpg'));
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=compact?4:8;
+  const map=snyderPrint(loader,compact);
   const ink=material(0xffffff,.682,0,{map});
   ink.name='Snyder • Passmore';ink.userData.albedo=[.90,.832,.627];
   box(pos,p.dark,[0,0,0],[.629,.847,.054],.004);

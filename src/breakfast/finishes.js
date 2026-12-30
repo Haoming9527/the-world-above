@@ -1,3 +1,4 @@
+import {snyderPrint} from '../surfaces/snyder.js';
 import {carded} from '../surfaces/carded.js';
 import * as T from 'three';
 import {rgb} from './workshop.js';
@@ -12,6 +13,7 @@ export function inTile(tile,u,v) {
 
 export function finishes(surface,loader,compact=false) {
   function image(name,srgb=true) {
+    if(name==='snyder.jpg'&&srgb)return snyderPrint(loader,compact);
     const asset=compact&&name!=='thread.webp'?'compact/'+name.replace('.jpg','.webp'):name;
     const tex=loader.load('/breakfast/'+asset);
     tex.name='Quay • '+name;

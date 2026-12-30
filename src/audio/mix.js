@@ -23,9 +23,7 @@ export function slew(param, value, now, seconds = .04) {
 // Two synthetic early/late reflection fields. Room first taps correspond to
 // sightlines in the studio and nearby partitions. Outside returns belong to
 // trees and opposite façades, never an implausibly near ceiling.
-function reflected(ctx, destination, exterior) {
-  const conv = ctx.createConvolver()
-  conv.normalize = false
+function impulse(ctx, exterior) {
   const sr = ctx.sampleRate
   const decay = exterior ? 1.2 : .38
   const distances = exterior ? [10,24,32,47,79,91] : [2.8,4.1,5.7,7.1,8.3,10.3,13.35]
@@ -50,7 +48,13 @@ function reflected(ctx, destination, exterior) {
       samples[offset] += (i%2 === channel ? .44 : -.26) / (1 + i*.45)
     })
   }
-  conv.buffer = ir
+  return ir
+}
+
+function reflected(ctx, destination, exterior, prepare) {
+  const conv = ctx.createConvolver()
+  conv.normalize = false
+  prepare(() => { conv.buffer = impulse(ctx, exterior) })
   conv.connect(filter(ctx, destination, exterior ? 3850 : 6800))
   return conv
 }
@@ -106,7 +110,19 @@ function compressor(ctx, output) {
   return limiter
 }
 
-export function createMixer(ctx, destination = ctx.destination, portable=false) {
+export function createMixer(ctx, destination = ctx.destination, portable=false, deferReflections=false) {
+  // Context activation needs the trusted gesture. The two impulse
+  // responses can be prepared independently while recordings load.
+  // Offline rendering and browsers without idle callbacks stay synchronous.
+  const pending = []
+  const prepare = deferReflections && globalThis.requestIdleCallback
+    ? run => pending.push(run) : run => run()
+  function next() {
+    if (!pending.length) return
+    pending.shift()()
+    if (pending.length) requestIdleCallback(next)
+  }
+
   const master = level(ctx, destination, 0)
   const sum = level(ctx, compressor(ctx, master), 1.345)
 
@@ -117,8 +133,9 @@ export function createMixer(ctx, destination = ctx.destination, portable=false) 
   const sky = panner(ctx, shade)
   const outside = level(ctx, shade, 1)
   const local = level(ctx, sum, 1)
-  const roomSend = level(ctx, reflected(ctx, sum, false), .2)
-  const streetSend = level(ctx, reflected(ctx, shade, true), .224)
+  const roomSend = level(ctx, reflected(ctx, sum, false, prepare), .2)
+  const streetSend = level(ctx, reflected(ctx, shade, true, prepare), .224)
+  if (pending.length) requestIdleCallback(next)
   // Skylit halls use both the short wall returns and the longer façade
   // tail. Their direct sources sit inside the street aperture.
   const vault = level(ctx, local, 1)
@@ -258,6 +275,8 @@ export function createMixer(ctx, destination = ctx.destination, portable=false) 
 
   return {
     install(additions) {
+      // No clip can play before both wet paths are ready.
+      while (pending.length) pending.shift()()
       for (const clip of Object.values(additions)) {
         if (clip.generated) generated+=4*clip.buffer.length*clip.buffer.numberOfChannels
       }
@@ -269,6 +288,7 @@ export function createMixer(ctx, destination = ctx.destination, portable=false) 
     setVolume(value) { slew(master.gain, value, ctx.currentTime, value ? .083 : .008) },
     stats: () => ({ tracks:tracks.size, voices:moving.size, played:count,generated }),
     dispose() {
+      pending.length = 0
       for (const { voice } of moving) voice.stop()
       for (const { voice } of tracks.values()) voice.stop()
       master.disconnect()

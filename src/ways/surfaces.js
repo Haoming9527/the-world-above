@@ -202,6 +202,30 @@ export function finishes(app){
 
 const C=new T.Color(),P=new T.Vector3();
 const number=(value,t)=>typeof value==='function'?value(t):value;
+// Deck strips use an indexed triangle list with independent vertices at
+// creases. Accumulate the same area-weighted face normals as Three, in
+// triangle order. Pack normalized results directly into the final buffer.
+function deckNormals(p,index){
+  const sums=new Float32Array(p.length),packed=new Int16Array(p.length);
+  for(let i=0;i<index.length;i+=3){
+    const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3;
+    const ax=p[a]-p[b],ay=p[a+1]-p[b+1],az=p[a+2]-p[b+2];
+    const cx=p[c]-p[b],cy=p[c+1]-p[b+1],cz=p[c+2]-p[b+2];
+    const x=cy*az-cz*ay,y=cz*ax-cx*az,z=cx*ay-cy*ax;
+    sums[a]+=x;sums[a+1]+=y;sums[a+2]+=z;
+    sums[b]+=x;sums[b+1]+=y;sums[b+2]+=z;
+    sums[c]+=x;sums[c+1]+=y;sums[c+2]+=z;
+  }
+  for(let i=0;i<sums.length;i+=3){
+    const x=sums[i],y=sums[i+1],z=sums[i+2];
+    const k=1/(Math.sqrt(x*x+y*y+z*z)||1);
+    packed[i]=Math.round(Math.fround(x*k)*32767);
+    packed[i+1]=Math.round(Math.fround(y*k)*32767);
+    packed[i+2]=Math.round(Math.fround(z*k)*32767);
+  }
+  return new T.BufferAttribute(packed,3,true);
+}
+
 // Cross section coordinates are transverse offset, height above finished
 // grade and texture ordinate. Splitting strips at the crease retains crisp
 // faces along a rounded edge. The profile itself follows the surveyed curve.
@@ -250,11 +274,11 @@ export class Sheets{
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(p,3));
       if(mat.map)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-      g.setAttribute('color',new T.Uint16BufferAttribute(colors.map(x=>Math.round(Math.min(x,1)*65535)),3,true));
-      g.setIndex(index);g.computeVertexNormals();
-      const f=g.attributes.normal.array,nn=new Int16Array(f.length);
-      for(let i=0;i<f.length;i++)nn[i]=Math.round(f[i]*32767);
-      g.setAttribute('normal',new T.Int16BufferAttribute(nn,3,true));
+      const tint=new Uint16Array(colors.length);
+      for(let i=0;i<tint.length;i++)tint[i]=Math.round(Math.min(colors[i],1)*65535);
+      g.setAttribute('color',new T.BufferAttribute(tint,3,true));
+      g.setIndex(index);
+      g.setAttribute('normal',deckNormals(g.attributes.position.array,g.index.array));
       if(style.length)g.setAttribute('worksFinish',new T.Float32BufferAttribute(style,4));
       if(limit.length)g.setAttribute('railLimits',new T.Float32BufferAttribute(limit,4));
       g.computeBoundingSphere();
