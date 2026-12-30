@@ -31,7 +31,7 @@ The [same solver as the peninsula](peninsula.md) traces a diffuse sky, local lam
 
 The [housing charts](housing-light.md) add the actual front and return faces of each wedge stone, its soffit and its spandrel. A sample on a tapered face follows the indexed triangle under its texture coordinates. The integration weights follow the area on each side of that diagonal. Clamping the filter to each chart keeps adjacent blocks separate. The signed sun coordinate weights the small reflected sunrise signal to keep it visible in the shadow of the railway. Each lighting basis has its own shader program cache key.
 
-| Quantity | Measurement before combining the remaining city work |
+| Quantity | Measurement with the gallery houses |
 | --- | ---: |
 | Exported triangles including 187 degenerate faces skipped by the solver | 9,806,768 |
 | Lamp triangles | 1,224 |
@@ -42,7 +42,7 @@ The [housing charts](housing-light.md) add the actual front and return faces of 
 | Largest area-weighted discrepancy over six building signals | 0.50% |
 | Quantized ground sky RMS error | 0.00197 |
 | Clipped ground coefficients | 0 |
-| Ground and building payload together | 1,886,222 bytes |
+| Ground and building payload together | 1,907,973 bytes |
 
 Two exports matched for all geometry, metadata and sample coordinates. The reconstructed building bytes agreed between Python and JavaScript at every receiver. The GPU check read back 1,536 bank locations at each of seven conditions including distance transitions and the four solar anchors. The maximum linear RGB or coverage error was 0.0000195. With the WebGL texture limits set to 16 per stage on the touch run, the busiest checked shader used 15 slots. The waterworks used at most nine in its building pass.
 
