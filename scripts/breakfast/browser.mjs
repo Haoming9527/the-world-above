@@ -25,7 +25,8 @@ try {
       {"imports":{"three":"/node_modules/three/build/three.module.js",
       "three/addons/":"/node_modules/three/examples/jsm/"}}</script>`
     });
-    const image=/^\/(breakfast|surfaces|chaircast)\//.test(pathname);
+    const image=/^\/(breakfast|surfaces|chaircast)\//.test(pathname)||
+      /^\/home\/carded(?:-small)?\.webp$/.test(pathname);
     if(!image&&!/^\/(src|node_modules\/three)\//.test(pathname))return route.abort();
     const filename=path.join(root,image?'public':'',pathname);
     const type=pathname.endsWith('.bin')?'application/octet-stream':
