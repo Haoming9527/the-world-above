@@ -43,6 +43,8 @@ If performance drops, enable adaptive resolution or step down a graphics tier. T
 
 ## A guide to the source
 
+Use the [field guide](docs/index.md) to look up an individual room, street, object or rendering technique.
+
 - [Engineering](docs/engineering.md) and [photographic references](docs/photography.md) explain the rotating frame, light, weather and visual direction.
 - [main.js](src/main.js) assembles the world. [space.js](src/base/space.js) converts rim arc, height and axial distance to Cartesian coordinates. Position and altitude are in metres, time intervals in seconds, angles in radians. The local clock uses decimal hours.
 - [The bed](docs/bed.md), [breakfast](docs/breakfast.md), [the field cupboard](docs/arrival.md), [the chair](docs/chaircast.md), [the indoor tree](docs/botany.md), [sliding doors](docs/roller.md) and [the sparrow](docs/visitor.md) describe the first room.
