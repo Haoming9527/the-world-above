@@ -4,6 +4,9 @@ export function installReadback({fail}) {
   // Independent control inventory. Include the two shared illustrations
   // left with the native loader as well as the accelerated sources.
   const inventory=[
+    /^\/light\/(?:compact\/)?fold\.webp$/,
+    /^\/(?:workshop\/stock-small|cafe\/(?:signs-small|kiln|awning))\.webp$/,
+    /^\/(?:lido\/(?:pebbles(?:-n)?|faience-r|vine-n)|plummet\/pine1c)\.webp$/,
     /^\/(?:residents\/(?:compact\/)?(?:cloth|weave)|geography\/(?:land|cover|horizon))\.(?:webp|jpg)$/,
     /^\/(?:botany\/(?:compact\/)?(?:garden|garden-nr|sill|sill-nr)|grove\/(?:compact\/)?sprigs)\.(?:webp|jpg)$/,
     /^\/(?:surfaces|fieldmats)\/[a-z0-9]+-c\.webp$/,
@@ -87,7 +90,8 @@ export function installReadback({fail}) {
     const source=args.at(-1),path=pathOf(source);
     if(!path||!watch(path))return;
     const texture=this.getParameter(this.TEXTURE_BINDING_2D),data=stores.get(texture);
-    if(data&&[this.RGBA8,this.SRGB8_ALPHA8].includes(data.format))
+    // Faience stores two linear channels. RGBA readback supplies blue zero and opaque alpha.
+    if(data&&[this.RG8,this.RGBA8,this.SRGB8_ALPHA8].includes(data.format))
       images.set(texture,{...data,path,bm:typeof ImageBitmap==='function'&&source instanceof ImageBitmap});
   });
   window.__checkUploads=gl=>{

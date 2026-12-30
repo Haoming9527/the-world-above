@@ -17,6 +17,7 @@ const plants=decodePlants(data.buffer.slice(data.byteOffset,data.byteOffset+data
 const geometry=JSON.parse(readFileSync(root+'/meta.json'));
 const records=JSON.parse(readFileSync(folder+'/index.json'));
 const values=gunzipSync(readFileSync(folder+'/details.bin'));
+const extra=records.linen?values.subarray(records.linen.start):null;
 const room=new T.Group();
 room.position.y=54;
 for(const f of geometry.fixtures){
@@ -42,16 +43,16 @@ const diagnostic=[];
 console.warn=message=>diagnostic.push(message);
 try{
   last.position.z+=.001;
-  assert.equal(anchorGardens(room,values,records,gallery),null);untouched();
+  assert.equal(anchorGardens(room,values,records,gallery,extra),null);untouched();
   last.position.z-=.001;
-  assert.equal(anchorGardens(room,values.subarray(0,-12),records,gallery),null);untouched();
+  assert.equal(anchorGardens(room,values.subarray(0,-12),records,gallery,extra),null);untouched();
   const broken=structuredClone(records);
   broken.anchors.table[sorted.at(-1)[0]].offset=0;
-  assert.equal(anchorGardens(room,values,broken,gallery),null);untouched();
+  assert.equal(anchorGardens(room,values,broken,gallery,extra),null);untouched();
   assert.equal(anchorGardens(room,values,{},gallery),null);untouched();
   assert.equal(diagnostic.length,3);
 }finally{console.warn=warn}
-const binding=anchorGardens(room,values,records,gallery);
+const binding=anchorGardens(room,values,records,gallery,extra);
 let count=0,checked=0;
 for(const m of room.children){
   assert.equal(m.material.defines[flag],1);
@@ -65,6 +66,7 @@ for(const m of room.children){
     assert.equal(room.children.filter(o=>o.geometry===m.geometry).length,1);
   }
   let off=records.anchors.start+12*e.offset;
+  let aux=6*(records.vertexCount+e.offset);
   for(let i=0;i<a.garden.count;i++){
     const fixed=a.garden.getX(i)===0&&a.garden.getY(i)===0&&a.garden.getZ(i)===0;
     for(let j=0;j<12;j++){
@@ -72,9 +74,16 @@ for(const m of room.children){
       assert.equal(coefficient,fixed?values[off++]:0);
       checked++;
     }
+    if(extra)for(let k=0;k<6;k++){
+      const attr=k>=3?a.gardenHinge:a.gardenFold;
+      const value=Math.round(255*attr.getComponent(i,k%3));
+      assert.equal(value,fixed?extra[aux++]:0);
+      checked++;
+    }
     if(fixed)count++;
   }
   assert.equal(off,records.anchors.start+12*(e.offset+e.count));
+  if(extra)assert.equal(aux,6*(records.vertexCount+e.offset+e.count));
 }
 assert.deepEqual(binding,{count,bytes:checked});
 console.log('All rigid data, moving vertices and fallback checks passed',binding);
@@ -107,5 +116,5 @@ for(const m of room.children){
   }
 }
 assert.equal(seen.size,coverage.grids.length);
-assert.equal((moving+count)*12,checked);
+assert.equal((moving+count)*(extra?18:12),checked);
 console.log('Full gust and flutter envelope',{moving,margin});

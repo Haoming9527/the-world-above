@@ -71,6 +71,11 @@ def store(atlas,path,quality):
 
 
 def pack(root,out,radius,quality,compact_only=False):
+    # A curtain survey uses different solar coefficients, even when the
+    # chart hash matches. Keep its two resolutions in step.
+    existing=out/'index.json'
+    if existing.exists() and 'linen' in json.loads(existing.read_text()):
+        raise ValueError('Rebuild both curtain profiles with scripts/light/linen/transfer.py')
     d=json.loads((root/'meta.json').read_text());settings=json.loads((root/'settings.json').read_text())
     data=np.memmap(root/'response.bin',dtype='<f4',mode='r').reshape(-1,18)
     assert np.isfinite(data).all() and (data>=-.000001).all()

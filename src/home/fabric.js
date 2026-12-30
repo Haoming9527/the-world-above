@@ -71,12 +71,16 @@ float seamLine(float d,float along) {
     (1.+resolved*.39*sin(1597.*along));
 }
 `;
-const diffusion=/*glsl*/`
+const absorption=/*glsl*/`
   // Each panel is a surface of woven fibres. Coverage is controlled by yarn
   // density, doubled seams, line of sight through the weave and folded layers.
   vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
   vec3 toCloth=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
-  vec3 ray=normalize(toCloth);
+  #ifdef FLAX_SHADOW
+    vec3 ray=uSun;
+  #else
+    vec3 ray=normalize(toCloth);
+  #endif
   vec3 p=cameraPosition+toCloth;
   p.y-=54.;
   vec2 border=clothUV.xy;
@@ -115,6 +119,8 @@ const diffusion=/*glsl*/`
   float directTransmission=exp(-tau/mu-(1.74+.54*uGather)*more);
   diffuseColor.a=clamp(1.-directTransmission,.43,.998);
 
+`;
+const diffusion=absorption+/*glsl*/`
   // Horizontal visibility limits for both faces were measured on the relaxed
   // drape. External occlusion still comes from Three's moving solar shadow map.
   float sky=dot(sight.xy,vec2(.5)),room=dot(sight.zw,vec2(.5));
@@ -196,6 +202,22 @@ function mount(g,panel,mat,open,gather,day,lamps,slubs){
     Object.assign(s.uniforms,uniforms);
     s.vertexShader=motion+threads+s.vertexShader.replace('#include <beginnormal_vertex>',weave)
       .replace('#include <begin_vertex>','vec3 transformed=wind;');
+    if(s.defines?.FLAX_SHADOW){
+      // Orthographic view from inside. Shear only the raster coordinates,
+      // keeping physical positions intact for surface and depth derivatives.
+      s.vertexShader='uniform vec3 uSun;\n'+s.vertexShader.replace('#include <project_vertex>', /*glsl*/`
+        #include <project_vertex>
+        vec3 plane=transformed;
+        plane.xy-=(plane.z+3.512)*uSun.xy/uSun.z;
+        gl_Position=projectionMatrix*vec4(plane,1.);
+      `);
+      s.fragmentShader=incoming+s.fragmentShader.replace('#include <opaque_fragment>',absorption+/*glsl*/`
+        // Store the lost fraction and its depth moment. The white threads
+        // reflect and scatter separately in the off-line transport solve.
+        gl_FragColor=vec4(diffuseColor.a,diffuseColor.a*(p.z+3.875),0.,1.);
+      `);
+      return;
+    }
     s.fragmentShader=incoming+s.fragmentShader.replace('#include <shadowmap_pars_fragment>',
       '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
       .replace('#include <opaque_fragment>',diffusion);
@@ -263,7 +285,7 @@ export function sheers(room,assets,m,day,state){
     assets.manager.itemError(id);
   }).finally(()=>assets.manager.itemEnd(id));
   let exterior=false;
-  return (eyeZ=0)=>{
+  function update(eyeZ=0){
     // The low-iron panes use transparent order 4. From the balcony they
     // must be drawn over the sheers. From the room they lie behind them.
     const outside=eyeZ< -3.747;
@@ -278,5 +300,6 @@ export function sheers(room,assets,m,day,state){
     open.value=state.slide;gather.value=state.gather;
     lamps.value=state.lamps==null?day.uNight.value:+state.lamps;
     for(const move of sliders)move(gather.value);
-  };
+  }
+  return {update,faces};
 }

@@ -109,7 +109,7 @@ export async function createHome(scene,assets,rig,barriers,state=homeState()){
     night.update(rig.uniforms.uHour.value,state.radio,state.lamps==null?rig.uniforms.uNight.value:+state.lamps,seconds);
     kitchen.update(seconds,state.waterOn,state.drawer);
     drawerCollision.x=4.187-kitchen.drawer.z;
-    glazing.update();doors();drape(user.world.z);plants.update(seconds,rig.uniforms.uSun.value,rig.uniforms.uFlux.value);
+    glazing.update();doors();drape.update(user.world.z);plants.update(seconds,rig.uniforms.uSun.value,rig.uniforms.uFlux.value);
   }
-  return {room,m,state,update,plants,bed,kitchen,breakfast,night,desk,bath,scope,library,bell,nook};
+  return {room,m,state,update,drape,plants,bed,kitchen,breakfast,night,desk,bath,scope,library,bell,nook};
 }

@@ -21,6 +21,13 @@ function armchair(hour){
 const bed={start:true,time:{hour:6.3,elapsed:1.625}};
 const poses={
   true:bed,
+  dining:look([1.32,1.362,.356],[1.3,.558,-1.12]),
+  side:look([-.52,1.5,-2.514],[-2.37,.69,1.549]),
+  held:{...bed,home:{drawn:true,gather:1}},
+  half:{...bed,home:{drawn:false,gather:.5}},
+  breakfast:look([-1.02,1.31,.425],[1.2,.46,-1.3],7.93),
+  noon:look([-.33,1.511,2.05],[.65,.775,-2.07],12),
+  lamplight:look([.39,1.67,1.97],[.47,1.45,-2.74],21.8),
   readingLamp:armchair(22.8),
   readingDay:armchair(9.44),
   paired:look([-2.33,1.15,-1.32],[-3.146,.228,-2.715]),
@@ -40,7 +47,7 @@ for(const [label,folder] of [['control',control],['candidate',resolve(root,'fini
   const {browser,page,errors,requests}=await launch({url:null,touch,width:touch?414:1920,height:touch?868:1080});
   try{
     const received=[];
-    if(!(process.env.LIVE&&label==='candidate'))await page.route(/\/light\/(?:index\.json|details\.bin|(?:compact\/)?(?:sky|sun|lamp|aux)\.webp)(?:\?.*)?$/,async route=>{
+    if(!(process.env.LIVE&&label==='candidate'))await page.route(/\/light\/(?:index\.json|details\.bin|(?:compact\/)?(?:sky|sun|lamp|aux|fold)\.webp)(?:\?.*)?$/,async route=>{
       const path=new URL(route.request().url()).pathname.split('/light/')[1];
       received.push(path);
       await route.fulfill({path:resolve(folder,path)});
@@ -54,9 +61,9 @@ for(const [label,folder] of [['control',control],['candidate',resolve(root,'fini
       return app.indirect.meta;
     });
     assert.deepEqual(result.meta,meta);
-    if(process.env.LIVE&&label==='candidate')received.push(...requests.map(r=>new URL(r).pathname).filter(p=>/^\/light\/(?:index\.json|details\.bin|(?:compact\/)?(?:sky|sun|lamp|aux)\.webp)$/.test(p)).map(p=>p.slice(7)));
-    assert.equal(received.length,6);
-    assert.equal(received.filter(f=>f.startsWith('compact/')).length,touch?4:0);
+    if(process.env.LIVE&&label==='candidate')received.push(...requests.map(r=>new URL(r).pathname).filter(p=>/^\/light\/(?:index\.json|details\.bin|(?:compact\/)?(?:sky|sun|lamp|aux|fold)\.webp)$/.test(p)).map(p=>p.slice(7)));
+    assert.equal(received.length,meta.linen?7:6);
+    assert.equal(received.filter(f=>f.startsWith('compact/')).length,touch?(meta.linen?5:4):0);
     result.anchors=await page.evaluate(()=>{
       const {renderer,indirect,home}=app;
       const gl=renderer.getContext();

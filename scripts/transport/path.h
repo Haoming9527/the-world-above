@@ -175,14 +175,23 @@ HD float portalSky(const Query& query, const TraceOptions& cfg, V p, V n, Pair u
     return query.blocked(p,d,FAR) ? 0.f : skyRadiance(cfg,d)*portalWeight(cfg,n,d,r2);
 }
 
+#include "drape.h"
+
 // Output is the white Lambertian response in scene-linear units. Never bake
 // incident direct sunlight on the primary point, which casts live shadows.
 template<int Suns,class Query>
 HD void integrate(const Scene& scene, const Query& query, const TraceOptions& cfg,
                   Sample point, Sequence seq, Output<Suns>& result) {
+    if constexpr (Suns==4) {
+        if (cfg.flax==-2.f) {
+            trackPanels(scene,query,cfg,point,seq,result);
+            return;
+        }
+    }
     V n = point.normal;
     V p = lifted(point.position,n,cfg.epsilon);
     V beta{1,1,1};
+    float through=1.f;
     for (int depth=0;; ++depth) {
         bool needLamp = scene.nLamps > 0 && (depth>0 || !cfg.indirectLamps);
         if (needLamp) {
@@ -196,6 +205,9 @@ HD void integrate(const Scene& scene, const Query& query, const TraceOptions& cf
         }
         V dir = overCosine(n,seq.pair(depth*3));
         Hit hit = query.closest(p,dir);
+        if (cfg.flax>=0.f)
+            panelResponse(query,cfg,p,dir,hit.face<0 ? FAR : hit.t,beta,
+                          seq.pair(2048+depth),through,result);
         if (hit.face<0) {
             float w = portal ? cosineSkyWeight(cfg,p,n,dir) : 1.f;
             result.values[SKY] = result.values[SKY] + beta*(skyRadiance(cfg,dir)*w);
@@ -223,7 +235,13 @@ HD void integrate(const Scene& scene, const Query& query, const TraceOptions& cf
                 // Normalize integrated direct irradiance at normal incidence to 1.
                 float irradiance = cosIn * (2.f/(1.f+cfg.cosRadius));
                 int j = sunIndex(s);
-                result.values[j] = result.values[j] + beta * (irradiance*INV_PI);
+                V weight=beta;
+                if (cfg.flax>=0.f) {
+                    weight=weight*through;
+                    V q;
+                    if (crossSheer(p,toSun,FAR,cfg.flax,q)) weight=weight*lookThrough(q,toSun,false,cfg.flax).clear;
+                }
+                result.values[j] = result.values[j] + weight * (irradiance*INV_PI);
             }
         }
     }

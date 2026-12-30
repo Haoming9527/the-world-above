@@ -1,4 +1,4 @@
-"""Validate and optionally install only the ten room plates and records."""
+"""Validate and optionally install only the nominated room plates and records."""
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from hashlib import sha256
@@ -27,7 +27,18 @@ def files(root):
     start=(index['vertexCount']+(17*6*21*6 if field['roomGrid'] else 0))*12+field['bytes']
     assert spec['start']==start and spec['samples']>0
     payload=gzip.decompress((root/'details.bin').read_bytes())
-    assert len(payload)==start+12*spec['count']
+    base=start+12*spec['count']
+    keys=['sky','sun','lamp','aux']
+    if 'linen' in index:
+        linen=index['linen']
+        assert linen['start']==base and not base%3
+        assert len(linen['spectra'])==12
+        assert all(len(row)==24 and min(row)>=0 and max(row)<1 for row in linen['spectra'])
+        assert len(payload)==base+6*(spec['count']+index['vertexCount'])
+        assert linen['samples']>0 and linen['bounces']==index['bounces']
+        keys.append('fold')
+    else:
+        assert len(payload)==base
     row=0
     for entry in sorted(spec['table'].values(),key=lambda e:e['offset']):
         assert entry['offset']==row and entry['count']>0
@@ -36,10 +47,11 @@ def files(root):
     paths=[]
     for scale in [1,2]:
         folder='compact/' if scale==2 else ''
-        for key in ['sky','sun','lamp','aux']:
+        for key in keys:
             name=folder+key+'.webp'
             with Image.open(root/name) as im:
-                assert im.size==(index['width']//scale,index['height']//scale)
+                width=index['width']*(2 if key=='fold' else 1)
+                assert im.size==(width//scale,index['height']//scale)
                 im.load()
             paths.append(name)
     paths+=['details.bin','index.json']

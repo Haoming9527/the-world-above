@@ -6,6 +6,8 @@ import {batchRoom} from './batch.js';
 import {attachDiffuse,probeGrid} from './lobes.js';
 import {anchorGardens} from './vessels.js';
 import {canopyVolumes} from './canopy.js';
+import {windowFilter} from './window-filter.js';
+import {panelLight} from './panels.js';
 import {rugContacts} from './rug.js';
 import {smooth,mix} from '../base/space.js';
 
@@ -30,13 +32,16 @@ export async function loadCache(depot,path='/light'){
     }
     return t;
   };
-  const [meta,values,...maps]=await Promise.all([
-    assetJSON(path+'/index.json'),assetGzip(path+'/details.bin'),tex('sky'),tex('sun'),tex('lamp'),tex('aux')
+  const manifest=assetJSON(path+'/index.json');
+  const [meta,values,cloth,...maps]=await Promise.all([
+    manifest,assetGzip(path+'/details.bin'),manifest.then(m=>m.linen?tex('fold'):null),
+    tex('sky'),tex('sun'),tex('lamp'),tex('aux')
   ]);
   const lighting=depot.lightComponents?.(maps,path)??maps;
   const result=[meta,values,...lighting];
   // Keep the runtime asset profile with the maps, outside the solve metadata.
   if(depot.compact)result.compact=true;
+  if(cloth)result.cloth=cloth;
   return result;
 }
 
@@ -53,13 +58,15 @@ export function illuminate(home,rig,cache,studio){
     }
     throw Error(error);
   }
-  const anchors=anchorGardens(room,values,meta);
+  const panels=panelLight(meta,values,cache.cloth);
+  const anchors=anchorGardens(room,values,meta,false,panels?.stream);
   const canopy=anchors&&canopyVolumes(meta,values,room.position.y);
   const grid=probeGrid(values,atlas.vertexCount*12);
   const u=rig.uniforms;
   const weights=new T.Vector4(1,0,0,0);
+  const filter=panels&&windowFilter(home,u,cache.compact);
   const uniforms={
-    ...studio.uniforms,
+    ...studio.uniforms,...panels?.uniforms,...filter?.uniforms,
     skyEnergy:{value:new T.Color()},directEnergy:{value:new T.Color()},
     positionWeights:{value:weights},lampGain:{value:0},bounceGain:{value:1},
     curtainFold:{value:0},sunInRoom:u.uSun,movingLight:{value:grid.map},
@@ -76,6 +83,16 @@ export function illuminate(home,rig,cache,studio){
         data[3*i]=values[src];data[3*i+1]=values[src+1];data[3*i+2]=values[src+2];src+=12;
       }
       g.setAttribute('gi'+channel,new T.BufferAttribute(data,3,true));
+    }
+    if(panels){
+      const data=new Uint8Array(count*3),hinge=new Uint8Array(count*3),extra=panels.stream;
+      for(let i=0,src=rec.start*6;i<count;i++){
+        if(mask[i*2]>=0)continue;
+        data[3*i]=extra[src++];data[3*i+1]=extra[src++];data[3*i+2]=extra[src++];
+        hinge[3*i]=extra[src++];hinge[3*i+1]=extra[src++];hinge[3*i+2]=extra[src++];
+      }
+      g.setAttribute('giFold',new T.BufferAttribute(data,3,true));
+      g.setAttribute('giHinge',new T.BufferAttribute(hinge,3,true));
     }
   }
   function material(mat){
@@ -108,11 +125,13 @@ export function illuminate(home,rig,cache,studio){
   });
   const active=[...fixed.copies,...[...pool].map(m=>[m,m])].map(([a,b])=>[b,b.emissiveIntensity]).filter(([m])=>['Cabinet diffuser','night','lightbar','Lamp silk','Reading globe','Mulberry'].includes(m.name));
   let last=-12,illum=-1,gate=-1,lastBeam=-1;
-  function update(){
+  function update(renderer){
+    if(renderer&&room.visible)filter?.update(renderer);
     const h=u.uHour.value;
     const g=state.lamps==null?u.uNight.value:+state.lamps;
     const t1=smooth(6.3,7.93,h),t2=smooth(7.93,11.8,h),t3=smooth(12.4,17.7,h);
     weights.set(1-t1,t1-t2,t2-t3,t3);
+    panels?.update(weights,state.gather);
     uniforms.skyEnergy.value.copy(u.uSkylight.value).multiplyScalar(1.12+.19*state.gather);
     uniforms.directEnergy.value.copy(u.uFlux.value).multiplyScalar((.61+.22*state.gather)*(rig.solar??1));
     uniforms.lampGain.value=g;
@@ -130,5 +149,5 @@ export function illuminate(home,rig,cache,studio){
     }
   }
   update();
-  return {update,uniforms,fixed,hash:atlas.hash,meta,anchors,canopy};
+  return {update,uniforms,fixed,hash:atlas.hash,meta,anchors,canopy,panels,filter};
 }

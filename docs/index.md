@@ -41,6 +41,6 @@ The day starts in 17D. Beyond the apartment the documents contain spoilers. Foll
 | --- | --- |
 | Frame a scene | [Reference photographs](photography.md), [focus](optics.md), [sunlight on water](photometry.md), [fine highlights](field.md) and [spatial sound](audio.md) |
 | Edit a surface | [Architectural finishes](surfaces.md) and [outdoor materials](fieldmats.md) |
-| Rebuild indoor lighting | [Transport solver](../scripts/transport/README.md), [17D](room-light.md), [plants](planter-light.md), [light on leaves](leaf-field.md) and [compact devices](compact-light.md) |
+| Rebuild indoor lighting | [Transport solver](../scripts/transport/README.md), [17D](room-light.md), [light through linen](linen-light.md), [plants](planter-light.md), [light on leaves](leaf-field.md) and [compact devices](compact-light.md) |
 | Rebuild outdoor lighting | [Peninsula](peninsula.md), [cooperative housing](housing-light.md), [streets](estate-light.md) and [filter beds](waterworks.md) |
 | Test on a new device | [Startup](preflight.md), [views through openings](apertures.md), [GPU storage](memory.md), [compression](../scripts/portable/README.md), [browsers](browsers.md) and [full route tests](../README.md#check-a-build) |

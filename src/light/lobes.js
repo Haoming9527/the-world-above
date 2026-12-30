@@ -1,3 +1,5 @@
+import {filterGLSL} from './window-filter.js';
+import {panelGLSL} from './panels.js';
 import {canopyGLSL} from './canopy.js';
 import {finishBoards} from '../home/staves.js';
 import {roomReflection} from './reflection.js';
@@ -7,6 +9,9 @@ import {smooth} from '../base/space.js';
 export const slideMask=/*glsl*/`
 uniform float curtainFold;
 uniform vec3 sunInRoom;
+#ifdef FLAX_BEAM
+  ${filterGLSL}
+#else
 void applyVeil(inout ReflectedLight c,vec3 point){
   // Integrate the projected optical depth of the gauze separately from the
   // solid shadow map, so a translucent fold never becomes an opaque card.
@@ -34,6 +39,7 @@ void applyVeil(inout ReflectedLight c,vec3 point){
     c.directSpecular*=1.-.98*veil;
   }
 }
+#endif
 `;
 
 export const leafIncidence=/*glsl*/`
@@ -61,6 +67,7 @@ vec3 integrateDiffuse(vec3 sky,vec3 beam,vec3 lamp,vec3 more){
   vec3 bounce=positionWeights.x*beam+dot(positionWeights.yzw,more)*cloudTint;
   return sky*skyEnergy+bounce*directEnergy*bounceGain+lamp*lampGain;
 }
+${panelGLSL}
 `;
 export const staticVS=/*glsl*/`
 attribute vec2 chartUV;
@@ -68,21 +75,34 @@ attribute vec3 gi0;
 attribute vec3 gi1;
 attribute vec3 gi2;
 attribute vec3 gi3;
+#ifdef PANEL_LIGHT
+  attribute vec3 giFold,giHinge;
+#endif
 `;
 export const staticFS=/*glsl*/`
 uniform sampler2D mapSky;
 uniform sampler2D mapBeam;
 uniform sampler2D mapLamp;
 uniform sampler2D mapMore;
+#ifdef PANEL_LIGHT
+  uniform sampler2D panelMap;
+#endif
 vec3 irradianceAt(){
   if(giCoord.x<0.)return giAmbient;
   vec4 s=texture2D(mapSky,giCoord);
   vec4 b=texture2D(mapBeam,giCoord);
   vec4 l=texture2D(mapLamp,giCoord);
   #ifdef PACKED_IRRADIANCE
-    return integrateDiffuse(s.rgb,b.rgb,l.rgb,vec3(s.a,b.a,l.a));
+    vec3 more=vec3(s.a,b.a,l.a);
   #else
-    return integrateDiffuse(s.rgb,b.rgb,l.rgb,texture2D(mapMore,giCoord).rgb);
+    vec3 more=texture2D(mapMore,giCoord).rgb;
+  #endif
+  #ifdef PANEL_LIGHT
+    vec2 uv=giCoord*vec2(.5,1.);
+    return integratePanels(s.rgb,b.rgb,l.rgb,more,texture2D(panelMap,uv).rgb,
+                            texture2D(panelMap,uv+vec2(.5,0.)).rgb);
+  #else
+    return integrateDiffuse(s.rgb,b.rgb,l.rgb,more);
   #endif
 }
 `;
@@ -96,6 +116,9 @@ uniform highp sampler3D movingLight;
   attribute vec4 gardenGI0;
   attribute vec4 gardenGI1;
   attribute vec4 gardenGI2;
+  #ifdef PANEL_LIGHT
+    attribute vec3 gardenFold,gardenHinge;
+  #endif
   centroid varying float gardenRigid;
 #else
   centroid varying vec3 giAmbient;
@@ -136,13 +159,21 @@ export function normalHorizon(name){
   `;
 }
 export function attachDiffuse(mat,uniforms,dynamic){
-  if(!dynamic&&!uniforms.mapMore.value)mat.defines={...mat.defines,PACKED_IRRADIANCE:1};
+  // The injector and the layout of its attributes must survive a material
+  // clone together. MeshStandardMaterial.copy resets the original defines.
+  const flags={};
+  const measured=!!uniforms.panelMap&&(!dynamic||mat.defines?.ANCHOR_LIGHTS);
+  if(uniforms.flaxBeam)flags.FLAX_BEAM=1;
+  if(measured)flags.PANEL_LIGHT=1;
+  if(!dynamic&&!uniforms.mapMore.value)flags.PACKED_IRRADIANCE=1;
+  const variant=Object.keys(flags).join('-');
   // Preserve a custom normal or leaf transmission implementation.
   const before=mat.onBeforeCompile;
   const id=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>id+'-room-light-'+Number(dynamic)+Number(!!mat.userData.alwaysOn)+Number(mat.userData.surface==='floor');
+  mat.customProgramCacheKey=()=>id+'-room-light-'+Number(dynamic)+Number(!!mat.userData.alwaysOn)+Number(mat.userData.surface==='floor')+variant;
   mat.onBeforeCompile=function(s,renderer){
     before.call(this,s,renderer);
+    s.defines={...s.defines,...flags};
     Object.assign(s.uniforms,uniforms);
     s.vertexShader=(dynamic?movingVS:relight+staticVS)+s.vertexShader;
     s.vertexShader=s.vertexShader.replace('#include <project_vertex>',/*glsl*/`
@@ -155,8 +186,13 @@ export function attachDiffuse(mat,uniforms,dynamic){
             // A single garden draw combines moving foliage and stoneware.
             gardenRigid=all(equal(garden.xyz,vec3(0.)))?1.:0.;
             if(gardenRigid>.5){
-              giAmbient=integrateDiffuse(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
-                                         vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw);
+              #ifdef PANEL_LIGHT
+                giAmbient=integratePanels(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
+                                          vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw,gardenFold,gardenHinge);
+              #else
+                giAmbient=integrateDiffuse(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
+                                           vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw);
+              #endif
               #ifdef ANGULAR_LIGHTS
                 giOpposite=giAmbient;
               #endif
@@ -174,7 +210,8 @@ export function attachDiffuse(mat,uniforms,dynamic){
             giOpposite=garden.z>0.?probeLight(probePoint,-probeNormal):giAmbient;
           #endif
         `:
-        'giCoord=chartUV;giAmbient=integrateDiffuse(gi0,gi1,gi2,gi3);'}
+        measured?'giCoord=chartUV;giAmbient=integratePanels(gi0,gi1,gi2,gi3,giFold,giHinge);':
+          'giCoord=chartUV;giAmbient=integrateDiffuse(gi0,gi1,gi2,gi3);'}
     `);
     // Indirect diffuse replaces all ambient and environment irradiance.
     // Live direct and roughness-dependent PMREM reflection stay in the BRDF.

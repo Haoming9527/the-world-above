@@ -85,6 +85,15 @@ The first sun is a sunrise example and the others illustrate the file layout. Fo
 - `--batch` controls approximate paths per GPU launch. A smaller value can improve responsiveness while editing.
 - `--seed` controls scatter scrambles. `--quiet` suppresses timing output.
 
+### Optional curtain modes for apartment 17D
+
+Both switches use the apartment frame in metres and the [calibrated fabric response](../../docs/linen-light.md). Omit both for the other interiors, standard room pass and landscape.
+
+- `--flax g` accepts a gathering between zero and one. The output retains its usual order. Solar paths test absorption and re-emission at the fabric. First-hit direct beam shadows are evaluated separately in the running browser. The sky and lamp entries remain the ordinary controls.
+- `--folds` expects two `--sun` directions in order, dawn then midmorning. It reuses the six RGB output slots for the two sun responses at gatherings 0, 0.5 and 1, with the early sun first within each pair. These records contain only solar response. Use [crossing.py](../light/linen/crossing.py) to collect them.
+
+The standalone build runs `validate_drape.py` against six synthetic receiver positions, a white reflector and two opaque stops. It checks that the shared traversal matches three independent traces, including at depth three. Run it with the path to the executable and either `--cpu` or `--gpu` to repeat the test.
+
 ## Using the result
 
 For a physically based Three.js material, reconstruct diffuse irradiance in linear space before the renderer applies its Lambertian factor.

@@ -16,6 +16,7 @@ case "$backend" in
         CPU_ONLY=1 bash "$src/build.sh" "$exe"
         "$python" "$src/validate.py" "$exe" --cpu
         "$python" "$src/validate_tree.py" "$exe" --cpu
+        "$python" "$src/validate_drape.py" "$exe" --cpu
         ;;
     cuda|optix)
         if ! command -v nvcc >/dev/null; then
@@ -33,6 +34,7 @@ case "$backend" in
         fi
         "$python" "$src/validate.py" "$exe" --gpu --cross-check
         "$python" "$src/validate_tree.py" "$exe" --gpu
+        "$python" "$src/validate_drape.py" "$exe" --gpu
         ;;
     *)
         echo "Unknown backend: $backend. Choose cpu, cuda or optix." >&2

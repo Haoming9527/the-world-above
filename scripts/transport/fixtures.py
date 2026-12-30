@@ -53,7 +53,7 @@ def records(path, rows, width):
 
 
 def bake(exe, faces, points, args=(), verbose=False):
-    width = 6 + 3 * max(1, args.count("--sun"))
+    width = 18 if "--folds" in args else 6 + 3 * max(1, args.count("--sun"))
     with TemporaryDirectory() as folder:
         td = Path(folder)
         tri, samples, out = td/"triangles", td/"samples", td/"irradiance"

@@ -45,6 +45,7 @@ struct TraceOptions {
     V suns[MAX_SUNS];
     int portalDepth;
     float xmin, ymin, xmax, ymax, z;
+    float flax;
 };
 struct Hit {
     float t = FAR;

@@ -74,6 +74,7 @@ async function enter(){
   if(startup.retry)Object.assign(settings,{tier:0,compact:true,adaptive:true});
   const quality=settings.tier,scene=new T.Scene();
   const renderer=getRenderer(canvas),camera=new T.PerspectiveCamera(defaultFov(innerWidth/innerHeight),innerWidth/innerHeight,.038,26000);
+  if(renderer.capabilities.maxTextureSize<4096)settings.compact=true;
   const depot=assets((i,n)=>{
     dawn(.35*i/(n+1),i>18?'Opening the garden':null);
   },settings.compact,renderer);
@@ -207,7 +208,7 @@ async function enter(){
     const note=visitor.update(time.elapsed,dt,camera.position);
     if(note)sound.play(note==='call'?'sparrow':'wings',visitor.body.position);
     yard.update(rig);peninsula.update(rig,camera);
-    indirect.update();sun.update(camera.position);land.update(camera);land.city.lightGround?.(renderer,camera);
+    indirect.update(renderer);sun.update(camera.position);land.update(camera);land.city.lightGround?.(renderer,camera);
     app.ways.update(camera);quay.update();ward.update(camera);
     bridge.update(camera);pier.update(camera);orchard.update(camera);
     district.update(camera,dt);civic.update(camera,dt);

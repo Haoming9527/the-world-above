@@ -2,6 +2,8 @@
 
 Open **About Aster VIII → Sources and licenses** in the settings menu, or visit [credits.html](../public/credits.html). The page identifies the source works, creators and applicable terms. Its art, type and notices are local. Visitors can read the page and expand both catalogs without running JavaScript. Only a deliberate visit to an external source leaves the site.
 
+The [transfer measurements](linen-light.md) for the curtains were generated locally from the apartment model and material shader. The calibration, room responses and directional shadow map contain no reference photography.
+
 ## What to retain
 
 Keep this attribution with public views of the landscape, including exported screenshots, adapted geography and redistributions.

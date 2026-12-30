@@ -204,7 +204,9 @@ int main(int argc, char** argv) try {
             <<geometry.lamps.size()<<" emissive triangles"
             <<(o.lampTree?" (spatial sampling)":"")<<"\n";
         std::cerr<<points.size()<<" receivers, "<<o.trace.spp<<" paths each, "
-            <<o.trace.bounces<<" diffuse bounces, "<<o.trace.nSuns<<" solar positions\n";
+            <<o.trace.bounces<<" diffuse bounces, ";
+        if (o.trace.flax==-2.f) std::cerr<<"2 solar positions, 3 curtain positions (solar only)\n";
+        else std::cerr<<o.trace.nSuns<<" solar positions\n";
         std::cerr<<"BVH build "<<Seconds(Clock::now()-buildStart).count()<<" s\n";
     }
     switch (o.trace.nSuns) {

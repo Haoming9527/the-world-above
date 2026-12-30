@@ -6,7 +6,26 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from pack import compact_tile, encode
+from pack import compact_tile, encode, pack
+from tempfile import TemporaryDirectory
+
+
+def check_apartment():
+    # An existing curtain basis cannot share regular solar plates, even
+    # when the incoming chart footprint comes from the very same room.
+    with TemporaryDirectory() as name:
+        root=Path(name)
+        index=root/'index.json'
+        before=b'{"linen": {}}'
+        index.write_bytes(before)
+        for compact in [False,True]:
+            try:
+                pack(root/'absent',root,1,96,compact)
+            except ValueError as err:
+                assert 'linen/transfer.py' in str(err)
+            else:
+                raise AssertionError('Would replace curtain coefficients')
+        assert index.read_bytes()==before and list(root.iterdir())==[index]
 
 
 def check_footprints():
@@ -39,11 +58,12 @@ def check_sizes(root):
     totals=np.zeros((2,2),dtype='i8')
     for index in sorted(root.glob('**/index.json')):
         d=json.loads(index.read_text())
-        for key in ['sky','sun','lamp','aux']:
+        for key in ['sky','sun','lamp','aux']+(['fold'] if 'linen' in d else []):
             for i in [0,1]:
                 path=index.parent/('compact' if i else '')/(key+'.webp')
                 with Image.open(path) as image:
-                    assert image.size==(d['width']>>i,d['height']>>i), path
+                    width=d['width']*(2 if key=='fold' else 1)
+                    assert image.size==(width>>i,d['height']>>i), path
                     image.load()
                     totals[i]+=path.stat().st_size, image.width*image.height*4
             files+=1
@@ -69,6 +89,7 @@ if __name__=='__main__':
     p.add_argument('--root',type=Path,default=Path('public/light'))
     p.add_argument('--shots',type=Path)
     opts=p.parse_args()
+    check_apartment()
     check_footprints()
     check_sizes(opts.root)
     if opts.shots:compare(opts.shots)

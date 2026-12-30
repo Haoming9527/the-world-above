@@ -10,7 +10,7 @@
 #include <vector>
 
 struct Options {
-    TraceOptions trace{128,3,0,11861,false,0.00005f,cosf(0.265f*PI/180),0.6f,0.8f,1.f,{},1,0,0,0,0,0};
+    TraceOptions trace{128,3,0,11861,false,0.00005f,cosf(0.265f*PI/180),0.6f,0.8f,1.f,{},1,0,0,0,0,0,-1.f};
     bool cpu = false;
     bool requireGPU = false;
     bool quiet = false;
@@ -29,6 +29,8 @@ inline void usage() {
       "  --sky n h z     sky radiance below, on horizon and above (0.6 0.8 1)\n"
       "  --portal xmin ymin xmax ymax z   sample an opening toward -Z in addition to the hemisphere\n"
       "  --portal-depth N apply to receiver and next N visible surfaces (default 1)\n"
+      "  --folds         17D survey of two morning suns in three curtain positions\n"
+      "  --flax g        17D solar transport through sheers with fold 0 to 1\n"
       "  --lamp-tree     spatial importance sampling of distributed light sources\n"
       "  --indirect-lamps omit first-hit lamp contributions\n"
       "  --epsilon m     ray origin bias in metres (default 0.00005)\n"
@@ -86,11 +88,21 @@ inline Options parse(int argc, char** argv) {
         else if (flag=="--batch") o.batchPaths=integer(1,1<<27);
         else if (flag=="--cpu") o.cpu=true;
         else if (flag=="--gpu") o.requireGPU=true;
+        else if (flag=="--flax" || flag=="--folds") {
+            if (t.flax!=-1.f) throw std::runtime_error("choose one flax mode");
+            t.flax=flag=="--folds" ? -2.f : float(number(0,1));
+        }
         else if (flag=="--lamp-tree") o.lampTree=true;
         else if (flag=="--quiet") o.quiet=true;
         else throw std::runtime_error("unknown option "+flag);
     }
     if (o.cpu && o.requireGPU) throw std::runtime_error("choose --cpu or --gpu");
+    if (t.flax==-2.f) {
+        if (t.nSuns!=2 || t.suns[0].y>=.29f || t.suns[1].y<.31f ||
+            t.suns[0].z>=-.09f || t.suns[1].z>=-.09f)
+            throw std::runtime_error("two morning collectors required for --folds");
+        t.nSuns=4;  // Six RGB output slots, only the two explicit directions are used.
+    }
     if (!t.nSuns) t.suns[t.nSuns++]=unitVector({1700.f,1884.f,-10240.f});
     return o;
 }

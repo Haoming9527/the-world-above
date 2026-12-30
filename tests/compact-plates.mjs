@@ -23,7 +23,7 @@ async function run(compact){
           const t1=performance.now();
           ${after}
           (window.plateTime??=[]).push({
-            name:folder+id,w:original.width,h:original.height,
+            name:folder+id,dual:id==='fold',w:original.width,h:original.height,
             decode:t1-t0,call:performance.now()-t1,bitmap:!!bitmap
           });
         `);
@@ -57,22 +57,24 @@ async function run(compact){
               end:performance.now(),error:renderer.getContext().getError()};
     });
     assert.equal(report.compact,true);
-    assert.equal(report.plateTime.length,24);
+    assert.equal(report.plateTime.length,25);
     assert.equal(report.error,0);
-    for(const entry of report.plateTime)assert.equal(entry.w,compact?1024:2048);
+    for(const entry of report.plateTime)assert.equal(entry.w,(entry.dual?2:1)*(compact?1024:2048));
     const miB=report.plateTime.reduce((s,e)=>s+e.w*e.h*4,0)/2**20;
     // Measure all six local atlas sizes against the exact build's
     // metadata, including the odd chart shelf heights at Gallery 17.
     const expected=await page.evaluate(async compact=>{
       const all=await Promise.all(['','/gallery','/cafe','/archive','/workshop','/grafts']
         .map(section=>fetch('/light'+section+'/index.json').then(r=>r.json())));
-      return all.reduce((sum,{width,height})=>sum+width*height,0)*(compact?4:16)/2**20;
+      const ordinary=all.reduce((sum,{width,height})=>sum+width*height,0)*(compact?4:16);
+      return (ordinary+all[0].width*all[0].height*(compact?2:8))/2**20;
     },compact);
     assert.equal(miB,expected);
     const uploadMS=report.plateTime.reduce((s,e)=>s+e.call,0);
     console.log(name,{miB,uploadMS,worstMS:Math.max(...report.plateTime.map(e=>e.call)),draw:report.draw});
     const images=requests.filter(u=>/\/light\/(?:\w+\/)?(?:compact\/)?(?:sky|sun|lamp|aux)\.webp/.test(u));
     assert.equal(images.length,24);
+    assert.equal(requests.filter(u=>new URL(u).pathname===(compact?'/light/compact/':'/light/')+'fold.webp').length,1);
     assert.ok(images.every(u=>u.includes('/compact/')===compact));
     for(const key of report.names){
       const image=await page.evaluate(id=>window['photo'+id],key);

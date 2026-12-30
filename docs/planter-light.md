@@ -4,6 +4,8 @@ In the installed apartment the red earthenware bearing ring spans radii of 96 to
 
 ## Build the apartment
 
+This stage yields the complete base lighting for the next [curtain pass](linen-light.md). Keep the scratch directory, including the raw measurements. The curtain pass builds and installs the final files.
+
 Run from the application directory with Node 22 or later, Python 3.11 or later, a C++17 compiler and Chrome with WebGL 2. Set `CHROME` if Chrome is outside `/usr/bin/google-chrome`. Reserve about 2 GB of scratch space. The original botanical assets and their generation scripts are in `public/botany` and `scripts/botany`. Rebuild those first if their models or atlases change.
 
 ```sh
@@ -85,22 +87,20 @@ CONTROL="$D/before-seams" VIEWS=readingLamp,readingDay,true node scripts/light/v
 CONTROL="$D/before-seams" VIEWS=readingLamp,readingDay,true TOUCH=1 node scripts/light/vessels/views.mjs "$D" "$D/chair-touch"
 ```
 
-## Preview and install
+## Preview the base calculation
 
-By default the paired captures compare the installed files to the candidate. Setting `CONTROL="$D/packed"` isolates the change in shading of the vessel itself. The two sets are served to separate local browser contexts by overriding only the six apartment requests for each quality tier. The captures include the seated sunrise pose, two directions at floor level, standing height, artificial light, balcony trays, the library shelf and the tomato saucer.
+By default the paired captures compare the installed files to the candidate. Setting `CONTROL="$D/packed"` isolates the change in shading of the vessel itself. The two sets are served to separate local browser contexts by overriding the apartment light requests for each profile. The captures include the seated sunrise pose, two directions at floor level, standing height, artificial light, balcony trays, the library shelf and the tomato saucer.
 
 ```sh
 node tests/leaf-room.mjs
 node scripts/light/vessels/swatch.mjs
 CONTROL="$D/packed" node scripts/light/vessels/views.mjs "$D" "$D/views"
 CONTROL="$D/packed" TOUCH=1 node scripts/light/vessels/views.mjs "$D" "$D/mobile"
-python scripts/light/vessels/install.py "$D/finished" public/light --report "$D/install.json"
-node scripts/light/vessels/check.mjs "$D" public/light
-CONTROL="$D/packed" LIVE=1 node scripts/light/vessels/views.mjs "$D" "$D/installed"
-CONTROL="$D/packed" LIVE=1 TOUCH=1 node scripts/light/vessels/views.mjs "$D" "$D/installed-touch"
+python scripts/light/vessels/install.py "$D/finished" --report "$D/base.json"
+node scripts/light/vessels/check.mjs "$D" "$D/finished"
 ```
 
-`LIVE=1` fetches the candidate from the server directly. The installer changes only the four apartment plates per tier, `details.bin` and `index.json`. Other interiors and the station square are independent. See the [compact plate guide](compact-light.md) for the cross-room regression.
+For final installation use this directory as `R` in the [linen rebuild](linen-light.md#rebuild). The installer accepts both layouts. Leave the destination empty when verifying the intermediate four-map base. The finished apartment has five maps per tier plus `details.bin` and `index.json`. Other interiors and the station square are independent. See the [compact plate guide](compact-light.md) for the cross-room regression.
 
 ## How the transfer is divided
 
@@ -108,7 +108,7 @@ The collector in `src/light/export.js` uses the garden weights to select triangl
 
 The contact survey uses the complete scene. Movable materials have a coarser field at 50 cm spacing. One knot lay inside the tall planter at (−3, 0.17, −2.75) m. It reported no sky in all directions. Its separate air solve measured a mean sky response of 0.0807. The correction retraces six directions at 49 nearby knots without the botanical solids and fades between the shader's 15 cm sampling offset and the botanical visibility radius of 35.5 cm. This removes duplicate self-occlusion in the local air estimate. The floor and shelves keep the full geometric shadow.
 
-The final pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices use six [local volumes](leaf-field.md). The shader samples the light arriving at both faces of each blade. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
+The planter pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. The curtain pass later adds six more in a separate block. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices use six [local volumes](leaf-field.md). The shader samples the light arriving at both faces of each blade. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
 
 ## Physical checks and limitations
 
