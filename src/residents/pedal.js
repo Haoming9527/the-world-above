@@ -13,7 +13,7 @@ const up=new T.Vector3(),centre=new T.Vector3();
 const tilt=new T.Matrix4(),size=new T.Vector3();
 const rollout=.35*50/22;
 const toe=a=>(8.9-7.5*Math.cos(a-.48)+1.26*Math.sin(2*a+.51))*Math.PI/180;
-export const bicycleLimit=[83,105,120,160];
+export const bicycleLimit=[181,201,230,268];
 
 export function setupRide(){
   return {road:new T.Matrix4(),local:new T.Matrix4(),frame:1.,speed:0.,steer:0.,crank:0.,phase:0.,

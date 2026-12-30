@@ -4,15 +4,16 @@ import {readFileSync} from 'node:fs';
 import {Barriers} from '../../src/controls/physics.js';
 import {quayWalks} from '../../src/citylife/index.js';
 import {walks,lanes} from '../../src/citylife/lines.js';
+import {additionalShifts,alongside} from '../../src/citylife/commute.js';
+import {bankPaths} from '../../src/citylife/bank.js';
 import {course} from '../../src/citylife/course.js';
 import {circuit} from '../../src/citylife/route.js';
-import {ground,S,station} from '../../src/fold/route.js';
+import {deckHeight as height} from './surface.mjs';
 
 const data=JSON.parse(readFileSync(process.argv[2]||'../private/quarter/occupied/plan.json'));
 const {fixed}=data;
 const barriers=new Barriers();
 for(const p of fixed)barriers.put(p,(p.r??Math.hypot(p.a,p.b))+1.42);
-const height=(x,z)=>z< -132&&Math.abs(x-S)<3&&z>=-332?ground(station(z),x-S):.111;
 const f=n=>Math.round(n*100)/100;
 let total=0,count=0,conflicts=0;
 function validate(name,mode,path){
@@ -49,7 +50,14 @@ function validate(name,mode,path){
   for(const [o,{d,body,where}] of [...bad].slice(0,19))console.log(' ',f(d),where.map(f).join(','),'→',body.map(f).join(','));
 }
 for(const [i,knots] of quayWalks.entries())validate('Arcade '+i,0,circuit(knots));
-for(const [label,speed,parts,knots] of walks)validate(label,0,circuit(knots));
+for(const [label,speed,parts,knots] of walks){
+  const path=circuit(knots);
+  validate(label,0,path);
+  additionalShifts((id,name,station,hours,pair)=>{
+    if(name===label&&pair)validate(name+' '+id,0,alongside(path,pair));
+  });
+}
+for(const [label,,,knots] of bankPaths(data.walks||{}))validate(label,0,circuit(knots));
 for(const [label,type,speed,parts,knots] of lanes)validate(label,type,course(knots));
 console.log({km:total/1e3,count,conflicts});
 if(conflicts)process.exitCode=1;

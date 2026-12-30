@@ -17,6 +17,22 @@ function look(w,frame){
   return samples;
 }
 function order(a,b,frame){
+  // A companion who also encounters a red light must brake behind the
+  // person in front. Extrapolating both walkers at the same free speed
+  // would hide this closing gap until they were already shoulder to shoulder.
+  const same=(a.path.source??a.path)===(b.path.source??b.path);
+  if(same){
+    const gap=wrap(a.actual-b.actual,a.path.length);
+    if(Math.abs(gap)<2.4){
+      const leader=gap>0?a:b,follower=gap>0?b:a;
+      const target=leader.speed+1.72*(Math.abs(gap)-.889);
+      follower.pace=Math.min(follower.pace,Math.max(0,target/follower.look.speed));
+    }
+    // The two sides of a narrow, surveyed path are already staggered.
+    // Preserve that clearance on a tight bend until somebody has to
+    // leave their line to clear an obstacle.
+    if(!a.yieldTo&&!b.yieldTo)return;
+  }
   const first=look(a,frame),second=look(b,frame);
   const u=first[0],v=second[0];
   const dx=v.x-u.x,dz=v.z-u.z;
@@ -24,12 +40,15 @@ function order(a,b,frame){
   if(f<=0&&g<=0)return;
   for(let i=0;i<12;i++){
     const p=first[i],q=second[i];
-    if((p.x-q.x)**2+(p.z-q.z)**2>.548**2)continue;
     const dot=p.tx*q.tx+p.tz*q.tz;
-    if(dot<-.47){
+    const crossing=Math.abs(dot)<.61;
+    if((p.x-q.x)**2+(p.z-q.z)**2>(crossing?.74:.548)**2)continue;
+    if(dot<-.875&&u.tx*v.tx+u.tz*v.tz<-.875){
       // Oncoming pedestrians split the clearance, keeping to one side
       // until their shoulders are past. Avoid a side change near contact.
-      const across=dx*u.tz-dz*u.tx;
+      // A detour can temporarily put both people on the same side of
+      // the lane. Use its surveyed separation to keep the decision stable.
+      const across=dx*u.tz-dz*u.tx+(same?a.offset-b.offset*(u.tx*v.tx+u.tz*v.tz):0);
       const dir=Math.abs(across)>.12?Math.sign(-across):1;
       if(f>-.32)a.pass=dir;
       if(g>-.32)b.pass=dir;
@@ -39,7 +58,7 @@ function order(a,b,frame){
       const tail=f<=0?b:g<=0?a:f-g>.01?a:g-f>.01?b:a.actor.id<b.actor.id?b:a;
       const distance=i*step*tail.look.speed;
       if(i===0&&(tail===a?f:g)<.08)break;
-      tail.pace=Math.min(tail.pace,smooth(.067,.828,distance));
+      tail.pace=Math.min(tail.pace,crossing?smooth(.252,1.272,distance):smooth(.067,.828,distance));
     }
     break;
   }
@@ -102,7 +121,7 @@ export function courtesy(){
     for(const w of walkers){
       w.pass=0;w.pace=1;w.amount=.483;
       const a=w.actor;
-      if(a.present===false||Math.abs(now-w.lastTime)>1.1||Math.abs(a.s-observer.x)>106||Math.abs(a.z-observer.z)>106)continue;
+      if(a.present===false||Math.abs(now-w.lastTime)>1.1||(!a.local&&(Math.abs(a.s-observer.x)>106||Math.abs(a.z-observer.z)>106)))continue;
       for(const other of around){
         const b=other.actor;
         if(Math.abs(a.s-b.s)>5.8||Math.abs(a.z-b.z)>5.8||Math.abs(a.h-b.h)>1.58)continue;

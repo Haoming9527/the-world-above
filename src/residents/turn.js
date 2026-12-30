@@ -188,3 +188,16 @@ export function clearApron(pose,{joints},actor){
     for(let k=i;k<=i+2;k++)move(pose,k,yaw,offset);
   }
 }
+
+// The shoe contact plane follows the grade, while gravity continues to
+// act radially. Rotate the upper chain back about its moving hip centre.
+// The slight uphill inclination is shared by the head and both arms.
+export function upright(pose,{joints},tilt){
+  if(tilt.w>.99999999)return;
+  unpack(pose,0);
+  pivot.fromArray(joints[0]).applyQuaternion(local).add(origin);
+  guide.copy(tilt).invert();
+  yaw.identity().slerp(guide,1.16);
+  offset.copy(pivot).applyQuaternion(yaw).negate().add(pivot);
+  for(let i=0;i<18;i++)if(i<10||i>=14)move(pose,i,yaw,offset);
+}

@@ -1,6 +1,8 @@
 import {promenade} from '../land/estate/routes/promenade.js';
 import {Y,rng} from '../base/space.js';
 import {onDuty} from './hours.js';
+import {riverShifts} from './commute.js';
+import {circuit} from './route.js';
 
 // The passages through the former cooperage are narrow. On the sections
 // which are shared in both directions, offset the centre line with a
@@ -103,13 +105,14 @@ function places(app,seats){
 export function bankJobs(walks){
   const rand=rng(38425);
   let first=2800;
-  return bankPaths(walks).map(([name,speed,n,knots])=>{
+  const jobs=bankPaths(walks).map(([name,speed,n,knots])=>{
     const slots=Array.from({length:n},(_,i)=>[first++,(i+rand(.15,.78))/n]);
     const schedule=slots.map((slot,i)=>i%5===3?[rand(975,1112),rand(1350,1564)%1440]:
       i%5===2?[rand(681,816),rand(1066,1248)]:
       i%5===1?[rand(316,372),rand(918,1174)]:[rand(267,347),rand(553,856)]);
-    return {name,speed,knots,slots,schedule};
+    return {name,speed,knots,slots,schedule,length:circuit(knots).length};
   });
+  return riverShifts(jobs,rand);
 }
 export function gardenWalks(app){
   const survey=promenade(app);

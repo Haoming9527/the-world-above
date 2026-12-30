@@ -3,7 +3,7 @@
 // against the built fixtures. This is independent of drawing or timing.
 import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
-import {ground,station,S} from '../../src/fold/route.js';
+import {deckHeight as height} from './surface.mjs';
 import {Barriers} from '../../src/controls/physics.js';
 import {courtesy} from '../../src/citylife/courtesy.js';
 import {journeys} from '../../src/citylife/service.js';
@@ -17,8 +17,8 @@ const plan=JSON.parse(readFileSync(argv[0]||'../private/quarter/fall/plan.json')
 const elapsed=+(argv[1]||350),x0=+(argv[2]||0),z0=+(argv[3]||-25),hour=+(argv[4]||7.417);
 const barriers=new Barriers();
 for(const p of plan.fixed)barriers.put(p,(p.r??Math.hypot(p.a,p.b))+1.42);
-const height=(x,z)=>z< -132&&z>=-332&&Math.abs(x-S)<3?ground(station(z),x-S):.119;
-const sView={x:x0,y:6,z:z0};
+const visitor=argv.includes('--visitor');
+const sView={x:x0,y:visitor?height(x0,z0):6,z:z0};
 const zeros={x:0,z:0};
 const people={describe:id=>({id})},live=[],cycles=[],table=[],random=rng(73643);
 const app={user:{p:sView},ways:{routes:[]},land:{height}};
@@ -30,6 +30,7 @@ for(const [i,route] of quayWalks.entries()){
   path.name='Arcade '+i;
   for(const [id,t] of parts[i])live.push(new Walking(id,{speed:[1.277,1.101,1.187][i]},path,t*path.length,random(0,198)));
 }
+for(const w of live)w.actor.local=true;
 const present=a=>hour<0||onDuty(hour,a.hours);
 journeys(app,new Float32Array([2,0]).buffer,{people,table,live,cycles,present},height);
 const p={};
@@ -40,7 +41,7 @@ for(const {name,speed,knots,slots,schedule} of bankJobs(plan.walks||{})){
   const path=circuit(knots);path.name=name;
   for(const [i,[id,s]] of slots.entries()){
     const w=new Walking(id,{speed},path,s*path.length,random(0,198));
-    w.actor.hours=schedule[i];w.actor.present=present(w.actor);
+    w.actor.local=true;w.actor.hours=schedule[i];w.actor.present=present(w.actor);
     live.push(w);
   }
 }
@@ -92,6 +93,10 @@ for(let j=0;j<=elapsed*30;j++){
   for(let i=0;i<active.length;i++){
     const w=active[i],a=w.actor;
     if(!near(a))continue;
+    if(visitor&&Math.abs(a.h-sView.y)<1.42){
+      const gap=Math.hypot(a.s-x0,a.z-z0)-.477;
+      if(gap<0)hit('visitor',now,w,null,gap);
+    }
     if(!free(a.s,a.z))hit('fixture',now,w,null,0);
     for(let k=i+1;k<active.length;k++){
       probes++;
@@ -124,7 +129,7 @@ for(let j=0;j<=elapsed*30;j++){
   }
 }
 console.log({hour,elapsed,steps,probes,actors:[active.length,bikes.length],ms:(performance.now()-t)/steps});
-for(const type of ['pedestrian','fixture','rider','traffic']){
+for(const type of ['visitor','pedestrian','fixture','rider','traffic']){
   const list=[...record].filter(r=>r[1].kind===type).sort((a,b)=>a[1].depth-b[1].depth);
   console.log(type,list.length,list.reduce((n,r)=>n+r[1].n,0)+' frames');
   for(const [k,r] of list.slice(0,16))console.log(k,r.n,r.depth,'at',r.x,r.z,r.t,r.which.join(' / '));

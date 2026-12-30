@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {R,smooth} from '../base/space.js';
 import {shadowGLSL} from '../light/blocks.js';
+import {lightOnQuay} from '../light/quay.js';
+import {groundVertex,clipReceiver,receiverType,solarRatio} from './grade.js';
 
 // The street depth map handles the sun. Moving feet and bodies also
 // obscure diffuse light from the hemisphere above the paving. A negative
@@ -138,6 +140,7 @@ const farVertex=/*glsl*/`
     p=mix(rangeXZ.xy,rangeXZ.zw,position.xy*.5+.5);
     h=heads;n=spine;a=hands;b=elbows;k=knees;f=feet;s=tint;tyres=axles;
     world=(modelMatrix*instanceMatrix*vec4(p.x,.0053,p.y,1.)).xyz;
+    drape(world,p,tyres.yz);
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
     #include <logdepthbuf_vertex>
   }
@@ -149,6 +152,8 @@ const farFragment=/*glsl*/`
   #include <common>
   #include <logdepthbuf_pars_fragment>
   ${shadowGLSL}
+  ${clipReceiver}
+  ${lightOnQuay}
   float capsuleEdge(vec2 start,vec2 finish,float r){
     vec2 axis=finish-start;
     float t=clamp(dot(p-start,axis)/max(.00001,dot(axis,axis)),.0,1.);
@@ -210,9 +215,8 @@ const farFragment=/*glsl*/`
     if(tyres.x>0.)edge=min(edge,chassis());
     float penumbra=s.w+.55*fwidth(edge);
     float cover=1.-smoothstep(-penumbra,penumbra,edge);
-    if(cover<.01)discard;
-    vec3 up=normalize(vec3(-world.x,2560.-world.y,0.));
-    float lit=shadowVisibility(world,up);
+    if(cover<.01||!supported())discard;
+    float lit=crossingLight(world,normalize(receiverNormal));
     gl_FragColor=vec4(vec3(1.)-s.xyz*lit*cover,1.);
   }
 `;
@@ -326,11 +330,13 @@ function shoeProfile(model,side){
   const x=.5*(left+right),r=.5*(right-left);
   return {heel:[x,r*.84,back+r],toe:[x,r*.76,front-r],r};
 }
-export function contactShadows(group,rig,shadows,limit){
+export function contactShadows(group,rig,shadows,limit,survey){
   const close=layer(group,'Quay • soles',limit,shadows.uniforms,closeVertex,closeFragment,
     ['footL','footR','strength','frontL','frontR','kneeL','kneeR','pelvis']);
-  const far=layer(group,'Quay • distant shade',limit,shadows.uniforms,farVertex,farFragment,
-    ['rangeXZ','heads','spine','hands','elbows','knees','feet','tint','axles']);
+  const terrain=survey?.quay?.map;
+  const uniforms=terrain?{...shadows.uniforms,uDEM:{value:terrain}}:shadows.uniforms;
+  const far=layer(group,'Quay • distant shade',limit,uniforms,groundVertex(!!terrain)+farVertex,farFragment,
+    ['rangeXZ','heads','spine','hands','elbows','knees','feet','tint','axles'],6);
   const beam=layer(group,'Quay • headlamps',16,{},lampVertex,lampFragment,['emitter','aim','lateral'],8);
   const q=new Float32Array(24);
   const point=new T.Vector3();
@@ -409,17 +415,22 @@ export function contactShadows(group,rig,shadows,limit){
       }
     }
     // A local floor under a passenger cannot receive a street-length cast.
-    if(d<11.9||d>178||actor.matrix||u.uDay.value<.05)return;
+    if(d<11.9||d>581||actor.matrix||u.uDay.value<.05)return;
     const e=mat.elements;
-    const scale=coverage*(1-smooth(130,178,d))*(rig.solar??1)*smooth(13.35,14.95,edge);
+    const scale=coverage*(rig.solar??1)*smooth(13.35,14.95,edge);
     if(scale<=0)return;
     const sun=u.uAperture.value;
     light.set(sun.x-e[12],sun.y-e[13],sun.z-e[14]).normalize();
     const horiz=light.x*e[0]+light.y*e[1]+light.z*e[2];
     const vert=light.x*e[4]+light.y*e[5]+light.z*e[6];
     const along=light.x*e[8]+light.y*e[9]+light.z*e[10];
-    if(vert<.09)return;
-    const dx=rider?horiz/vert:horiz/vert/(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]),dz=along/vert;
+    // Transform the solar ray by the inverse of the scaled walking
+    // basis. Only the incidence cosine uses a unit-length upward axis.
+    const ys=e[4]*e[4]+e[5]*e[5]+e[6]*e[6];
+    const cosine=vert/Math.sqrt(ys);
+    if(cosine<.09)return;
+    const dx=horiz*ys/vert/(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]);
+    const dz=along*ys/vert/(e[8]*e[8]+e[9]*e[9]+e[10]*e[10]);
     let x0=10,x1=-10,z0=10,z1=-10;
     for(let k=0;k<joints.length;k++){
       const j=joints[k];
@@ -448,17 +459,21 @@ export function contactShadows(group,rig,shadows,limit){
       x1=Math.max(x1,.52,.52-1.16*dx);
       z0=Math.min(z0,-.52,-.52-1.16*dz);
       z1=Math.max(z1,rider.wheelbase+.42,rider.wheelbase+.42-1.16*dz);
-    }else far.keys[8].setXYZW(i,0,0,0,0);
+    }else far.keys[8].setXYZW(i,0,dx,dz,0);
+    const kind=receiverType(actor,survey);
+    // The XYZ transform is affine. Pack the survey address in row four.
+    const road=far.mesh.instanceMatrix.array;
+    road[16*i+3]=actor.s??0;road[16*i+7]=actor.h??0;road[16*i+11]=kind;
     far.keys[0].setXYZW(i,x0-.265,z0-.265,x1+.265,z1+.265);
     for(let j=0;j<6;j++){
       const k=j*4;
       far.keys[j+1].setXYZW(i,q[k],q[k+1],q[k+2],q[k+3]);
     }
     const sky=u.uSkylight.value,sunlight=u.uFlux.value;
-    const ratio=vert/Math.PI;
+    const ratio=solarRatio(eye,light,e,cosine,kind===1);
     const r=sunlight.r*ratio,g=sunlight.g*ratio,b=sunlight.b*ratio;
     far.keys[7].setXYZW(i,scale*r/(r+sky.r),scale*g/(g+sky.g),scale*b/(b+sky.b),
-      Math.min(.098,.013+.00072*d+.0031/vert));
+      Math.min(.098,.013+.00072*d+.0031/cosine));
   }
   return {reset,keyEdge,put,flush(){close.flush();far.flush();beam.flush()},dispose(){close.dispose();far.dispose();beam.dispose()}};
 }

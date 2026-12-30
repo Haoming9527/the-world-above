@@ -2,12 +2,14 @@ import * as T from 'three';
 import {clamp,fract,groundQuat,rng,smooth,toXYZ,Y} from '../base/space.js';
 import {residentsData} from './load.js';
 import {skinMaterial} from './material.js';
+import {streetMaterial} from './street.js';
 import {contactShadows} from './shadows.js';
 import {readingRoom} from './reading.js';
 import {counterProbe} from './counter.js';
 import {spectacles} from './lenses.js';
 import {expression,attend,greeting} from './expression.js';
-import {clearApron,plantFeet} from './turn.js';
+import {clearApron,plantFeet,upright} from './turn.js';
+import {gradeRotation} from './grade.js';
 import {whistle} from './whistle.js';
 import {fleet,bicycleLimit,align,setupRide,placeRider,seatedPedal} from './pedal.js';
 import {depthLayer} from '../light/rigid.js';
@@ -19,6 +21,20 @@ const looks=[
   ['7e8a88','35414a'],['a5805b','3a4145'],['424439','909286'],
   ['b3a699','554d48'],['706770','c1b9a1'],['473b32','5c6b72']
 ];
+// Indigo and charcoal outer layers, unbleached cotton, the occasional
+// bright oilskin. Keep exactly the same dye when the visitor walks up.
+const workwear=[
+  ['202d39','202326'],['36413e','30272b'],['e2bf72','262f34'],
+  ['ad492d','313439'],['282932','5d5c52'],['2d393e','19262c'],
+  ['244953','423c37'],['b3b8ae','25384b'],['842f32','262b2c'],
+  ['29455e','48433b'],['ebe4cc','3f4850'],['433533','232427']
+];
+const canvas=[
+  ['e8d390','1c2632'],['f2e6d0','244551'],['243d4f','313e47'],
+  ['ce5429','29282d'],['e2e4d0','323631'],['c99437','403a36'],
+  ['244953','253d46'],['dbccae','25384b'],['8f3238','18202e']
+];
+const streetRange=[424,451,517,581];
 const range=[
   [5.6,12,28,113],[7,17,38,150],[8.7,23,51,207],[11,28,66,277]
 ];
@@ -46,7 +62,8 @@ export function wardrobe(id,models){
   const type=((id%models.length)+models.length)%models.length;
   const m=models[type],random=rng(id*15485863+1831);
   const width=id<models.length?1:random(.96,1.04);
-  const dyes=id===63?['495c60','404742']:id<models.length?[m.coat,m.pants]:looks[Math.floor(random(0,looks.length))];
+  const cloth=id>=82073&&id<82200?canvas:id>=82000&&id<82073?workwear:looks;
+  const dyes=id===63?['495c60','404742']:id<models.length?[m.coat,m.pants]:cloth[Math.floor(random(0,cloth.length))];
   const phase=random(0,1),breath=random(4.8,7.23),lids=random(3.13,5.53);
   // The promenade walkers have variable stature. A fixed seat, cabin
   // matrix or hand support always keeps its surveyed dimensions.
@@ -150,7 +167,7 @@ function batch(model,lod,material,depth,occluder=false){
   return {mesh,put,flush};
 }
 
-export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}){
+export async function createResidents({depot,rig,shadows,civic,cycles,survey,quality=2}){
   const data=await residentsData(depot);
   const {header}=data,{models,bones}=header;
   const known=new Map();
@@ -164,7 +181,8 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
   const {material,depth,eye,gripMap,fibre,reply,detail}=skinMaterial(data,palette,counter.texture,!!civic);
   const signals=new Float32Array(6);
   const group=new T.Group();group.name='Tamarind • passers-by';
-  const batches=[],casters=[];
+  const outdoor=streetMaterial(data,palette);
+  const batches=[],casters=[],streets=[];
   for(const m of models){
     for(let l=0;l<4;l++){
       const b=batch(m,l,material,depth);
@@ -177,6 +195,11 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
     const proxy=batch(m,quality===0?2:1,material,depth,true);
     casters.push(proxy);group.add(proxy.mesh);
   }
+  for(const m of models){
+    const b=batch(m,3,outdoor,depth);
+    b.mesh.name=m.style+' • street';
+    streets.push(b);batches.push(b);group.add(b.mesh);
+  }
   const answer=batch(models[63%models.length],0,material,depth);
   answer.mesh.name='Mei • whistle';
   answer.mesh.geometry.setIndex(detail);
@@ -185,9 +208,9 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
   const glass=spectacles(group,models,eye,!!civic,LIMIT);
   const vehicles=cycles&&models[0].ride?await fleet(group,cycles,depot,quality):null;
   civic?.decorate(group);
-  const contact=contactShadows(group,rig,shadows,LIMIT);
+  const contact=contactShadows(group,rig,shadows,LIMIT,survey);
   const sphere=new T.Sphere(),frustum=new T.Frustum(),mat=new T.Matrix4();
-  const p=new T.Vector3(),q=new T.Quaternion(),turn=new T.Quaternion();
+  const p=new T.Vector3(),q=new T.Quaternion(),turn=new T.Quaternion(),tilt=new T.Quaternion();
   function retrieve(id){
     if(!known.has(id))known.set(id,wardrobe(id,models));
     return known.get(id);
@@ -223,7 +246,11 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
       if(a.matrix)p.setFromMatrixPosition(a.matrix);
       else toXYZ(a.s,a.h,a.z,p);
       const d2=p.distanceToSquared(camera.position);
-      const range=a.cycle?bicycleLimit[quality]:radii[3];
+      // The central circuits stay resident. For regional traffic keep the
+      // farthest fade inside the 369 m streaming radius minus one reload
+      // interval. Cabins and fixed interiors keep their original limits.
+      const range=a.cycle?bicycleLimit[quality]:a.local?streetRange[quality]
+        :a.local===false?Math.min(316,streetRange[quality]):radii[3];
       if(d2>sq(range))continue;
       const look=retrieve(a.id),model=models[look.type];
       if(a.cycle&&!vehicles)continue;
@@ -258,7 +285,16 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
         if(!vehicles.show(a,rider,mat))continue;
         placeRider(mat,rider);
         seatedPedal(pose,rider,model);
-      }else sample(header,look,pose,time,a,hello);
+      }else{
+        sample(header,look,pose,time,a,hello);
+        if(a.footing){
+          gradeRotation(a,tilt);
+          if(tilt.w<.99999999){
+            mat.compose(p,q.multiply(tilt),look.stroll);
+            upright(pose,model,tilt);
+          }
+        }
+      }
       const pressure=a.id===63&&a.service&&lod<2?whistle(a.replyAge):0;
       if(pressure)reply.value=pressure;
       const blink=expression(signals,look,time,a,lod<2,pressure);
@@ -284,7 +320,8 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
         study?.show(a,look,models[look.type],pose);
       }
       if(visible){
-        const batch=pressure&&lod===0?answer:batches[look.type*4+lod];
+        const remote=a.footing&&!a.service&&!a.matrix&&lod===3&&viewD2>78*78;
+        const batch=remote?streets[look.type]:pressure&&lod===0?answer:batches[look.type*4+lod];
         batch.put(look,mat,slot,blink,where,eye,signals);
       }
       if(casting)casters[look.type].put(look,mat,row,blink,where,eye,signals);
@@ -302,7 +339,7 @@ export async function createResidents({depot,rig,shadows,civic,cycles,quality=2}
     vehicles?.dispose();
     known.clear();
     group.removeFromParent();
-    material.dispose();depth.dispose();palette.dispose();counter.texture.dispose();gripMap.dispose();fibre.dispose();
+    outdoor.dispose();material.dispose();depth.dispose();palette.dispose();counter.texture.dispose();gripMap.dispose();fibre.dispose();
     for(const t of [data.albedo,data.weave]){t.dispose();t.image.close?.()}
   }
   function setQuality(n){

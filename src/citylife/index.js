@@ -26,7 +26,7 @@ const side=new T.Vector3();
 export async function neighborhood(app){
   const {ward,shadows,scene,depot,rig,world,time,quay,user,barriers}=app;
   const [people,roads]=await Promise.all([
-    createResidents({depot,rig,shadows,cycles:ward.garden.cycles,civic:quay.light,quality:app.settings.tier}),
+    createResidents({depot,rig,shadows,cycles:ward.garden.cycles,survey:app.land.survey,civic:quay.light,quality:app.settings.tier}),
     assetBytes('/citylife/courses.bin')
   ]);
   scene.add(people.group);

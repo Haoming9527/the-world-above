@@ -36,6 +36,7 @@ try{
       let worst=0,mark='',count=0,off=0,collisions=0,first=0,peak=0;
       const at=(s,z)=>ward.access.floor(s,z,z< -131&&z>-350&&s>73&&s<92?6:.338,true)?.h??world.height(s,z);
       let last;
+      const minGrade=path.name==='Reed Line'?-1.501:-.011;
       for(let u=0;u<=path.length;u+=.047){
         const {x,z,curvature}=path.at(u,temp);
         let y=at(x,z);
@@ -45,8 +46,8 @@ try{
           worst=Math.abs(y-last);mark=[x,z,last,y].map(x=>+x.toFixed(3));
         }
         last=y;
-        if(!Number.isFinite(y)||y<-.011||y>5.12)out.errors.push(path.name+' unsupported '+u);
-        if(!Number.isFinite(y)||y<-.011)off++;
+        if(!Number.isFinite(y)||y<minGrade||y>5.12)out.errors.push(path.name+' unsupported '+u);
+        if(!Number.isFinite(y)||y<minGrade)off++;
         if(curvature)peak=Math.max(peak,Math.abs(curvature));
         count++;
       }

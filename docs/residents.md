@@ -20,7 +20,7 @@ At the East Gate, Mei recognizes Lian and raises one hand. An orchard pencil rid
 The renderer lives in [src/residents](../src/residents/index.js). Street movement, visitor schedules, obstruction logic and the train timetable live with their callers. Supply the garden's cycle factory to enable riders.
 
 ```js
-const people = await createResidents({ depot, rig, shadows, civic, cycles, quality })
+const people = await createResidents({ depot, rig, shadows, civic, cycles, survey, quality })
 scene.add(people.group)
 const pedestrian = { id: 22, s: 0.71, h: 0.11, z: -18.29, yaw: 0, walk: 1, travel: 0 }
 const pace = people.describe(pedestrian.id)
@@ -55,11 +55,13 @@ Hair uses fitted shells, tapered locks, individual silhouette curls and fine hai
 
 The neutral body's ambient visibility uses 256 samples per vertex. A curled hand carries different visibility and surface normals from an open hand or a handlebar grip. In the shops, ten survey stations each have six directions at three heights. Each direction has RGB responses for overhead light, four solar positions and the lamps. The archive adds 20 page samples and 24 arm samples. These use the same local geometry as each room and 32,768 samples with four bounces. Passenger lighting follows the cabin's local up vector and transitions to a warmer field inside the tunnel.
 
-The renderer combines the street's light volume, the live reflection cube, the distant architectural shadow and the nearby moving shadow. A filtered shadow lookup on resolved skin suppresses stripes from narrow forms such as the hat brim. Beyond the detailed shadow region, a projected articulated silhouette follows the light and the length of each limb out to 178 m.
+The renderer combines the street's light volume, the live reflection cube, the distant architectural shadow and the nearby moving shadow. A filtered shadow lookup on resolved skin suppresses stripes from narrow forms such as the hat brim. Beyond the detailed shadow region, the projected silhouette follows the light and the length of each limb through the actor’s coverage fade. The projection follows the Spindle crown and north landing, respects the edges of the ferry deck and uses the elevation texture on surveyed ground. Each point is projected back along the solar ray after elevation correction. A single GGX estimate per cast includes the sunlight that a walker blocks near the grazing reflection on the decking.
 
 [Pedestrian contact](../src/residents/shadows.js) estimates how much of the diffuse sky each moving body hides from the pavement. It fits heel and toe centres to the decoded shoes. Separate ankle and toe transforms carry them through each step, with the recorded minimum height limiting contact during the swing. The shader combines the projected solid angles of those forms, the legs and the trunk. At grazing angles it averages three samples across a pixel. The street shadow map reduces the diffuse share in direct sunlight. Riders, seats, staff and passengers retain their fitted contacts.
 
-The approximation uses a local support plane and an evenly lit hemisphere. It cannot follow small kerbs or resolve individual nearby lamps. With the development server at port 5178, `node tests/shoe-light.mjs` checks the WebGL pass against 256 cosine-weighted rays per point through the deformed walking mesh. It samples 5,120 points across eight bodies and eight phases. The reference treats cutout geometry as opaque. Set `WORLD_URL` for another server.
+For a walker with a `footing(s,z)` function, probes 319 mm from the body centre find the grade of the support. The lower body follows this tangent. The head, torso and arms counter-rotate at the moving hip centre, with a slight uphill lean. `node --test tests/commute.test.mjs` verifies planted feet, hip position, arm separation and coverage at full scale.
+
+The diffuse contact approximation uses a local support plane and an evenly lit hemisphere. It cannot follow small kerbs or resolve individual nearby lamps. With the development server at port 5178, `node tests/shoe-light.mjs` checks the WebGL pass against 256 cosine-weighted rays per point through the deformed walking mesh. It samples 5,120 points across eight bodies and eight phases. The reference treats cutout geometry as opaque. Set `WORLD_URL` for another server.
 
 ## Movement and fit
 
@@ -81,12 +83,14 @@ The orchard bib follows cross sections of the actual shirt. Shoulder tapes inher
 
 One compressed 24-byte vertex stream per body supplies four progressively simplified index lists. The browser reads meshoptimizer data and delta-compressed pose samples from a gzip stream. A dual quaternion palette holds 22 joints per resident. The shader indexes its row in a 44 × 384 floating point texture. Coordinates relative to the eye go to the projection matrix to limit jitter far around the rim. The world matrices still drive light and shadow coordinates. The glasses and their individual lenses use the same head transform.
 
-| Quality | Walker detail distances in metres | Walker limit | Cycle limit |
-| --- | --- | --- | --- |
-| 0 | 5.6, 12, 28 | 113 | 83 |
-| 1 | 7, 17, 38 | 150 | 105 |
-| 2 | 8.7, 23, 51 | 207 | 120 |
-| 3 | 11, 28, 66 | 277 | 160 |
+| Quality | Walker detail distances in metres | Interior and fixed limit | Local street limit | Cycle limit |
+| --- | --- | --- | --- | --- |
+| 0 | 5.6, 12, 28 | 113 | 424 | 181 |
+| 1 | 7, 17, 38 | 150 | 451 | 201 |
+| 2 | 8.7, 23, 51 | 207 | 517 | 230 |
+| 3 | 11, 28, 66 | 277 | 581 | 268 |
+
+The regional walking limit is 316 m. This keeps the fade inside the 369 m streaming radius during a 27 m reload interval. At a lens-adjusted distance of 78 m, [the outdoor shader](../src/residents/street.js) keeps the coarsest fitted mesh, all four skin weights, clothing and individual dyes. It uses a filtered diffuse lookup with the full lighting model and omits subpixel facial and fibre work. The eight outdoor patterns share one pose texture.
 
 A long lens extends the detailed tiers. The outer 15.4% of draw range uses a screen-space coverage fade shared with the chassis. A pool holds 12 bicycles and four trikes. The 384-row limit applies after distance, frustum and shadow selection. Prioritize nearby actors in the input if a scene can exceed those limits.
 

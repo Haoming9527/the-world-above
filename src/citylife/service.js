@@ -1,4 +1,5 @@
 import {walks,lanes} from './lines.js';
+import {additionalShifts,alongside} from './commute.js';
 import {Walking,circuit} from './route.js';
 import {Rider} from './rider.js';
 import {course,itineraries} from './course.js';
@@ -25,8 +26,7 @@ export function journeys(app,buffer,system,support){
   const map=itineraries(buffer,app.ways.routes,app.land.height);
   const loaded=new Map(),near=new Set();
   let s0=Infinity,z0=Infinity;
-  function traveller(id,path,phase,speed,mode,die,local){
-    const hours=duty(die,mode);
+  function traveller(id,path,phase,speed,mode,die,local,hours=duty(die,mode)){
     let item;
     if(mode===0){
       const look=people.describe(id);
@@ -44,17 +44,24 @@ export function journeys(app,buffer,system,support){
     table.push(a);
     return item;
   }
+  const central=new Map();
   let id=802;
   for(const [name,v,seeds,knots] of walks){
     const path=circuit(knots);
     path.name=name;
+    central.set(name,[path,v,0]);
     for(const t of seeds)traveller(id++,path,t,v,0,random,true);
   }
   id=973;
   for(const [name,kind,v,seeds,knots] of lanes){
     const path=course(knots,support);path.name=name;
+    central.set(name,[path,v,kind]);
     for(const t of seeds)traveller(id++,path,t,v,kind,random,true);
   }
+  additionalShifts((id,name,station,hours,pair)=>{
+    const [path,speed,mode]=central.get(name);
+    traveller(id,pair?alongside(path,pair):path,station/path.length,speed,mode,random,true,hours);
+  });
   // The survey is only a half-megabyte of knots. Recreate the occupants of
   // a street from its address and the world clock, keeping an outer band
   // wider than the furthest appearance of a walker through the long lens.

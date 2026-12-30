@@ -74,6 +74,7 @@ export class Walking {
       this.offset=0;this.speed=base;this.prev=null;
       a.travel=this.actual;
     }
+    this.path.adjust?.(this.actual,user,a.h??0,dt,discontinuous);
     const p=this.path.at(this.actual,this.current);
     const front=(user.x-p.x)*p.tx+(user.z-p.z)*p.tz;
     const across=(user.x-p.x)*p.tz-(user.z-p.z)*p.tx;
@@ -82,18 +83,41 @@ export class Walking {
     if(this.pass)lateral+=this.amount*this.pass;
     const close=front> -1.64&&front<4.25&&Math.abs(across)<1.57&&Math.abs(user.y-(a.h??0))<1.8;
     if(close){
-      if(this.yieldTo===0){
-        let sign=across>0?-1:1;
-        for(let i=0;i<2;i++){
-          const space=sign*(.952+Math.max(0,across*sign));
-          const q=this.path.at(this.actual+clamp(front,.0,3.4),this.next);
-          if(free(q.x+space*q.tz,q.z-space*q.tx)){this.yieldTo=sign;break}
-          sign=-sign;
+      // Bearing on a corner can point straight at somebody on a
+      // neighbouring lane. Choose from the closest part of the actual
+      // route, including the bend, before steering around a visitor.
+      if(!this.yieldTo||discontinuous||this.speed<.14||(user.x-this.passX)**2+(user.z-this.passZ)**2>.012){
+        this.yieldTo=0;
+        let nearest=.87**2,d=0;
+        for(let j=-2;j<=11;j++){
+          const q=this.path.at(this.actual+j*.392,this.next);
+          const dx=user.x-q.x,dz=user.z-q.z;
+          if(dx*dx+dz*dz>=nearest)continue;
+          nearest=dx*dx+dz*dz;d=j*.392+dx*q.tx+dz*q.tz;
+        }
+        if(nearest<.87**2&&d>-.4){
+          const q=this.path.at(this.actual+d,this.next);
+          const side=(user.x-q.x)*q.tz-(user.z-q.z)*q.tx;
+          let sign=side>.037?-1:1;
+          for(let j=0;j<2&&!this.yieldTo;j++,sign=-sign){
+            for(const space of [.773,.665,.585]){
+              const shift=side+sign*space;
+              if(!free(q.x+shift*q.tz,q.z-shift*q.tx))continue;
+              this.yieldTo=sign;
+              this.passX=user.x;this.passZ=user.z;
+              this.passAt=this.actual+d;this.departure=shift;
+              break;
+            }
+          }
         }
       }
-      const ease=smooth(-1.64,-.07,front)*(1.-smooth(.32,4.25,front))*(1.-smooth(.478,1.57,Math.abs(across)));
-      if(this.yieldTo)lateral+=(this.yieldTo*.952+across)*ease;
-      if(front>-.041&&Math.abs(across-this.offset)<.602)go=Math.min(go,smooth(.649,1.794,front));
+      if(this.yieldTo){
+        const ahead=this.passAt-this.actual;
+        const ease=smooth(-1.83,-.17,ahead)*(1.-smooth(.264,3.49,ahead));
+        lateral+=this.departure*ease;
+      }
+      const gap=Math.abs(across-this.offset);
+      if(front>-.041&&gap<.631)go=Math.min(go,smooth(.512,1.164,Math.hypot(front,gap)));
     }else this.yieldTo=0;
     if(dt>0){
       this.offset+=clamp(lateral-this.offset,-.853*dt,.853*dt);
@@ -107,7 +131,8 @@ export class Walking {
       this.offset=Math.sign(this.offset)*m;
       x=u.x+this.offset*u.tz;z=u.z-this.offset*u.tx;
     }
-    const travel=this.prev?Math.hypot((x-this.prev.x)*(u.scale||1),z-this.prev.z):0;
+    const height=footing(x,z);
+    const travel=this.prev?Math.hypot((x-this.prev.x)*(u.scale||1),z-this.prev.z,height-a.h):0;
     const yaw=Math.atan2(u.tx,u.tz);
     let target=yaw;
     if(this.prev&&travel>.0001)target=Math.atan2((x-this.prev.x)*(u.scale||1),z-this.prev.z);
@@ -119,7 +144,7 @@ export class Walking {
       a.yaw+=wrap(target-a.yaw,TAU)*(1-Math.exp(-dt*9.4));
     }
     this.prev.x=a.s=x;this.prev.z=a.z=z;
-    a.h=footing(x,z);
+    a.h=height;a.footing=footing;a.street=this.path.name;
     return a;
   }
 }

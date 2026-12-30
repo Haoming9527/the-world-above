@@ -15,7 +15,7 @@ const jobs=bankJobs(walks);
 test('three continuous walks connect to the north end of the bridge and have morning visitors',()=>{
   assert.equal(jobs.length,3);
   const roster=jobs.flatMap(j=>j.slots.map(([id])=>id));
-  assert.equal(roster.length,26);
+  assert.equal(roster.length,66);
   assert.equal(new Set(roster).size,roster.length);
   for(const job of jobs){
     assert.ok(job.schedule.some(q=>onDuty(6.3,q)),job.name);

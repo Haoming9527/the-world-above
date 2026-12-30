@@ -1,4 +1,4 @@
-import {clamp,R} from '../base/space.js';
+import {clamp,R,wrap} from '../base/space.js';
 
 // A bicycle is rooted at its rear contact patch. Steering, lean and
 // crank engagement are solved separately, in the rider's local frame.
@@ -47,6 +47,17 @@ export class Rider {
   decide(subject,motion,pedestrians,fleet){
     const {p,path,actor:q}=this;
     let v=path.speedLimit(p,this.cruise,this.side);
+    // The signal phases persist around the entire circuit. A queue
+    // outside the observer's immediate neighbourhood still needs space
+    // for the front carrier and the rear tyre of the rider in front.
+    for(const f of fleet){
+      if(f===this||f.path!==path||f.actor.present===false)continue;
+      const gap=wrap(f.actual-this.actual,path.length);
+      if(gap>0&&gap<16){
+        const room=Math.max(0,gap-this.front-f.rear-.846);
+        v=Math.min(v,Math.sqrt(f.speed*f.speed+2*brake*room),f.speed+room*1.26);
+      }
+    }
     if(Math.abs(p.x-subject.x)>102||Math.abs(p.z-subject.z)>102||Math.abs(subject.y-q.h)>31){
       this.newSpeed=Math.min(v,this.limit??Infinity);return;
     }
@@ -96,7 +107,7 @@ export class Rider {
 
     }
     for(const f of fleet){
-      if(f===this||f.actor.present===false)continue;
+      if(f===this||f.path===path||f.actor.present===false)continue;
       const a=f.actor;
       if(Math.abs(a.s-p.x)>14||Math.abs(a.z-p.z)>14)continue;
       const b=f.body,s=f.speed;
