@@ -174,7 +174,16 @@ void main(){
     vSide=vec2(side?-l.z*sign(n.x):l.x*sign(n.z),l.y);
     width=side?size.z:size.x;columns=side?grid.y:grid.x;
     face=side?(n.x>.0?1.:3.):(n.z>.0?.0:2.);
-    vGrid=vec4(width,columns,grid.z,1.-step(.25,abs(face-entry)));
+    // Bits 1–12 carry the four sky samples. The upper bits identify
+    // the actual door bay, including a later opening onto a terrace.
+    float bay=abs(face-entry)<.25?floor(.5*columns):-1.;
+    #if PROFILE == 0
+      if((kind==0.||kind==1.||kind==14.)&&fSize.w>=64.){
+        float passage=floor(fSize.w/64.)-1.;
+        if(mod(passage,4.)==face)bay=floor(.25*passage);
+      }
+    #endif
+    vGrid=vec4(width,columns,grid.z,bay<0.?.0:1.+8192.*bay);
     float packedFace=side?(n.x>.0?walls.y:walls.w):(n.z>.0?walls.x:walls.z);
     vGrid.w+=2.*packedFace;
   #endif
@@ -193,13 +202,21 @@ void main(){
     vInfo2.w=-3.;
   }
   #if PROFILE == 0
-    if(kind==1.&&fSize.w>=40.){
+    float section=mod(fSize.w,64.);
+    if(kind==1.&&section>=40.){
       // The garden cutback has sliding doors. The other three sides
       // keep the ordinary window order and share the floor datum below.
-      if(mod(fSize.w,4.)==face) vInfo2.y=floor(fSize.w*.25);
+      if(mod(section,4.)==face) vInfo2.y=floor(section*.25);
       vInfo2.w=-2.;
     }
     if(kind==24.&&fSize.w==1.)vInfo2.w=-2.;
+    // The split low-rise walls share one set of four sky samples
+    // from grade to roof. Keep the shutter bit on both occupied parts.
+    if((kind<=1.||kind==14.||kind==24.)&&grid.z>=256.&&normal.y==.0){
+      float plan=floor(grid.z/16.);
+      vGrid.z=mod(grid.z,16.);
+      vInfo2.w=-2.*plan-(vInfo2.w==-3.?1.:0.);
+    }
     if((kind==5.||kind==29.)&&fSize.w>=40.)vInfo2.y=fSize.w;
     if(kind==28.){
       vInfo2.yzw=vec3(fSize.w,turn[0].x,turn[1].x);
@@ -263,10 +280,18 @@ export class Blocks{
       const v=x*c-z*s;
       z=x*s+z*c;x=v;
     }
-    store.data.push(this.s,this.h+lift,this.z,this.yaw+local,w,h,d,options.inlay??roof,
+    const exit=options.passage;
+    const inlay=(options.inlay??roof)+(exit?64*(1+4*exit.column+exit.side):0);
+    // Below the twelve sky bits there are ten whole bits. A split
+    // section takes four for its own storeys and four for the complete
+    // building. The last two distinguish lower, upper or a plinth below
+    // the taller commercial storeys. A single wall keeps its old count.
+    const position=lift>0?2:options.commercial?3:1;
+    const rows=options.levels?n+16*options.levels+256*position:n;
+    store.data.push(this.s,this.h+lift,this.z,this.yaw+local,w,h,d,inlay,
       cw.r,cw.g,cw.b,options.tenant??this.seed,kind+32*this.owner,x,z,foundation,
       receiver?receiver.w:bays(length,kind,door===0||door===2),
-      receiver?receiver.d:bays(d,kind,door===1||door===3),receiver?receiver.x:n,
+      receiver?receiver.d:bays(d,kind,door===1||door===3),receiver?receiver.x:rows,
       (options.tile??0)*128+(receiver?64+receiver.z/d*128:(options.style??0)*8+(options.sliding?64:0)+door+1));
     if(options.site!==undefined){
       const leases=store.leases??(store.leases=[]);

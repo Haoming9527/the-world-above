@@ -16,7 +16,7 @@ export function lots(total){
   function add(a){
     const c=Math.cos(a.yaw),s=Math.sin(a.yaw),index=a.id*12;
     const W=a.sw*.5+LIP,D=a.sd*.5+LIP;
-    const broad=a.floors>4||a.w>32;
+    const broad=(a.apronFloors??a.floors)>4||a.w>32;
     const apron=broad?2.307:a.kind===3?.514:.73+a.seed*.477;
     // Carry the volume-equivalent rise in centimetres. A hip at
     // either end removes two small wedges from the gable prism.

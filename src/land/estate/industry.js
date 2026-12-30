@@ -192,13 +192,13 @@ function roofUnits(ctx){
         const v=z+side*(.5*d+.048);
         box(C.zinc,socket,x,y+.203,v,w+.19,.364,.173);
         box(C.zinc,plate,x,y+.358,v,w+.226,.054,.276);
-        const count=Math.ceil(w/3.565);
+        const count=Math.ceil(w/(f.options.tile===6?1.154:3.565));
         for(let j=0;j<=count;j++){
           const u=x+(.5*w-.044)*(2*j/count-1);
           box(C.zinc,metal,u,y+.5*h,v,.105,h-.043,.127);
         }
       }
-      box(C.zinc,socket,x,y+h+roof+.117,z,w+.552,.165,.198);
+      if(!a.wharf)box(C.zinc,socket,x,y+h+roof+.117,z,w+.552,.165,.198);
       for(const arm of sides){
         const theta=Math.atan2(2.*roof,d);
         const span=.5*d+.296,run=span/Math.cos(theta);
@@ -219,6 +219,7 @@ function roofUnits(ctx){
 }
 export function lightIndustry(ctx){
   const {a,e}=ctx;
+  if(a.wharf&&a.use!==3)roofUnits(ctx);
   if(a.use!==3||a.h<5.2||a.kind===3)return;
   const style=a.id===140?0:a.id===6590?1:a.id===2167?3:a.id===993?4:(a.id*17+6)%6;
   for(const f of e.facades)factoryWall(ctx,f,style);

@@ -7,9 +7,11 @@ export async function tables(page){
     const {places}=app.land.city.riverFront.courts,pads=[],unreachable=[],hours=[];
     const hour=time.hour;
     time.hour=2.63;user.reset();crowd.update(camera);
-    for(const site of places.filter(p=>p.kind==='cafe')){
+    const publicSeats=places.slice(-4);
+    if(publicSeats.some(p=>p.kind!=='bench'))throw Error('Clock and shelter benches missing');
+    for(const site of [...places.filter(p=>p.kind==='cafe'),...publicSeats]){
       const base=civicFrame(site),ids=civic.seatKeys.get(site);
-      for(const [j,offset] of civicSeats.cafe.entries()){
+      for(const [j,offset] of civicSeats[site.kind].entries()){
         const seat=base.offset(...offset);
         const id=ids[j],action=actions.all.get(id);
         const visitor=site.neighbours?.[j];
@@ -49,11 +51,11 @@ export async function tables(page){
           }
         }
         if(!pose)unreachable.push(id);
-        pads.push({id,x:p.x,y:p.y,z:p.z,pose});
+        pads.push({id,kind:site.kind,x:p.x,y:p.y,z:p.z,pose});
       }
     }
-    if(pads.length!==30||hours.length!==6)throw Error('Incomplete café seat or occupancy register');
-    if(new Set(pads.map(p=>p.id)).size!==pads.length)throw Error('Duplicate café place');
+    if(pads.length!==38||hours.length!==6)throw Error('Incomplete café, public seat or occupancy register');
+    if(new Set(pads.map(p=>p.id)).size!==pads.length)throw Error('Duplicate café or public place');
     user.reset();time.hour=hour;crowd.update(camera);
     return {pads,hours,unreachable};
   });

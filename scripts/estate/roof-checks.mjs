@@ -11,6 +11,7 @@ import {coats} from '../../src/land/estate/smith.js';
 import {accessWork,chimney,contact,skylights} from '../../src/land/estate/service.js';
 import {apron,balcony,flatRoof,guard} from '../../src/land/estate/dress.js';
 import {radius,capacity} from '../../src/land/estate/cast.js';
+import {fixtures} from '../../src/land/estate/wharf/fixtures.js';
 
 const {values:opt}=parseArgs({options:{report:{type:'string'},inspect:{type:'boolean'},only:{type:'string'}}});
 const survey=measure();
@@ -49,6 +50,23 @@ function support(e,make){
   const {a,details}=e;
   const base=details.filter(k=>k.profile===0&&k.kind!==F.plants).map(k=>
     obb(new V(k.x,k.lift+.5*k.h,k.z),turn.identity(),k.w,k.h,k.d,k.kind,true));
+  if(make===fixtures)for(const {x,z,w,h,d,lift,roof,kind,profile,options} of details){
+    if(kind===F.fan||profile===3&&options.element==='flange'){
+      // Inscribed chords through the actual pairs of attachment points.
+      const n=kind===F.fan?3:6;
+      for(let i=0;i<n;i++)base.push(obb(new V(x,lift+.5*h,z),
+        turn.setFromAxisAngle(axes[1],i*Math.PI/n),w*.978,h,d*.169,kind,true));
+    }
+    if(kind!==F.monitor)continue;
+    base.push(obb(new V(x,lift+h*.5,z),turn.identity(),w,h,d,kind,true));
+    // A staircase inscribed in the gable keeps the air outside the
+    // front face free. The actual folded cap is an inclined section.
+    for(let i=1;i<=15;i++)base.push(obb(new V(x,lift+h+roof*(i-.5)/16,z),
+      turn.identity(),w,roof/16,d*(1.-i/16),kind,true));
+    const reach=d*.5+.296,slope=2*roof/d,stretch=Math.hypot(1,slope);
+    for(const side of [-1,1])base.push(obb(new V(x,lift+h+roof+.128-.5*reach*slope-.053*stretch,
+      z+side*.5*reach),turn.setFromAxisAngle(axes[0],side*Math.atan(slope)),w+.526,.106,reach*stretch,kind,true));
+  }
   if(a.rise){
     const side=make===chimney?-1:1;
     const slope=2*a.rise/a.sd;
@@ -240,6 +258,7 @@ for(let id=0;id<survey.homeCount;id++){
   summary.houses++;count(e);
   if(e.a.rise)pitched(e);
   if(e.a.deck)deck(e);
+  if(e.a.wharf)support(e,fixtures);
 }
 for(const [k,p] of chart.entries()){
   let peak=0,s,z;

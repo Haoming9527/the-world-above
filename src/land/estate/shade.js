@@ -6,6 +6,7 @@ import {shadowGLSL} from '../../light/blocks.js';
 import {localSunGLSL} from '../../forest/ground.js';
 import {reliefShadow} from '../relief.js';
 import {structureVertex} from './blocks.js';
+import {atticLights} from './wharf/glazing.js';
 import {apertureGLSL} from './folds.js';
 import {openingGLSL,dropGLSL} from './openings.js';
 import {roofFinish} from './pottery.js';
@@ -13,6 +14,7 @@ import {districtGLSL} from './district.js';
 import {finishGLSL} from './paint.js';
 import {coreGLSL} from './cores.js';
 import {longViewGLSL} from './longview.js';
+import {suites} from './suites.js';
 import {fitOutGLSL} from './tenants.js';
 import {finishes} from './finish.js';
 import {neighbourGLSL,mirrorGLSL} from './reflection.js';
@@ -142,6 +144,9 @@ uniform sampler2D uGritN;
 uniform sampler2D uOxide;
 ${finishes}
 ${fitOutGLSL}
+#if PROFILE >= 0 && SHAPE_WALL
+${suites}
+#endif
 ${longViewGLSL}
 ${neighbourGLSL}
 ${coreGLSL}
@@ -149,6 +154,7 @@ ${mirrorGLSL}
 ${finishGLSL}
 #if PROFILE < 0
 ${roofFinish}
+${atticLights}
 #endif
 ${openingGLSL}
 ${apertureGLSL}
@@ -242,9 +248,17 @@ void main(){
         vec2 board=shoulder?roofUV.yx:roofUV;
         float halfRun=shoulder?.5*dims.x+.263:.5*dims.z+.296;
         vec2 uv=vec2(direction*board.x,(halfRun-abs(board.y))*stretch);
-        vec2 pitch=panSize(finish,stretch*extent);
-        vec3 fine;
-        panFinish(uv,dFdx(uv),dFdy(uv),pitch,finish,key,vec3(0.,0.,1.),.0,base,fine,rough,occ);
+        vec2 dx=dFdx(uv),dy=dFdy(uv);
+        vec3 fine=vec3(0.,0.,1.);
+        #if PROFILE == -1
+        if(kind==25&&finish==6.){
+          roofGarden(uv,abs(dx)+abs(dy),dims.x+.526,stretch*extent,key,base,rough,glass,film);
+        }else
+        #endif
+        {
+          vec2 pitch=panSize(finish,stretch*extent);
+          panFinish(uv,dx,dy,pitch,finish,key,vec3(0.,0.,1.),.0,base,fine,rough,occ);
+        }
         N=normalize(A*fine.x+B*fine.y+N*fine.z);
         incident=daylight*max(.0,dot(N,L));
         nl=max(.0,dot(N,L));nv=max(.001,dot(N,V));
@@ -387,6 +401,44 @@ void main(){
           occ*=1.-influence*(.284*horizon+.423*toe);
           rough=clamp(rough-.247*influence*leak,.312,.836);
         }
+      #if PROFILE == 3
+      }else if(programme==17.){
+        // The folded head of each malt bin drains radially from a dark
+        // flange. Bands at the perimeter follow the return on the shell.
+        float r=length(roofUV),blur=length(dp);
+        float angle=atan(roofUV.y,roofUV.x+.0001)*1.9098593;
+        float seam=leaseBand(angle,.011,1.91*blur/max(.52,r));
+        float lip=leaseFill(r-2.401,.019,blur);
+        float dark=exp(-max(.0,r-.891)*8.162);
+        float leak=mottling(vec2(49.3*angle,r*.694));
+        base*=.692+.161*oxide+.139*pigment+.134*leak-.216*seam-.226*lip-.234*dark;
+        occ=.897-.408*dark;
+        rough=.372+.186*trail;
+      #endif
+      }else if(programme==16.){
+        // The soil is recessed behind the rolled rim. Ground bark and
+        // pale fines sit over the damp capillary band at the perimeter.
+        float husk=texture2D(uGrit,metre*2.694).g/.5;
+        float bark=texture2D(uOxide,metre*5.691).g/.077;
+        float dust=mottling(metre*vec2(41.24,65.34));
+        float grit=clamp(.291*oxide+.176*husk+.323*bark+.391*dust,.28,1.969);
+        float rim=exp(-border*9.84);
+        vec2 axis=dims.x>dims.z?roofUV:roofUV.yx;
+        float stems=style>7.?1.:max(1.,style);
+        float gap=(max(dims.x,dims.z)+.14)/stems;
+        axis.x-=gap*(floor(axis.x/gap+.5*stems)+.5-.5*stems);
+        float root=exp(-max(.0,length(axis)-.087-.048*dust)*8.84);
+        base*=grit*(.282+.51*trail+.357*husk)*(1.-.428*root-.221*rim);
+        vec2 chip=metre*vec2(16.233,19.127);
+        vec4 batch=leaseRand4(floor(chip));
+        vec2 sub=fract(chip)-.5+.342*(batch.xy-.5);
+        sub.x+=.573*sub.y*(batch.z-.5);
+        float range=length(dp);
+        float fleck=leaseFill(length(sub*vec2(.733,1.524)),.123+.111*batch.z,range*16.);
+        float local=1.-smoothstep(.013,.036,range);
+        base=max(vec3(.001),base+local*(fleck-.067)*(batch.w-.249)*vec3(.089,.052,.029));
+        occ=.834-.273*rim-.427*root;
+        rough=.837-.186*rim-.132*root;
       }else if(programme==15.){
         vec2 uv=mod(style,2.)>.5?vec2(-roofUV.y,roofUV.x):roofUV;
         if(style>=2.)uv=-uv;
@@ -416,13 +468,14 @@ void main(){
         rough=clamp(.336+.198*pigment-.12*hazard,.31,.813);
       }
       if(influence>.0){
-        vec2 grain=texture2D(uGritN,metre*.318).xy*2.-1.;
+        vec2 grain=texture2D(uGritN,metre*(programme==16.?2.694:.318)).xy*2.-1.;
         vec3 Tx=dFdx(vP),Ty=dFdy(vP);
         vec2 dx=dFdx(roofUV),dy=dFdy(roofUV);
         float handed=sign(dx.x*dy.y-dx.y*dy.x);
         vec3 A=normalize((Tx*dy.y-Ty*dx.y)*handed+vec3(1.e-9));
         vec3 B=normalize(cross(A,N));
-        N=normalize(N+influence*(A*grain.x+B*grain.y)*(programme==12.?.96:.341));
+        float normalScale=programme==16.?2.48:programme==12.?.96:.341;
+        N=normalize(N+influence*(A*grain.x+B*grain.y)*normalScale);
         nl=max(.0,dot(N,L));incident=daylight*nl;nv=max(.001,dot(N,V));
         eyeRay=reflect(-V,N);
       }
@@ -497,6 +550,14 @@ void main(){
     }else base*=.563;
   #endif
   #if SHAPE_TRIM || PROFILE < 0
+  #if PROFILE == -1
+  }else if(kind==25&&style==5.&&mod(vInfo2.z,2.)>.5){
+    maltings(st,px,vGrid.x,dims.y,vEave.w,vec2(fwd,elev)/max(.12,nv),base,rough,glass,occ);
+  }else if(kind==25&&style==6.){
+    float apex=dims.y;
+    if(mod(vInfo2.z,2.)>.5)apex+=vEave.w*(1.-2.*abs(st.x)/vGrid.x);
+    nursery(st,px,vGrid.x,dims.y,apex,key,vec2(fwd,elev)/max(.16,nv),base,rough,glass,occ,emissive);
+  #endif
   }else if(kind==25||kind==26){
     vec2 unit=vec2(vGrid.x/max(1.,vGrid.y),dims.y);
     vec2 p=st/unit;
@@ -526,7 +587,17 @@ void main(){
     float datum=(kind==1||kind==24)&&vInfo2.w==-2.?3.2:.0;
     bool gallery=behindGallery(kind,style);
     bool slide=kind==0&&vInfo2.w==-3.;
-    vec2 probe=clamp(vec2(.5+st.x/(.726*width),(height+datum-.77)/max(.1,.84*(roof+datum)-.77)),.0,1.);
+    float building=roof+datum;
+    #if PROFILE == 0
+    if(vInfo2.w<-4.){
+      float plan=floor(-.5*vInfo2.w);
+      float total=mod(plan,16.);
+      building=plan>=48.?roof+3.48*(total-stories):3.2*total;
+      datum=plan>=32.&&plan<48.?building-roof:.0;
+      slide=mod(-vInfo2.w,2.)>.5;
+    }
+    #endif
+    vec2 probe=clamp(vec2(.5+st.x/(.726*width),(height+datum-.77)/max(.1,.84*building-.77)),.0,1.);
     uint packedFace=uint(vGrid.w)>>1u;
     vec4 horizon=vec4((uvec4(packedFace)>>uvec4(0u,3u,6u,9u))&7u)/7.;
     vec2 cuts=mix(horizon.xy,horizon.zw,probe.x);
@@ -537,7 +608,7 @@ void main(){
       float y=unit.y*fract(coordinate.y);
       cutSky=mix(1.,cutSky,gallerySky(style,unit.y-y,px.y));
     }
-    bool entry=(uint(vGrid.w)&1u)>0u&&cell.x==floor(columns*.5)&&abs(cell.y)<.5;
+    bool entry=(uint(vGrid.w)&1u)>0u&&cell.x==float(uint(vGrid.w)>>13u)&&abs(cell.y)<.5;
     vec4 cut=leaseOpening(kind,style,unit,entry);
     vec2 opening=cut.xy*.5;
     vec2 p=(fract(coordinate)-.5)*unit;
@@ -561,6 +632,26 @@ void main(){
     float coarse=smoothstep(.82,1.26,min(max(b.x,b.y),1.87*min(b.x,b.y)));
     float footprint=max(b.x,b.y);
     vec3 substrate=base;
+    vec4 office=vec4(-1.);
+    float lights=.0;
+    float veil=1.-smoothstep(.594,1.1,footprint);
+    #if PROFILE >= 0
+    // Smaller houses share the terrace material. Skip the index lookup on
+    // their short roof additions and require a tower plan for longer banks.
+    float spread=smoothstep(.385,.724,b.y);
+    bool suiteBank=spread>.0&&(kind==2||(kind==15&&stories>2.5&&courtOf(int(vReflect.z+.5)-1)>0));
+    if(suiteBank){
+      // Keep the fitting and its shade on resolved floors. The office
+      // leases cover four adjoining bays, the apartments cover two.
+      float distant=1.-smoothstep(1.02,3.27,max(b.y,b.x*(kind==2?.42:.67)));
+      lights=mix(1.-smoothstep(.57,1.017,footprint),distant,spread);
+      veil=mix(veil,distant,spread);
+      if(veil>.0)office=neighbouringSuites(coordinate,b,vec2(columns,stories),vInfo2.z,key,kind,spread);
+    }else if(kind==2||kind==15){
+      lights=1.-smoothstep(.57,1.017,footprint);
+      if(veil>.0)office=fitOut(cell.x,cell.y,vInfo2.z,key,kind);
+    }
+    #endif
     vec2 wing=vec2((cell.x+.5)*unit.x-.5*width,heightAt(vP)-fract(coordinate.y)*unit.y);
     float lease=float(roomKey(key,cell,vInfo2.z))/16384.;
     if(coarse<1.||curtain){
@@ -699,18 +790,17 @@ void main(){
             diffuse+=vec3(.193,.185,.126)*working*uNight*.85;
             textureLight=mix(diffuse,textureLight,.136);
           }
-          vec4 plan=curtain?fitOut(cell.x,cell.y,vInfo2.z,key,kind):vec4(-1.);
-          float lit=1.-smoothstep(.57,1.017,footprint);
-          if(plan.x>=.0)textureLight+=lit*lampRow(plan,cut.y,pane.y,px.y,rays.y);
-          if(curtain)textureLight=solarVeil(textureLight,wing,cut.y,key,
-            1.-smoothstep(.594,1.1,footprint),uFlux*(incident*sunWindow),vec2(pane.y-.076*rays.y,px.y),plan);
+          if(lights>.0)textureLight+=lights*lampRow(office,cut.y,pane.y,px.y,rays.y);
+          if(curtain)textureLight=solarVeil(textureLight,wing,cut.y,key,veil,
+            uFlux*(incident*sunWindow),vec2(pane.y-.076*rays.y,px.y),office);
           vec3 tint=liteTransmission(kind,film);
           float transmission=(1.-film.g)*(1.-.928*fifth(1.-plateNV));
           vec3 visibleRoom=textureLight*tint*transmission+.0061*uSkylight;
-          if(plan.x>.5){
-            glass*=1.-lit;
-            visibleRoom=mix(visibleRoom,servicePanel(pane.y,px.y,plan,uFlux*incident),lit);
-            rough=mix(rough,.63,lit);
+          if(office.x>.0){
+            float vent=lights*office.x;
+            glass*=1.-vent;
+            visibleRoom=mix(visibleRoom,servicePanel(pane.y,px.y,office,uFlux*incident),vent);
+            rough=mix(rough,.63,vent);
           }
           through+=mask*done*visibleRoom;
         }
@@ -770,6 +860,15 @@ void main(){
       float pane=mean*uncovered*visible;
       vec3 dye=liteTransmission(kind,film);
       vec3 inside=pane*(dye*room*transmission+.0061*uSkylight);
+      #if PROFILE >= 0
+      if(suiteBank&&lights>.0){
+        vec3 housed=integratedSuite(room,office,sky,beam*sunWindow);
+        vec3 screened=dye*housed*transmission+.0061*uSkylight;
+        vec3 panel=servicePanel(.0,cut.y,office,beam);
+        inside=mix(inside,pane*mix(screened,panel,office.x),lights);
+        pane*=1.-lights*office.x;
+      }
+      #endif
       vec3 aggregate=mix(finish,vec3(.026,.029,.026),mean*uncovered);
       base=mix(base,aggregate,coarse);
       occ=mix(occ,.877-.112*mean,coarse);
@@ -896,6 +995,30 @@ void main(){
     base+=vec3(.083,.076,.052)*efflorescence;
     occ=.933-.243*bed-.321*lip-.234*clampShade-.117*corner;
     rough=.566+.161*salt-.164*damp;
+  #if PROFILE == 3
+  }else if(kind==8&&style==7.){
+    // Galvanised jacket. The horizontal rolls end in a double row of
+    // fasteners where the sheets meet. Fade the normal before moiré.
+    vec2 pitch=vec2(vGrid.x/8.,dims.y/8.);
+    vec2 sheet=st/pitch,dq=px/pitch;
+    float joint=leaseBand(sheet.x,.012,dq.x);
+    float overlap=leaseBand(sheet.y,.013,dq.y);
+    float stitch=leaseBand(sheet.x-.022,.006,dq.x)*leaseBand(sheet.y*9.,.051,dq.y*9.);
+    float scale=1.-smoothstep(.188,.756,dq.y*12.);
+    float phase=sheet.y*75.398224;
+    float grain=texture2D(uOxide,st*.863+key*13.).g/.077;
+    float wash=mottling(st*vec2(14.11,1.53));
+    float toe=exp(-min(st.y,dims.y-st.y)*3.61);
+    base*=.634+.116*grain+.093*wash+.092*scale*sin(phase)-.173*toe;
+    base*=1.+.371*stitch-.322*overlap-.476*joint;
+    N=normalize(N+U*(.488*scale*cos(phase)));
+    nl=max(.0,dot(N,L));incident=daylight*nl;nv=max(.001,dot(N,V));
+    eyeRay=reflect(-V,N);
+    rough=.394+.123*wash-.103*scale;
+    film=vec3(.157,.159,.149);
+    glass=.194;
+    occ=.923-.297*toe;
+  #endif
   }else if(kind==8){
     float plate=leaseBand(st.x*.834,.022,px.x*.834);
     float wear=mottling(st*vec2(14.68,1.941)+key*17.);

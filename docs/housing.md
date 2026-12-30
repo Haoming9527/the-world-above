@@ -1,10 +1,11 @@
 # Housing along the Express
 
 The [housing schedule](../src/land/estate/housing.js) assigns finishes and
-sections to 42 existing leases. The site centres, shells at ground level,
-door positions, treads and storey counts still follow the original
-[estate survey](estate.md). The walks, tower layouts and lighting rig are
-unchanged.
+sections to 42 existing leases. This chapter records that first stage,
+which kept the storey counts from the [estate survey](estate.md). The
+[wharf conversions](wharf.md) now change the upper floors of selected
+buildings and add secondary entrances. The original ground footprints,
+street entrances and approach levels remain in place.
 
 ## What the photographs show
 

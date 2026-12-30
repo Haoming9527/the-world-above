@@ -1,7 +1,13 @@
+import {cistern} from './cistern.js';
+import {exchange} from './exchange.js';
+import {clockPost} from './watchpost.js';
+import {spillway} from './spillway.js';
+import {pergola} from './pergola.js';
+import {winders} from './cable.js';
 import {attachService} from '../../../../peninsula/houses.js';
 import {sedges} from './sedges.js';
 import {drainage} from './drainage.js';
-import {conduitStairs} from './stair.js';
+import {conduitStairs,spillwaySteps} from './stair.js';
 import {buildConduit} from './sluices.js';
 import {currentMarker} from './sleeve.js';
 import {displayGate} from './wicket.js';
@@ -206,16 +212,22 @@ export function arcades(app,plan,courts,pump){
     goods.outer(row);signs.letter(row,palette);
   }
   gardens(app,b,courts);
+  cistern(app,b,plan.works.cistern);
+  exchange(app,b,plan.works.shelter,signs);
+  const setClock=clockPost(app,b,plan.works.clock);
+  winders(app,b,plan.works.winders);
+  pergola(app,b,plan.works.shade);
+  spillway(app,b,plan.works.bypass);
   displayGate(app,b,plan.orchard,signs);
   roofs(app,b,courts,signs);
-  canoes(app,b,courts);
+  canoes(app,b,courts,plan.works.berth);
   goods.hatch(courts.stall);
-  cloth(app,b,plan,courts.curtains,courts.parasols,courts.stall,courts.awning);
+  cloth(app,b,plan,courts.curtains,courts.parasols,courts.stall,courts.awning,signs);
   signs.install();goods.finish(courts);
   const settle=currentMarker(app,b);
   const plant=b.plant=works(app,{name:'North strand · filter beds'});
   b.conduit=buildConduit(app,plant);
-  b.conduit.exclude.push(...conduitStairs(app,plant));
+  b.conduit.exclude.push(...conduitStairs(app,plant),...spillwaySteps(app,b),...plan.works.bypass.reserve);
   plant.commit();
   b.conduit.light=attachService(app.depot,plant,pump);
   plant.lightCount=lightCounters(plant.group.children);
@@ -228,7 +240,7 @@ export function arcades(app,plan,courts,pump){
   b.lightCount=lightCounters(b.group.children);
   const cull=details(b.parts);
   b.detailUpdate=(camera,n)=>{
-    cull(camera,n);settle();
+    cull(camera,n);settle();setClock();
     plant.setQuality(n);plant.update(camera);nearby(camera,n);b.conduit.update(camera);
   };
   return b;

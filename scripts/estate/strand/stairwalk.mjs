@@ -65,9 +65,10 @@ try{
         seconds+=dt;
       }
       const offset=distance(end);
-      if(stalls||offset>.084||worst>.49||rise>.161||steps<(name.startsWith('gate')?15:38))
+      const rises=name.startsWith('gate')?15:name.startsWith('keeper')?20:38;
+      if(stalls||offset>.084||worst>.49||rise>.161||steps<rises)
         fail('walk',name,run,hz,i,p.toArray(),offset,worst,rise,steps,stalls);
-      if((!run||hz>30)&&grates<(name.startsWith('gate')?2:4))fail('channels',name,run,hz,grates);
+      if((!run||hz>30)&&grates<(name.startsWith('return')?4:2))fail('channels',name,run,hz,grates);
       report.walking+=metres;report.steps+=steps;report.grates+=grates;
       report.maxRise=Math.max(report.maxRise,rise);report.stalls+=stalls;
       trips.push({name,hz,run,metres,seconds,steps,grates,offset,worst,rise,surfaces});
@@ -84,6 +85,9 @@ try{
       paths.push(['return '+o,[point(116.6+o,5.4),point(116.6+o,22.124+o),
         point(98.83+o,22.124+o),point(98.83+o,29.329-o),point(106.65+o,29.329-o),point(106.65+o,39.1)]]);
     }
+    for(const o of [-.375,0,.375]){
+      paths.push(['keeper '+o,[point(94.071+o,7.461),point(94.071+o,19.836)]]);
+    }
     for(const [name,points] of paths)for(const run of [false,true]){
       walk(name,points,run,60);
       walk(name+' reverse',[...points].reverse(),run,30);
@@ -92,7 +96,8 @@ try{
     // includes shoulders on the turns missed by the walking lines.
     const footprint=[[3.12,-4.35,3.12,6.82,.50],[116.6,5.4,116.6,22.124,1.05],
       [116.6,22.124,98.83,22.124,1.05],[98.83,22.124,98.83,29.329,1.05],
-      [98.83,29.329,106.65,29.329,1.05],[106.65,29.329,106.65,39.1,1.05]];
+      [98.83,29.329,106.65,29.329,1.05],[106.65,29.329,106.65,39.1,1.05],
+      [94.071,7.461,94.071,19.836,.761]];
     for(const [u,v,x,y,w] of footprint){
       const d=Math.hypot(x-u,y-v);
       for(let k=-8;k<=8;k++)for(let i=0;i<=d;i+=.029){
@@ -110,7 +115,8 @@ try{
     // at every level link. The body should stop before its centre reaches
     // the coping, while its feet stay on the Conduit support.
     for(const [u,v,w,along] of [[3.12,1.56,2.08],[116.6,17,3.28],[106.65,33,3.28],
-      [110,22.124,3.28,true],[98.83,25.69,3.28],[102,29.329,3.28,true]]){
+      [110,22.124,3.28,true],[98.83,25.69,3.28],[102,29.329,3.28,true],
+      [94.071,13.786,2.216]]){
       for(const sign of [-1,1]){
         const {s,z}=point(u,v),q=point(u+(along?0:sign),v+(along?sign:0));
         player.pose([s,world.surface(s,z,9),z],Math.atan2(s-q.s,z-q.z),0);
@@ -122,7 +128,8 @@ try{
     }
     for(const [name,u,v,x,y,angle,hour] of [
       ['gate',3.035,8.65,3.12,-1,-.115,8.03],['reach',116.1,11.876,116.5,24,-.344,8.21],
-      ['rise',106.35,39.24,106.65,30,.003,8.4]
+      ['rise',106.35,39.24,106.65,30,.003,8.4],
+      ['overflow',94.25,8.72,94.36,17.42,-.469,9.4],['keeper',94.071,19.811,94.071,13,.051,8.958]
     ]){
       const {s,z}=point(u,v),target=point(x,y);
       shots[name]={pose:[[s,world.surface(s,z,9),z],Math.atan2(s-target.s,z-target.z),angle],

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {pitchMap} from './pitch-map.js';
 import {basin} from './basin.js';
 import {mineral} from './mineral.js';
-import {buildGrid,width,columns,rows,tx,tz,cell} from './page.js';
+import {buildGrid,width,columns,rows,tx,tz,cell,casterBits} from './page.js';
 
 // Metres in the cylindrical chart. The floor register is an extension
 // of the court atlas, retaining the compact device sampler count. At a
@@ -92,7 +92,7 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
   // observer moves outside the high-resolution map.
   if(distance>32.){
     int header=parcelIndex(uStrand.y+index);
-    int begin=(uStrand.x>>2)+(header>>4),last=begin+2*(header&15);
+    int begin=(uStrand.x>>2)+(header>>${casterBits}),last=begin+2*(header&${(1<<casterBits)-1});
     if(header!=0){
       vec2 groundRay=vec2(dot(sun.xy,vec2(up.y,-up.x)),sun.z);
       float cosine=max(.055,dot(up,sun));

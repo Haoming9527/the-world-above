@@ -66,6 +66,11 @@ export function layOut(survey,plan,places,parasols){
   panel(6,stall.s,stall.z,stall.width,stall.depth,stall.a,.11);
   panel(9.159,stall.s,stall.z,stall.width,stall.depth,stall.a,.11);
   plan.surface.at(-1).cast=.897;
+  // Append the clock and shelter seats after the named café positions. The
+  // civic sampler assigns the feet, contacts and sit/leave actions.
+  for(const site of [plan.works.clock,plan.works.shelter]){
+    for(const [s,z] of site.benches)add('bench',s,z,site.f.a);
+  }
   return {rails,awning,dock:boatStand(survey,plan),stall};
 }
 

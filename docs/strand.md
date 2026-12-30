@@ -1,6 +1,8 @@
 # The North Strand and the mill gardens
 
-For the garden gate, new landing equipment, wind sleeve, dining tables and current visibility and timing checks, see [the waterfront terraces](strand-terraces.md).
+For the flower market, garden entrances, reading shelter, clock, cutter, cable yard and overflow works, see [the updated waterfront and service stair](frontcourt.md).
+
+For the garden gate, new landing equipment, wind sleeve, dining tables and their earlier visibility and timing checks, see [the waterfront terraces](strand-terraces.md).
 
 The route from Spindle Bridge uses an at-grade junction at the feathered north end of the raised apron. Both banks keep the old pedestrian survey. A new walk follows the river around the inn where the two ends previously turned away into the housing. The service streets keep their transport rights of way and have no new crossings.
 

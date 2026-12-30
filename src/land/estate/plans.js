@@ -2,6 +2,7 @@ import {Color} from 'three';
 import {R,rng,smooth,clamp} from '../../base/space.js';
 import {entrances} from './entrances.js';
 import {houses} from './housing.js';
+import {alterations} from './wharf/orders.js';
 
 // A river district kept its masonry storehouses and added another storey
 // or two. Farther in, the higher leases follow the old utility compounds.
@@ -160,10 +161,23 @@ export function estate(survey,i){
   const style=i===140?10:use===F.lime?Math.floor(rand(0,6)):use===F.brick?6+Math.floor(rand(0,4)):
               use===F.shed?10+Math.floor(rand(0,2)):12+Math.floor(rand(0,4));
   const order=houses.get(i);
+  const wharf=alterations.get(i);
   // The old leases carry their new attics on the original foundations,
   // including the existing tangent projection onto the cylinder.
-  return {...p,...ground,sw,sd,seed,cluster,major,era,door,path,h,floors,use,
+  const plan={...p,...ground,sw,sd,seed,cluster,major,era,door,path,h,floors,use,
     rise:order?.roof?.rise??rise,
     mass:order?.tone??pigment,higher,family,style:order?.style??style,order,rand};
+  if(wharf){
+    plan.wharf=wharf;
+    plan.apronFloors=floors;
+    plan.floors=wharf.floors;
+    plan.h=wharf.floors*moduleHeight(use);
+    if(wharf.plant==='drum'){
+      plan.h+=(wharf.floors-wharf.base)*(moduleHeight(F.terrace)-moduleHeight(use));
+    }
+    plan.mass=wharf.tone;
+    plan.rise=0;
+  }
+  return plan;
 }
 

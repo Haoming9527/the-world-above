@@ -313,7 +313,11 @@ export function upperWorks(b,a,alloy,edge,sign,spin){
         }
       }
       const plant=Math.min(5.417,half-.916);
-      if(plant>1.2&&(a.family==='beacon'||a.family==='mill'&&y>=a.h))grille(x-sign*(.5*pw+.5*half),y,z,plant,Math.min(pd*.514,4.672));
+      if(plant>1.2&&(a.family==='beacon'||a.family==='mill'&&y>=a.h)){
+        // At the short mill the full-height duct occupies the normal fan bay.
+        const bay=id===5527?sign:-sign;
+        grille(x+bay*(.5*pw+.5*half),y,z,plant,Math.min(pd*.514,4.672));
+      }
       // The continuous curb bears the shuttered wind screen and catches
       // storm wash before it reaches an occupied terrace.
       for(const s of pairs){

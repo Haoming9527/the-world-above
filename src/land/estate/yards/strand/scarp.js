@@ -1,5 +1,5 @@
 import {bents} from './supports.js';
-import {alignment,openings} from '../service.js';
+import {alignment,openings,tankDoor} from '../service.js';
 
 // The old embankment falls in three distinct benches. These are the
 // battered faces between them, measured along the contour in the
@@ -24,7 +24,7 @@ export const pitching=[
   [4.622,.588,36.173,4.312,5.199],
   [46.312,6.373,63.281,8.58,5.003],
   [61.418,8.402,79.385,10.973,4.116],
-  [77.853,10.431,106.131,14.436,4.923],
+  [77.853,10.431,92.686,12.532,4.923],
   [114.814,15.853,148.694,19.577,5.97],
   [80.463,25.845,96.821,28.328,4.889],
   [93.916,28.655,130.095,31.884,5.228]
@@ -44,7 +44,9 @@ export function scarp(ribbon,panel){
     panel(6,s,z,2.902,2.398,yaw,.207);
   }
   const walk=alignment();
-  for(const {start,end} of openings){
+  for(const opening of openings){
+    if(opening===tankDoor)continue;
+    const {start,end}=opening;
     const t=(start+end)*.5;
     const spot=(u,q)=>{const {s,z}=walk.shz(u,q);return [s,z]};
     const shift=t<120?.975:0;

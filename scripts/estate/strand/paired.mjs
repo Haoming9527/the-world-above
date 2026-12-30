@@ -12,6 +12,9 @@ const count=+(process.env.COUNT||47),runs=+(process.env.RUNS||2);
 const modes=(process.env.MODES||'refresh').split(',');
 const stride=+(process.env.WALK||96);
 const travel={
+ stalls:[1.653,.36,.068],flowers:[1.103,.923,.117],haul:[-1.782,.658,-.132],
+ winders:[-.398,.523,.149],bywash:[1.171,1.126,.089],clock:[1.274,.413,-.105],
+ reading:[1.515,.29,.176],tank:[-1.112,-1.342,-.126],
  loggia:[0,0,.127],bridge:[.005,-2.51,.036],market:[-2.413,-.382,-.051],
  veranda:[-2.326,.224,.063],landing:[-.942,-2.274,-.048],
  charge:[1.664,.238,.121],millrack:[-.861,-1.621,-.132],
@@ -19,6 +22,13 @@ const travel={
  wicketCross:[-1.213,.166,-.181],pavilion:[1.622,-.399,.174]
 };
 const cameras={
+ stalls:[[105,0,-342],-1.815775,.054,9.172],flowers:[[110.737,0,-341.717],-2.433314,.167,7.353],
+ haul:[[242.44936,0,-312.98378],2.401139,.151,8.718],
+ winders:[[356.116,0,-385.78],1.930355,.068,8.963],
+ bywash:[[347.32924,0,-331.07946],-.785398,.241,9.42],
+ reading:[[201.231,0,-319.403],-1.545,.024,8.26],
+ clock:[[258.458,0,-299.755],-1.207,.502,6.301],
+ tank:[[256.992,0,-453.028],.451,.339,10.137],
  charge:[[149.132,0,-343.35],Math.atan2(-3.238,-6.701),-.096,8.722],
  millrack:[[-211.483,0,-370.615],Math.atan2(-.257,6.195),-.096,8.105],
  slipFull:[[248.214,0,-305.382],Math.atan2(-3.165,3.658),-.103,9.137],
@@ -49,15 +59,16 @@ async function visit(q,k){
   const {page,errors}=setup;
   await page.goto(builds[k]+'?freeze&q='+q,{waitUntil:'domcontentloaded',timeout:96000});
   await page.waitForFunction(()=>window.app||document.getElementById('curtain')?.innerText?.includes('Unable'),{},{timeout:180000});
-  const stats=await page.evaluate(()=>{
+  const stats=await page.evaluate(delivery=>{
    const {time,settings,renderer,land,home}=app;
-   time.freeze=true;time.meter=true;time.snap=true;home.state.slide=1;settings.adaptive=false;
+   time.freeze=true;time.meter=true;time.snap=true;settings.adaptive=false;
+   if(!delivery)home.state.slide=1;
    return {
      district:land.city.riverFront?.stats,
      device:renderer.getContext().getParameter(renderer.getContext().RENDERER),
      width:renderer.domElement.width,height:renderer.domElement.height
    };
-  });
+  },!!process.env.DELIVERY);
   assert.deepEqual(errors,[]);
   console.log('ready',spent(),q,k,stats.width,stats.height);
   if(k==='B'&&process.env.VERIFY){
@@ -78,12 +89,13 @@ async function visit(q,k){
   return {q,k,page,errors,stats};
 }
 async function bracket(test,view,samples,mode='refresh'){
- const r=await test.page.evaluate(async ([shot,n,travel])=>{
+ const r=await test.page.evaluate(async ([shot,n,travel,delivery])=>{
    const {user,renderer,camera,time,land}=app;
    const [[x,y,z],a,b,h]=shot;
    user.pose([x,y||land.height(x,z),z],a,b);
    Object.assign(time,{hour:h,elapsed:6.74167});
-   camera.fov=57.79119;camera.updateProjectionMatrix();
+   if(!delivery)camera.fov=57.79119;
+   camera.updateProjectionMatrix();
    const gl=renderer.getContext();
    const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
    const pixel=new Uint8Array(4);
@@ -94,6 +106,7 @@ async function bracket(test,view,samples,mode='refresh'){
    // scheduler on a deterministic 60 Hz path, with no repeated six-face
    // probe capture. The separate refresh mode stresses that worst case.
    time.snap=!travel;
+   app.settings.freeze=!travel;
    const draw=(frame=0)=>{
      if(!travel)return app.draw(0);
      const [sx,sz,turn]=travel;
@@ -131,8 +144,11 @@ async function bracket(test,view,samples,mode='refresh'){
      }
    }
    const {calls,triangles}=renderer.info.render;
-   return {gpu,cpu,wall,calls,triangles,glError:gl.getError()};
- },[cameras[view],samples,mode==='walk'?travel[view]:null]);
+   app.settings.freeze=true;
+   const {width,height}=app.view.target;
+   return {gpu,cpu,wall,calls,triangles,glError:gl.getError(),
+     size:[width,height],screen:[app.canvas.width,app.canvas.height],fov:camera.fov};
+ },[cameras[view],samples,mode==='walk'?travel[view]:null,!!process.env.DELIVERY]);
  assert.equal(r.glError,0);
  assert.deepEqual(test.errors,[]);
  return r;
@@ -147,6 +163,27 @@ try{
    if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));
  }
  const stop=process.env.UNTIL_UTC?Date.parse(new Date().toISOString().slice(0,11)+process.env.UNTIL_UTC+'Z'):Infinity;
+ if(process.env.DELIVERY){
+   const {stride}=await import('./stride.mjs');
+   const archive=[];
+   for(const [a,b] of ready){
+     const mode=a.q===0?'touch':'desktop';
+     const row={mode};
+     for(const test of (a.q===0?[b,a]:[a,b])){
+       if(Date.now()>stop-48000)throw Error('Insufficient time for the next delivery');
+       const record=row[test.k]=await stride(test);
+       const values=record.samples.map(s=>s.gpu??s.cpu).sort((x,y)=>x-y);
+       console.log('delivery',spent(),mode,test.k,record.device,record.size,
+         values[values.length>>1],values[Math.floor(values.length*.95)],record.wall);
+       await writeFile(out+'/'+mode+'-'+test.k+'.json',JSON.stringify(record,null,2));
+     }
+     assert.deepEqual(row.A.size,row.B.size);
+     assert.deepEqual(row.A.screen,row.B.screen);
+     assert.deepEqual(row.A.endpoint,row.B.endpoint);
+     archive.push(row);
+     await writeFile(out+'/delivery.json',JSON.stringify(archive,null,2));
+   }
+ }
  const records=[];
  for(let j=0;j<runs;j++)for(const mode of modes)for(const [a,b] of ready){
    const n=mode==='walk'?stride:count;
@@ -156,6 +193,9 @@ try{
      if(Date.now()>stop-6000)break;
      const key=views[i],result={key};
      for(const test of ((j+i)%2?[b,a]:[a,b]))result[test.k]=await bracket(test,key,n,mode);
+     assert.deepEqual(result.A.size,result.B.size);
+     assert.deepEqual(result.A.screen,result.B.screen);
+     assert.equal(result.A.fov,result.B.fov);
      report.results.push(result);
      const x=metric(result.A),y=metric(result.B);
      console.log(spent(),a.q,j,mode,key,x.toFixed(3),y.toFixed(3),(y-x).toFixed(3),result.B.calls-result.A.calls,result.B.triangles-result.A.triangles);

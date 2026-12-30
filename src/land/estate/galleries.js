@@ -86,20 +86,29 @@ export function stairLight(b,a){
 
 export function gallery(b,a){
   const [side,section,group]=a.order.gallery;
-  const kit=sections[section],style=kit.style,deep=style===11;
   const {sw:w,sd:d,mass,stone,use}=a;
   const n=a.baseFloors??a.floors;
-  const h=moduleHeight(use),top=h*n;
+  b.part(use,mass,w,moduleHeight(use),d,0,0,0,0,0,stone,0,{site:a.id,door:a.door,style:a.style,floors:1});
+  const {drop,kit}=veranda(b,a,{side,section,group,w,d,n,room:winterRooms.get(a.id)});
+  if(!a.deck)studio(b,a,drop,kit);
+}
+
+// A converted warehouse can carry the same kit over a two-storey
+// plinth. Work in the upper wing's own frame, including its returns.
+export function veranda(b,a,{side,section,group,w,d,n,startLevel=1,room,mass=a.mass,passage,
+  style:finish=a.style,racks=airing.get(a.id)}){
+  const kit=sections[section],style=kit.style,deep=style===11;
+  const h=moduleHeight(a.use),top=h*n,base=h*startLevel;
   const turn=side&1,sign=side<2?1:-1;
   const width=turn?d:w,span=turn?w:d;
   const depth=setback[style];
   const count=bays(width,F.ceramic),unit=width/count;
   const tenant=(a.seed+.3867)%1;
   const along=turn?0:sign,across=turn?sign:0;
-  const lining={site:a.id,style:a.style,floors:n-1,tenant,inlay:4*style+side,gallery:side};
-  b.part(use,mass,w,h,d,0,0,0,0,0,stone,0,{site:a.id,door:a.door,style:a.style,floors:1});
-  b.part(F.ceramic,mass,turn?w-depth:w,top-h,turn?d:d-depth,
-    -.5*depth*across,h,-.5*depth*along,0,0,0,0,lining);
+  const levels=a.wharf?.floors;
+  const lining={site:a.id,style:finish,floors:n-startLevel,tenant,inlay:4*style+side,gallery:side,passage,levels};
+  b.part(F.ceramic,mass,turn?w-depth:w,top-base,turn?d:d-depth,
+    -.5*depth*across,base,-.5*depth*along,0,0,0,0,lining);
   // Work from the outer face. Positive z points out toward the street.
   const at=(kind,finish,x,y,z,W,H,D,part,level=0,meta=null)=>{
     const out=.5*span+z;
@@ -115,19 +124,18 @@ export function gallery(b,a){
   const border=deep?.293:.226;
   const railTop=1.169;
   const end=i=>(i-.5*count)*unit;
-  const room=winterRooms.get(a.id);
   const [lo,hi,colour]=room??[count,count];
   const runs=room?[[0,lo],[hi,count]]:[[0,count]];
   if(room){
     const left=end(lo)-(lo===0?.154:.027),right=end(hi)+(hi===count?.154:.027);
     const back=-depth-.067,front=.226;
-    at(F.loft,colour,(left+right)*.5,h,.5*(front+back),right-left,top-h,front-back,'winter',0,
-      {site:a.id,style:side,inlay:1,tenant:(a.seed+.617)%1,floors:n-1});
+    at(F.loft,colour,(left+right)*.5,base,.5*(front+back),right-left,top-base,front-back,'winter',0,
+      {site:a.id,style:side,inlay:1,tenant:(a.seed+.617)%1,floors:n-startLevel,levels});
     // The winter bays sit on their own returned beam. A narrow folded
     // cover shields the floor joint and laps over the cladding below.
-    at(F.white,kit.floor,.5*(left+right),h-drop,.5*front,right-left+.03,drop+.024,
+    at(F.white,kit.floor,.5*(left+right),base-drop,.5*front,right-left+.03,drop+.024,
       front+.394,'beam');
-    for(let j=2;j<n;j++)at(F.bronze,kit.lip,.5*(left+right),j*h-.059,front+.077,
+    for(let j=startLevel+1;j<n;j++)at(F.bronze,kit.lip,.5*(left+right),j*h-.059,front+.077,
       right-left+.051,.112,.201,'cover',1);
   }
   for(const [first,last] of runs){
@@ -137,12 +145,12 @@ export function gallery(b,a){
     for(const i of [first,last]){
       if(i>0&&i<count)continue;
       at(F.white,kit.floor,Math.sign(end(i))*(.5*width-.5*blade+.124),
-        h-.061,.5*(border-depth)-.053,blade,top-h-.045,depth+border+.106,'cheek',0,inlay(i===0?13:14));
+        base-.061,.5*(border-depth)-.053,blade,top-base-.045,depth+border+.106,'cheek',0,inlay(i===0?13:14));
     }
     for(let i=first+group;i<last;i+=group){
       const back=-depth-.0485,front=deep?.318:-.1095;
-      at(deep?F.white:F.strake,deep?kit.floor:kit.wall,end(i),h-.067,(front+back)*.5,
-        blade,top-h-.041,front-back,'divider',0,inlay(12));
+      at(deep?F.white:F.strake,deep?kit.floor:kit.wall,end(i),base-.067,(front+back)*.5,
+        blade,top-base-.041,front-back,'divider',0,inlay(12));
     }
     const left=end(first)-(first===0?.154:.018),right=end(last)+(last===count?.154:.018);
     const centre=.5*(end(first)+end(last)),length=end(last)-end(first);
@@ -150,7 +158,7 @@ export function gallery(b,a){
     const deck=(y,gap,thickness,part)=>at(F.white,kit.floor,.5*(left+right),y-gap,
       .5*(border-depth)-.113,right-left,thickness,depth+border+.226,part,0,inlay(style));
     deck(top,soffitTop,.038,'ceiling');
-    for(let row=1;row<n;row++){
+    for(let row=startLevel;row<n;row++){
       const y=row*h;
       deck(y,drop-.031,drop,'slab');
       const glazed=!deep&&section!=='bronze';
@@ -171,7 +179,7 @@ export function gallery(b,a){
       // The outer roller belongs to the household behind this bay. Slab
       // depth and the edge of the roof terrace differ at the top storey.
       for(let i=first;i<last;i++){
-        const key=estateKey(a,side,i,row-1,tenant);
+        const key=estateKey(a,side,i,row-startLevel,tenant);
         const fraction=sunScreen(key);
         if(!fraction)continue;
         const soffit=row+1===n?soffitTop:drop-.031;
@@ -186,8 +194,8 @@ export function gallery(b,a){
       }
     }
   }
-  for(const [floor,col,offset,cloth,small] of airing.get(a.id)??[]){
+  for(const [floor,col,offset,cloth,small] of racks??[]){
     dry(at,end(col+.5)+offset,floor*h,cloth,small);
   }
-  if(!a.deck)studio(b,a,drop,kit);
+  return {drop,kit};
 }

@@ -100,15 +100,17 @@ export function design(survey,id){
       const door=options.door===side;
       const width=side&1?d:w,depth=side&1?w:d;
       const cols=bays(width,kind,door||options.door===((side+2)&3));
+      const entryColumn=door?cols>>1:options.passage?.side===side?options.passage.column:-1;
       const angle=a.yaw+side*Math.PI*.5;
       const unit=width/cols,story=h/floors;
       const style=options.gallery===side?Math.floor(options.inlay*.25):options.style??0;
       facades.push({
-        kind,rgb,side,style,cols,floors,door,unit,story,foundation,tenant:options.tenant,
-        upper:options.gallery!==undefined||kind===F.loft&&options.inlay===1,sliding:!!options.sliding,
+        kind,rgb,side,style,cols,floors,door,entryColumn,unit,story,foundation,tenant:options.tenant,
+        upper:options.gallery!==undefined||kind===F.loft&&options.inlay===1||!!options.levels&&lift>0,
+        sliding:!!options.sliding,
         x:x+(side&1?depth*sign*.5:0),z:z+(side&1?0:depth*sign*.5),
         y:lift,width,h,cos:Math.cos(angle),sin:Math.sin(angle),
-        opening:opening(kind,style,unit,story,false),entry:door?opening(kind,style,unit,story,true):null
+        opening:opening(kind,style,unit,story,false),entry:entryColumn>=0?opening(kind,style,unit,story,true):null
       });
     }
   }};
@@ -169,7 +171,7 @@ export function near(survey,parcel,group,uniforms,depot,windows,stats){
     const {a,X,Y}=e;
     const {kind,style,rgb,unit,story,cos:c,sin:s,side,cols,floors,origin}=f;
     const x=(col+.5-.5*cols)*unit,y=row*story;
-    const entry=row===0&&f.door&&col===(cols>>1);
+    const entry=row===0&&col===f.entryColumn;
     const p=entry?f.entry:f.opening;
     const top=row===floors-1;
     const code=(f.foundation>0||f.upper)&&parcel.horizon?parcel.horizon[4*a.id+side]:0;
@@ -196,7 +198,7 @@ export function near(survey,parcel,group,uniforms,depot,windows,stats){
     if(entry){
       doors.push(slots);
       const freight=kind===F.shed&&a.h>=5.2&&a.kind!==3;
-      if(!freight&&p.height+.309<story)hoods.push(slots);
+      if(f.door&&!freight&&p.height+.309<story)hoods.push(slots);
     }else{
       if((kind===F.tower||kind===F.lantern)&&glazed.n<glazed.capacity)glazed.push(slots);
       else solid.push(slots);

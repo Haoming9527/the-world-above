@@ -3,12 +3,13 @@ import {itinerary} from './links.mjs';
 import {measure} from '../survey.mjs';
 import {district,pathDistance} from '../../../src/land/estate/yards/strand/plan.js';
 import {placeCourts} from '../../../src/land/estate/yards/strand/courts.js';
-import {columns,rows,width,buildGrid,tx,tz,cell} from '../../../src/land/estate/yards/strand/page.js';
+import {columns,rows,width,buildGrid,tx,tz,cell,casterBits} from '../../../src/land/estate/yards/strand/page.js';
 const survey=measure(),p=district(survey);placeCourts(survey,p);
 const grid=buildGrid(p.surface),base=4;
 const data=new Float32Array(grid.memory+base);
 const ray=grid.pack(data,base);
 const n=columns*rows;
+let firstRay=base+grid.memory-8*grid.shadows,maxRays=0;
 let pairs=0,divergence=0,samples=0,peak=0,joins=0,pitched=0;
 const nearest=(x,z)=>{
  let hard=2,gravel=2,bed=2,stone=2;
@@ -25,7 +26,13 @@ const nearest=(x,z)=>{
 };
 for(let index=0;index<n;index++){
  const at=data[base+index];
- const mask=data[ray+index],first=base+4*(mask>>4),count=mask&15;
+ const mask=data[ray+index],first=base+4*(mask>>casterBits),count=mask&((1<<casterBits)-1);
+ if(mask){
+   assert.equal(first,firstRay,'Non-contiguous shadow data');
+   assert.ok(count>0&&mask<(1<<24));
+   maxRays=Math.max(maxRays,count);
+   firstRay+=8*count;
+ }
  if(mask)assert.ok(first>ray+n-1&&first+8*count<=data.length);
  if(!at)continue;
  assert.equal(at%4,0);
@@ -58,7 +65,8 @@ for(let index=0;index<n;index++){
    samples++;peak=Math.max(peak,err);
  }
 }
-console.log({pairs,divergence,samples,peak,joins,pitched,bytes:grid.memory*4});
+assert.equal(firstRay,data.length);
+console.log({maxRays,pairs,divergence,samples,peak,joins,pitched,bytes:grid.memory*4});
 assert.ok(joins>0&&pitched>0);
 assert.equal(divergence,0);
 assert.ok(peak<=.001);

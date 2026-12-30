@@ -52,7 +52,7 @@ for(let i=0;i<site.homeCount;i++){
     if(kind!==F.lime&&kind!==F.ceramic&&kind!==F.brick)continue;
     const {width:w,height:h,sill}=opening;
     for(let col=0;col<cols;col++)for(let row=0;row<floors;row++){
-      if(row===0&&f.door&&col===(cols>>1))continue;
+      if(row===0&&col===f.entryColumn)continue;
       if(f.grade&&f.grade[col]+.118>row*story+sill){blocked++;continue}
       if(kind===F.lime&&style<5){measureFit('leafMargin',unit*.5-w*.932-.001);continue}
       const n=estateKey(a,side,col,row,f.tenant);

@@ -29,7 +29,7 @@ export function settlements(scene,survey,ground,quality,barriers,exclude=null){
   const group=new T.Group(),parts=new Blocks();
   group.name='Thirty-six thousand leases';scene.add(group);
   const stats={built:0,towers:0,flats:0,gardens:0,connected:0};
-  const high=[],sites=lots(survey.homeCount);
+  const high=[],courts=[],sites=lots(survey.homeCount);
   for(let i=0;i<survey.homeCount;i++){
     if(exclude?.has(i))continue;
     const a=estate(survey,i);
@@ -39,6 +39,7 @@ export function settlements(scene,survey,ground,quality,barriers,exclude=null){
       highRise(parts,a);
     }else{
       lowRise(parts,a);
+      if(a.orchard?.length)courts.push(a);
       if(a.floors>3)stats.flats++;
     }
     if(a.path)stats.connected++;
@@ -78,7 +79,7 @@ export function settlements(scene,survey,ground,quality,barriers,exclude=null){
         woods.plant(family,s,z,{size,theta:random(-Math.PI,Math.PI),shade:random(.72,1.027),variant:trainedStock(family,s,z,size)});
         stats.gardens++;
       }
-      stats.roofPlantings=nursery(high,woods);
+      stats.roofPlantings=nursery(high,woods)+nursery(courts,woods);
       stats.banks=gardensAtTheBend(woods);
     },
     setQuality(n){quality=n},

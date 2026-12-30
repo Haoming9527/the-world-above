@@ -112,5 +112,94 @@ export function shopLetters(app,b){
   function inscription(frame,w,h,id){
     card(frame,w,h,516,515+64*id,504,58);
   }
-  return {letter,install,varietal,inscription};
+  function licence(type){
+    const i=signs.findIndex(s=>s[0]===type);
+    return (frame,w,h)=>card(frame,w,h,(i&1)*512+6,(i>>1)*128+6,500,116);
+  }
+  return {letter,install,varietal,inscription,nursery:licence('winter'),books:licence('studio')};
+}
+
+// Rounded cloth joints over the rectangular page blocks. At arm's
+// length the text follows the curvature around both shoulders. The
+// index slip and the woven headbands sit on the same strip of cloth.
+const catalogue=[
+  'Shore Birds','The Lamplighter','Types of Wood','Ballads','In the Mill',
+  'Making Paper','Pruning','The Brass Bell','Basin Atlas','Spindle',
+  'Prints','Grafting','Winding Paths','Geometry','Twelve Piers','Folios',
+  'Valley Walks','Upstream','An Orchard','The Ferryman','Wingbeats',
+  'Haul Out','Chamber Music','Local Maps','A Winter Sky','Wild Seed',
+  'Knotwork','What We Grow','City Studies','Steam','Smaller Boats',
+  'Pollen','Vellum','Venus at Noon','Rowlocks','The Dye House','Quiet Days',
+  'Glassmaking','Bridges','Cotton','Music at Dusk','Woven Grasses',
+  'A Fresh Loaf','Bird Calls','Ropework','High Gardens','Joinery','The Wake',
+  'Northbound','Vines','Service Lane','Light Curves','The Boat Club',
+  'Night Shift','Terraces','Stitching','Turning Leaves','Building in Clay',
+  'Fruit Almanac','Heliotrope','The Arcade','Embankment','Willows',
+  'River Trade','First Rain','Germination','Pilots','Dovecote','The Lock',
+  'Sweet Peas','Seeing Twice','Country Dances','Up Here','Field Glasses',
+  'Spin','Allotments','Pencil Lines','Painting Water','The Caboose',
+  'Plums','The Silversmith','First Steps','The Loom','In Passing'
+];
+export function bindings(b,books){
+  const xyz=[],uv=[],index=[];
+  const rows=Math.ceil(books.length/16);
+  const draw=g=>{
+    books.forEach(({color},i)=>{
+      const c='#'+color.toString(16).padStart(6,'0');
+      const pale=color===0xf0c067||color===0xdab491;
+      const ink=pale?'#442718':'#ebcf93';
+      g.save();g.translate(48*(i%16),192*Math.floor(i/16));
+      g.fillStyle=c;g.fillRect(0,0,48,192);
+      if(i%4!==1){
+        for(const y of [13,17,172,178]){
+          line(g,ink,i%3?.92:1.72,0,y,48,y);
+        }
+      }
+      const j=17*i%catalogue.length;
+      const title=catalogue[j];
+      if(i%3===1){
+        g.fillStyle='#44362a';g.fillRect(0,28,48,112);
+      }
+      g.save();g.translate(24,84);g.rotate(Math.PI*.5);
+      label(g,title,0,5,i%4===0?13:16,i%3===1?'#dfbc79':ink,'center',615,
+        i%3?'Newsreader':'Manrope',104);
+      g.restore();
+      if(i%5!==0){
+        g.fillStyle='#cdbb96';g.fillRect(7,148,34,18);
+        label(g,String(171+j+Math.floor(i/31)*100),24,161,13,'#251b11','center',630,'Manrope',28);
+      }
+      g.restore();
+    });
+  };
+  books.forEach(({x,y,z,w,h},i)=>{
+    const begin=xyz.length/3;
+    for(let j=0;j<=8;j++){
+      const t=j/8;
+      for(const s of [0,1]){
+        const p=b.frame.point(x+w*(.5-t),y+h*s,z+.00028-.472*w*t*(1-t));
+        xyz.push(p.x,p.y,p.z);
+        uv.push(((i%16)*48+4+40*t)/768,1-(Math.floor(i/16)*192+187-182*s)/(192*rows));
+      }
+      if(j===8)continue;
+      const k=begin+2*j;
+      index.push(k,k+2,k+1,k+1,k+2,k+3);
+    }
+    for(const s of [0,1]){
+      const cap=xyz.length/3;
+      for(let j=0;j<=8;j++){
+        const k=begin+s+2*(s?j:8-j);
+        xyz.push(...xyz.slice(k*3,k*3+3));
+        uv.push(uv[k*2],uv[k*2+1]);
+        if(j>=2)index.push(cap,cap+j-1,cap+j);
+      }
+    }
+  });
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(index);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  const material=paper(768,192*rows,draw,{roughness:.768});
+  const mesh=new T.Mesh(g,material);
+  mesh.name='Paper Garden · spines';mesh.boundingBox=g.boundingBox;mesh.receiveShadow=true;
+  b.group.add(mesh);b.parts.push({mesh,level:3,limit:33});
 }

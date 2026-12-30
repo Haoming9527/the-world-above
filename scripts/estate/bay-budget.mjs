@@ -41,9 +41,9 @@ for(let id=0;id<site.homeCount;id++){
     const {kind,style,side,floors,cols,opening}=f;
     let r=0,b=0,t=0,m=0;
     const eligible=kind===F.lime||kind===F.ceramic||kind===F.brick;
-    if(f.grade||f.door||eligible){
+    if(f.grade||f.entry||eligible){
       for(let col=0;col<cols;col++)for(let row=0;row<floors;row++){
-        if(row===0&&f.door&&col===(cols>>1)){t++;continue}
+        if(row===0&&col===f.entryColumn){t++;continue}
         if(f.grade&&f.grade[col]+.118>row*f.story+opening.sill){m++;continue}
         if(!eligible)continue;
         if(kind===F.lime&&style<5)b++;

@@ -1,4 +1,4 @@
-// Reconstruct the two public stairways in the surveyed bank.
+// Reconstruct the public stairways in the surveyed bank.
 // Probe the packed instance triangles, not a copy of their profiles.
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
@@ -10,7 +10,7 @@ import {localWorld} from '../../../src/controls/walk.js';
 import {decks} from '../../../src/quay/plinth.js';
 import {works} from '../../../src/quay/works.js';
 import {toXYZ,upAt,toSHZ,Y,groundQuat} from '../../../src/base/space.js';
-import {conduitStairs} from '../../../src/land/estate/yards/strand/stair.js';
+import {conduitStairs,spillwaySteps} from '../../../src/land/estate/yards/strand/stair.js';
 import {cutting} from '../../../src/land/estate/yards/strand/scarp.js';
 import {stations} from '../../../src/land/estate/yards/boxes.js';
 import {alignment,openings,radius} from '../../../src/land/estate/yards/service.js';
@@ -29,7 +29,7 @@ m.lamp.userData.lantern=true;
 const app={land:survey,world,barriers,ward:{access:decks({world})},quay:{m},settings:{tier:2}};
 const {access}=app.ward;
 const b=works(app);
-const reserve=conduitStairs(app,b).map(rectangle);
+const reserve=[...conduitStairs(app,b),...spillwaySteps(app,b)].map(rectangle);
 b.commit();
 const stats={pieces:b.count,levels:[0,0,0,0],masks:reserve.length,walls:barriers.items.length,
   spaces:access.spaces.length,triangles:0,fixtures:lightCounters(b.parts.map(p=>p.mesh))};
@@ -186,16 +186,19 @@ if(external){
 }
 
 const lines=[
-  [[3.12,-4.35],[3.12,6.82]],
-  [[116.6,5.4],[116.6,22.124],[98.83,22.124],[98.83,29.329],[106.65,29.329],[106.65,39.1]]
+  {deckStart:-4.2,deckEnd:6.60,sides:7,stride:.071,landing:q=>q<-.96||q>4&&q<6.8,
+    line:[[3.12,-4.35],[3.12,6.82]]},
+  {deckStart:7.08,deckEnd:38.56,sides:13,stride:.081,landing:q=>q<13.45||q>36.6,
+    line:[[116.6,5.4],[116.6,22.124],[98.83,22.124],[98.83,29.329],[106.65,29.329],[106.65,39.1]]},
+  {deckStart:8.958,deckEnd:19,sides:7,stride:.081,landing:q=>q<10.45||q>17.19,
+    line:[[94.071,6.7],[94.071,19.46]]}
 ];
-for(const [i,line] of lines.entries()){
-  const sides=i?13:7;
+for(const {line,deckStart,deckEnd,sides,stride,landing} of lines){
   for(let j=1;j<line.length;j++){
     const [u,v]=line[j-1],[x,y]=line[j],length=Math.hypot(x-u,y-v);
     const count=Math.ceil(length/.0149);
     for(let k=-sides;k<=sides;k++){
-      const side=k*(i?.081:.071);
+      const side=k*stride;
       let prev;
       for(let n=0;n<=count;n++){
         const a=u+(x-u)*n/count+side*(y-v)/length;
@@ -213,13 +216,13 @@ for(const [i,line] of lines.entries()){
         details.probes++;
         if(prev){
           const dy=Math.abs(prev.y-h);
-          if(q<-.96||q>4&&q<6.8||i&&(q<13.45||q>36.6))details.lip=Math.max(details.lip,dy);
+          if(landing(q)&&dy>details.lip){details.lip=dy;details.lipAt=[a,q];}
           details.rise=Math.max(details.rise,dy);
           if(dy>.158)fail('riser',a,q,dy);
         }
         prev=walker;
         if(!deck){
-          if(i?q>7.08&&q<38.56:q>-4.2&&q<6.60)fail('gap',a,q);
+          if(q>deckStart&&q<deckEnd)fail('gap',a,q);
           continue;
         }
         const physical=hit(s,z,h);
@@ -252,7 +255,7 @@ for(const [i,line] of lines.entries()){
 // small holes that would fit between the body probes. In particular
 // the rise projects slightly off vertical on the curved shell.
 const noses={probes:0,steps:0,gaps:0};
-for(const [x,w,a,b,n] of [[3.12,.48,-4.2,6.6,14],[116.6,1.05,7.08,21.38,22],[106.65,1.05,29.4,38.56,16]]){
+for(const [x,w,a,b,n] of [[3.12,.48,-4.2,6.6,14],[116.6,1.05,7.08,21.38,22],[106.65,1.05,29.4,38.56,16],[94.071,.5,8.958,19,20]]){
   for(const q of [-w,0,w]){
     let last,steps=0;
     for(let t=a;t<=b;t+=.00025){
@@ -268,6 +271,6 @@ for(const [x,w,a,b,n] of [[3.12,.48,-4.2,6.6,14],[116.6,1.05,7.08,21.38,22],[106
     noses.steps+=steps;
   }
 }
-assert.ok(details.lip<.031&&details.metal>1200);
 console.log({stats,details,noses,issues});
+assert.ok(details.lip<.031&&details.metal>1200);
 assert.deepEqual(issues,[]);

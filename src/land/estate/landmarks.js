@@ -8,8 +8,10 @@ import {upperWorks} from './crowns.js';
 import {flue} from './service.js';
 import {linkFloor} from './soffit.js';
 import {towerDetail} from './louvers.js';
+import {skyline,upperDuct} from './skyline.js';
 import {gallery,stairLight} from './galleries.js';
 import {sliding} from './housing.js';
+import {wharfHouse} from './wharf/structure.js';
 const STORIES=3.48;
 const H=STORIES;
 const p=(u,v)=>Math.min(u,v);
@@ -29,6 +31,7 @@ function penthouse(b,w,d,x,y,z,r,profile=0,level=1){
 
 export function lowRise(b,a){
   b.lease?.(a.id);
+  if(a.wharf)return wharfHouse(b,a);
   const {sw:w,sd:d,use,style,rise,rand:r,mass,h,floors,stone}=a;
   frontage(a);
   const L=rise?(a.hip?-2:-1):0;
@@ -139,6 +142,7 @@ export function highRise(b,a){
   slab(w+.465,d+.47,0,0,3*H,.473);
   if(w>28)fins(w*.975,d*.935,0,0,1.45,2.85,Math.ceil(w/8));
 
+  if(skyline(a,{block,slab,stack,cap,garden,works,core,aerial}))return;
   if(a.id===22||a.id===10){
     // Two unexpectedly small, tall leases. The narrow cores contain a
     // ladder, instrument risers and a passenger lift, not apartments.
@@ -350,5 +354,6 @@ export function highRise(b,a){
     if(a.major)aerial(-sign*w*.169,spin*d*.11,h+2.,11.66);
   }
   towerDetail(a,works,sign,spin);
+  upperDuct(a,works);
 }
 

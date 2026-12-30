@@ -28,7 +28,7 @@ function shutters(a,facades){
     check('catch',.007*width-.001,.005);
     check('head',f.story-height-sill,.142);
     for(let i=0;i<f.cols;i++)for(let row=0;row<f.floors;row++){
-      if(row===0&&f.door&&i===(f.cols>>1))continue;
+      if(row===0&&i===f.entryColumn)continue;
       if(f.grade&&f.grade[i]+.118>sill+row*f.story)continue;
       const drop=sunScreen(estateKey(a,f.side,i,row,f.tenant));
       totals.sliders[drop===0?0:drop<.395?1:drop<=.59?2:3]++;

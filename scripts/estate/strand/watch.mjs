@@ -15,7 +15,7 @@ try{
  });
  await page.goto(url,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.app||document.getElementById('curtain')?.innerText?.includes('Unable'),{},{timeout:68000});
- const {shots,solids,plants,diagnostics}=await page.evaluate(()=>{
+ const {shots,solids,plants,river,diagnostics}=await page.evaluate(()=>{
   const shots={},diagnostics=[];
   const {land,time,barriers,scene,settings,home}=app;
   time.meter=true;time.snap=true;home.state.slide=1;
@@ -103,6 +103,85 @@ try{
   pose('easternGate',120,-370,143,-364,0,-.196,6.30);
   pose('spindle',82.667,-347,104,-347,.078,-.17,7.13);
   pose('glow',168,-342,114,-345,0,-.157,16.38);
+  pose('marketBend',124,-341,127,-337,0,-.147,7.04);
+  pose('openLot',112,-318,125,-350,22,-.879,8.426);
+  pose('terraceGreen',119,-348,104,-364,0,-.136,10.67);
+  function berth(name,u,v,targetX,targetZ,height,pitch,hour,fov){
+    const at=(x,z)=>[237.2+Math.cos(.435)*x-Math.sin(.435)*z,
+      -307.24+Math.sin(.435)*x+Math.cos(.435)*z];
+    pose(name,...at(u,v),...at(targetX,targetZ),height,pitch,hour,fov);
+  }
+  berth('haul',2.34,-7.421,0,0,0,.151,8.718);
+  berth('hull',-3.76,-3.583,-.613,0,0,.067,9.113);
+  berth('castor',4.94,-1.35,3.2,.01,0,-.228,10.479);
+  berth('bilge',1.556,-2.412,.693,0,0,-.471,8.957);
+  berth('lugs',-1.196,-2.614,-.729,-1.016,0,-.676,8.729);
+  berth('rig',-2.514,-9.789,.319,0,0,.325,9.115);
+  berth('aft',-5.21,-1.634,-2.814,.01,0,.143,7.017);
+  berth('stem',5.972,1.53,2.069,.435,0,.147,10.058);
+  berth('dry',-3.229,9.314,.371,.14,9.129,-.226,8.791);
+  berth('deck',-1.432,3.112,-.772,.03,3.368,-.502,9.495);
+  berth('keel',-5.339,2.91,-.319,.03,0,-.091,11.357);
+  berth('haulHigh',-4.562,14.887,.273,0,12.132,-.66,9.165);
+  berth('bag',-1.315,-3.116,-1.274,.012,1.621,.122,8.427);
+  pose('licence',113.341,-342,112.855,-337.14,0,.11,8.374);
+  pose('paper',117.078,-337.576,118.013,-336.39,0,-.342,9.733);
+  pose('flowerBox',116.884,-337.263,116.79,-336.42,0,-.282,7.685);
+  pose('pins',356.225,-384.232,353.21,-383.247,0,-.005,10.86);
+  pose('drum',354.891,-385.832,352.881,-384.215,0,-.132,9.56);
+  const arc=(x,z)=>[205.75+Math.cos(.244)*x-Math.sin(.244)*z,-320.03+Math.sin(.244)*x+Math.cos(.244)*z];
+  pose('reading',...arc(-4.234,1.7),...arc(1.7,.06),0,-.05,8.26);
+  pose('exchange',...arc(-2.1,-4.454),...arc(-.135,-.641),0,.02,9.19);
+  pose('books',...arc(-.135,-2.1),...arc(-.135,-.741),0,-.143,8.943);
+  pose('lee',...arc(2.911,2.053),...arc(0,.11),0,-.12,8.977);
+  pose('soffit',...arc(3.59,-2.145),...arc(-1.581,.04),0,.342,9.648);
+  pose('lookout',...arc(-1.927,1.393),...arc(-1.92,4.434),0,.03,7.217);
+  pose('fly',...arc(-.937,8.483),...arc(-.3,.013),6.063,-.416,10.174);
+  function clock(name,u,v,rise,pitch,hour){
+    const s=263.8,z=-301.8;
+    const x=s+Math.cos(.56)*u-Math.sin(.56)*v;
+    const t=z+Math.sin(.56)*u+Math.cos(.56)*v;
+    pose(name,x,t,s,z,rise,pitch,hour);
+  }
+  clock('clock',-3.441,4.572,0,.502,6.301);
+  clock('clockWest',-5.384,2.488,0,.593,10.081);
+  clock('clockEast',5.436,1.874,0,.554,8.837);
+  clock('clockBack',.036,-2.49,0,.934,11.737);
+  clock('clockAerial',4.9,8.233,9.157,-.635,9.539);
+  clock('midnight',0,4.096,0,.843,0);
+  clock('meridian',0,4.096,0,.843,12);
+  clock('evening',0,4.096,0,.843,21.639);
+  clock('dawn',0,4.096,0,.843,6.301);
+  pose('skiffLot',245,-274,263,-310,21,-.695,9.41);
+  pose('outfall',332.27,-318.62,345.58,-349,20,-.428,9.913);
+  const bay=(u,v)=>[289+(u-v)*Math.SQRT1_2,-417+(u+v)*Math.SQRT1_2];
+  const cistern=(u,v)=>bay(-56.44+u,-5.742+v);
+  pose('tank',...cistern(8.716,2.164),...cistern(0,0),0,.322,10.137);
+  pose('capacity',...cistern(1.268,10.423),...cistern(0,0),.296,.294,7.243);
+  pose('manifold',...cistern(-4.028,3.897),...cistern(-2.63,3.116),0,-.18,9.064);
+  pose('ladder',...cistern(6.026,-3.333),...cistern(3.6,-1.584),0,.797,10.729);
+  pose('gauge',...cistern(.828,4.291),...cistern(.893,3.238),0,1.236,10.64);
+  pose('iron',...cistern(5.737,5.472),...cistern(.72,3),4.6,.091,9.672);
+  pose('drumDoor',...cistern(5.414,3.993),...cistern(2.926,1.733),0,-.016,8.955);
+  pose('oldStep',...bay(-41.06,5.489),...bay(-41.062,1.167),.347,-.436,10.447);
+  pose('pear',...cistern(7.941,15.032),...cistern(.888,.091),8.3,-.201,8.63);
+  pose('keeper',...bay(94.071,9.6),...bay(94.071,18.77),0,-.52,8.79);
+  pose('rubble',...bay(94.071,19.3),...bay(102,14),0,.24,9.16);
+  pose('main',...bay(84,16.75),...bay(84,12.5),0,-.027,10.17);
+  pose('bywash',...bay(102,19.51),...bay(102,11.5),0,.241,9.42);
+  pose('sluice',...bay(102,7.4),...bay(102,10.2),0,.163,10.18);
+  pose('masonry',...bay(99,23.116),...bay(102,11.5),0,.187,9.18);
+  pose('pink',337.4,-329.52,345.844,-348.191,0,.048,10.16);
+  pose('stalls',105,-342,125,-337,0,.054,9.172);
+  pose('flowers',110.737,-341.717,115,-336.74,0,.167,7.353);
+  pose('nursery',114.88,-338.445,117.442,-336.35,0,-.375,9.916);
+  pose('fabric',115.991,-338.172,114.147,-336.631,0,.691,8.024);
+  pose('delivery',365.076,-390.251,352.51,-384.014,0,-.127,8.963);
+  pose('winders',356.116,-385.78,352.639,-384.473,0,.068,8.963);
+  pose('serviceGate',184.779,-371.319,169.882,-376.111,0,-.039,8.527);
+  pose('gardenGateE',170.474,-374.094,169.61,-382.031,0,.027,9.117);
+  pose('gateFloor',170.474,-374.094,169.61,-382.031,0,-.564,9.117);
+  pose('lowerBend',318.637,-345.198,337.631,-352.73,0,.075,7.671);
   pose('workyard',282,-410,308,-403,0,-.172,9.23);
   pose('express',303,-323,356,-401,31,-.218,6.301);
   pose('throat',85,-302,77,-356,21,-.322,8.132);
@@ -125,13 +204,25 @@ try{
   }
   const solids=barriers.items.filter(o=>o.x>-285&&o.x<442&&o.z<-188&&o.z>-550&&!o.active);
   const plants=window.auditStems??[];
+  const river=app.riverside.plan.trees.filter(p=>p.s>0&&p.s<324&&p.z< -254);
   for(const p of land.city.service?.planting?.beds??[])if(!p.tree)plants.push({...p,species:'shrub'});
-  return {shots,solids,plants,diagnostics};
+  return {shots,solids,plants,river,diagnostics};
  });
+ if(process.argv.includes('--device')){
+   const fov=await page.evaluate(()=>app.camera.fov);
+   for(const shot of Object.values(shots))shot.fov=fov;
+ }
+ await writeFile(out+'/input.json',JSON.stringify({shots,solids,plants,river,diagnostics}));
  if(process.argv.includes('--inventory')){
    const bounds=diagnostics.find(r=>r&&'north' in r);
    assert.ok(bounds&&bounds.count>0&&Number.isFinite(bounds.z),'Missing constructed extent');
    assert.deepEqual(bounds.inner,[],'Strand geometry reached the district capture');
+ }
+ if(process.argv.includes('--capacity')){
+   const {register}=await import('./register.mjs');
+   const report=await register(page);
+   await writeFile(out+'/capacity.json',JSON.stringify(report,null,2));
+   console.log('packed registers',report);
  }
  if(process.argv.includes('--clock')){
   const {timetable}=await import('./timetable.mjs');
@@ -150,11 +241,18 @@ try{
   assert.equal(walks.hits.length,0,'Inspect '+out+'/routes.json for the blocked samples');
   assert.ok(walks.count>89000);
  }
+ if(process.argv.includes('--doors')){
+   const {thresholds}=await import('./doorways.mjs');
+   const paths=await thresholds(page);
+   await writeFile(out+'/doors.json',JSON.stringify(paths,null,2));
+   console.log('door checks',paths.count,'obstructed',paths.hits.length);
+   assert.equal(paths.hits.length,0,'Inspect '+out+'/doors.json for the blocked samples');
+ }
  if(process.argv.includes('--tables')){
    const {tables}=await import('./tables.mjs');
    const report=await tables(page);
    await writeFile(out+'/tables.json',JSON.stringify(report,null,2));
-   console.log('table places',report.pads.length,'unreachable',report.unreachable.length);
+   console.log('table places',report.pads.filter(s=>s.kind==='cafe').length,'bench',report.pads.filter(s=>s.kind==='bench').length,'unreachable',report.unreachable.length);
    assert.deepEqual(report.unreachable,[]);
  }
  const stats={};
@@ -167,9 +265,44 @@ try{
    stats[name]=await capture(page,out+'/'+name+'.png',shot);
    console.log(name,stats[name].calls,stats[name].tris);
  }
- await writeFile(out+'/input.json',JSON.stringify({shots,solids,plants,diagnostics}));
  const which=process.env.VIEWS&&process.env.VIEWS.split(',');
  for(const [name,shot] of Object.entries(shots))if(!which||which.includes(name))await snap(name,shot);
+ if(process.argv.includes('--dial')){
+   const dials={};
+   for(const name of ['midnight','meridian','evening','dawn']){
+     if(!stats[name])await snap(name,shots[name]);
+     else{
+       await page.evaluate(shot=>{
+         app.user.pose(...shot.pose);Object.assign(app.time,shot.time);app.draw(0);
+       },shots[name]);
+     }
+     const data=dials[name]=await page.evaluate(()=>{
+       const {scene,time,land,camera}=app;
+       const {f}=land.city.riverFront.plan.works.clock;
+       const plate=scene.getObjectByName('Promenade clock · four dials');
+       const pointers=scene.getObjectByName('Promenade clock · hands');
+       const visible=plate.visible&&pointers.visible;
+       const matrix=camera.matrixWorld.clone();
+       let worst=0;
+       for(let i=0;i<4;i++){
+         const local=f.offset(0,0,0,Math.PI*i*.5).mat.invert();
+         for(let j=0;j<2;j++){
+           pointers.getMatrixAt(2*i+j,matrix);
+           matrix.premultiply(local);
+           const {elements:m}=matrix;
+           const angle=Math.atan2(m[4],m[5]);
+           const rotation=time.hour*Math.PI/(j?.5:6);
+           worst=Math.max(worst,Math.abs(Math.atan2(Math.sin(angle-rotation),Math.cos(angle-rotation))));
+         }
+       }
+       return {hour:time.hour,visible,worst,power:plate.material.emissiveIntensity};
+     });
+     assert.ok(data.visible&&data.worst<.00001,'Clock setting '+name);
+   }
+   await writeFile(out+'/hands.json',JSON.stringify(dials,null,2));
+   assert.ok(dials.midnight.power>4*dials.meridian.power,'Face backlight');
+   console.log('clock',dials);
+ }
  for(const test of ['street','sleeve']){
    if(!process.argv.includes('--'+test))continue;
    const measured={};

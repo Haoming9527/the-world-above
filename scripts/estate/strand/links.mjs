@@ -51,7 +51,7 @@ export function itinerary(survey=measure()){
   cases.push([type,[...join,...run(tag).slice().reverse(),...(type==='grocer'?[row.spot(.65,2.332)]:[]),goal],row.id]);
  }
  for(const {name,points} of lines)if(name.startsWith('allotment ')||name.startsWith('entry ')||name.startsWith('mews ')||
-   name.startsWith('terrace ')||
+   name.startsWith('terrace ')||name.startsWith('front ')||
    ['training','avenue','slot','elms','upper','bridgeW','bridgeE'].includes(name))cases.push([name,points]);
  const cut=run('workshop').slice();
  cut[5]=[245.812,-323.825];cut[6]=[246.908,-324.885];
@@ -59,9 +59,10 @@ export function itinerary(survey=measure()){
  return cases;
 }
 
-export async function inspect(page){
+export async function inspect(page,routes=itinerary()){
   return page.evaluate(async cases=>{
-    const {world,barriers,land,ward}=app;
+    const {world,barriers,land,ways}=app;
+    const {streetAt}=cases.some(row=>row[3])?await import('/src/ways/survey.js'):{};
     const {plan}=land.city.riverFront;
     const out=[],hits=[];
     const where=(x,z)=>{
@@ -80,8 +81,9 @@ export async function inspect(page){
     };
     const round=v=>+v.toFixed(3);
     let count=0;
-    for(const [name,points,id] of cases){
+    for(const [name,points,id,municipal] of cases){
       const metrics={name,id,length:0,samples:0,riser:0,drift:0,bed:0,grass:0,missing:0,hits:[]};
+      if(municipal)metrics.streetProbes=0;
       for(const side of [0,-.334,.334]){
         let prev;
         const issues={};
@@ -93,7 +95,10 @@ export async function inspect(page){
           const n=Math.ceil(len/.069);
           for(let k=0;k<=n;k++){
             const x=s+a*k/n+b*side/len,z=t+b*k/n-a*side/len;
-            const h=world.height(x,z),y=prev?.y??h;
+            // Some walks begin on stone decking above the terrain.
+            // Seed the first foot on its actual surface. Keep the search
+            // below any overhead deck, then check each subsequent rise.
+            const y=prev?.y??world.surface(x,z,world.height(x,z)+.46);
             const p={x,y,z};
             const mark=(key,v)=>{
               const key2=key+','+j;
@@ -110,7 +115,8 @@ export async function inspect(page){
             if(step>.165)mark('rise',step);
             metrics.riser=Math.max(metrics.riser,step);
             const [stone,bed]=where(x,z);
-            if(stone>.043){metrics.grass++;mark('grass',stone)}
+            if(municipal&&stone>.043&&streetAt(ways.roads.map,x,z)>=0)metrics.streetProbes++;
+            else if(stone>.043){metrics.grass++;mark('grass',stone)}
             if(bed<-.023){metrics.bed++;mark('bed',-bed)}
             metrics.samples++;prev=p;
           }
@@ -123,5 +129,5 @@ export async function inspect(page){
       out.push(metrics);
     }
     return {count,cases:out,hits};
-  },itinerary());
+  },routes);
 }

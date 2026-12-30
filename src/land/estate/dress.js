@@ -1,6 +1,7 @@
 import {cladding as F} from './plans.js';
 import {tileColours} from './tiles.js';
 import {lightIndustry} from './industry.js';
+import {fixtures} from './wharf/fixtures.js';
 import {accessWork,skylights,chimney} from './service.js';
 import {estateKey,shopFront} from './openings.js';
 
@@ -364,17 +365,19 @@ function trim({a,e,level,align,box,rod,coat:C}){
       align(f.side,f.x,f.y,f.z);
       // A continuous ledge above the wetter plinth. The front return is
       // interrupted for the opening, down to its full construction width.
-      const relief=f.door?f.entry.width*.5+.041:0;
+      const relief=f.entry?f.entry.width*.5+.041:0;
       if(relief){
+        const centre=(f.entryColumn+.5-.5*f.cols)*f.unit;
         for(const s of [-1,1]){
           const end=f.width*.5+.168;
-          box(C.stone,hard,s*(end+relief)*.5,.376,.166,end-relief,.053,.067);
+          const start=relief+s*centre;
+          box(C.stone,hard,s*(end+start)*.5,.376,.166,end-start,.053,.067);
         }
       }else box(C.stone,hard,0.,.376,.166,f.width+.344,.053,.067);
       if(f.sliding){
         const {width,height,sill}=f.opening;
         for(let j=0;j<f.floors;j++)for(let i=0;i<f.cols;i++){
-          if(j===0&&f.door&&i===(f.cols>>1))continue;
+          if(j===0&&i===f.entryColumn)continue;
           const x=(i+.5-.5*f.cols)*f.unit,y=j*f.story+sill;
           if(f.grade&&f.grade[i]+.118>y)continue;
           for(const at of [y+.005,y+height-.009]){
@@ -511,9 +514,10 @@ export function dress(ctx){
   if(!a.higher){
     drains(ctx);
     if(a.rise>0){pitched(ctx);apron(ctx);chimney(ctx)}
-    else{flatRoof(ctx);balcony(ctx);accessWork(ctx)}
+    else if(!a.wharf){flatRoof(ctx);balcony(ctx);accessWork(ctx)}
     trim(ctx);
     lightIndustry(ctx);
+    if(a.wharf)fixtures(ctx);
   }
   threshold(ctx);
   stores(ctx);

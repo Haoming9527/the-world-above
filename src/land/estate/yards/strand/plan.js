@@ -1,3 +1,4 @@
+import {frontcourt} from './frontcourt.js';
 import {terraces} from './terraces.js';
 import {gardenWay} from './wicket.js';
 import {gardensAtTheBend} from '../bend.js';
@@ -18,7 +19,7 @@ const openings={
   14440:[0,.243],14441:[.675,1],14941:[.58,1],
   19204:[.79,1],34246:[.27,1],19205:[.45,1],26227:[0,.683],26228:[.684,1],
   13917:[.531,1],16109:[.664,1],12180:[.186,.719],19206:[0,.636],22292:[.242,1],18055:[0,.794],
-  30534:[0,.48],18864:[0,.797],
+  30534:[0,.48],18864:[0,.797],27685:[.223,1],
 };
 export function gateways(bytes){
   const view=new DataView(bytes);
@@ -198,6 +199,7 @@ export function district(survey,extend=true){
   // of the original planting plan their outlines must stay absent.
   const orchard=extend&&gardenWay(survey,ribbon,panel);
   if(extend)terraces(survey,ribbon,panel,lines);
+  const works=extend&&frontcourt(survey,ribbon,panel);
   const cut=surface.filter(a=>a.kind<=3.5);
   function pit(species,s,z,options){
     const shrub=species==='shrub';
@@ -217,5 +219,5 @@ export function district(survey,extend=true){
     if(s< -276||s>425||z> -217||z< -536)continue;
     pit(species[trees.getUint8(j+4)],s,z,{size:trees.getUint8(j+5)/159});
   }
-  return {surface,lines,gates,figures,panel,plots,orchard};
+  return {surface,lines,gates,figures,panel,plots,orchard,works};
 }

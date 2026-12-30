@@ -4,6 +4,15 @@
 // Packed values are unsigned 24-bit integers exact in highp float.
 export const columns=90,rows=46,width=23;
 export const tx=288,tz=544,cell=8;
+// The high bits of each caster header hold a relative address in
+// RGBA texels. Five low bits can name all 17 casters where the two
+// busy terraces meet. The address and count still fit one float.
+export const casterBits=5;
+export function casterHeader(relative,count){
+  if(relative<0||relative%4||relative>=4*(1<<(24-casterBits))||count<1||count>=1<<casterBits)
+    throw Error('North strand ray index overflow');
+  return relative/4*(1<<casterBits)+count;
+}
 const step=(width-1)/cell,size=width*width,words=2*size+2;
 const ease=(a,b,v)=>{
   const t=Math.max(0,Math.min(1,(v-a)/(b-a)));
@@ -102,8 +111,7 @@ export function buildGrid(items){
     }
     for(let i=0;i<n;i++)if(rays[i].length){
       const list=rays[i];
-      if(list.length>=16||at-base>4194303)throw Error('North strand ray index overflow');
-      data[base+n+i]=(at-base)*4+list.length;
+      data[base+n+i]=casterHeader(at-base,list.length);
       for(const p of list){
         data.set([p.s,p.z,p.c,p.si,.5*p.w,.5*p.d,p.cast||p.r,p.kind],at);
         at+=8;

@@ -17,7 +17,9 @@ const atlas=layStones({parts:[]},p);
 const start=[.063,.093,.154,.301,.171];
 const parcel={u:{uLots:{value:{image:{data:start},dispose(){}}}},clearance:()=>Infinity};
 const grid=readSites(crop,survey,parcel,register,[],atlas);
-assert.equal(courts.places.length,38);
+assert.equal(courts.places.length,42);
+assert.deepEqual(courts.places.slice(38).map(({kind,s,z})=>[kind,s,z]),
+  [...p.works.clock.benches,...p.works.shelter.benches].map(([s,z])=>['bench',s,z]));
 assert.equal(p.figures.length,9);
 assert.equal(p.figures.filter(q=>q.door).length,2);
 assert.equal(p.plots.length,8);

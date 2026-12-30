@@ -1,3 +1,6 @@
+import {sailCovers} from './cutter.js';
+import {gerberas} from './gerberas.js';
+import {flowerStall} from './pavilion.js';
 import * as T from 'three';
 import {Frame} from '../../../../quay/works.js';
 
@@ -25,7 +28,7 @@ export function sunShades(plan){
 }
 
 const ink=new T.Color(),point=new T.Vector3(),turn=Math.PI;
-export function cloth(app,b,plan,curtains,parasols,stall,awning){
+export function cloth(app,b,plan,curtains,parasols,stall,awning,signs){
   const m=app.quay.m,positions=[],uv=[],colors=[],indices=[];
   const base=0xf9eee0;
   let f=b.frame;
@@ -181,6 +184,16 @@ export function cloth(app,b,plan,curtains,parasols,stall,awning){
       }
     }
   }
+  const flowers=gerberas(app,b);
+  for(const [index,tent] of plan.works.tents.entries()){
+    f=new Frame(tent.s,app.land.height(tent.s,tent.z),tent.z,tent.yaw);
+    b.set(f).detail(1);
+    flowerStall(app,b,tent,panels,index,signs,flowers);
+  }
+  if(plan.works.berth){
+    f=plan.works.berth;
+    sailCovers(panels);
+  }
   const g=new T.BufferGeometry();
   for(const [k,arr,size] of [['position',positions,3],['uv',uv,2],['color',colors,3]])
     g.setAttribute(k,new T.Float32BufferAttribute(arr,size));
@@ -191,4 +204,5 @@ export function cloth(app,b,plan,curtains,parasols,stall,awning){
   mesh.castShadow=mesh.receiveShadow=true;
   b.group.add(mesh);b.parts.push({mesh,limit:1135,level:1});
   app.shadows?.add(mesh);
+  flowers.finish();
 }

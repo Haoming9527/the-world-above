@@ -14,7 +14,7 @@ Office glass has an effective normal reflectance of roughly 27–36% in green. A
 
 The reflected ray first has a distant candidate. It can reach the terrain, including a height correction, or the pressure wall. Structural hoops and radial stays are filtered by projected width. A narrow highlight from 144 collector terminals is integrated across the footprint of the reflected ray. Humidity comes from the same four moving cloud bands as the sunlight. The model uses a paired sample on each crossing and a separate atmospheric path back to the pane.
 
-Closer buildings can cover this distant view. The fragment carrying the reflection now uses both tangent offsets from its own parcel. The previous axial coordinate subtracted the surveyed origin a second time. On the large right-hand tower this displaced the search by **708 metres**. A second index records occupied volumes of tall buildings, including the open slots between wings and setbacks. It occupies 178,896 bytes in the existing parcel texture, before the diffuse lighting rows. It adds no texture binding or camera pass.
+Closer buildings can cover this distant view. The fragment carrying the reflection now uses both tangent offsets from its own parcel. The previous axial coordinate subtracted the surveyed origin a second time. On the large right-hand tower this displaced the search by **708 metres**. A second index records occupied volumes of tall buildings, including the open slots between wings and setbacks. With the [open courts and service roofs](skyline.md), it occupies 182,064 bytes in the existing parcel texture, before the diffuse lighting rows. It adds no texture binding or camera pass.
 
 ## Reference observations
 
@@ -39,7 +39,7 @@ node scripts/estate/curtain.mjs
 node scripts/estate/photometry.mjs
 ```
 
-The CPU check reads the packed index back against the building drawings. It found 38 towers, 602 volumes, 66 directed neighbour entries and 57,618 fitted openings. The parcel and contact checks covered 36,760 tangent frames and 171,005 structural elements.
+The CPU check reads the packed index back against the building drawings. With the open courts it found 38 towers, 668 occupied volumes, 66 directed neighbour entries and 57,030 fitted openings. The browser and cost measurements below are from the original curtain wall study. [Towers beyond the river](skyline.md) describes the later skyline and the corresponding checks.
 
 The browser check walks to the loggia at 60 steps per second. It reads two 32-bit floating-point regions of the live housing pass after frame 307. It reconstructs the oblique plate normal from the room dimensions and compares the reflected ray with that drawing. The isolated test and the production bundle each measured 18,719 usable rays at 1920 × 1080. Position errors remained below 0.841 mm and angular differences below 0.559° including fitted shims. The housing material used at most 12 active samplers.
 

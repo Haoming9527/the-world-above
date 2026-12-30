@@ -1,3 +1,4 @@
+import {cutter} from './cutter.js';
 import {Color,BufferGeometry,Float32BufferAttribute,Vector3,Mesh,DoubleSide} from 'three';
 import {Frame} from '../../../../quay/works.js';
 
@@ -25,7 +26,7 @@ export function shell(o,u,theta){
   const width=.5*o.beam*(1-.761*stem*stem-.239*stem**5);
   return [x,y,.064+width*Math.sin(theta)];
 }
-export function canoes(app,b,{dock}){
+export function canoes(app,b,{dock},berth){
   const m=app.quay.m;
   const signs=[-1,1];
   b.set(dock).detail(1);
@@ -114,6 +115,22 @@ export function canoes(app,b,{dock}){
       b.box(m.steel,x,o.top-.056,.52,.064,.052,.028,{color:0xcdbb99,level:3});
     }
   }
+  // Hull, deck and coach roof share the existing enamel stream.
+  if(berth)cutter(b,m,berth,(nx,ny,form,dye,flip=false)=>{
+    const first=positions.length/3;
+    tint.setHex(dye);
+    for(let i=0;i<=nx;i++)for(let j=0;j<=ny;j++){
+      const [x,y,z,u,v,light=1]=form(i/nx,j/ny);
+      berth.point(x,y,z,pt);
+      positions.push(pt.x,pt.y,pt.z);uv.push(u,v);
+      colors.push(tint.r*light,tint.g*light,tint.b*light);
+      if(i<nx&&j<ny){
+        const k=first+i*(ny+1)+j,l=k+ny+1;
+        if(flip)indices.push(k,k+1,l,l,k+1,l+1);
+        else indices.push(k,l,k+1,l,l+1,k+1);
+      }
+    }
+  });
   const shape=new BufferGeometry();
   for(const [key,data,size] of [['position',positions,3],['color',colors,3],['uv',uv,2]])
     shape.setAttribute(key,new Float32BufferAttribute(data,size));

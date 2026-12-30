@@ -369,3 +369,25 @@ export function conduitStairs(app,b){
   balustrades(app,b,west,east);
   return exclude;
 }
+
+// A separate keeper's stair to the toe of the emergency channel. The
+// service alley and the public stair on the east side stay in use. The
+// new flight fits between the last privet and the pear above the sill.
+export function spillwaySteps(app,b){
+  const p={u:94.071,v:10.824,w:2.216,h:6.881,low:3.864,n:20,d:.317};
+  const frame=datum(p.u,12.95,.0026),exclude=[];
+  const stair=path(app,b,frame,exclude);
+  const lip=p.v-p.d;
+  stair.apron(p,8.887,9.814,p.h,7,true);
+  stair.deck(p,9.814,lip-.139,p.h);
+  stair.deck(p,lip-.139,lip,p.h,p.h,'grate');
+  stair.flight(p);
+  stair.deck(p,end(p),17.795,p.low);
+  stair.deck(p,17.795,17.934,p.low,p.low,'grate');
+  stair.apron(p,17.934,19.067,p.low,6,false);
+  for(const sign of side){
+    const x=p.u+sign*(p.w*.5-edge);
+    guards(app,b,frame,sign,[[x,9.816,p.h],[x,p.v,p.h],[x,railEnd(p),p.low],[x,17.971,p.low]]);
+  }
+  return exclude;
+}

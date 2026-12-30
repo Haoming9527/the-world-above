@@ -34,7 +34,9 @@ const survey=[
 ];
 export const radius=1.197;
 const W=radius;
+export const tankDoor={start:100.839,end:102.763,count:1,drop:.123};
 export const openings=[
+  tankDoor,
   {start:107.91,end:109.78,count:1,drop:.124},
   {start:145.02,end:146.89,count:1,drop:.123},
   {start:183.43,end:185.30,count:2,drop:.117}
@@ -111,9 +113,10 @@ export function alignment(){
   const rails=[];
   for(const side of [-1,1]){
     rails.push({side,a:.38,b:85.19,tall:true});
-    rails.push({side,a:85.19,b:crossing-half});
-    let cursor=crossing+half;
-    for(const {start,end} of side===1?[]:openings){
+    const gaps=[{start:crossing-half,end:crossing+half}];
+    if(side<0)gaps.push(...openings);
+    let cursor=85.19;
+    for(const {start,end} of gaps.sort((a,b)=>a.start-b.start)){
       rails.push({side,a:cursor,b:start});cursor=end;
     }
     rails.push({side,a:cursor,b:208.38});

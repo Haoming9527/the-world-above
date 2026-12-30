@@ -10,6 +10,15 @@ import {trees} from '../src/land/estate/trees.js';
 
 test('The roof record leaves every door bearing and apron width intact',()=>{
   const survey=measure(),plots=lots(survey.homeCount);
+  // Pre-conversion survey, cb8242e. Storeys at the time of paving,
+  // entrance side and apron width in centimetres. All have access paths.
+  // Four of these buildings cross the commercial storey threshold.
+  const wharf=new Map([
+    [23770,[4,0,84]], [12604,[2,3,86]], [11087,[3,0,84]], [14536,[2,2,90]],
+    [3702,[1,3,231]], [1599,[1,3,231]], [24573,[7,3,231]], [24150,[7,3,231]],
+    [9166,[4,2,83]], [28536,[3,0,85]], [8051,[3,2,87]], [15277,[3,3,82]],
+    [14005,[2,3,115]], [11228,[3,0,111]], [17481,[3,0,89]], [18765,[2,0,86]]
+  ]);
   const flags=new Uint16Array(survey.homeCount);
   const pitch=new Float32Array(survey.homeCount);
   let classified=0;
@@ -18,8 +27,14 @@ test('The roof record leaves every door bearing and apron width intact',()=>{
     const a=estate(survey,i);
     frontage(a);
     plots.add(a);
-    const commercial=a.floors>4||a.w>32;
+    const original=wharf.get(i);
+    const commercial=(original?.[0]??a.floors)>4||a.w>32;
     const width=commercial?2.307:a.kind===3?.514:.73+a.seed*.477;
+    if(original){
+      assert.ok(a.path);
+      assert.deepEqual([a.apronFloors,a.door,Math.round(width*100)],original);
+      wharf.delete(i);
+    }
     flags[i]=Math.round(width*100)*16+(commercial?4:0)+(a.path?8:0)+a.door;
     // An upright prism of this height has the same volume as the
     // triangular centre plus two pyramidal ends of the measured hip.
@@ -31,6 +46,7 @@ test('The roof record leaves every door bearing and apron width intact',()=>{
     assert.equal(a.tile<3?1:a.tile===3?2:3,materialAt(i));
     classified++;
   }
+  assert.equal(wharf.size,0);
   assert.ok(classified>10000);
   const sites=plots.finish();
   for(let i=0;i<survey.homeCount;i++){
