@@ -35,7 +35,7 @@ function inscriptions(ctx,trees){
       patina(g,3,2,w-6,h-4,178,rand);
       g.restore();
     }
-  },{fullResolution:true,roughness:.53,metalness:.126});
+  },{fullResolution:true,retainCanvas:true,roughness:.53,metalness:.126});
   for(const [i,t] of trees.entries()){
     const sign=t.z<lane?1:-1;
     const yaw=sign===1?rand(-.157,.157):turn+rand(-.11,.11);
@@ -72,7 +72,7 @@ function guide(ctx,trees){
   const {app,letters,K,m}=ctx;
   const f=frame(34.484,-64.889,-.202);
   const panel=f.align(group(letters,'Morning field book'));
-  const tilt=-.153,rand=rng(56294);
+  const tilt=-.153;
   K.set(f);
   for(const d of both){
     K.box(m.fumed,.533*d,.944,0,.099,2.029,.095,{tone:d<0?.722:.876});
@@ -89,6 +89,7 @@ function guide(ctx,trees){
   const block=group(panel,'Old Seed Garden · index',[0,1.409,.134]);
   block.rotation.x=tilt;
   const artist=(g,w,h)=>{
+    const rand=rng(56294);
     g.save();g.scale(w/1536,h/948);
     g.fillStyle='#ded8be';g.fillRect(0,0,1536,948);
     label(g,'The school orchard',54,124,89,ink,'left',456,'Newsreader');

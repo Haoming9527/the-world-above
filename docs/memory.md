@@ -419,3 +419,28 @@ DIST=dist node tests/aperture.mjs
 FALLBACK=1 DIST=dist node tests/aperture.mjs
 Q=3 DIST=dist node tests/aperture.mjs
 ```
+
+## When a lettering surface can be released
+
+A printed sign can outlive its source canvas. On a coarse pointer, static prints with at least 65,536 design pixels now keep a weak reference to their original canvas once Three.js has transferred it. All texture levels stay on the GPU. If the browser collects the canvas and a caller later needs it, the original drawing instructions reproduce it synchronously. The ferry chart and the orchard labels with shared random state retain their originals. Fine pointers, small labels, live boards and sources without this capability use ordinary canvases.
+
+The memory experiment used Chrome on Linux ARM64 and a GB10 with touch emulation at 414 × 896 CSS pixels, DPR 2.75, Lite. Two requests for garbage collection preceded each measurement. The Chrome renderer canvas allocator and the separate count of reachable backing pixels agreed.
+
+| Stop | Original canvases | Revised | Released |
+| --- | ---: | ---: | ---: |
+| Opening | 113.59 MiB | 66.12 MiB | 47.47 MiB |
+| After travel | 128.55 MiB | 55.29 MiB | 73.26 MiB |
+
+The figures describe the canvas allocator in an isolated comparison. They exclude GPU memory and other process allocations. The browser decides when collection happens. The control, revision and forced fallback retained identical hashes for 602 mip levels across 58 released signs. The [browser check](../tests/sign-memory.mjs) reads back the actual maps and tests reconstruction. Each run needs its own output folder.
+
+```sh
+node --test tests/print-source.test.mjs tests/aperture.test.mjs
+DIST=dist NATIVE=1 node tests/sign-memory.mjs ../prints
+DIST=dist NATIVE=1 FALLBACK=1 node tests/sign-memory.mjs ../prints-fallback
+DIST=dist NATIVE=1 RECOVERY=1 node tests/sign-memory.mjs ../prints-recovery
+DIST=dist NATIVE=1 NO_ASTC=1 node tests/sign-memory.mjs ../prints-byte
+```
+
+Seven paired runs sampled 703 simulation frames per visit at 390 × 844 CSS pixels with touch emulation. The order alternated within pairs. Ordinary stages averaged 58.01 FPS before and 57.98 FPS after this change. In both groups the 95th percentile frame interval was 21.10 ms. All intervals over 33.33 ms occurred during the move to the street or on return. Peak intervals were 66.90 and 72.70 ms, respectively. The advantage was reduced canvas storage.
+
+With the final lettering in place the same allocator check found 39 releasable canvases on entry and 59 after travel. A second run first lost the WebGL context and recovered on Lite. Both runs verified all 612 mip levels of the 59 signs after reconstruction. The journey and apartment reflection needed no repaints.

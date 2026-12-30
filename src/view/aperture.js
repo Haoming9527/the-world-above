@@ -68,7 +68,7 @@ export function aperture({settings,depot,ward,flowers,intake,lido,plummet,render
        !o.material?.isMeshStandardMaterial)return;
     // Canvas signs cannot benefit from concurrent image decode. Keep
     // their original first upload out of a sudden downward turn.
-    if(o.material.map?.image?.getContext)return;
+    if(o.material.map?.isCanvasTexture||o.material.map?.image?.getContext)return;
     const g=o.geometry;
     if(!g.boundingBox)g.computeBoundingBox();
     box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).expandByScalar(.25);

@@ -125,21 +125,53 @@ export function panel(parent,mat,pos,[w,h,thick],radius,bevel=.001,rot){
   g.translate(0,0,-thick*.5+bevel);
   g.clearGroups();return add(parent,mergeVertices(g),mat,pos,rot);
 }
-export function painted(w,h,draw){
+function raster(w,h,draw){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d');
-  draw(ctx,w,h);const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;
+  draw(ctx,w,h);return canvas;
+}
+export function painted(w,h,draw){
+  const texture=new T.CanvasTexture(raster(w,h,draw));texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;
   return texture;
+}
+// Uploaded enamel has a complete GPU copy, including mips. Keep its
+// drawing instructions instead of pinning another full RGBA canvas. The
+// shared source can paint synchronously for a re-upload, clone or export.
+// Live boards and non-repeatable painters retain their ordinary canvases.
+function unpin(map,w,h,draw){
+  const {source}=map;
+  let image=new WeakRef(map.image);
+  map.onUpdate=()=>{
+    map.onUpdate=null;
+    if(source.data!==image.deref()||!Object.getOwnPropertyDescriptor(source,'data')?.configurable)return;
+    Object.defineProperty(source,'data',{
+      configurable:true,enumerable:true,
+      get(){
+        const current=image.deref();
+        if(current)return current;
+        const canvas=raster(w,h,draw);
+        image=new WeakRef(canvas);
+        return canvas;
+      },
+      set(value){
+        Object.defineProperty(this,'data',{configurable:true,enumerable:true,writable:true,value});
+      }
+    });
+  };
 }
 // Draw static signs in their original design coordinates. A coarse pointer
 // selects a smaller backing store independently of orientation or HUD state.
-// Atlases with fine type or their own resolution policy can opt out.
-export function paper(w,h,draw,{fullResolution=false,...params}={}){
-  const small=!fullResolution&&w>512&&w*h>=300000&&globalThis.matchMedia?.('(pointer: coarse)').matches;
+// Use fullResolution for fine type and retainCanvas for a painter that
+// cannot reproduce its pixels on a fresh context.
+export function paper(w,h,draw,{fullResolution=false,retainCanvas=false,...params}={}){
+  const coarse=w*h>=65536&&globalThis.matchMedia?.('(pointer: coarse)').matches;
+  const small=!fullResolution&&coarse&&w>512&&w*h>=300000;
   const width=small?Math.round(w*2/3):w,height=small?Math.round(h*2/3):h;
-  const map=painted(width,height,small?g=>{
+  const render=small?g=>{
     g.save();g.scale(width/w,height/h);draw(g,w,h);g.restore();
-  }:draw);
+  }:draw;
+  const map=painted(width,height,render);
+  if(coarse&&!retainCanvas&&typeof WeakRef==='function')unpin(map,width,height,render);
   const mat=material(0xffffff,.78,0,{map,...params});
   mat.userData.albedo=[.49,.45,.38];
   return mat;

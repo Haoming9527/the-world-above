@@ -41,12 +41,12 @@ export function flower(g,x,y,size,fill=paint.brass){
   g.quadraticCurveTo(.082,-.411,.112,-.228);g.fill();g.restore();
 }
 
-export function plaque(root,m,pos,size,draw,rot=0,{thick=.018,radius=.003,emissive=0,plate=m.oil,resolution=768,fullResolution=false}={}){
+export function plaque(root,m,pos,size,draw,rot=0,{thick=.018,radius=.003,emissive=0,plate=m.oil,resolution=768,fullResolution=false,retainCanvas=false}={}){
   const holder=group(root,'Inset lettering',pos,rot);
   const [w,h]=size;
   if(plate)box(holder,plate,[0,0,0],[w,h,thick],radius);
   const width=Math.min(2048,resolution),height=Math.round(width*h/w);
-  const face=paper(width,height,draw,{fullResolution});
+  const face=paper(width,height,draw,{fullResolution,retainCanvas});
   face.roughness=.46;
   if(emissive){face.emissive.set(0xffffff);face.emissiveMap=face.map;face.emissiveIntensity=emissive;face.userData.lantern=.13}
   leaf(holder,face,[0,0,thick*.5+.00041],[w-2*radius,h-2*radius],null,'Enamel lettering');

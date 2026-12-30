@@ -441,7 +441,9 @@ export function installLedger({slowMs=5}={}){
       const r=handles.get(renderer.properties.get(t).__webglTexture);
       if(!r)return;
       if(t.isRenderTargetTexture||t.isDepthTexture)r.renderTarget=true;
-      const url=urlOf(t.image);
+      // Reading a released static sign can paint a new canvas. The upload
+      // already recorded any source URL, so inspect only plain data here.
+      const url=t.isCanvasTexture?urlOf(Object.getOwnPropertyDescriptor(t.source,'data')?.value):urlOf(t.image);
       if(url&&!r.url)r.url=url;
       label(r,t.name||name,t.name?7:4);
     };

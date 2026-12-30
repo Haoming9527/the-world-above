@@ -73,13 +73,18 @@ test('the exit prepares at most one fresh store per frame and skips a normal dra
   Object.assign(material,{map:a,normalMap:b,roughnessMap:c});
   const o=new Mesh(new BoxGeometry(2,2,2),material);
   ward.cafe.group.add(o);ward.cafe.group.position.set(0,1,-22);
+  const sign=new Mesh(o.geometry,new MeshStandardMaterial());
+  sign.material.map={isCanvasTexture:true,get image(){throw Error('Probe read a released sign')}};
+  ward.cafe.group.add(sign);
   const calls=[],properties=new Map();
   const renderer={properties,initTexture(t){properties.set(t,{__webglTexture:{}});calls.push(t)}};
   const home={state:{door:false}},camera={position:new Vector3(.02,HOME+1.395,-.85)};
   const settings={compact:true,tier:0};
   const deck=aperture({settings,depot:{loader:{stageShops:true,storefrontReady:true}},ward,flowers:block(),lido:block(),intake:block(),plummet:block(),
     home,camera,renderer,user:{flight:false}});
-  deck.restrict(camera.position);deck.restore();deck.anticipate();
+  deck.restrict(camera.position);
+  assert.equal(sign.layers.mask,1);
+  deck.restore();deck.anticipate();
   assert.deepEqual(calls,[]);
   home.state.door=true;deck.anticipate();
   assert.deepEqual(calls,[a]);

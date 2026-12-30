@@ -102,6 +102,7 @@ function pylon(app,K,m,words){
   K.box(m.ochre,0,.606,.106,.682,.026,.026,{level:2,tone:.863});
   // A shallow bronze case with a replaceable printed chart below its hood.
   plaque(post,m,[0,1.245,.104],[.666,1.15],chart(app),0,{resolution:840,fullResolution:true,radius:.004,emissive:.175,plate:m.champagne});
+  // The large painted numeral can rasterize differently on a new canvas.
   plaque(post,m,[0,2.225,.104],[.677,.73],(g,w,h)=>{
     g.fillStyle=enamel;g.fillRect(0,0,w,h);
     reed(g,184,189,223);
@@ -109,7 +110,7 @@ function pylon(app,K,m,words){
     line(g,'#7ba0ac',3,60,336,708,336);
     label(g,'Pier',61,649,180,paperWhite,'left',526,'Newsreader');
     label(g,'2',678,701,354,paperWhite,'right',554);
-  },0,{emissive:.46,plate:m.powder});
+  },0,{emissive:.46,plate:m.powder,retainCanvas:true});
   app.actions.add({id:'pier-chart',point:f.point(0,1.345,.12),label:'Read the river chart',
     radius:.488,reach:2.42,enabled:()=>app.user.p.z>-131.18,
     inspect:{eye:f.point(0,1.259,1.315),target:f.point(0,1.245,.114),up:Y.clone().applyQuaternion(f.q),vertical:55,horizontal:35,back:'Step back'}});
