@@ -1,3 +1,4 @@
+import {touchComputer} from './touch-computer.mjs';
 // Run against a production build. The test retains the input solely to
 // compare every byte to the GPU round trip, so this is not an RSS test.
 import {webkit} from 'playwright-core';
@@ -6,7 +7,9 @@ import assert from 'node:assert/strict';
 const browser=await webkit.launch({executablePath:process.env.TEST_BROWSER});
 const server=process.env.WORLD_URL?null:await preview({preview:{host:'127.0.0.1',port:0}});
 try{
-  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const page=await browser.newPage({
+    userAgent:touchComputer,
+    viewport:{width:390,height:844},hasTouch:true});
   page.on('console',m=>console.log(m.text().slice(0,1100)));
   await page.addInitScript(()=>{
     const define=Object.defineProperty;

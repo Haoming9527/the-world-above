@@ -1,5 +1,7 @@
 # Playback and loading
 
+The live game is desktop-only. Phones and tablets receive the [trailer](https://spacecity.world-execute.chatgpt.site/?trailer). The portrait renderer measurements below document earlier tests on a desktop GPU. Current touch runs exercise a touchscreen computer.
+
 The measurements below use the shipping WebGL 2 renderer on Linux ARM64 and an NVIDIA GB10. The desktop target is 60 frames per second. Portrait tests use touch emulation and the same physical GPU. They verify input, layout and this GPU’s cost at the smaller resolution. They cannot establish the 30 FPS phone target, memory pressure or thermal limits on a handset.
 
 Desktop Chrome used a 1920 × 1080 viewport at DPR 1. Portrait used 390 × 844 CSS pixels at DPR 2. Adaptive resolution was enabled. The drawing buffers column shows the actual sizes used.

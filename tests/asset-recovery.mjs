@@ -1,3 +1,4 @@
+import {touchComputer} from './touch-computer.mjs';
 // Break selected requests in a fresh browser context. Leave the document,
 // JS, loaders, resource timing buffer and WebGL implementation untouched.
 import {chromium} from 'playwright-core';
@@ -27,7 +28,9 @@ try{
 }
 
 async function session(touch,run){
-  const page=await browser.newPage({isMobile:touch,hasTouch:touch,deviceScaleFactor:touch?2:1,
+  const page=await browser.newPage({
+    userAgent:touch?touchComputer:undefined,
+    hasTouch:touch,deviceScaleFactor:touch?2:1,
     viewport:touch?{width:390,height:844}:{width:1920,height:1080}});
   const counts={},errors=[];
   let loads=0;

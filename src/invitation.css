@@ -1,0 +1,50 @@
+.invitation{
+  isolation:isolate;position:fixed;inset:0;overflow:auto;overscroll-behavior:contain;
+  display:flex;align-items:center;flex-direction:column;
+  background:#101b20;color:#fff9ed;text-align:center;
+  padding:calc(env(safe-area-inset-top) + 4dvh) var(--right) calc(env(safe-area-inset-bottom) + 2dvh) var(--left);
+}
+.film-cover{position:fixed;inset:0;z-index:-1;
+  background:linear-gradient(180deg,#12232e8a,#12232e00 24%,#101c2600 38%,#0c171e80 59%,#0b161df0 85%,#0b161d),
+    url('/film/sunrise.webp') 52% 47%/cover no-repeat}
+.dateline{display:flex;align-items:center;gap:10px;font-size:clamp(.64rem,1.4dvh,.82rem);letter-spacing:.185em;
+  text-transform:uppercase;font-weight:650;text-shadow:0 1px 6px #102030}
+.dateline .orrery{width:36px;margin:0}
+.dateline span{color:#ffdfae}
+.programme{margin:auto 0 0;padding-block:max(15dvh,26px) 3dvh}
+.programme h1{font-size:clamp(3.6rem,min(16.6vw,9dvh),6.8rem);line-height:.91;
+  text-shadow:0 3px 20px #03121b77;letter-spacing:-.052em;text-wrap:balance}
+.programme h1 em{display:block;font-size:1.09em}
+.choices{display:flex;align-items:center;flex-direction:column;margin-top:3.5dvh}
+#start-film,#watch{background:#fff5e5;color:#12232a;min-height:52px;padding:0 25px;border-radius:4rem;gap:12px;font-weight:680;font-size:1rem}
+#start-film:hover,#watch:hover{background:#ffdeb5}
+#watch span{font-variant-numeric:tabular-nums;font-size:.79rem;font-weight:600;opacity:.68;
+  border-left:1px solid #11252e5c;padding-left:12px}
+.choices p{margin-top:3.5dvh;font-size:.97rem;color:#f4f0e6}
+#copy,.enter{color:#ffdbb4;gap:8px;min-height:44px;border-radius:3rem;padding:0 16px;font-size:.93rem;font-weight:640}
+.enter{display:flex;align-items:center;text-decoration:none;margin-top:1.2dvh}
+.enter:hover{text-decoration:underline}
+.choices input{background:#0a181c88;color:inherit;width:100%;font-size:1rem;border:1px solid #fff6;border-radius:6px;padding:8px}
+.attribution{color:#c1c9c9;letter-spacing:.02em;font-size:.67rem;display:inline-block;padding:10px;text-decoration:none}
+#theatre{border:0;width:100%;background:#020607;backdrop-filter:none;text-align:center}
+#theatre[open]{display:grid;place-items:center;animation:none}
+#theatre .leave{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 10px);
+  padding:10px;background:#101b20b3;z-index:1}
+#theatre video{width:100%;max-height:100dvh}
+#theatre p{padding:2rem}
+@media (min-aspect-ratio:1/1){
+  .film-cover{background-image:linear-gradient(180deg,#13233280,#101c2600 27%,#101c2600 42%,#09151ccc 77%,#08151efc),url('/film/sunrise.webp')}
+  .programme{padding-block:12dvh 1.6dvh}
+  .programme h1{font-size:clamp(3.4rem,12dvh,8.4rem);line-height:1}
+  .programme h1 em{display:inline;font-size:1em}
+  .choices{display:flex;flex-flow:row wrap;justify-content:center;gap:10px 22px;margin-top:2dvh}
+  .choices p{margin:0;order:-1;width:100%;font-size:.9rem}
+  .enter{margin-top:0}
+  .choices input{width:min(300px,44vw)}
+}
+@media (max-height:510px){
+  .programme{padding-block:10dvh 0}
+  .dateline .orrery{width:29px}
+  .choices{gap:1.5dvh 16px}
+  #watch{min-height:44px;padding-inline:18px;font-size:.95rem}
+}

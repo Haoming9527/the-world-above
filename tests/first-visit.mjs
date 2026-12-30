@@ -1,3 +1,4 @@
+import {touchComputer} from './touch-computer.mjs';
 // Serve the actual distribution over one local HTTP/2 connection. Start
 // a separate Chromium process per cold navigation. The one-use certificate
 // is only for the loopback server in this test.
@@ -62,8 +63,10 @@ try{
   browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,
     args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=gl','--disable-background-timer-throttling',
       '--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-dev-shm-usage']});
-  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1920,height:1080},
-    deviceScaleFactor:touch?2:1,isMobile:touch,hasTouch:touch,ignoreHTTPSErrors:true});
+  const page=await browser.newPage({
+    userAgent:touch?touchComputer:undefined,
+    viewport:touch?{width:390,height:844}:{width:1920,height:1080},
+    deviceScaleFactor:touch?2:1,hasTouch:touch,ignoreHTTPSErrors:true});
   const cdp=await page.context().newCDPSession(page);
   const log=[],errors=[];
   page.on('console',m=>{

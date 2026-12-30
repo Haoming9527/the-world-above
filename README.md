@@ -6,11 +6,13 @@ Lian has left you the keys to apartment 17D. The day starts at 06:18. Give the r
 
 To reach the street, turn back through the apartment and take the lift. A trail of dates, names and small brass numbers runs from the apartment to the old orchard. If you catch the first trains, look back at the district from across the river.
 
-[Play in your browser](https://spacecity.world-execute.chatgpt.site/) · [Performance](docs/performance.md) · [Review history](docs/review.md) · [4K captures and source recordings](https://github.com/Haoming9527/the-world-above/releases/tag/v1.0.0)
+[Play on desktop](https://spacecity.world-execute.chatgpt.site/) · [Watch the trailer](https://spacecity.world-execute.chatgpt.site/?trailer) · [Performance](docs/performance.md) · [Review history](docs/review.md) · [4K captures and source recordings](https://github.com/Haoming9527/the-world-above/releases/tag/v1.0.0)
 
 ## Run the world
 
-Use Node 24, npm and a browser with hardware-accelerated WebGL 2. In this directory run
+Phones and tablets open a lightweight trailer and can copy the desktop link. The game and world assets load on computers only. The [trailer production guide](tools/trailer/README.md) covers the 4K camera paths and score.
+
+Use Node 24, npm and a desktop browser with hardware-accelerated WebGL 2. In this directory run
 
 ```sh
 npm ci
@@ -28,7 +30,7 @@ Serve the resulting `dist/` at the root of an HTTP or HTTPS origin. The producti
 
 ## Controls
 
-| Action | Keyboard and mouse | Touch |
+| Action | Keyboard and mouse | Touchscreen computer |
 |---|---|---|
 | Walk, run | W A S D, hold Shift to run | Drag with the left thumb, pull farther to run |
 | Look | Drag, or click to capture the pointer and use Esc to release | Drag elsewhere |
@@ -65,7 +67,9 @@ python3 tests/engineering.py
 python3 scripts/credits/build.py --check
 ```
 
-After building, `npm run test:browser` opens the production build in fresh browser sessions for each desktop and touch journey. It writes to `../scratch/visits` by default. To capture the four 3840 × 2160 photographs from the same build, use `npm run photos -- ../Photographs`. These commands use Playwright Core with Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable.
+After building, `npm run test:browser` opens the production build in fresh browser sessions for keyboard and touchscreen computer journeys. It writes to `../scratch/visits` by default. To capture the four 3840 × 2160 photographs from the same build, use `npm run photos -- ../Photographs`. These commands use Playwright Core with Chrome at `/usr/bin/google-chrome`. Export `CHROME` for a different executable.
+
+Run `node tests/phone.mjs chromium` or `node tests/phone.mjs webkit` to check the phone invitation, recovery URLs, copy button, rotation, playback and seeking. Use an engine with H.264 and AAC decoding.
 
 The [performance route](tests/circuit.json) uses real animation frames, the default quality selection and adaptive resolution. Keep the local display active. Run two or more trials in separate folders for a combined profile. To test a hosted build, export `WORLD_URL` with a trailing slash before running the same commands.
 

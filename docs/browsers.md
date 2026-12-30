@@ -1,5 +1,7 @@
 # Browser checks
 
+The live game is desktop-only. Phones and tablets receive the [trailer](https://spacecity.world-execute.chatgpt.site/?trailer). The portrait renderer measurements below document earlier tests on a desktop GPU. Current touch runs exercise a touchscreen computer.
+
 The apartment, river and street share a WebGL 2 renderer. Mobile controls and the compact graphics tier are separate settings. A desktop visitor can select Lite. A touchscreen visitor can select High.
 
 ## Run from a fresh build

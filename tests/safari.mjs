@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 const browser=await webkit.launch({executablePath:process.env.TEST_BROWSER});
 const server=process.env.WORLD_URL?null:await preview({preview:{port:0,host:'127.0.0.1'}});
 try{
- const page=await browser.newPage({viewport:{width:1194,height:834},hasTouch:true,isMobile:true,deviceScaleFactor:2,
- userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'});
+ const page=await browser.newPage({viewport:{width:1194,height:834},hasTouch:false,isMobile:false,deviceScaleFactor:2,
+ userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/604.1'});
  page.on('response',r=>{if(r.status()>=400)console.log(r.status(),r.url())});
  page.on('pageerror',e=>console.log(e.message));
  page.on('console',m=>console.log(m.text().slice(0,140)));

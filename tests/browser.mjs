@@ -1,3 +1,4 @@
+import {touchComputer} from './touch-computer.mjs';
 import {chromium} from 'playwright-core';
 import {writeFile,mkdir} from 'node:fs/promises';
 
@@ -5,7 +6,9 @@ export async function launch({width=1600,height=900,touch=false,dpr=1,url='http:
   const args=['--enable-gpu','--ignore-gpu-blocklist','--use-angle=gl','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-dev-shm-usage'];
   if(unlimited)args.push('--disable-frame-rate-limit','--disable-gpu-vsync');
   const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,args});
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,isMobile:touch,hasTouch:touch});
+  const page=await browser.newPage({
+    userAgent:touch?touchComputer:undefined,
+    viewport:{width,height},deviceScaleFactor:dpr,hasTouch:touch});
   const errors=[],requests=[],log=[];
   page.on('console',m=>{
     if(m.type()==='error')errors.push(m.text());

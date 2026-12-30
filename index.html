@@ -38,13 +38,13 @@
     const retry=document.getElementById('retry');
     let last=meter.value,since=Date.now();
     const timer=setInterval(function(){
-      if(curtain.classList.contains('ready'))return clearInterval(timer);
+      if(!curtain.isConnected||curtain.classList.contains('ready'))return clearInterval(timer);
       if(!meter.isConnected){since=Date.now();return}
       if(last!==meter.value){last=meter.value;since=Date.now()}
       retry.hidden=Date.now()-since<60000;
     },1000);
   })();
 </script>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/entry.js"></script>
 </body>
 </html>

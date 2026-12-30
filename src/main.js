@@ -2,7 +2,6 @@ import {guardedStart} from './view/interrupted.js';
 import {clearStaging} from './intake/staging.js';
 import {drain,rest} from './view/pacing.js';
 import {residentRooms} from './view/resident.js';
-import './style.css';
 import {sounding} from './soundings/index.js';
 import {lightComponents} from './light/components.js';
 import {firstPass,preflight,streetTransfers} from './view/preflight.js';

@@ -1,3 +1,4 @@
+import {touchComputer} from './touch-computer.mjs';
 // Test compiled WebGL shaders in more than one engine. The optional
 // --walk uses real keyboard events with a repeatable simulation cadence.
 import {chromium,firefox,webkit} from 'playwright-core';
@@ -34,7 +35,9 @@ try{
   }
   const url=new URL('./',base);
   url.search='freeze&q='+q;
-  const page=await browser.newPage({isMobile:touch&&engine!=='firefox',hasTouch:touch,
+  const page=await browser.newPage({
+    userAgent:touch?touchComputer:undefined,
+    hasTouch:touch,
     viewport:size,deviceScaleFactor:touch?2:1});
   const error=m=>{report.problems.push(m);if(report.problems.length<6)console.error(m.slice(-2800))};
   page.on('console',m=>{if(m.type()==='error')error(m.text())});

@@ -1,53 +1,78 @@
-// Real WebKit on the host with an iPhone viewport and user agent.
-// Optionally seed the history entry as if the web process was terminated.
-import {webkit} from 'playwright-core';
+// On phones, even old recovery bookmarks must never launch the 3D game.
+import {chromium,webkit} from 'playwright-core';
 import {preview} from 'vite';
 import assert from 'node:assert/strict';
-const browser=await webkit.launch({executablePath:process.env.TEST_BROWSER});
+import {mkdir} from 'node:fs/promises';
+
+const engine=process.argv[2]||'webkit';
+const out=process.env.OUT||'../private/checks/film';
+await mkdir(out,{recursive:true});
+const browser=await ({webkit,chromium})[engine].launch({
+  executablePath:process.env.TEST_BROWSER||(engine==='chromium'?process.env.CHROME||'/usr/bin/google-chrome':undefined)
+});
 const server=process.env.WORLD_URL?null:await preview({preview:{port:0,host:'127.0.0.1'}});
+const url=process.env.WORLD_URL||'http://127.0.0.1:'+server.httpServer.address().port+'/';
 try{
-  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2,
-    userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'});
-  const errors=[],plates=[];
-  page.on('request',r=>{
-    if(/\/light\/(cafe|workshop|archive|grafts)\/compact\/.*\.webp/.test(r.url()))plates.push(r.url());
-  });
-  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>console.log(m.text().slice(0,140)));
-  if(process.env.INTERRUPTED)await page.addInitScript(()=>{
-    history.replaceState({asterOpening:{at:Date.now(),label:'First light'}},'');
-  });
-  const url=new URL(process.env.WORLD_URL||'http://127.0.0.1:'+server.httpServer.address().port+'/');
-  if(!process.env.NORMAL)url.searchParams.set('safe','1');
-  await page.goto(url.href);
-  if(process.env.INTERRUPTED){
-    await page.getByText('Loading was interrupted').waitFor();
-    await page.getByRole('button',{name:'Try again'}).tap();
+  for(const [model,ua,suffix,width,height] of [
+    ['iPhone 14','iPhone; CPU iPhone OS 18_5 like Mac OS X','',390,844],
+    ['iPhone recovery','iPhone; CPU iPhone OS 18_5 like Mac OS X','?safe=1',844,390],
+    ['Android','Linux; Android 14; Pixel 8','?full=1&q=3',360,780],
+    ['iPad desktop','Macintosh; Intel Mac OS X 10_15_7','?phone=1',1024,1366],
+  ]){
+    const problems=[],requests=[];
+    const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:3,
+      userAgent:'Mozilla/5.0 ('+ua+') AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 '+(model.startsWith('iPad')?'':'Mobile/15E148 ')+'Safari/604.1'});
+    page.on('pageerror',e=>problems.push(e.message));
+    page.on('request',r=>{if(r.url().startsWith('http'))requests.push(new URL(r.url()).pathname)});
+    page.on('response',r=>{if(r.status()>=400)problems.push(r.status()+' '+r.url())});
+    const nativeCopy=engine==='chromium'&&!suffix;
+    if(nativeCopy)await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(url).origin});
+    await page.addInitScript(nativeCopy=>{
+      const original=HTMLCanvasElement.prototype.getContext;
+      window.contexts=[];
+      HTMLCanvasElement.prototype.getContext=function(kind,...args){
+        window.contexts.push(kind);
+        return original.call(this,kind,...args);
+      };
+      if(/Macintosh/.test(navigator.userAgent))Object.defineProperty(navigator,'maxTouchPoints',{value:5});
+      if(innerWidth===360)Object.defineProperty(navigator,'clipboard',{value:undefined});
+      else if(!nativeCopy)Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}});
+    },nativeCopy);
+    await page.goto(url+suffix,{timeout:60000});
+    await page.locator('#watch').waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    const info=await page.evaluate(()=>({contexts,scene:!!window.app,world:!!document.querySelector('#world'),
+      fits:document.querySelector('.invitation').scrollWidth<=innerWidth,
+      bytes:performance.getEntriesByType('resource').reduce((n,v)=>n+v.encodedBodySize,0)}));
+    assert.deepEqual(info.contexts,[]);
+    assert(info.fits&&!info.scene&&!info.world);
+    assert(requests.every(path=>/^\/(?:$|orbit.svg$|assets\/(?:index-|invitation-|manrope-|newsreader-)|film\/sunrise.webp$)/.test(path)),requests);
+    await page.screenshot({path:out+'/'+engine+'-'+width+'.png',scale:'css'});
+    await page.locator('#copy').tap();
+    const copied=nativeCopy?await page.evaluate(()=>navigator.clipboard.readText()):
+      await page.evaluate(()=>window.copied||document.querySelector('input').value);
+    assert.equal(copied,new URL('/',url).href);
+    console.log(model,requests.length,info.bytes,'bytes, no game requests or canvas contexts');
+    if(!suffix){
+      await page.locator('#watch').tap();
+      await page.waitForFunction(()=>document.querySelector('video').readyState>=1&&!document.querySelector('video').error||
+        document.querySelector('dialog [role=status]').textContent.includes('couldn’t play'),null,{timeout:90000});
+      if(await page.locator('#start-film').isVisible())await page.locator('#start-film').tap();
+      if(await page.locator('video').evaluate(v=>v.paused))await page.locator('video').evaluate(v=>v.play());
+      await page.waitForFunction(()=>document.querySelector('video').currentTime>.85);
+      await page.setViewportSize({width:844,height:390});
+      await page.waitForFunction(()=>innerWidth>innerHeight&&document.querySelector('video').currentTime>2);
+      const metadata=await page.locator('video').evaluate(v=>[v.videoWidth,v.videoHeight,v.duration]);
+      console.log('Trailer',metadata);assert.deepEqual(metadata.slice(0,2),[1920,1080]);assert(Math.abs(metadata[2]-82)<.1);
+      await page.locator('video').evaluate(v=>v.currentTime=76);
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.seeking&&v.currentTime>76.2});
+      await page.locator('.leave').tap();
+      await page.waitForFunction(()=>!document.querySelector('video').getAttribute('src'));
+      assert.equal(await page.evaluate(()=>!!window.app||!!document.querySelector('dialog[open]')),false);
+      await page.locator('#watch').tap();
+      await page.locator('.leave').tap();
+      await page.waitForFunction(()=>!document.querySelector('video').getAttribute('src'));
+    }
+    assert.deepEqual(problems,[]);await page.close();
   }
-  await page.waitForFunction(()=>(window.app&&document.querySelector('#curtain.ready'))||document.querySelector('.problem'),null,{timeout:180000});
-  const state=await page.evaluate(()=>({
-    problem:document.querySelector('.problem')?.innerText,compact:window.app?.settings.compact,
-    tier:window.app?.settings.tier,gl:window.app?.renderer.getContext().getError(),
-    stream:window.app?.settings.stream,programs:window.app?.renderer.info.programs.length
-  }));
-  console.log(state);
-  assert.equal(state.gl,0);assert.equal(state.compact,true);assert.equal(state.tier,0);
-  assert.equal(state.stream,true);assert.equal(plates.length,0);
-  await page.keyboard.down('w');
-  await page.waitForFunction(()=>app.user.p.z< -6.16,null,{timeout:60000});
-  await page.keyboard.up('w');
-  const rail=await page.evaluate(()=>[app.user.p.z,app.home.state.slide,app.renderer.getContext().getError()]);
-  console.log(rail);assert.ok(rail[1]>.99);assert.equal(rail[2],0);
-  if(process.env.ROOMS){
-    await page.evaluate(()=>{app.home.state.door=true});
-    await page.waitForFunction(()=>[app.ward.cafe,...['archive','grafts','workshop'].map(n=>app.ward.market[n])]
-      .every(b=>b.transfer.u.mapSky.value?.image?.width),null,{timeout:100000});
-    console.log('shop plates loaded',plates.length);
-    assert.equal(plates.length,16);
-    await page.setViewportSize({width:844,height:390});
-    await page.waitForFunction(()=>app.camera.aspect>1);
-    assert.equal(await page.evaluate(()=>app.renderer.getContext().getError()),0);
-  }
-  assert.deepEqual(errors,[]);
 }finally{await browser.close();await server?.close()}
