@@ -1,3 +1,4 @@
+import {aperture} from './aperture.js';
 import * as T from 'three';
 import {HOME} from '../base/space.js';
 
@@ -38,6 +39,8 @@ export function roomMask(app){
   const cafe=ward.cafe;
   attach('cafe',[cafe.group,crowd.group],cafe.frame,{w:6.02,h:3.843,d:5.035,z:.117});
   const tunnel=attach('tunnel',[app.tracks.group,app.transit.group,crowd.group]);
+  const deck=aperture(app);
+  app.studio.setAperture(deck);
   let original=null;
   // An extra separating plane through the eye parallel to the opening.
   // Frustum/box testing alone misses this case when a visitor is only
@@ -73,6 +76,7 @@ export function roomMask(app){
     return null;
   }
   function restrict(stats){
+    deck?.anticipate();
     stats.windows=stats.entry=true;
     const active=select(stats);
     stats.enclosed=!!active;

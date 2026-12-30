@@ -77,6 +77,9 @@ async function enter(){
   const depot=assets((i,n)=>{
     dawn(.35*i/(n+1),i>18?'Opening the garden':null);
   },settings.compact,renderer);
+  // Higher tiers submit more shop finishes together on a steep turn.
+  // Keep their original uploads in the first probe, before input starts.
+  depot.loader.stageShops=quality===0;
   depot.uploadPlate=t=>renderer.initTexture(t);
   depot.lightComponents=lightComponents(renderer);
   depot.maxTextures=renderer.capabilities.maxTextures;

@@ -58,11 +58,19 @@ const advances=new WeakMap();
 // Keep the original encoded blobs for two large prints on compact. Their
 // full mips can return from the same asynchronous path on a second visit.
 const prints=new WeakMap();
+// The four compact shop finishes cover 3,276,800 pixels in total.
+// Initially they can be absent from the room probe but only a single
+// camera turn from a visible street. Prepare their bitmaps without yet
+// allocating their GL stores. Less exposed finishes can follow on demand.
+const shopFace=/^\/(?:workshop\/stock-small|cafe\/(?:signs-small|kiln|awning))\.webp$/;
+const courtFinish=/^\/(?:lido\/(?:pebbles(?:-n)?|faience-[cnr]|vine-n)|plummet\/pine1c)\.webp$/;
 class AdvanceLoader extends LocalTextureLoader{
   constructor(manager,compact){super(manager);this.compact=compact}
   early=[];
   district=[];
   nearby=[];
+  stageShops=false;
+  storefront=[];
   async warm(renderer,start,progress){
     if(!this.early)return;
     const items=this.early.filter(t=>{
@@ -94,14 +102,30 @@ class AdvanceLoader extends LocalTextureLoader{
       }));
       progress?.(1-items.length/count);
     }
+    if(!this.storefront.length)return;
+    const prepared=await Promise.all(this.storefront.map(t=>{
+      // A long pause can expire the prepared bitmap before the door
+      // opens. Retain only the encoded response for another attempt.
+      const blob=advances.get(t.source);
+      return ahead(renderer,t,18000,()=>{
+        if(blob&&!(renderer.properties.has(t)&&renderer.properties.get(t).__webglTexture))
+          advances.set(t.source,blob);
+      });
+    }));
+    this.storefrontReady=prepared.length>0&&prepared.every(Boolean);
+    this.storefront.length=0;
   }
   load(url,ok,progress,fail){
     const early=opening.test(url),extra=(this.compact?compactRelief:relief).test(url);
     const street=extra||delayed.test(url)||(!this.compact&&transfer.test(url));
-    if(!this.early||typeof createImageBitmap!=='function'||typeof ImageBitmap!=='function'||(!early&&!street))
+    const shop=this.stageShops&&shopFace.test(url);
+    const later=shop||this.stageShops&&courtFinish.test(url);
+    if(!this.early||typeof createImageBitmap!=='function'||typeof ImageBitmap!=='function'||(!early&&!street&&!later))
       return super.load(url,ok,progress,fail);
     const t=new Texture(),key=this.manager.resolveURL(url);
-    if(early)this.early.push(t);
+    if(later){
+      if(shop)this.storefront.push(t);
+    }else if(early)this.early.push(t);
     else if(extra)this.nearby.unshift(t);
     else if(!this.compact)this.district.push(t);
     else this.nearby.push(t);

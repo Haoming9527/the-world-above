@@ -58,6 +58,8 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
     if(o.material?.name==='Shower glazing')o.material.userData.reflection=bath;
   });
   const {state}=home;
+  let deck;
+  function setAperture(mask){const previous=deck;deck=mask;return previous}
   // The two probes see different rooms. In particular the washroom has
   // a luminous strip even if the apartment is dark. Never substitute one
   // for the other or sample last evening's mirror in a new environment.
@@ -83,10 +85,12 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
         room.visible=true;
         for(const o of hidden)o.visible=false;
         const position=block.uStudioCenter.value,near=small?.055:.07,far=small?7:20000;
+        if(!small)deck?.restrict(position);
         rt=pmrem?pmrem.fromScene(scene,0,near,far,{position,size:256}):
           byteCube(renderer,scene,near,far,position);
         block.uStudio.value=rt.texture;
       }finally{
+        if(!small)deck?.restore();
         if(mirror)mirror.visible=mask;
         for(const o of hidden)o.visible=true;
         room.visible=was;
@@ -128,7 +132,7 @@ export function studioProbe(renderer,scene,rig,home,camera,time){
     const p=camera?.position;
     if(state.bathOpen||state.bath>.02||p&&p.x< -1.05&&p.x> -4.24&&p.z>2.75&&p.z<4.24)bathLight(t,force);
   }
-  return {uniforms:u,bath,bathLight,update,refresh,
+  return {uniforms:u,bath,bathLight,update,refresh,setAperture,
     history:{room:room.record,wash:wash.record},
     dispose(){wash.dispose();room.dispose();pmrem?.dispose()}};
 }

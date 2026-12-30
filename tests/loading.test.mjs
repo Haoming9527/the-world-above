@@ -298,3 +298,64 @@ test('Changing quality between decoding and transfer cancels early GL work',asyn
   assert.equal(plate.image.constructor,Source);
   assert.equal(trace.filter(v=>v[0]==='close').length,1);
 });
+
+test('Compact devices above Lite retain the original shop image policy',async t=>{
+  const {loader,renderer,trace,Source}=browser(t,{compact:true});
+  for(const key of ['/workshop/stock-small.webp','/cafe/awning.webp','/lido/vine-n.webp']){
+    const image=await loader.loadAsync(key);
+    assert.equal(image.image.constructor,Source);
+    assert.deepEqual(trace.at(-1),['native',key]);
+  }
+  await loader.warm(renderer,Promise.resolve());
+  assert.equal(loader.storefrontReady,undefined);
+  assert.equal(trace.length,3);
+});
+test('Compact shop material decode reserves no graphics store until first use',async t=>{
+  const {renderer,loader,trace,Bitmap}=browser(t,{compact:true});
+  loader.stageShops=true;
+  const print=await loader.loadAsync('/workshop/stock-small.webp');
+  const vine=await loader.loadAsync('/lido/vine-n.webp');
+  const source=print.image,original=vine.image;
+  await loader.warm(renderer,Promise.resolve());
+  assert.equal(loader.storefrontReady,true);
+  assert.ok(print.image instanceof Bitmap);
+  assert.equal(vine.image,original);
+  assert.equal(renderer.properties.size,0);
+  renderer.initTexture(print);assert.equal(print.image,source);
+  await ahead(renderer,vine);assert.ok(vine.image instanceof Bitmap);
+  renderer.initTexture(vine);assert.equal(vine.image,original);
+  assert.equal(trace.filter(v=>v[0]==='close').length,2);
+});
+test('Unavailable shop orientation support leaves native images intact',async t=>{
+  const {renderer,loader}=browser(t,{compact:true,ignoreFlip:true});
+  loader.stageShops=true;
+  const print=await loader.loadAsync('/cafe/signs-small.webp');
+  const source=print.image;
+  await loader.warm(renderer,Promise.resolve());
+  assert.equal(loader.storefrontReady,false);
+  assert.equal(print.image,source);
+  assert.equal(renderer.properties.size,0);
+});
+test('An expired staged shop bitmap can decode again without fetching twice',async t=>{
+  const {renderer,loader,trace,Bitmap}=browser(t,{compact:true});
+  const timer=globalThis.setTimeout;
+  let expire;
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+    if(ms!==18000)return timer(fn,ms,...args);
+    expire=fn;
+  });
+  loader.stageShops=true;
+  const sign=await loader.loadAsync('/cafe/awning.webp');
+  const source=sign.image;
+  await loader.warm(renderer,Promise.resolve());
+  assert.ok(sign.image instanceof Bitmap);
+  expire();
+  assert.equal(sign.image,source);
+  assert.equal(renderer.properties.size,0);
+  await ahead(renderer,sign);
+  assert.ok(sign.image instanceof Bitmap);
+  renderer.initTexture(sign);
+  assert.equal(sign.image,source);
+  assert.equal(trace.filter(v=>v[0]==='read').length,1);
+  assert.equal(trace.filter(v=>v[0]==='close').length,2);
+});

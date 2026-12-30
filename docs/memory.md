@@ -404,3 +404,18 @@ The browser check reads complete textures from the production build on each trip
 node --test tests/room-textures.test.mjs
 DIST=dist node tests/room-textures.mjs
 ```
+
+## Initial room reflection on Lite
+
+At the apartment, the deck covers some street finishes in every direction from the bedroom reflection camera. A bounding box, expanded by 25 cm, projects onto a plane 12 cm inside the floor. [The aperture check](../src/view/aperture.js) keeps both the balcony and hall openings clear, retains the sun layer of every object and restores the original layers immediately after the cube draw. It runs only at tier 0 on the compact profile when asynchronous preparation is available. The independent washroom view stays intact. Looking down, starting a flight or opening the hall door begins up to one deferred finish upload per frame.
+
+An isolated 414 × 896 CSS touch run at DPR 2.75 on Chrome and the GB10 requested 947.16 MiB in WebGL at wake-up before the change and 917.54 MiB after it. This saves 29.62 MiB on the initial frame and 28.69 MiB at the balcony. It overlaps neither the location nor the time of the earlier 96.77 MiB travel saving above. Four preparatory bitmaps can occupy a further 12.5 MiB outside WebGL for up to 18 seconds. The ordinary walking route stayed under 33.33 ms on both paths. An instantaneous camera jump to a steep view over the rail had a higher peak, 32.7 ms against the original 24.3 ms. Automatic flight and new street textures can still cause stalls. The high-quality profile retains the original uploads because its interiors become visible sooner.
+
+The integrated check found 128 hidden finishes at tier 0 and zero at tier 3. It compared six HDR mip levels per refresh at four hours and across a 0 → 3 → 0 round trip. All 2,096,640 components in each comparison matched. With floating-point targets unavailable it compared all 2,097,144 components of nine byte levels instead. The same checks at a high-quality start kept every finish. Run after building.
+
+```sh
+node --test tests/aperture.test.mjs tests/loading.test.mjs
+DIST=dist node tests/aperture.mjs
+FALLBACK=1 DIST=dist node tests/aperture.mjs
+Q=3 DIST=dist node tests/aperture.mjs
+```
