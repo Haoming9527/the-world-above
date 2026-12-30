@@ -1,3 +1,4 @@
+import { glintGLSL } from './sun.js';
 import { WATER } from '../base/space.js';
 import { airGLSL } from '../land/haze.js';
 import { relief } from '../land/survey.js';
@@ -51,23 +52,7 @@ const float waterLevel=${WATER.toFixed(3)};
 const float waterRadius=worldR-waterLevel;
 ${shoreGLSL}
 
-float visibilityTerm(float a2,float c) {
-  return (2.*c)/(c+sqrt(a2+(1.-a2)*c*c));
-}
-
-// The broad slopes are in the wave field. Unresolved facets follow a
-// Gaussian slope distribution, integrated over the solar aperture.
-float glitter(vec3 n,vec3 view,vec3 sun,float variance) {
-  float nl=dot(n,sun),nv=dot(n,view);
-  if(nl<=0.||nv<=0.)return 0.;
-  vec3 halfVector=normalize(view+sun);
-  float nh=max(0.,dot(n,halfVector));
-  float nh2=max(.0001,nh*nh);
-  float a2=variance+.00000535;
-  float density=exp((nh2-1.)/(a2*nh2))/(hPi*a2*nh2*nh2);
-  float visible=visibilityTerm(a2,nv)*visibilityTerm(a2,nl);
-  return min(2200.,fresnelWater(dot(view,halfVector))*density*visible/(4.*nv));
-}
+${glintGLSL}
 
 vec3 throughWater(vec3 source, float projectedDepth, float range, vec3 p, vec3 up, vec3 n, vec3 incoming,
                   float depthM, float footprint, float sunLevel, float access, WaterState w) {
@@ -112,11 +97,11 @@ vec3 throughWater(vec3 source, float projectedDepth, float range, vec3 p, vec3 u
 // A low-angle pixel can span several metres of water in this direction.
 // Both directions see the current frame. No prior view is accumulated.
 vec3 facet(vec3 p,vec3 up,vec3 n,vec3 rd,vec3 sun,float t,
-           vec3 body,float access,WaterState w) {
-  float spec=.33*glitter(n,-rd,sun,w.micro)*access*w.occlusion;
+           vec3 body,vec3 beam,float aperture,WaterState w) {
+  float spec=glitter(n,-rd,sun,w.micro,aperture)*w.occlusion;
   vec3 mirror=reflected(p,reflect(rd,n),up,t,sqrt(w.micro));
   float f=fresnelWater(max(.012,dot(-rd,n)))*(1.-.82*w.foam);
-  return mix(body,mirror,f)+spec*uFlux*(1.-w.foam);
+  return mix(body,mirror,f)+min(spec*beam,uFlux*emission)*(1.-w.foam);
 }
 
 void main(){
@@ -141,8 +126,7 @@ void main(){
   if(C<0. || A<1.e-10)return;
   float root=sqrt(max(0.,B*B+A*C));
   float t=B>=0.?C/max(.00001,B+root):(-B+root)/A;
-  if(t>stop+.12){
-    if(!retainSamples)return;
+  if(t>stop+.12&&retainSamples){
     // Depth resolve selects one sample. If it hit the foreground, a
     // neighbouring return from the bed can still bound this water ray.
     // The original depth samples determine visibility.
@@ -151,14 +135,17 @@ void main(){
                 depth(filmUV+vec2(0.,d.y)),depth(filmUV-vec2(0.,d.y)));
     float bed=max(max(z.x,z.y),max(z.z,z.w));
     stop=bed*size;
-    if(t>stop+.12)return;
-    if(t<36.){
+    if(t<36.&&t<=stop+.12){
       vec2 stepUV=bed==z.x?vec2(d.x,0.):bed==z.y?vec2(-d.x,0.):
                   bed==z.z?vec2(0.,d.y):vec2(0.,-d.y);
       source=textureLod(canalFrame,filmUV+stepUV,0.).rgb;
     }
   }
   vec3 p=eye+rd*t;
+  // A steep crest can hide a few decimetres of painted hull. At grazing
+  // angles this is metres along the ray. Retain that narrow contact band
+  // until the displaced depth comparison below.
+  if(t>stop+.12&&!crestContact(p,t,t-stop,root/waterRadius))return;
   vec2 sz=vec2(worldR*atan(p.x,worldR-p.y),p.z);
   if(abs(sz.x)>${(span/2).toFixed(1)} || abs(sz.y)>worldL*.5)return;
   float depthM=waterLevel-highPoint(sz);
@@ -171,14 +158,15 @@ void main(){
   float split=canalQuality>=2?smoothstep(.018,.09,major):0.;
   vec2 halfSpan=vec2(dot(rd,across),rd.z)*(.244*major*split);
   anisotropy=mix(anisotropy,max(1.,anisotropy*.66),split);
-  WaterState w=riverWaves(sz-halfSpan,footprint,anisotropy);
+  vec3 pixel=vec3(vec2(dot(rd,across),rd.z)*major,footprint);
+  HullWave hull=trailingWaves(sz,pixel,t);
+  WaterState w=riverWaves(sz-halfSpan,footprint,anisotropy,hull);
   WaterState farWave=w;
   if(split>0.){
-    farWave=riverWaves(sz+halfSpan,footprint,anisotropy);
+    farWave=riverWaves(sz+halfSpan,footprint,anisotropy,hull);
     w.height=.5*(w.height+farWave.height);
     w.focus=.5*(w.focus+farWave.focus);
   }
-  trailingWaves(sz,mix(footprint,major,.29),t,split>0.,w,farWave);
   float shift=w.height/max(.10,incidence);
   p-=rd*shift;
   float exposed=stop-(t-shift);
@@ -206,13 +194,20 @@ void main(){
   float light=solarAccess(projectSurvey(sz),up,sun)*cloudVisibility(p,uAperture,uTime);
   if(light>.001)light*=shadowVisibility(p,up);
   float nl=max(0.,dot(up,sun));
-  float attenuation=exp(-t*uExtinction*(1.00+.65*uMist));
+  // The beam crosses a long, warm column on its way to the river, then
+  // travels over the cool, humid surface to the lens.
+  float angular=min(1.,headRadius(uAperture)/max(1.,distance(uAperture,p)));
+  float aperture=slopeBlur*angular*angular;
+  // Projected solid angle of a sphere is pi*R²/d². Normalise with
+  // respect to the design eye, then bound radiance at the emitter.
+  float area=angular/referenceAngle;
+  vec3 beam=(area*area*chiefFraction*light)*uFlux*airTransmission(p,uAperture)*airTransmission(p,uCloudEye);
   vec3 base=throughWater(source,projectedDepth,t,p,up,n,rd,wet,footprint,nl,light,w);
   vec3 body=lightThroughAir(base,p);
-  vec3 c=facet(p,up,n,rd,sun,t,body,light*attenuation,w);
+  vec3 c=facet(p,up,n,rd,sun,t,body,beam,aperture,w);
   if(split>0.){
     vec3 m=normalize(up-farWave.slope.x*across-vec3(0.,0.,farWave.slope.y));
-    c=.5*(c+facet(p,up,m,rd,sun,t,body,light*attenuation,farWave));
+    c=.5*(c+facet(p,up,m,rd,sun,t,body,beam,aperture,farWave));
   }
   float blend=mix(max(.00052,footprint*.34),min(.16,.003+footprint*.26),smoothstep(.004,.008,footprint));
   float fade=smoothstep(0.,blend,min(wet,exposed));

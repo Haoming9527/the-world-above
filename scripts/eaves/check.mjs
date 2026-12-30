@@ -117,11 +117,13 @@ assert.equal(courses.size,11);
 assert.ok(endGaps.every(d=>d>.00155&&d<.00221));
 assert.ok(sideGaps.every(d=>d>.00197&&d<.00323));
 assert.ok(Math.max(...slopes)<.013);
-const rig=lightRig(),beam=new T.Vector4();
+const rig=lightRig(),beam=new T.Vector4(),bands=new T.Vector3();
 let peak=0,jump=0,previous=0;
 for(let i=0;i<24*3600;i++){
   rig.set(i/3600);
-  canalLobe(rig.uniforms.uSun.value,beam);
+  canalLobe(rig.uniforms.uSun.value,beam,bands);
+  near(bands.x,beam.w);
+  assert.ok(bands.toArray().every(x=>Number.isFinite(x)&&x>=0&&x<1));
   near(Math.hypot(beam.x,beam.y,beam.z),1);
   if(i>9.01*3600)assert.equal(beam.w,0);
   const energy=beam.w*rig.uniforms.uFlux.value.r;

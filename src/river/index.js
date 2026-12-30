@@ -4,7 +4,8 @@ import { toXYZ, WATER, L, smooth, clamp } from '../base/space.js';
 import { lens } from '../view/rays.js';
 import { current, turbulence, waves, wakeField, span } from './fields.js';
 import { riverSections } from './crossings.js';
-import { maxVessels } from './surface.js';
+import { rollers } from './rollers.js';
+import { maxVessels, minimumWakeSpeed } from './wake.js';
 import { waterVertex, waterFragment, radianceFragment } from './light.js';
 
 // Conservative boxes cover each reach, the last few terrain texels at
@@ -55,7 +56,7 @@ export function relativeSpeed(flow,s,z,ds,dz){
 
 export async function createRiver({renderer,rig,survey,network,clouds,landMap,shadowGLSL,shadowUniforms}){
   const volumePromise=Promise.all([waves(),wakeField()]);
-  const flow=current(survey.river),grain=turbulence();
+  const flow=current(survey.river),grain=turbulence(),foam=rollers();
   const [volume,wake]=await volumePromise;
   const cameraRay=lens(),visible=visibleWater(survey.river);
   const spans=riverSections(network);
@@ -66,7 +67,7 @@ export async function createRiver({renderer,rig,survey,network,clouds,landMap,sh
     canalFrame:{value:null},canalSoft:{value:null},uClouds:{value:null},
     canalLand:{value:landMap||survey.cover},canalHasLand:{value:!!landMap},
     canalWake:{value:wake},canalWaves:{value:volume},canalCurrent:{value:flow},canalGrain:{value:grain},
-    canalQuality:{value:2},retainSamples:{value:false},vesselCount:{value:0},
+    canalFoam:{value:foam},canalQuality:{value:2},retainSamples:{value:false},vesselCount:{value:0},
     vesselShape:{value:Array.from({length:maxVessels},()=>new T.Vector3())},
     vesselPose:{value:Array.from({length:maxVessels},()=>new T.Vector4())},
     vesselHull:{value:Array.from({length:maxVessels},()=>new T.Vector4())},
@@ -102,30 +103,37 @@ export async function createRiver({renderer,rig,survey,network,clouds,landMap,sh
   }
   function updateVessels(camera,quality){
     let count=0;
-    const limit=quality===0?3:maxVessels;
     for(const v of hulls){
       const d=toXYZ(v.s,WATER,v.z,point).distanceToSquared(camera.position);
       if(d>=2200*2200)continue;
-      if(count>=limit && d>=distances[limit-1])continue;
-      let i=Math.min(count,limit-1);
+      if(count>=maxVessels && d>=distances[maxVessels-1])continue;
+      let i=Math.min(count,maxVessels-1);
       while(i>0 && d<distances[i-1]){
         near[i]=near[i-1];distances[i]=distances[i-1];
         i--;
       }
       distances[i]=d;near[i]=v;
-      count=Math.min(count+1,limit);
+      count=Math.min(count+1,maxVessels);
     }
-    uniform.vesselCount.value=count;
+    // A motionless hull only darkens its narrow contact patch. It
+    // should not displace a moving ferry from the compact wake budget.
+    let selected=0,moving=0;
     for(let i=0;i<count;i++){
       const {s,z,ds=0,dz=0,beam,length,demiOffset=0,demiBeam=0,entrance=0}=near[i];
+      const relative=relativeSpeed(flow,s,z,ds,dz);
+      if(quality===0&&relative>minimumWakeSpeed){
+        if(moving>=3)continue;
+        moving++;
+      }
+      const j=selected++;
       // Optional demihull offset, half beam and entrance run, in metres.
       // Zero spacing preserves the existing single-body wake.
-      uniform.vesselShape.value[i].set(demiOffset,demiBeam*.5,entrance);
+      uniform.vesselShape.value[j].set(demiOffset,demiBeam*.5,entrance);
       const speed=Math.hypot(ds,dz);
-      uniform.vesselPose.value[i].set(s,z,speed>0?ds/speed:1,speed>0?dz/speed:0);
-      const relative=relativeSpeed(flow,s,z,ds,dz);
-      uniform.vesselHull.value[i].set(beam,length,relative,length+Math.max(17,speed*29));
+      uniform.vesselPose.value[j].set(s,z,speed>0?ds/speed:1,speed>0?dz/speed:0);
+      uniform.vesselHull.value[j].set(beam,length,relative,length+Math.max(17,speed*29));
     }
+    uniform.vesselCount.value=selected;
   }
   // Three stores MSAA in renderbuffers and resolves to separate textures.
   // Sample those textures for reflection, refraction and the depth guide.
@@ -167,8 +175,8 @@ export async function createRiver({renderer,rig,survey,network,clouds,landMap,sh
   }
   function dispose(){
     spans.dispose();softTarget.dispose();softMaterial.dispose();filter.dispose();
-    target.dispose();water.dispose();pass.dispose();flow.dispose();volume.dispose();grain.dispose();wake.dispose();
+    target.dispose();water.dispose();pass.dispose();flow.dispose();volume.dispose();grain.dispose();wake.dispose();foam.dispose();
   }
   const landscape={canalLand:uniform.canalLand,canalHasLand:uniform.canalHasLand,canalGrain:uniform.canalGrain};
-  return {render,setVessels,dispose,landscape};
+  return {render,setVessels,dispose,landscape,foam:uniform.canalFoam};
 }

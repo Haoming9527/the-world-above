@@ -76,7 +76,7 @@ export function lensTransport(screenPass,hdrTarget,renderer,sceneCamera,rig,qual
   const buffers=levels.slice(1).map(()=>hdrTarget(renderer,4,4,0,false));
   const out={
     uScattered:{value:null},uMeter:{value:null},uWhite:{value:new T.Color()},uSaturation:{value:1},
-    uVeil:{value:.043},uPrint:{value:.32},uAuto:{value:false}
+    uVeil:{value:.0316},uPrint:{value:.32},uAuto:{value:false}
   };
   function render(source,target,dt=0,automatic=false,snap=false){
     const a=sceneCamera.position,h=rig.uniforms.uHour.value,night=rig.uniforms.uNight.value;

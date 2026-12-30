@@ -108,21 +108,29 @@ export const marchFragment = /* glsl */`
     return (textureLod(uEddies,(p+uTime*vec3(.18,.43,-.31))*(1./619.),0.).r-.5)*95.;
   }
 
-  float nimbus(vec3 p, float sdf, float t, float dt) {
-    float body=sdf+rolling(p)-7.;
+  float smallEddy(vec3 p) {
+    return textureLod(uEddies,(p.yzx+uTime*vec3(.37,-.72,-.51))*(1./127.),0.).r-.5;
+  }
+
+  // A wisp near the dry edge carries less liquid water than the core.
+  float liquid(float sdf) {
+    return .33+.67*smoothstep(-13.,40.,sdf);
+  }
+
+  float nimbus(vec3 p, float sdf, float t, float dt, out float crest) {
+    crest=sdf+rolling(p);
+    float body=crest-7.;
     // The finest field has bounded support, so clear samples need no lookup.
     if(body < -25.) return 0.;
-    float fine=textureLod(uEddies,(p.yzx+uTime*vec3(.37,-.72,-.51))*(1./127.),0.).r-.5;
-    // A wisp near the dry edge carries less liquid water than the core.
-    float fraction=.33+.67*smoothstep(-13.,40.,sdf);
+    float fraction=liquid(sdf);
     // The finest eddies can be narrower than the integration pitch. Fold
     // the unresolved variance into the width of the wet edge.
-    float scale=1.-.44*smoothstep(8.,28.,dt);
-    float blur=3.1*(1.-scale*scale);
+    float scale=1.-.46*smoothstep(0.,22.,dt);
+    float blur=8.5*(1.-scale*scale);
     float amplitude=mix(42.,22.,smoothstep(4000.,11000.,t));
     // At the shortest integration pitch the boundary also resolves
     // smaller curls. Roll off their variance as the pitch increases.
-    float detail=fine*amplitude;
+    float detail=smallEddy(p)*amplitude;
     if(uStep<6.&&dt<11.&&abs(body)<28.){
       float curl=textureLod(uEddies,(p.zxy+uTime*vec3(-.12,.42,-.51))*(1./71.),0.).r-.5;
       float resolved=(1.-smoothstep(5.,11.,dt))*(1.-smoothstep(17.,28.,abs(body)));
@@ -131,28 +139,26 @@ export const marchFragment = /* glsl */`
     return fraction*smoothstep(-2.-blur,16.+blur,body+detail*scale);
   }
 
-  // Exponentially wider integration intervals toward the active solar relay.
-  // Farther samples approximate mean density, to soften unresolved penumbrae.
-  float opticalDepth(vec3 p, vec3 lightDir, vec2 uv, float r, vec3 along, float rho, out float sunward) {
-    sunward=towardsSun(uv,r,along,39.);
-    float d0=towardsSun(uv,r,along,11.);
-    vec3 q=p+11.*lightDir;
-    float first=d0+rolling(q)-7.;
-    if(first>-23.&&first<37.){
-      float fine=textureLod(uEddies,(q.yzx+uTime*vec3(.37,-.72,-.51))*(1./127.),0.).r-.5;
-      first+=fine*42.;
-    }
-    // Assign the first half interval to the scattering site. The
-    // nearest two probes also resolve the edge's smaller liquid fraction.
-    float nearWet=.39+.61*smoothstep(-16.,46.,d0);
-    float midWet=.45+.55*smoothstep(-18.,47.,sunward);
-    return .061*(
-      5.5*rho+19.5*nearWet*smoothstep(-2.,16.,first)+
-      42.*midWet*smoothstep(-12.,31.,sunward+rolling(p+lightDir*39.)-7.)+
-      78.*smoothstep(-16.,55.,towardsSun(uv,r,along,95.)-7.)+
-      121.*smoothstep(-28.,61.,towardsSun(uv,r,along,195.)-7.)+
-      147.*smoothstep(-38.,68.,towardsSun(uv,r,along,343.)-7.)
-    );
+  // Trace the nearest 418 m towards the active relay. Each probe represents
+  // the interval halfway to its neighbours. Widen the edge with interval
+  // length to average over increasingly unresolved turbulence.
+  float opticalDepth(vec3 p, vec3 ld, vec2 uv, float r, vec3 along, float rho, float sigma,
+                     out float crest15, out float crest45, out float bank45) {
+    float bank15=towardsSun(uv,r,along,15.);
+    bank45=towardsSun(uv,r,along,45.);
+    vec3 q=p+15.*ld;
+    crest15=bank15+rolling(q);
+    crest45=bank45+rolling(p+45.*ld);
+    float first=crest15;
+    if(first>-23.&&first<51.) first+=42.*smallEddy(q);
+    // Nearby probes share the local lift. More distant probes approximate
+    // the fraction of each interval occupied by dense cloud at 0.1 / m.
+    float nearby=7.5*rho+22.5*liquid(bank15)*smoothstep(-2.,30.,first)+
+                 44.*liquid(bank45)*smoothstep(-4.,34.,crest45)+
+                 75.*smoothstep(-9.,55.,towardsSun(uv,r,along,103.));
+    float distant=120.*smoothstep(-17.,93.,towardsSun(uv,r,along,195.))+
+                  149.*smoothstep(-21.,101.,towardsSun(uv,r,along,343.));
+    return sigma*nearby+.1*distant;
   }
 
   // Aerosol from evaporating droplets spreads across several hundred metres.
@@ -177,31 +183,39 @@ export const marchFragment = /* glsl */`
 
   // Angular droplet scattering, with progressively broader terms for photons
   // that have travelled through other parts of a cloud before escaping.
-  float lighting(vec3 p, vec3 light, vec3 ray, vec2 uv, float r, float rho, float sdf) {
+  float lighting(vec3 p, vec3 light, vec3 ray, vec2 uv, float r, float rho,
+                 float sdf, float crest, float sigma, float lift, float voidLight) {
     vec3 ld=normalize(light-p);
     float cosine=clamp(dot(ray,ld),-1.,1.);
-    float sunward;
+    float crest15,crest45,bank45;
     vec2 radial=p.xy/r;
     vec3 along=vec3(dot(ld.xy,radial),dot(ld.xy,vec2(-radial.y,radial.x)),ld.z/weatherL);
-    float od=opticalDepth(p,ld,uv,r,along,rho,sunward);
-    float first=.495*hg(.807,cosine)+.278*hg(.57,cosine)+.227*hg(-.31,cosine);
-    float second=.68*hg(.38,cosine)+.32;
-    // Project the smoothed envelope gradient onto the light direction.
-    // The sunward tap determines one side, avoiding an extra texture read.
-    float diff=(sdf-sunward)*(1./39.)-.088;
-    float alignment=clamp(.105+1.28*diff,0.,1.);
-    float soft=clamp(.87+.72*diff,.28,1.51);
-    float diffuse=mix(.11+5.48*alignment*alignment,soft,smoothstep(-.64,.43,cosine));
-    // Lower-order scattering persists out to the ragged edge. The broader
-    // contribution requires a thicker volume of droplets to redirect light.
-    diffuse*=mix(.69,1.11,smoothstep(0.,.61,rho));
-    float multiple=(second*.65*exp(-od*.49)+.314*exp(-od*.231))*diffuse;
-    return oneOver4Pi*1.325*(first*exp(-od)+multiple+.107*exp(-od*.105));
+    float od=opticalDepth(p,ld,uv,r,along,rho,sigma,crest15,crest45,bank45);
+    // Reuse the middle and backward lobes for the first few additional
+    // scatterings. After many collisions the radiance is nearly isotropic.
+    float mid=hg(.57,cosine),back=hg(-.31,cosine);
+    float first=.495*hg(.807,cosine)+.278*mid+.227*back;
+    float few=.357*mid+.121*back+.522;
+    // Backlight picks out small crests protruding from the broader bank.
+    // From the lit side, the slope of the whole bank contributes as well.
+    float broad=(sdf-bank45)*(1./45.);
+    float local=(crest-crest15)*(.75/15.)+(crest-crest45)*(.25/45.);
+    float slope=mix(.47*local+.27*broad,local-.4*broad,smoothstep(-.74,0.,cosine));
+    float relief=clamp(.76+1.84*slope,.15,1.94);
+    // Broad scattering builds up within the wet core. Suppress it at
+    // detached wisps, especially where light can escape into open sky.
+    float water=.55*rho;
+    float early=(.32+water+.19*lift-.05*voidLight)*relief;
+    float late=max(.05,water+.48*lift-.18*voidLight)*mix(1.,relief,.78);
+    float multiple=few*early*exp(-od*.467)+late*exp(-od*.185);
+    return oneOver4Pi*(first*exp(-od)+1.31*multiple);
   }
 
-  // Accumulate solar response, ambient response, weighted depth and total
-  // opacity separately. The air component is applied once at optical depth.
-  void integrate(vec3 eye, vec3 ray, vec3 light, float a, float b, vec2 gap, float jitter, inout vec4 integral) {
+  // Bright rims can lie well behind the first shadowed lobe. Keep a
+  // separate depth moment for the portion lit by the aperture.
+  void integrate(vec3 eye, vec3 ray, vec3 light, float a, float b, vec2 gap, float jitter,
+                 inout vec4 integral, out float solarMoment) {
+    solarMoment=0.;
     float t=a;
     for (int i=0;i<366;++i) {
       if (t>=gap.x && t<gap.y) t=gap.y;
@@ -209,7 +223,11 @@ export const marchFragment = /* glsl */`
       if (remaining<=.01 || integral.w>.994) break;
       float dt=min(remaining,uStep*(1.+.000203*t));
       if (t<gap.x)dt=min(dt,gap.x-t);
-      vec3 p=eye+ray*(t+dt*jitter);
+      // Close banks span many pixels per step. Dither their sample depth
+      // more widely, then taper towards the midpoint on distant silhouettes.
+      float phase=.5+jitter*mix(.46,.22,smoothstep(500.,2100.,t));
+      float sampleDepth=t+dt*phase;
+      vec3 p=eye+ray*sampleDepth;
       float r=length(p.xy);
       vec3 cell=vec3(weatherUV(p),(weatherOuter-r)/weatherDepth);
       float d=bank(cell);
@@ -225,19 +243,24 @@ export const marchFragment = /* glsl */`
         t=t<gap.x ? min(nextT,gap.x) : nextT;
         continue;
       }
-      float rho=nimbus(p,d,t,dt);
+      float crest;
+      float rho=nimbus(p,d,t,dt,crest);
       if (rho>.002) {
         // Moist inflow rises through a level base. Adiabatic cooling
         // increases the condensed fraction towards the vigorous caps.
         float below=bank(cell-vec3(0.,0.,63./weatherDepth));
         float lift=smoothstep(-27.,52.,below);
-        float condensed=rho*(.85+1.08*lift);
-        float opacity=(1.-integral.w)*(1.-exp(-condensed*.052*dt));
+        float sigma=.052*(.85+1.08*lift);
+        float opacity=(1.-integral.w)*(1.-exp(-rho*sigma*dt));
         float alt=weatherOuter-r;
         float topLight=smoothstep(100.,535.,alt);
-        float voidLight=1.-smoothstep(-21.,33.,bank(cell+vec3(0.,0.,78./weatherDepth)));
-        float ambient=.073+.172*topLight+.173*voidLight;
-        float beam=uFlux.r>.001?lighting(p,light,ray,cell.xy,r,rho,d):0.;
+        // Inward sky visibility varies even where direct light cannot reach.
+        vec3 up=vec3(-p.xy/r,0.);
+        float above=bank(cell+vec3(0.,0.,42./weatherDepth));
+        float voidLight=1.-smoothstep(-9.,29.,above+.83*rolling(p+up*42.));
+        float ambient=.086+.162*topLight+.081*lift+.244*voidLight-.042*rho;
+        float beam=uFlux.r>.001?lighting(p,light,ray,cell.xy,r,rho,d,crest,sigma,lift,voidLight):0.;
+        solarMoment+=opacity*beam*sampleDepth;
         integral+=opacity*vec4(beam,ambient,t+.5*dt,1.);
       }
       t+=dt;
@@ -269,18 +292,24 @@ export const marchFragment = /* glsl */`
     vec3 ro=uWind*observer+uAdvection;
     vec3 rd=uWind*ray;
     vec3 light=uWind*source+uAdvection;
-    float jitter=.16+.68*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
     vec4 integral=vec4(0.);
     vec2 gap=vec2(0.);
     if(inside>0.) {
       float mid=sqrt(inside); gap=vec2(-B-mid,-B+mid)/A;
     }
-    integrate(ro,rd,light,t0,t1,gap,jitter,integral);
+    float solarMoment;
+    integrate(ro,rd,light,t0,t1,gap,jitter,integral,solarMoment);
     float endT=t1;
     if (integral.a > .00002) {
       float t=integral.z/integral.w;
+      // Each air path is integrated once. Weight the incoming path by
+      // solar response and the outgoing path by visible opacity.
+      float sunDepth=solarMoment/max(integral.x,1.e-8);
+      vec3 incident=uFlux;
+      if(uFlux.r>.001) incident*=incomingTransmission(uCloudEye+sunDepth*ray,uAperture);
       vec3 lowerLights=vec3(.013,.006,.003)*uNight;
-      vec3 color=uFlux*integral.x+(uSkylight+lowerLights)*integral.y;
+      vec3 color=incident*integral.x+(uSkylight+lowerLights)*integral.y;
       gl_FragColor=vec4(integral.a*lightThroughAir(color/integral.a,uCloudEye+t*ray),integral.a);
       endT=mix(t1,t,integral.a);
     }

@@ -16,11 +16,13 @@ The [gravity-wave dispersion relation](https://web.mit.edu/fluids-modules/waves/
 
 The wake field uses the relation between hull speed, phase speed and group speed in [finite-depth ship wake theory](https://arxiv.org/abs/1505.04336). Below 5.424 m/s relative to the water, both transverse and divergent branches can propagate at the nominal depth. Above that speed the transverse branch disappears. The angle, phase and slope calculations use this model. The hull envelope, crest breakup, bubbles, decay and steering through a bend are approximations. The trailing path follows the local channel tangent and current vessel heading. Sudden stops or sharp turns can change a trail more quickly than in real water.
 
+See [Ferry wakes](wash.md) for the pressure field of each demihull, displacement of ripples, stern turbulence, spray and optical checks.
+
 ## Rendering and integration
 
 Create the river with the renderer, daylight rig, survey, bridge network, cloud pass, terrain colour map and shadow atlas. Call `river.render(camera, sceneTarget, cloudTexture, quality)` after opaque geometry and the cloud march. The returned texture supplies scene-linear colour to the film pass. The original depth texture stays available for the final cloud composite. If all channel bounds lie outside the frustum, the river returns the original colour texture. The camera needs to stay above the water, as the flight controller does.
 
-Supply an array to `river.setVessels(array)`. It can remain attached while the world updates the entries in place. Each entry has `s` and `z` at the hull centre, signed `ds` and `dz` in metres per second, and full `beam` and `length` in metres. Up to eight nearby hulls contribute, or three on low quality. The wake table spans 1.2–13 m/s through the water. The host registers moving casters in the shadow atlas.
+Supply an array to `river.setVessels(array)`. It can remain attached while the world updates the entries in place. Each entry has `s` and `z` at the hull centre, signed `ds` and `dz` in metres per second, and full `beam` and `length` in metres. Up to eight nearby hulls contribute. Low quality limits moving wakes to three and keeps the contact patches of nearby stationary hulls within the same eight slots. The wake table spans 1.2–13 m/s through the water. The host registers moving casters in the shadow atlas.
 
 The view-dependent reflection tests a ray against the depth of the current 3D scene. It refines crossings, rejects large depth jumps and samples scene colour and moving clouds with a spread derived from unresolved slopes. See [McGuire and Mara on screen-space ray tracing](https://jcgt.org/published/0003/04/04/). When a reflection exits the frame, its ray intersects the habitat wall or endcap and uses surveyed colour, directional light and atmospheric attenuation. Nearby objects hidden from the camera or beyond a screen edge can be missing in this fallback.
 

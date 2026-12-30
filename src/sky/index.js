@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {beamGLSL} from '../base/beam.js';
 import {TAU,HOME,SUN_RADIUS} from '../base/space.js';
 import {optics,stays} from './sunline.js';
 import {Yard,rotate,P,wheelPoint as wp} from './alloy.js';
@@ -42,16 +43,24 @@ export function firmament(scene,rig,survey,context){
   const rings=supportRings.map(([z,r],i)=>transferRing(sky,rig,z,r,i+1));
   const supports=primaryStructure(sky,survey,context);
   const main=new T.Mesh(new T.SphereGeometry(1,64,32),new T.ShaderMaterial({
-    name:'Solar image',uniforms:rig.uniforms,vertexShader:landVertex,
+    name:'Solar image',uniforms:{...rig.uniforms,uProbe:{value:false}},vertexShader:landVertex,
     fragmentShader:worldFragment(`
+      ${beamGLSL}
+      uniform bool uProbe;
       void main(){
         #include <logdepthbuf_fragment>
         float angle=abs(dot(normalize(vN),normalize(cameraPosition-vP)));
-        vec3 color=uFlux*163.*(.54+.46*angle);
+        vec3 color=uProbe?vec3(0.):uFlux*emission*mix(1.-limbLoss,1.,angle);
         gl_FragColor=vec4(lightThroughAir(color,vP),1.);
       }
     `)
   }));
+  // The material BRDF already receives the direct beam. A PMREM of
+  // the same sub-texel emitter adds it a second time at the wrong angle.
+  // Keep its atmospheric return, like the rest of the sky in the cube.
+  main.onBeforeRender=(renderer)=>{
+    main.material.uniforms.uProbe.value=!!renderer.getRenderTarget()?.isWebGLCubeRenderTarget;
+  };
   sky.add(main);
   const display=context?.canvas??globalThis.document?.getElementById('world');
   function update(camera){

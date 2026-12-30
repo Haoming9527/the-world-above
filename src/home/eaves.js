@@ -85,20 +85,29 @@ export function eaves(parent,m,height){
 // Integrated solar return from the canal in this opening. The room
 // reflection probe is captured before water is composited. Transport
 // sees the terrace, but also misses this particular specular path.
+// Elevation sine, centroid X/Y, then reflected fractions of incident
+// red, green and blue irradiance. Average four sites and four wave phases.
 const glints=[
-  [.17862,.1683,-.237,.0348],[.21048,.1711,-.245,.0485],
-  [.25917,.1404,-.274,.0500],[.30191,.1021,-.292,.0428],
-  [.34751,.0565,-.305,.0241],[.39986,.0067,-.324,.0103],
-  [.45725,-.0189,-.335,.0026],[.6372,-.021,-.313,0]
+  [.1786193,.1682625,-.2384935,.0200346,.0174287,.0137746],
+  [.2104848,.1707305,-.2461698,.0300184,.0266720,.0218462],
+  [.2591733,.1398980,-.2717229,.0338274,.0306639,.0259790],
+  [.3019117,.1012171,-.2890452,.0285843,.0262491,.0227307],
+  [.3475110,.0566303,-.3014997,.0189801,.0176308,.0155666],
+  [.3998565,.0072084,-.3191115,.0089473,.0084112,.0075778],
+  [.4572494,-.0154754,-.3372092,.0028722,.0027320,.0025107],
+  [.6372048,-.0379809,-.3210133,0,0,0]
 ];
-export function canalLobe(sun,target){
+export function canalLobe(sun,target,bands=null){
+  bands?.set(0,0,0);
   if(!sun||sun.z>=0||sun.y>=glints.at(-1)[0])return target.set(0,0,-1,0);
   let i=1;
   while(glints[i][0]<sun.y)i++;
   const a=glints[i-1],b=glints[i];
   const t=T.MathUtils.clamp((sun.y-a[0])/(b[0]-a[0]),0,1);
   const x=T.MathUtils.lerp(a[1],b[1],t),y=T.MathUtils.lerp(a[2],b[2],t);
-  return target.set(x,y,-Math.sqrt(1-x*x-y*y),T.MathUtils.lerp(a[3],b[3],t));
+  const red=T.MathUtils.lerp(a[3],b[3],t);
+  bands?.set(red,T.MathUtils.lerp(a[4],b[4],t),T.MathUtils.lerp(a[5],b[5],t));
+  return target.set(x,y,-Math.sqrt(1-x*x-y*y),red);
 }
 
 function oil(source,short,height,pores){
@@ -120,7 +129,11 @@ function oil(source,short,height,pores){
     s.uniforms.liningHeight=height(renderer);
     s.uniforms.oakPores={value:pores};
     s.uniforms.oakGreen={value:short?.304:.323};
-    const beam=new T.Vector4(),uniforms=s.uniforms;
+    const beam=new T.Vector4(),bands=new T.Vector3(),uniforms=s.uniforms;
+    s.uniforms.canalBands={get value(){
+      canalLobe(uniforms.sunInRoom?.value,beam,bands);
+      return bands;
+    }};
     s.uniforms.canalGlint={get value(){return canalLobe(uniforms.sunInRoom?.value,beam)}};
     if(this.customProgramCacheKey().includes('-room-light-'))s.defines={...s.defines,EAVE_REFLECTION:1};
     s.vertexShader=shared+'attribute vec4 jointBounds; uniform float liningHeight;\n'+
@@ -163,6 +176,7 @@ const vertex=/*glsl*/`
 `;
 const coverage=/*glsl*/`
   uniform vec4 canalGlint;
+  uniform vec3 canalBands;
   uniform sampler2D oakPores;
   uniform float oakGreen;
   // Integral of a box footprint projected onto the normal of a joint.
@@ -233,7 +247,7 @@ const joint=/*glsl*/`
       IncidentLight canal;
       canal.visible=true;
       canal.direction=mat3(viewMatrix)*canalGlint.xyz;
-      canal.color=directEnergy*(face*clear*canalGlint.w/(.61+.22*curtainFold));
+      canal.color=directEnergy*canalBands*(face*clear/(.61+.22*curtainFold));
       ReflectedLight returned=ReflectedLight(vec3(0.),vec3(0.),vec3(0.),vec3(0.));
       PhysicalMaterial spread=material;
       spread.roughness=sqrt(length(vec2(material.roughness*material.roughness,.022)));

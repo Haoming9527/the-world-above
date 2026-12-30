@@ -38,7 +38,7 @@ The bee’s membrane transmits light from the scene behind it. Its extra draw, a
 
 ### Limits
 
-This single-view reconstruction estimates hidden radiance from nearby visible samples. Narrow foreground objects can reveal the wrong detail where a large area behind them is entirely hidden. Two overlapping transparent layers at different depths cannot be reconstructed independently. The method assumes an ideal round pupil and omits diffraction and lens aberrations.
+This single-view reconstruction estimates hidden radiance from nearby visible samples. Narrow foreground objects can reveal the wrong detail where a large area behind them is entirely hidden. Two overlapping transparent layers at different depths cannot be reconstructed independently. The defocus kernel assumes an ideal round pupil. The [collector response](photometry.md#lens) adds an approximate diffraction term for strong light and the [walking camera](field.md) accounts for lateral colour.
 
 ## Reproduction
 

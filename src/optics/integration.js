@@ -196,6 +196,13 @@ export const integrationGLSL=/*glsl*/`
     float moving=smoothstep(.2,5.8,travel)*smoothstep(.003,.024,displacement);
     float shear=smoothstep(.03,2.,split)*smoothstep(1.,4.7,travel);
     weight/=1.+6.4*moving*dot(loss,loss)+shear;
+    // A moving specular feature can cross a whole pixel in a single
+    // exposure, even with both eye and receiving surface at rest.
+    float before=dot(old,vec3(.2126,.7152,.0722));
+    float after=dot(center,vec3(.2126,.7152,.0722));
+    float bright=max(before,after);
+    float jump=(before-after)/max(.125,bright);
+    weight/=1.+3.*smoothstep(1.5,3.5,bright)*jump*jump;
     gl_FragColor=vec4(mix(current,prior*prior,weight),z);
   }
 `;

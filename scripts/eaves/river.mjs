@@ -4,12 +4,14 @@
 import {launch} from '../../tests/browser.mjs';
 import assert from 'node:assert/strict';
 import {Vector3,Vector4} from 'three';
+import {writeFile} from 'node:fs/promises';
 import {canalLobe} from '../../src/home/eaves.js';
 const {browser,page,errors}=await launch({url:null,width:1200,height:710});
 try{
   for(const [file,edits] of [
     ['index.js',[['const keep=separate','const keep=false&&separate'],['return output.texture;','window.riverProbe=output;return output.texture;']]],
-    ['light.js',[['return mix(body,mirror,f)+spec*uFlux*(1.-w.foam);','return vec3(spec*(1.-w.foam));'],
+    ['light.js',[['return mix(body,mirror,f)+min(spec*beam,uFlux*emission)*(1.-w.foam);',
+      'return min(spec*beam,uFlux*emission)*(1.-w.foam)/max(uFlux,vec3(.00001));'],
       ['gl_FragColor=vec4(source,1.);','gl_FragColor=vec4(0.);'],
       ['gl_FragColor=vec4(mix(source,c,fade),1.);','gl_FragColor=vec4(c*fade,1.);']]]
   ]){
@@ -25,7 +27,7 @@ try{
   }
   await page.goto((process.env.WORLD_URL||'http://127.0.0.1:5178/')+'?freeze&q=2');
   await page.waitForFunction(()=>window.app,null,{timeout:120000});
-  const results=await page.evaluate(async()=>{
+  const results=await page.evaluate(async series=>{
     const T=await import('/tests/engine.js');
     const {rig,user,camera,time,draw,renderer,settings,home,display}=app;
     settings.freeze=false;settings.adaptive=false;settings.reduce=false;
@@ -37,38 +39,58 @@ try{
       user.pose([x,54,z],-.16,-.251,2.822);
       user.align(0,true);
       for(const hour of [6.3,6.65,7,7.25,7.5,7.8,8.15,9.0,10,11.8,17.7]){
-        time.hour=hour;time.elapsed=5.89167;
+       for(const phase of series){
+        time.hour=hour;time.elapsed=phase;
         draw(0);
         const t=window.riverProbe,w=t.width,h=t.height;
         const raw=new Uint16Array(4*w*h),linear=new Float16Array(raw.buffer);
         renderer.readRenderTargetPixels(t,0,0,w,h,raw);
-        let energy=0,irradiance=0,sx=0,sy=0,xx=0,yy=0,best=0;
+        let energy=0,green=0,blue=0,irradiance=0,sx=0,sy=0,xx=0,yy=0,best=0;
         const pitch=2/(h*camera.projectionMatrix.elements[5]);
         for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-          const g=linear[4*(i+w*j)];
+          const m=4*(i+w*j),g=linear[m];
           if(!Number.isFinite(g))throw Error('Invalid glitter value');
           if(g<1e-8)continue;
           dir.set((i+.5-w/2)*pitch,(j+.5-h/2)*pitch,-1);
           const omega=pitch*pitch/dir.length()**3;
           dir.normalize().applyQuaternion(camera.quaternion);
           const q=g*omega;
-          energy+=q;irradiance-=q*dir.y;
+          energy+=q;green+=omega*linear[m+1];blue+=omega*linear[m+2];irradiance-=q*dir.y;
           sx+=q*dir.x;sy+=q*dir.y;xx+=q*dir.x**2;yy+=q*dir.y**2;best=Math.max(g,best);
         }
         samples.push({x,z,hour,eye:camera.position.toArray(),sun:rig.uniforms.uSun.value.toArray(),solar:rig.solar,
-          energy,irradiance,dx:sx/energy,dy:sy/energy,sdx:Math.sqrt(xx/energy-(sx/energy)**2),
+          phase,energy,green,blue,irradiance,dx:sx/energy,dy:sy/energy,sdx:Math.sqrt(xx/energy-(sx/energy)**2),
           sdy:Math.sqrt(yy/energy-(sy/energy)**2),peak:best});
+       }
       }
     }
     return {samples,gl:renderer.getContext().getError()};
-  });
+  },JSON.parse(process.env.PHASES||'[5.89167]'));
   assert.equal(results.gl,0);
   assert.deepEqual(errors,[]);
-  const beam=new Vector4(),sun=new Vector3();
+  if(process.env.MEASURE){
+    // Fit a compact spectral table from all sampled positions and waves.
+    // Interpolate with respect to the rising sun's elevation, preserving
+    // the reference signal after multiplying by the live solar visibility.
+    const rows=[];
+    for(const h of new Set(results.samples.map(v=>v.hour))){
+      if(h>9)continue;
+      const list=results.samples.filter(v=>v.hour===h);
+      const sum=f=>list.reduce((q,v)=>q+f(v),0);
+      const flux=sum(v=>v.solar);
+      const mass=sum(v=>v.energy);
+      const centroid=k=>mass?sum(v=>(v[k]||0)*v.energy)/mass:0;
+      rows.push([list[0].sun[1],centroid('dx'),centroid('dy'),
+        ...['energy','green','blue'].map(k=>sum(v=>v[k])/Math.max(.0001,flux))]);
+    }
+    await writeFile(process.env.MEASURE,JSON.stringify({rows,...results},null,1));
+    console.log(rows.map(row=>'  ['+row.map(x=>x.toFixed(7)).join(',')+']').join(',\n'));
+  }
+  const beam=new Vector4(),sun=new Vector3(),bands=new Vector3();
   let maxEnergyError=0,peak=0,aim=0,late=0;
   for(const m of results.samples){
-    canalLobe(sun.fromArray(m.sun),beam);
-    const error=Math.abs(m.energy-beam.w*m.solar);
+    canalLobe(sun.fromArray(m.sun),beam,bands);
+    const error=Math.max(...[m.energy,m.green,m.blue].map((x,i)=>Math.abs(x-bands.getComponent(i)*m.solar)));
     peak=Math.max(peak,m.energy);maxEnergyError=Math.max(maxEnergyError,error);
     if(m.hour>=9)late=Math.max(late,m.energy);
     if(m.energy>.001){
@@ -79,6 +101,9 @@ try{
   console.log(JSON.stringify({peak,maxEnergyError,aim,late,samples:results.samples}));
   // A changed bank or water shader can shift the glint away from its
   // measured position. Flag excursions outside the lobe's own spread.
-  assert.ok(peak>0&&aim<1&&late<.001);
-  assert.ok(maxEnergyError<.12*peak);
+  assert.ok(peak>0&&late<.001);
+  if(!process.env.MEASURE){
+    assert.ok(aim<1);
+    assert.ok(maxEnergyError<.12*peak);
+  }
 }finally{await browser.close()}

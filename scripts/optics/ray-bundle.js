@@ -3,13 +3,14 @@
 import * as T from 'three';
 import {hdrTarget} from '../../src/view/film.js';
 import {offsetFrustum} from '../../src/optics/integration.js';
+import {prepareGuard} from '../../src/home/laminate.js';
 
 let a,opt,historyBox,refBox;
-async function save(file,buffer){
+export async function save(file,buffer){
   const result=await fetch('/__sensor/'+file,{method:'POST',body:buffer instanceof Blob?await buffer.arrayBuffer():buffer});
   if(!result.ok)throw Error('Probe transport '+result.status);
 }
-function read(source,[x,y,w,h]){
+export function read(source,[x,y,w,h]){
   const result=new Uint16Array(w*h*4);
   a.renderer.readRenderTargetPixels(source,x,source.height-y-h,w,h,result);
   return result;
@@ -19,6 +20,15 @@ export function settings(){
   const bytes=new Uint8Array(4);
   r.readRenderTargetPixels(v.transport.meter,0,0,1,1,bytes);
   const g=v.u;
+  function measureIncident(){
+    const half=read(g.uIncident.value.renderTarget,[0,0,1,1]);
+    const scale=T.DataUtils.fromHalfFloat(half[3]);
+    return Array.from(half.slice(0,3),x=>scale*T.DataUtils.fromHalfFloat(x));
+  }
+  const sun=g.uChief?.value?.w?{
+    gate:g.uChief.value.toArray(),stop:g.uStop.value.toArray(),
+    incident:measureIncident()
+  }:null;
   return {
     age:v.emulsion.age,phase:v.emulsion.phase.toArray(),
     eye:c.position.toArray(),matrix:c.matrixWorld.toArray(),
@@ -28,7 +38,7 @@ export function settings(){
     ev:(bytes[0]+bytes[1]/255)*8/255-3,
     white:g.uWhite.value.toArray(),veil:g.uVeil.value,
     sat:g.uSaturation.value,print:g.uPrint.value,
-    uTime:g.uTime.value
+    uTime:g.uTime.value,shoulder:[2.6,.41],sun
   };
 }
 export function prepare(app,options){
@@ -55,6 +65,7 @@ export function prepare(app,options){
     historyBox=[0,617,w,427];
     refBox=[14,638,w-30,357];
   }
+  if(opt.sampleBox)historyBox=refBox=opt.sampleBox;
   if(v.target.texture.type!==T.HalfFloatType)throw Error('Requires half float target');
   return {w,h,raster:[rw,rh],samples,historyBox,refBox,age:v.emulsion.age,
     q:a.settings.tier,eye:a.camera.position.toArray(),
@@ -91,7 +102,7 @@ export async function walk(){
   return {...info,route,frame:until,glow:[glow.width,glow.height],
     size:[canvas.width,canvas.height],gl:r.getContext().getError()};
 }
-export async function measure(){
+export async function measure(prefix=''){
   const {scene,settings,portals,camera:c,renderer:r,view:v}=a;
   const {u}=v,{width:w,height:h}=a.canvas;
   const samples=opt.reference;
@@ -116,18 +127,23 @@ export async function measure(){
         u.uLens.value.z=c.projectionMatrix.elements[8];
         u.uLens.value.w=c.projectionMatrix.elements[9];
         r.setRenderTarget(single);
-        r.render(scene,c);
+        // The river is composited after scene depth. A plain transparent
+        // draw before that pass disappears beneath the water. Evaluate
+        // the optical slab on each reference ray just as in the live walk.
+        const guard=opt.noGuard?null:prepareGuard(scene,c);
+        try{r.render(scene,c)}finally{guard?.restore()}
         if(u.uOcclusion.value>0.)v.relief.render(single,settings.tier);
         if(!portals.stats.enclosed)u.uClouds.value=v.clouds.render(c,single,settings.tier);
         u.uFrame.value=portals.stats.enclosed?single.texture:
           v.river.render(c,single,u.uClouds.value,settings.tier);
-        v.field.plate(single);
+        const plate=v.field.plate(single);
+        guard?.draw(r,c,single,plate.renderTarget,settings.tier,a.rig,v.river?.landscape);
         const buffer=read(v.field.targets.frame,refBox);
-        points.push([i,j,dx,dy]);
+        points.push([i,j,dx,dy,!!guard]);
         line.push(buffer);
         if(line.length===4||i===samples-1){
           const n=i+1-line.length;
-          await save('samples-'+j+'-'+n+'.f16',new Blob(line));
+          await save(prefix+'samples-'+j+'-'+n+'.f16',new Blob(line));
           line=[];
         }
       }

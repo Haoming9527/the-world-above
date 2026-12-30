@@ -25,12 +25,39 @@ def readRGB(tex,uv):
     h,w=tex.shape[:2]
     coords=(uv*np.array([w,h])-.5).transpose(2,0,1)[::-1]
     return np.stack([map_coordinates(channel,coords,mode='nearest',order=1) for channel in tex.astype(float).transpose(2,0,1)[:3]],axis=-1)
+def diffracted(pos,sun):
+    # Sensor coordinates here count positive y downwards, with optical
+    # centre measured from the bottom in the camera's own coordinates.
+    cx,cy,sx,sy=sun['gate']
+    x=(pos[...,0]-cx)*sx
+    y=(1-pos[...,1]-cy)*sy
+    r2=x*x+y*y
+    a,b,s1,s2=sun['stop']
+    def wing(w,n):
+        return (n-1)/(np.pi*w)*(1+r2/w)**(-n)
+    power=.033*wing(s1,1.71)+.017*wing(s2,1.56)
+    radius=np.sqrt(a*a+.000841*r2)
+    phi=np.arctan2(.199709,.979855)
+    area=0
+    for i in range(7):
+        angle=phi+i*2*np.pi/7
+        chord=np.maximum(0.,1-((x*np.cos(angle)+y*np.sin(angle))/radius)**2)
+        area+=1.08*np.sqrt(chord)+(.23*np.pi)*chord
+    line=area*b/(radius*(r2+radius**2))
+    through=(1-smooth((r2-.16)/.20))[...,None]*sun['incident']
+    return through*(power[...,None]+line[...,None]*[.000610,.000545,.000462])
 def transfer(rgb,light,pos,shape,glow,stray=True,dither=False):
     p=pos/shape
     d=(p-.5)*[1,.77]
     v=1-.44*np.sum(d**2,axis=-1,keepdims=True)
     L=rgb+light['veil']*readRGB(glow,p) if stray else rgb
-    L=np.maximum(L*(2**light['ev']*v)*light['white'],0)**1.035
+    if stray and light.get('sun'):
+        L=L+diffracted(p,light['sun'])
+    L=np.maximum(L*(2**light['ev']*v)*light['white'],0)
+    if 'shoulder' in light:
+        knee,strength=light['shoulder']
+        L=L*(1+(L.max(axis=-1,keepdims=True)/knee)**3)**(-strength/3.)
+    L=L**1.035
     # AgX matrices and transfer from Three.js r188 tonemapping_pars_fragment, MIT.
     # Matrix columns in GLSL storage order. Multiplication here uses row vectors.
     rec=np.array([[.6274,.0691,.0164],[.3293,.9195,.088],[.0433,.0113,.8956]])
@@ -50,7 +77,7 @@ def transfer(rgb,light,pos,shape,glow,stray=True,dither=False):
     c=mix((c@Y)[...,None],c,light['sat'])
     if dither:
         ij=pos.astype(np.float32)*[1,-1]+[0,shape[1]]
-        pixel=(ij+np.floor(light['uTime']*24)%101).astype(np.float32)
+        pixel=(ij+np.floor(np.float32(light['uTime'])*np.float32(24))%101).astype(np.float32)
         a=pixel@np.array([.06711056,.00583715],dtype=np.float32)
         g=(np.float32(52.982)*(a%1))%1-.5
         c+=g[...,None]*.007
@@ -109,15 +136,15 @@ class Plate:
     def display(self,rgb,**kw):
         if rgb.shape[:2]==self.grid.shape[:2]:rgb=rgb[self.subset]
         return transfer(rgb[...,:3],self.log,self.pos,self.shape,self.glow,**kw)
-    def reference(self,external=None):
+    def reference(self,external=None,prefix=''):
         x,y,w,h=self.box
         path=self.path if external is None else Path(external)
-        n=read_json(path/'reference.json')['samples']
+        n=read_json(path/(prefix+'reference.json'))['samples']
         self.n=n
         self.rays=np.empty((h,n,w,n,4),np.float32)
         count=0
-        for file in path.glob('samples-*.f16'):
-            j,i=map(int,file.stem.split('-')[1:])
+        for file in path.glob(prefix+'samples-*.f16'):
+            j,i=map(int,file.stem[len(prefix):].split('-')[1:])
             if i>=n or j>=n:continue
             piece=load16(file,self.config["refBox"][2],h)[:,:,:w,:]
             self.rays[:,n-1-j,:,i:i+len(piece),:]=piece.transpose(1,2,0,3)

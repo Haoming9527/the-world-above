@@ -6,28 +6,6 @@ import {axialSpeed,driftRate} from '../../clouds/shadow.js';
 export const longViewGLSL=/*glsl*/`
 ${relief}
 uniform sampler2D uCover;
-vec3 approachAir(vec3 surface,vec3 origin,vec3 ray,float t){
-  vec3 src=uAperture-origin;
-  float distanceToRelay=max(.001,length(src)),chord=min(t,distanceToRelay);
-  float forward=dot(ray,src),mu=clamp(forward/distanceToRelay,-1.,1.);
-  vec3 last=origin+ray*t;
-  vec2 density=airColumn(origin.xy,last.xy);
-  vec3 extinction=vec3(.584,.751,1.033)*density.x+(.38+.83*uMist)*density.y;
-  vec3 optical=extinction*(t*uExtinction),trans=exp(-optical);
-  float dawn=clamp(uTwilight*1.223,.0,1.);
-  vec3 air=uAir*(.43+.185*mu*mu)*mix(1.,mix(1.081,.793,dawn),uDay);
-  air+=uMist*vec3(.077,.061,.052)*density.y*uDay;
-  vec3 haze=mix(air,surface,trans);
-  if(mu>.2&&uDay>.001){
-    vec3 lateral=src-ray*forward;
-    vec3 mu3=pathAngles(forward,dot(lateral,lateral),chord);
-    vec3 scatter=mix(.09,.18,dawn)*lobeAir(.861,mu3)+mix(.026,.036,dawn)*lobeAir(.951,mu3);
-    vec3 directDepth=extinction*(chord*uExtinction);
-    vec3 colour=uFlux*mix(vec3(1.),vec3(1.,.565,.251),dawn);
-    haze+=colour*(1.-exp(-directDepth))*dot(scatter,pathWeights(directDepth.g));
-  }
-  return haze;
-}
 // Convolve the two edges of a narrow rib with a smooth, area-preserving
 // filter. The energy under one spoke stays proportional to its width.
 float ribArea(float delta,float width,float cone){
@@ -143,6 +121,6 @@ vec3 terrainReflection(vec3 p,vec3 ray,float roughness){
       surface=mix(surface,.628*uAir+uFlux*.316*lobeAir(.61,vec3(sun)).x,fog);
     }
   }
-  return approachAir(surface,p,ray,t);
+  return airSegment(surface,p,p+ray*t);
 }
 `;

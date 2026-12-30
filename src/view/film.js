@@ -1,5 +1,6 @@
 import {createDepthOfField,depthOfFieldGLSL} from '../optics/index.js';
 import {sceneSamples,plateBudget} from './samples.js';
+import {strayTransport,strayGLSL} from '../optics/stray.js';
 import {integration} from '../optics/integration.js';
 import {lensTransport} from './optics.js';
 import {contacts,contactFilter} from './contact.js';
@@ -55,6 +56,7 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
   const u={...transport.out,...ray.uniforms,...relief.u,uClouds:{value:null},uFrame:{value:target.texture},uGain:{value:2.0},uTime:rig.uniforms.uTime};
   const field=createDepthOfField({renderer,camera,screenPass,hdrTarget,uniforms:u});
   const emulsion=integration({renderer,screenPass,hdrTarget,camera,uniforms:u});
+  const stray=strayTransport({renderer,camera,rig,screenPass,hdrTarget,uniforms:u});
   const output=screenPass(u,/*glsl*/`
     uniform sampler2D uFrame;
     uniform float uGain;
@@ -72,13 +74,18 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
     ${cloudGLSL}
     ${contactFilter}
     ${depthOfFieldGLSL}
+    ${strayGLSL}
     void main(){
       vec3 color=uUseFilm?textureLod(uResolved,vT,0.).rgb:throughPupil(vT);
       vec2 d=(vT-.5)*vec2(1.,.77);
       float vignette=1.-.44*dot(d,d);
       float gain=uAuto?exp2(dot(texture2D(uMeter,vec2(.5)).rg,vec2(1.,1./255.))*8.-3.):uGain;
-      color+=texture2D(uScattered,vT).rgb*uVeil;
+      color+=texture2D(uScattered,vT).rgb*uVeil+strayLight(vT);
       color*=gain*vignette*uWhite;
+      // Compress highlights together before the film transform. Keep
+      // relative channel energy as a ripple crosses the print shoulder.
+      float peak=max(0.,max(max(color.r,color.b),color.g))/2.60;
+      color*=pow(1.+peak*peak*peak,-.1366666667);
       color=pow(max(color,vec3(0.)),vec3(1.035));
       gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>
@@ -130,6 +137,7 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
           guard?.draw(renderer,camera,target,plate.renderTarget,quality,rig,this.river?.landscape);
           emulsion.develop(plate);
         }
+        stray.render(field.stats);
         output.draw(renderer,null);
       }finally{emulsion.close()}
     }
