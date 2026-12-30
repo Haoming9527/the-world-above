@@ -1,3 +1,4 @@
+import {seedBank} from '../riparian/west.js'
 import {loadBinary} from '../base/binary.js';
 import * as T from 'three'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
@@ -20,6 +21,7 @@ async function occupancy(loader,compact){
     plots=new Uint8Array(await new Response(pipe).arrayBuffer())
   }else plots=gunzipSync(new Uint8Array(bytes))
   plots=readPlan(plots)
+  seedBank(plots)
   if(typeof Worker!=='undefined'){
     let worker
     try{

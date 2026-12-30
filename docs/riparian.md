@@ -145,3 +145,20 @@ node tests/riverbed.mjs /tmp/soil-touch '{"against":{"old":"full"},"all":true,"q
 node tests/terrain-cost.mjs '{"against":{"old":"full"},"all":true,"kinds":["base","old"],"frames":54}' /tmp/soil-time.json
 ```
 
+
+## West arm of the Tamarind
+
+Look left from the rail in 17D, beyond the tip of the peninsula. A narrow gravel walk winds along the grass shelf between the housing plots and the river, with shorter footpaths down to the shingle. The path passes under the bridge. The steeper sections are informal tracks. All five paths together measure 698.87 m.
+
+[Toni Klemm’s aerial photograph of the Elbe at Dresden](https://upload.wikimedia.org/wikipedia/commons/e/e9/Waldschl%C3%B6sschenbr%C3%BCcke_Dresden_2024_Luftbild_Toni_Klemm_2500px.jpg) shows wide openings in the canopy and an intermittent fringe of grass. [The towpath at Mickten](https://so-lebt-dresden.de/wp-content/uploads/2024/07/Elpe-Pfad-Treidelpfad-1024x768.jpeg) informed the width of the gravel. [The exposed Elbe bed](https://www.meidresden.de/images/Beitragsbilder2026/260119-Elbe-Winter/Elbe-Winter.jpg) informed the changing mix of shingle and soil. The photographs served only as references.
+
+The waterline follows the terrain height. A mask selects the reach where the wet stones meet the grass. At High the mesh retains the native survey interval near this bank. In the opening view, comparison to the height grid reduced the 95th percentile horizontal difference at the waterline from 2.50 to 0.32 m. This interpolation check excludes storage quantization and curvature within a triangle.
+
+The [layout script](../scripts/estate/bank/layout.mjs) fits 51 new willows and planes into empty forest cells. The check traces all 99,429 earlier street segments at their midpoints, tests the joins and samples clearance 36,310 times. It also checks that the existing forest transforms and lamp orientations remain fixed. The added path records take 8 KiB in the street atlas.
+
+```sh
+node scripts/estate/bank/layout.mjs --check
+node scripts/estate/bank/check.mjs
+```
+
+Omit `--check` to regenerate the paths and tree positions.

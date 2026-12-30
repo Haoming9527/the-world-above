@@ -1,3 +1,4 @@
+import {floodplain} from '../../../riparian/west-shore.js';
 import {columns,rows,x0,z0,step,albedo} from './index.js';
 
 // Two civic material schedules. The old works, the long shed, the
@@ -23,6 +24,7 @@ float groundAge(vec2 p){
   return mix(mix(r21(id),r21(id+vec2(1.,.0)),f.x),
              mix(r21(id+vec2(.0,1.)),r21(id+vec2(1.)),f.x),f.y);
 }
+${floodplain}
 // The old works has been cut back into the hill. At its retaining
 // banks use the *actual* four metre rise. The distant terrain triangles
 // can span both the bank and a neighbouring level loading floor.
@@ -30,13 +32,14 @@ float yardHeight(vec2 p){
   return textureLod(uDEM,vec3((p+768.5)/2049.,1.),.0).r;
 }
 void plantedSlopes(vec2 p,vec2 dx,vec2 dy,float dist,vec3 up,inout vec3 base,inout vec3 n){
+  float size=max(length(dx),length(dy));
+  float alluvial=westSoil(p,vHeight,dist,size,base);
   float reach=max(abs(p.x),-p.y);
   if(dist>1410.||p.y> -358.||reach>757.)return;
   float site=worksWard(p);
   if(site<=0.)return;
   float fade=(1.-smoothstep(1050.,1410.,dist))*site*smoothstep(358.,381.,-p.y)
-           *(1.-smoothstep(682.,757.,reach));
-  float size=max(length(dx),length(dy));
+           *(1.-smoothstep(682.,757.,reach))*(1.-alluvial);
   if(p.x>326.&&p.x<496.&&p.y< -597.){
     // The long shed looks out over a common. The return passes of a
     // mower follow the straight boundary and turn short of the avenue.

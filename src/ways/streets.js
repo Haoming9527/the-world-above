@@ -12,6 +12,7 @@ import {shadowGLSL} from '../light/blocks.js';
 import {localSunGLSL,forestShadeGLSL} from '../forest/ground.js';
 import {cloudShadowGLSL} from '../clouds/index.js';
 import {fieldGLSL} from '../fieldmats/index.js';
+import {westernWalks} from '../riparian/west.js';
 import {cols,indexStreets,apronEdges,streetAt,touches} from './survey.js';
 import {serviceTrails} from '../sky/access.js';
 import {vergeSites as sites} from './verges.js';
@@ -22,7 +23,7 @@ async function readSurvey(routes,plan){
     assetBytes('/network/streets.bin'),
     assetBytes('/estate/steps.bin').catch(()=>null)
   ]);
-  const aprons=apronEdges(routes).concat(serviceTrails(plan));
+  const aprons=apronEdges(routes).concat(serviceTrails(plan),westernWalks());
   if(typeof Worker!=='undefined'){
     let worker;
     try{

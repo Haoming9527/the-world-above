@@ -1,10 +1,20 @@
+import {reachS} from '../riparian/west-shore.js';
 import {deposits} from '../riparian/deposits.js';
 
 // Error on a diagonal metre-wide quay is governed by sampling the lip,
 // not the projected size of a whole flat pasture behind it.
 export function refineBank(s,z,size,eye,level){
-  if(size<=1/512||size>1/32)return false;
+  if(size<=1/512||size>1/16)return false;
   const bound=13021*size;
+  // A 16 m triangle can bridge the entire shallow shelf, placing
+  // surveyed trees in the water. Preserve at least the 8 × 10 m DEM
+  // interval, halving it over the port inset and at walking range.
+  const halfZ=10240*size;
+  if(size>1/256&&z<-450+halfZ&&z>-1420-halfZ&&Math.abs(s+7-reachS(-z))<=bound+11){
+    const reach=size>1/128||z> -810-halfZ?1550:430;
+    if((s-eye.x)**2+(z-eye.z)**2+eye.y**2<(reach+bound)**2)return true;
+  }
+  if(size>1/32)return false;
   if(z>bound-85||z<-476-bound||s<-274-bound||s>402+bound)return false;
   let d;
   if(s< -215)d=z< -385?s+268:53-Math.hypot(s+215,z+385);
