@@ -14,7 +14,7 @@ const parts=JSON.parse(readFileSync(join(root,'world.json'))).houses;
 const file=readFileSync(join(root,'houses.bin'));
 const matrices=new Float32Array(file.buffer,file.byteOffset,file.byteLength/4);
 for(const row of parts)row.matrices=matrices.subarray(row.first*16,(row.first+row.count)*16);
-for(const tier of ['full','compact']){
+for(const tier of parts.some(p=>p.sheet)?['full']:['full','compact']){
   const meta=JSON.parse(readFileSync(join(source,tier,'sun.json')));
   const layout=chartLayout(parts,tier==='compact',meta.refine);
   for(const key of ['count','width','height','samples','signature'])assert.equal(layout[key],meta[key],key);

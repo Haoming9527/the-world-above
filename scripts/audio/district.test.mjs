@@ -36,6 +36,29 @@ function scene() {
   return {events,loops,field,visit}
 }
 
+test('night store and delivery run follow the float and release after leaving the bank',()=>{
+  const {visit,loops}=scene()
+  const hear=(t,hour,x=346.35,z=-358.7)=>visit(t,x,8.415,z,{hour})
+  assert(hear(.01,7.7).nearDistrict)
+  const west=loops.get('lower-weir')
+  assert(west.gain>.1 && west.pan.distance<2)
+  assert.equal(west.source,'rill')
+  hear(.11,7.7,347.8,-361.7)
+  const through=loops.get('lower-weir')
+  assert(through.gain<west.gain*.12 && through.hz<west.hz*.16)
+  hear(.21,8.1,362.73,-338.8)
+  const east=loops.get('lower-main')
+  assert(east.gain>.08 && east.pan.distance<2)
+  hear(.31,14)
+  assert.equal(loops.get('lower-main').gain,0)
+  hear(.41,23.46)
+  const motor=loops.get('first-lift')
+  assert(motor.gain>.085&&motor.source==='pump')
+  assert(!hear(.51,23.46,-642.33,-993.86).nearDistrict)
+  assert.equal(loops.get('first-lift').gain,0)
+  assert.equal(loops.get('lower-fill')?.gain??0,0)
+})
+
 test('metric sound emitters wrap onto the same cylinder as the visible site',()=>{
   for (const s of [-200,-119,-38.5,SPINDLE,805]) {
     const p=at(s,.343,-88.93)

@@ -41,7 +41,26 @@ export function plateFloor({f,w,d,top}){
   };
 }
 
-export function drainagePlan(height){
+// The same plates may predate a new service lane or a run of steps.
+// A bedding course under a renewed surface has no exposed key. Reject
+// the entire stone over its half diagonal, including the bevel.
+export function occupied(paving=[],works=[]){
+  const bins=[];
+  for(const r of paving){
+    if(r.kind<=3)bins.push({s:r.s,z:r.z,a:.5*r.w,b:.5*r.d,c:r.c,t:r.si});
+  }
+  for(const {s,z,width,depth,angle} of works)
+    bins.push({s,z,a:width*.5,b:depth*.5,c:Math.cos(angle),t:Math.sin(angle)});
+  return (s,z)=>{
+    for(const b of bins){
+      const x=s-b.s,y=z-b.z;
+      if(Math.abs(b.c*x-b.t*y)<b.a+.39&&Math.abs(b.t*x+b.c*y)<b.b+.39)return true;
+    }
+    return false;
+  };
+}
+export function drainagePlan(height,paving,works){
+  const built=occupied(paving,works);
   const plates=[],pipes=[];
   for(const [station,s,z,yaw,side] of bents){
     const base=new Frame(s,height(s,z),z,yaw);
@@ -82,6 +101,7 @@ export function drainagePlan(height){
       for(let k=0;k<n;k++){
         const along=(k+.5-.5*n)*.682;
         const sx=s+(x-s)*t+Math.sin(yaw)*along,sz=z+(y-z)*t+Math.cos(yaw)*along;
+        if(built(sx,sz))continue;
         const key=bedding(height,sx,sz,yaw,.313,.682);
         if(key.warp>.039||key.grade<.182)continue;
         plates.push({...key,kind:'key',top:.021});
@@ -91,8 +111,8 @@ export function drainagePlan(height){
   return {plates,pipes};
 }
 
-export function drainage(app,b){
-  const {plates,pipes}=drainagePlan(app.land.height),m=app.quay.m;
+export function drainage(app,b,paving,works){
+  const {plates,pipes}=drainagePlan(app.land.height,paving,works),m=app.quay.m;
   const iron=0xc5c1b4;
   for(const {base,u,v,ground} of pipes){
     // The standard boot ends 132 mm below pier datum. Extend it only
@@ -113,7 +133,7 @@ export function drainage(app,b){
       kind==='slot'?'North landing':'Viaduct walk',kind==='key'?'concrete':'metal',1);
     b.set(f).detail(3);
     if(kind==='key'){
-      b.box(m.limestone,0,top-.095,0,w,.19,d,{tone:.634+.144*Math.cos(x)});
+      b.box(m.limestone,0,top-.095,0,w,.19,d,{tone:.364+.098*Math.cos(x)});
       continue;
     }
     b.box(m.sable,0,-.062,0,w,.124,d,{tone:.387});

@@ -107,14 +107,13 @@ export function cutStone(app,kit,seed=76323){
     }
     groups.clear();
   }
-  function update(camera){
+  function update(camera,continuous){
     const d=[63,96,171,278][app.settings.tier];
     for(const {mesh,level} of ready){
       const along=mesh.geometry.boundingBox.distanceToPoint(camera.position);
-      mesh.visible=along<(level===2?d:d*6.25);
+      mesh.visible=level===2?along<d:(continuous??along<d*6.25);
       mesh.castShadow=along<43;
     }
   }
   return {face,arch,commit,update};
 }
-

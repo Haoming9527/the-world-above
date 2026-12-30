@@ -1,6 +1,10 @@
 import { RIM, clamp, pressure, ramp, relative, perchAt } from './acoustics.js'
 import { at, INTAKE, SWIFT, SPINDLE, through, station, viaHall, viaMoon } from './sites.js'
 
+import { sight } from '../land/estate/yards/strand/pool.js'
+
+// The two foot valves, surveyed in the frame of filter bed 4.
+export const filters=[at(347.26154,7.45772,-359.95995),at(363.41715,7.4644,-339.98167)]
 const worksPath=viaHall(INTAKE),flowerPath=viaHall(SWIFT)
 const FLOWERS=station(SWIFT,8.2,1.24,-3.35)
 const TRIM=station(SWIFT,-8.79,1.16,3.58)
@@ -147,6 +151,27 @@ export function createDistrict(mix,rand) {
     } else beat=undefined
     if (Math.abs(view.arc+156.961)<17) {
       localized('rack','rill',relative(view,SCREEN.point),.164,3.67,17,5430,.725,-4.82)
+    }
+  }
+
+  function filterHouse(hour) {
+    if(Math.abs(view.arc-356)>35||Math.abs(view.position.z+350)>35||view.alt>28)return
+    // The two connections share a bank, heard separately at each end.
+    // Behind the wall the soil buries both shoes. Attenuate at the
+    // return, rather than letting a source through a solid tank.
+    const {draw,fill}=sight(hour)
+    const across=-.7785*(view.arc-355.7664)+.6277*(view.position.z+350.3142)
+    const screen=.087+.913*ramp(-.37,.272,across)
+    const west=relative(view,filters[0]),east=relative(view,filters[1])
+    if(draw>1e-8){
+      const group=Math.sqrt(draw/.00855)
+      localized('lower-weir','rill',west,.172*group*screen,2.17,18,4210*screen,.877+.039*group,-3.18,true)
+      localized('lower-main','rill',east,.139*group*screen,2.69,18,4620*screen,.798+.059*group,-1.248,true)
+    }
+    if(fill>1e-8){
+      const group=Math.sqrt(fill/.00478)
+      localized('first-lift','pump',west,.158*group*screen,2.27,18,1840*screen,.886+.038*group,-2.988,true)
+      localized('lower-fill','rill',east,.146*group*screen,2.428,18,3430*screen,.801+.044*group,-5.816,true)
     }
   }
 
@@ -341,6 +366,7 @@ export function createDistrict(mix,rand) {
       if (view.lido) fountains(state)
       else if (!view.roof) {
         works(state,dt)
+        filterHouse(state.hour??6.3)
         exchange(state.hour??6.3)
         orchard(state,speed)
         landing()

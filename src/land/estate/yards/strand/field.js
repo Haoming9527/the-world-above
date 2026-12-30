@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {pitchMap} from './pitch-map.js';
+import {basin} from './basin.js';
 import {mineral} from './mineral.js';
 import {buildGrid,width,columns,rows,tx,tz,cell} from './page.js';
 
@@ -7,6 +9,7 @@ import {buildGrid,width,columns,rows,tx,tz,cell} from './page.js';
 // junction the distance to the union of all connected runs sets the
 // position of the drain, including through the change in heading.
 const lookup=/*glsl*/`
+${basin}
 uniform highp ivec2 uStrand;
 int strandChart(vec2 p,float dist,out vec2 uv){
   uv=vec2(.0);
@@ -75,7 +78,7 @@ vec4 limestoneTile(int start,int j,out vec4 garden){
   return vec4(distance,float(pair.y&63)*(1./63.),float((pair.y>>7)&31)*(1./31.));
 }
 void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
-                 inout vec3 soil,inout vec3 sky,inout float direct,inout vec3 normal,inout vec3 radiance){
+                 inout vec3 soil,inout vec3 sky,inout float direct,inout vec3 normal,inout vec3 radiance,float measured){
   if(uStrand.x==0||distance>993.||p.y< ${-tz}.||p.y>= ${cell*rows-tz}.||p.x< ${-tx}.||p.x>=${cell*columns-tx}.)return;
   vec2 chart=(p+vec2(${tx}.,${tz}.))*${1/cell};
   ivec2 cell=ivec2(chart);
@@ -129,6 +132,7 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
   vec4 weights=mix(mix(aa,ab,blend.x),mix(ba,bb,blend.x),blend.y);
   float edge=smp.x,soilLine=smp.y,central=smp.w;
   float home=weights.x,turning=weights.y;
+  smp.z*=1.-measured;
   sky*=1.-fade*smp.z;
   if(min(edge,soilLine)>pixel+.581)return;
   float near=1.-smoothstep(.017,.22,pixel);
@@ -239,15 +243,36 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
   if(soilLine<pixel+.39){
     float ruffle=soilLine+(ripple-.46)*.129;
     if(weights.w>.001){
-      vec2 tilt;
-      vec3 stones=pitchedStone(p,dx,dy,pixel,stains,ripple,grain,tilt);
-      stones*=1.+.537*grain+.534*pepper;
-      float flatter=smoothstep(.875,.998,dot(normalize(vN),up));
-      float crest=ruffle+flatter*.739+(ripple-.53)*.918+(stains-.48)*1.327;
-      float fill=fade*weights.w*(1.-smoothstep(-pixel-.257,pixel+.228,crest));
-      vec3 face=normalize(normalize(vN)+vec3(tilt.x*up.y,-tilt.x*up.x,tilt.y));
+      // Grass takes over the horizontal berms and runs a little farther
+      // into the joints on the flatter parts of the bank. Coarse stripes
+      // follow the fall line, from the upper drains down to the steps.
+      vec3 baseN=normalize(vN);
+      float flatter=smoothstep(.815,.996,dot(baseN,up));
+      vec2 chain=mat2(.70710678,-.70710678,.70710678,.70710678)*p;
+      float water=pavingMist(chain*vec2(.336,.103)+vec2(.29,.87));
+      float age=pavingMist(p*.314);
+      float wash=mix(water,ripple,.382);
+      float turf=(age-.5)*1.827+(stains-.38)*2.172+(ripple-.44)*.84;
+      // Thin strips of fine dry fill accumulate in the hollows, with
+      // renewed courses still visible on the vertical drainage line.
+      float crest=max(.085-edge,ruffle+.237+turf*.923+flatter*1.126);
+      float moss=smoothstep(.548,.874,.342*age+.358*water+.3*stains+.204*flatter);
+      float open=1.-smoothstep(-pixel-.439,pixel+.191,crest);
+      float fill=fade*weights.w*open;
+      vec3 face;
+      float occlusion,dent;
+      vec3 stones=pitchedStone(p,dx,dy,up,sun,pixel,face,occlusion,dent);
+      stones*=.939+.277*grain+.216*pepper+.452*(wash-.566);
+      vec3 cover=vec3(.083,.101,.038)*(.557+.476*age+.44*wash);
+      stones=mix(stones,cover,.679*moss);
+      float dry=smoothstep(.189,.914,age+.213*flatter-.21*wash);
+      vec3 leaf=mix(vec3(.753,.831,.71),vec3(1.238,1.107,.871),dry);
+      float fringe=fade*weights.w*(1.-smoothstep(-.877,.307+.051*pixel,ruffle-.37*(wash-.5)))*smoothstep(.05,.613,edge);
+      soil*=mix(vec3(1.),leaf*(.793+.402*ripple+.602*grain),fringe);
       float reflected;
-      vec3 bounce=stoneReturn(face,up,sun,sky,direct,.813-.137*uWet,reflected);
+      direct*=mix(1.,occlusion,fill);
+      float rough=.827-.018*(1.-dent)-.171*uWet;
+      vec3 bounce=stoneReturn(face,up,sun,sky,direct,rough,reflected);
       soil=mix(soil,stones*(1.-reflected)*(1.-.24*uWet),fill);
       normal=normalize(mix(normal,face,fill));
       radiance+=bounce*fill;
@@ -266,10 +291,13 @@ void strandFloor(vec2 p,vec2 dx,vec2 dy,float distance,vec3 up,vec3 sun,
 `;
 export function layStones(ground,plan){
   const tables=buildGrid(plan.surface),uniform={value:new T.Vector2()};
+  const read={value:0},stone=pitchMap();
   const street=ground.receiveLeases;
   const insert=(mat,original,add)=>{
     if(!mat.fragmentShader.includes(original))throw Error('Missing river ground anchor');
     mat.uniforms.uStrand=uniform;
+    mat.uniforms.uBasin=read;
+    mat.uniforms.uPitch=stone.base;
     mat.fragmentShader=mat.fragmentShader.replace('void main(){',datum+'\nvoid main(){').replace(original,original+'\n'+add);
     mat.needsUpdate=true;
   };
@@ -279,8 +307,10 @@ export function layStones(ground,plan){
     const join='vec3 scatter=vec3(.0);';
     if(!mat.fragmentShader.includes(early)||!mat.fragmentShader.includes(join))return;
     mat.uniforms.uStrand=uniform;
+    mat.uniforms.uBasin=read;
     mat.fragmentShader=mat.fragmentShader
       .replace('void main(){',transfer+'\nvoid main(){')
+      .replace('groundReturn(ambient,estateDay,light);','$&\n  bankRadiance(loc,dx,dy,dist,estateDay,ambient);')
       .replace(early,early+`
         float replaced=tar<.011?strandCoverage(loc,dist,pixel):0.;
         if(replaced>.999&&max(shade,pool)<.0001)discard;`)
@@ -292,14 +322,12 @@ export function layStones(ground,plan){
     mesh.material.fragmentShader=mesh.material.fragmentShader.replace('if(!masonry){',
       'float strandPixel=max(length(dFdx(loc)),length(dFdy(loc)));\n    if(!masonry&&!sealedGround(loc,dist,strandPixel)){');
     insert(mesh.material,'courtSurface(loc,dist,fwidth(loc),orientation,incident,base,sky,light,footLamp);',
-      'strandFloor(loc,dFdx(loc),dFdy(loc),dist,orientation,incident,base,sky,light,norm,footLamp);');
+      `float held=bankRadiance(loc,dFdx(loc),dFdy(loc),dist,estateDay,sky);
+  strandFloor(loc,dFdx(loc),dFdy(loc),dist,orientation,incident,base,sky,light,norm,footLamp,held);`);
   }
-  return {memory:tables.memory+3,max:tables.max,refs:tables.refs,count:tables.count,shadows:tables.shadows,pack(data,base){
+  return {stone,basin:read,memory:tables.memory+3,max:tables.max,refs:tables.refs,count:tables.count,shadows:tables.shadows,pack(data,base){
     const start=(base+3)&~3;
     const end=tables.pack(data,start);
     uniform.value.set(start,end);
   }};
 }
-
-
-

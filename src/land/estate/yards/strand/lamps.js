@@ -18,7 +18,7 @@ export function lightCounters(parts){
   }
   for(const mesh of parts){
     const {material:mat,geometry,count}=mesh;
-    if(!mesh.instanceMatrix||mat.transparent||mat.userData.lantern)continue;
+    if(!mesh.instanceMatrix||mat.transparent||mat.userData.lantern||mat.userData.houseTransfer)continue;
     const table=new Float32Array(4*count);
     let lit=0;
     for(let i=0;i<count;i++){
@@ -60,4 +60,3 @@ export function lightCounters(parts){
   }
   return fixtures.length;
 }
-

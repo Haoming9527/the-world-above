@@ -60,6 +60,7 @@ export function site(view,mask,state={}) {
   view.nearDistrict=roof || view.lido || h<45 && (
     z< -32 && z> -204 && s> -215 && s<150 ||
     z< -168 && z> -391 && Math.abs(s-SPINDLE)<54 ||
+    Math.abs(s-356)<52 && Math.abs(z+350)<52 ||
     z>34 && z<192 && s> -225 && s< -25)
   if (!view.nearDistrict) return
   view.arc=s

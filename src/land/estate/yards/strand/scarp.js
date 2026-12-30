@@ -34,7 +34,7 @@ export const cutting=(u,v)=>[289+(u-v)*Math.SQRT1_2,-417+(u+v)*Math.SQRT1_2];
 export function scarp(ribbon,panel){
   for(const [u,v,a,b,w] of pitching){
     const [s,z]=cutting(u,v),[x,y]=cutting(a,b);
-    panel(3.5,.5*(s+x),.5*(z+y),Math.hypot(x-s,y-z),w,-Math.atan2(y-z,x-s),.171);
+    panel(3.5,.5*(s+x),.5*(z+y),Math.hypot(x-s,y-z),w,-Math.atan2(y-z,x-s),Math.min(.481*w,2.447));
   }
   // Two piers stand squarely on the terrace. At the others the ground
   // falls too sharply for paving. Key the base into a stone scour apron.

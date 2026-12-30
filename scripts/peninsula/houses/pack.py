@@ -72,7 +72,12 @@ def source(d):
         data[seams[:,0]] = margin
         data[seams[:,1]] = margin
     sky,dawn,lamp,morning,noon,dusk = data.T
-    slope = .36*dawn+.64*morning-dusk
+    # The sheltered galleries face the opposite bank. At first light
+    # the cliff hides the collector from most streets. Trace differences
+    # there are about one fourth the size they reach by midmorning.
+    # Give that anchor comparable weight in the signed coordinate.
+    bank = any(p.get('sheet') for p in json.loads((d.parent/'world.json').read_text())['houses'])
+    slope = .5*(4*dawn+morning-dusk) if bank else .36*dawn+.64*morning-dusk
     sun = data[:,[1,3,4,5]]
     basis = np.stack([noon,np.maximum(0,slope),np.maximum(0,-slope)],axis=1)
     # This coarser predictor is used only for the two-channel comparison.
@@ -87,7 +92,7 @@ def source(d):
     assert len(area)==len(values) and (area[buried]==0).all()
     color = np.einsum('i,ijk->jk',area,values,dtype='d')
     dye = color/(color@GREY)[:,None]
-    meta.update(format=1,sky=SKY,lamp=LAMP,noon=NOON,slope=SLOPE,dye=dye.round(5).tolist(),
+    meta.update(format=1,bank=bank,sky=SKY,lamp=LAMP,noon=NOON,slope=SLOPE,dye=dye.round(5).tolist(),
                 solar=solar.round(6).tolist(),analytic=analytic.round(6).tolist())
     out = np.zeros((h*w,4),'u1')
     code = np.stack([np.sqrt(sky/SKY),np.log2(1+lamp/LAMP)/12,
@@ -152,7 +157,7 @@ def pack(root,out,channels):
         prefix='sun' if n==4 else 'sky'
         meta=meta.copy()
         meta.update(channels=n,sky=SKY,lamp=LAMP)
-        levels=[47,63,19,16][:n]
+        levels=([95,95,47,48] if meta['bank'] else [47,63,19,16])[:n]
         meta['levels']=levels
         body,active=stream(field,locations,levels)
         meta['active']=active

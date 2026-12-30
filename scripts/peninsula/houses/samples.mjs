@@ -35,7 +35,7 @@ function inEmitter(x,y,z,{l,dir},margin){
   x-=matrices[l+12];y-=matrices[l+13];z-=matrices[l+14];
   return dir.every(([a,b,c,r])=>Math.abs(a*x+b*y+c*z)<r+margin);
 }
-for(const part of parts)if(!part.lamp){
+for(const part of parts)if(!part.lamp&&!part.sheet){
   for(let i=part.first;i<part.first+part.count;i++){
     const m=16*i;
     const a=matrices[m+12],b=matrices[m+13],c=matrices[m+14];
@@ -51,7 +51,7 @@ for(const part of parts)if(!part.lamp){
 }
 console.log(lamps.length,'lamps,',refine.length,'fine fittings');
 
-for(const compact of [false,true]){
+for(const compact of parts.some(p=>p.sheet)?[false]:[false,true]){
   const layout=chartLayout(parts,compact,refine);
   const {charts,width,height,samples,count}=layout;
   const points=new Float32Array(samples*6),location=new Uint32Array(samples);
@@ -125,9 +125,46 @@ for(const compact of [false,true]){
       }
     }
   }
+  // Each spandrel is four points, split along the exact diagonal
+  // written by the stonemason. Transform the receiver with the same
+  // barycentric coordinates the GPU uses to interpolate its chart.
+  function planar(m,origin,w,h,faceIndex){
+    const v=[0,1,2,3].map(q=>matrices.slice(m+4*q,m+4*q+3));
+    const s=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+    const e=s(v[1],v[0]),f=s(v[3],v[0]),k=s(v[2],v[0]);
+    const diff=s(s(k,e),f);
+    const cross=(a,b)=>{
+      const n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+      const d=Math.hypot(...n);
+      if(d<1.e-10)throw Error('Collapsed architectural panel');
+      return {n:n.map(t=>t/d),d};
+    };
+    const lo=cross(e,k),hi=cross(k,f);
+    const edge=(i,n)=>Math.max(0,Math.min(1,(i-.25)/(n-.5)));
+    const integral=x=>.5*Math.max(0,x)**2;
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const a=local(i,w)+.5,b=local(j,h)+.5;
+      const n=(a>=b?lo:hi).n;
+      const x=edge(i,w),y=edge(j,h),u=edge(i+1,w),z=edge(j+1,h);
+      const below=integral(u-y)-integral(u-z)-integral(x-y)+integral(x-z);
+      area[at]=below*lo.d+((u-x)*(z-y)-below)*hi.d;
+      for(let r=0;r<3;r++){
+        points[6*at+r]=matrices[m+r]+a*e[r]+b*f[r]+Math.min(a,b)*diff[r]+offset*n[r];
+        points[6*at+3+r]=n[r];
+      }
+      const p=origin+j*width+i;
+      if(taken[p]||p<0||p>=taken.length)throw Error('Overlapping facing chart');
+      taken[p]=1;location[at]=p;faces[at]=faceIndex;at++;
+    }
+  }
   for(let i=0;i<count;i++){
     const n=i*4,m=i*16,d=charts[n+2],k=charts[n+3];
     const a=d&127,b=d>>7,c=k&127,ix=(k>>7)%3,iy=((k>>7)-ix)/3,iz=3-ix-iy;
+    while(parts[partIndex].first+parts[partIndex].count<=i)partIndex++;
+    if(parts[partIndex].sheet){
+      planar(m,charts[n]+width*charts[n+1],d,c,6*i);
+      continue;
+    }
     const lengths=[];
     for(let j=0;j<3;j++){
       const t=m+4*j;
@@ -141,7 +178,6 @@ for(const compact of [false,true]){
     }
     const origin=charts[n]+width*charts[n+1],start=at;
     if(k&32768){
-      while(parts[partIndex].first+parts[partIndex].count<=i)partIndex++;
       fitting(m,lengths,origin,d,c,(k>>7)&127,parts[partIndex].tube,6*i);
     }else{
       if(lengths[ix]>lengths[iy]+.00011||lengths[iy]>lengths[iz]+.00011)throw Error('Incorrect axis order');

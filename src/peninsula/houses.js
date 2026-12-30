@@ -1,9 +1,9 @@
 import {assetJSON} from '../base/transfer.js';
 // Diffuse transfer for the exposed faces of housing blocks. The sun, glass,
 // view-dependent reflections and district air remain the live civic shader.
-import {DataTexture,InstancedBufferAttribute,LinearFilter,RGFormat,RGBAFormat} from 'three';
+import {BufferAttribute,DataTexture,InstancedBufferAttribute,LinearFilter,RGFormat,RGBAFormat} from 'three';
 import {assetGzip} from '../base/unpack.js';
-import {chartLayout,residentialParts} from './boxes.js';
+import {chartLayout,residentialParts,serviceParts} from './boxes.js';
 
 const varying=/*glsl*/`
   centroid varying vec2 vHouseUV;
@@ -86,19 +86,43 @@ function glsl(meta){
   `;
 }
 
-function attach(mesh,stream,atlas,piece,tube){
+const panelVertex=/*glsl*/`
+  attribute vec2 sheetUV;
+  attribute vec4 sheetEdge;
+  ${varying}
+  void houseAddress(){
+    vHouseUV=sheetUV;
+    vHouseRect=sheetEdge;
+  }
+`;
+
+function attach(mesh,stream,atlas,piece,tube,sheet=false){
   const material=mesh.material;
   const before=material.onBeforeCompile,key=material.customProgramCacheKey();
   if(!before.beforeCivic)throw Error('The civic lighting hook must run before the residential pass');
-  mesh.geometry.setAttribute('houseChart',new InstancedBufferAttribute(stream,4,false));
+  if(sheet){
+    const count=mesh.geometry.attributes.position.count;
+    const xy=new Float32Array(count*2),limits=new Float32Array(count*4);
+    for(let j=0;j<count;j++){
+      const k=j&~3,i=j%4;
+      const x=stream[k],y=stream[k+1],w=stream[k+2],h=stream[k+3]&127;
+      xy[j*2]=x+.25+(i===1||i===2?w-.5:0);
+      xy[j*2+1]=y+.25+(i>=2?h-.5:0);
+      limits.set([x+.5,y+.5,x+w-.5,y+h-.5],j*4);
+    }
+    mesh.geometry.setAttribute('sheetUV',new BufferAttribute(xy,2));
+    mesh.geometry.setAttribute('sheetEdge',new BufferAttribute(limits,4));
+  }else mesh.geometry.setAttribute('houseChart',new InstancedBufferAttribute(stream,4,false));
   material.userData.houseTransfer=true;
-  material.customProgramCacheKey=()=>key+'-housing2-'+atlas.format+(tube?'-round':'-flat');
+  // The shader contains literal chart dimensions and transfer bases.
+  // Two opaque batches with identical finishes may use different fields.
+  material.customProgramCacheKey=()=>key+'-housing3-'+atlas.name+'-'+atlas.format+(sheet?'-sheet':tube?'-round':'-flat');
   material.onBeforeCompile=function(shader,r){
     before.call(this,shader,r);
     shader.uniforms.uHouseField={value:atlas};
     const hook='receiveYard(place,wNor,ambientAt(place,wNor))';
     if(!shader.fragmentShader.includes(hook))throw Error('Missing residential light hook');
-    shader.vertexShader=(tube?roundVertex:vertex)+shader.vertexShader.replace('void main() {','void main() {\n  houseAddress();');
+    shader.vertexShader=(sheet?panelVertex:tube?roundVertex:vertex)+shader.vertexShader.replace('void main() {','void main() {\n  houseAddress();');
     if(!shader.vertexShader.includes('houseAddress();'))throw Error('Missing residential vertex hook');
     shader.fragmentShader=shader.fragmentShader.replace('void main() {',piece+'\nvoid main() {')
       .replace(hook,'houseLight(place,wNor)');
@@ -147,6 +171,33 @@ export function unpackHousing(raw,meta,charts){
   }
   if(sample!==samples||src!==skip+active)throw Error('Residential chart population mismatch');
   return output;
+}
+
+// The small waterworks atlas uses a common geometry stream across
+// profiles. It is distributed together with the ground coefficients.
+export function attachService(depot,kit,source){
+  if(!source?.length)return {attached:0};
+  const n=new DataView(source.buffer,source.byteOffset,4).getUint32(0,true);
+  const meta=JSON.parse(new TextDecoder().decode(source.subarray(4,4+n)));
+  const raw=source.subarray(n+4);
+  const parts=serviceParts(kit);
+  const layout=chartLayout(parts,false,meta.refine);
+  if(['count','samples','width','height','signature'].some(k=>meta[k]!==layout[k])){
+    console.warn('Rebuild the north bank light field after changing the pump house.');
+    return {attached:0,revision:layout.signature};
+  }
+  const pixels=unpackHousing(raw,meta,layout.charts);
+  const atlas=new DataTexture(pixels,meta.width,meta.height,RGBAFormat);
+  atlas.name='North Strand · filter houses';
+  atlas.minFilter=atlas.magFilter=LinearFilter;
+  atlas.generateMipmaps=false;
+  atlas.needsUpdate=true;
+  depot.uploadPlate?.(atlas);
+  const piece=glsl(meta);
+  for(const {mesh,first,count,tube,sheet} of parts)
+    attach(mesh,layout.charts.subarray(first*4,(first+count)*4),atlas,piece,tube,sheet);
+  return {attached:layout.count,revision:layout.signature,bytes:pixels.byteLength,
+    samples:meta.samples,texture:atlas};
 }
 
 // A changed housing layout can still use the larger district's light.

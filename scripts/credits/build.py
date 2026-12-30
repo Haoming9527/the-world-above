@@ -39,6 +39,7 @@ def artists():
     # forest/litter.py, riparian/sources.json and plummet/source.json.
     floor = json_data(ROOT / 'scripts/plummet/source.json')
     assets.update({
+        haven + 'stone_wall': ('Charlotte Baglioni, Dario Barresi', 'Stone Wall'),
         haven + 'brown_leather': ('Rob Tuytel', 'Brown Leather'),
         haven + 'food_pears_asian_01': ('Amal Kumar', 'Pears Asian 01'),
         haven + 'forest_leaves_03': ('Dimitrios Savva, Rob Tuytel', 'Forest Leaves 03'),

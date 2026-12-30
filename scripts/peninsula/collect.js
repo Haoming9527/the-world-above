@@ -12,7 +12,7 @@ import { beds,air } from '../../src/peninsula/layout.js';
 import { receivers } from './receivers.js';
 import { windowEmission } from './windows.js';
 
-const west=-328,east=276,north=-271,south=259;
+const peninsula={west:-328,east:276,north:-271,south:259};
 const zero=new Color(0),tone=new Color(),tint=new Color(),shade=new Color();
 const u=new Vector3(),v=new Vector3(),w=new Vector3(),tmp=new Vector3();
 const W=new Matrix4(),I=new Matrix4();
@@ -47,10 +47,11 @@ function photographs(surface) {
   };
 }
 
-export function collect(app,divisor=1,square=false){
+export function collect(app,divisor=1,square=false,site=null){
+  const {west,east,north,south}=site?.bounds??peninsula;
   const {camera,land,settings}=app;
   const {survey}=land;
-  const sample=receivers(app,divisor,square);
+  const sample=site?.receivers??receivers(app,divisor,square);
   const windows=windowEmission(app);
   const groups={},plants={};
   const atlas=new Map();
@@ -90,7 +91,7 @@ export function collect(app,divisor=1,square=false){
   };
 
   const source=new Color(),emitter=new Color(),white=new Color(0xffffff);
-  const matrix=new Matrix4(),trackCentre=toXYZ(-25,5,-38);
+  const matrix=new Matrix4(),trackCentre=site?.centre??toXYZ(-25,5,-38);
   // fittingReach keeps every matrix in the buffer and only swaps the
   // visible prefix. Trace the complete neighbourhood at every distance.
   const complete=new Set();
@@ -227,6 +228,7 @@ export function collect(app,divisor=1,square=false){
   settings.freeze=true;
   Object.assign(app.time,{hour:22.1,elapsed:12,snap:true});
   toXYZ(-24,2,-60,camera.position);camera.updateMatrixWorld(true);
+  if(site)camera.position.copy(site.centre);
   app.rig.set(22.1,12);
   app.quay.light.update(app.quay.well);
   app.tracks.update(camera,true);
@@ -239,12 +241,13 @@ export function collect(app,divisor=1,square=false){
   // Pending interiors can finish in either order. Keep ray indices stable
   // across repeated exports by ordering the named roots before ingestion.
   const ordered=app.scene.children.slice().sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
-  for(const [i,root] of ordered.entries()){
+  if(site)site.add({ingest,group,meshPart,triangle});
+  else for(const [i,root] of ordered.entries()){
     if(skip.has(root)||!root.name)continue;
     if(/17D|passers-by|School orchard •|Tamarind · Reed Line|shore interlock|Watershed •|Tamarind • planted canopy|The orchard valleys|Spin axis|Seed-garden sparrow|Passenger stations|Rooftop weather post/.test(root.name))continue;
     ingest(i+' '+root.name,root);
   }
-  ingest('Rim station',app.stations.get('rim-tamarind')?.detail?.local);
+  if(!site)ingest('Rim station',app.stations.get('rim-tamarind')?.detail?.local);
 
   // The runtime furniture pools hold only camera-visible instances. Use
   // their middle-detail prototypes at every site in the approved plan.
@@ -277,8 +280,11 @@ export function collect(app,divisor=1,square=false){
       const now=row(z);
       for(let i=1;i<now.length;i++){
         const a=previous[i-1],b=now[i-1],c=previous[i],d=now[i];
-        const reflectance=toSHZ(a,tmp).y< -2.4?water:landColour;
-        triangle(a,b,c,reflectance,zero,true);triangle(c,b,d,reflectance,zero,true);
+        const cell=site?.surface;
+        const sample=q=>cell(west+i-q,z-q,landColour);
+        const wet=toSHZ(a,tmp).y< -2.4;
+        triangle(a,b,c,wet?water:cell?sample(2/3):landColour,zero,true);
+        triangle(c,b,d,wet?water:cell?sample(1/3):landColour,zero,true);
       }
       previous=now;
     }
@@ -326,11 +332,11 @@ export function collect(app,divisor=1,square=false){
       }
     }
   });
-  const centre=toXYZ(-26,1.61,-48);
+  const centre=site?.centre??toXYZ(-26,1.61,-48);
   const sunHours=[6.3,7.93,11.8,17.7];
   const apertures=sunHours.map(h=>aperture(h).toArray());
   const suns=apertures.map(p=>new Vector3().fromArray(p).sub(centre).normalize().toArray());
-  if(!count||bad||!lights||!Object.keys(plants).length)throw Error(JSON.stringify({count,lights,bad,plants}));
+  if(!count||bad||(!lights&&!site)||!Object.keys(plants).length)throw Error(JSON.stringify({count,lights,bad,plants}));
   const {points,layout,yard}=sample.finalize();
   const info={groups,lights,plants,energy,count:count/15,points:points.length/6,suns,sunHours,layout,divisor,beds,air,
     windows:windows.stats,displays,apertures};

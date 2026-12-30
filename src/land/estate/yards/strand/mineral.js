@@ -25,53 +25,69 @@ vec3 stoneReturn(vec3 n,vec3 up,vec3 sun,vec3 sky,float direct,float rough,out f
   return sky*(reflected*open)+uFlux*(direct*nl*fresnel*D*V);
 }
 
-// The keyed stones are pitched into the cut rather than laid on the
-// surrounding shelf. The two nearest fractured faces give the width,
-// normal and occlusion of the recessed joint. Beyond angular resolution
-// only aggregated colour and broad runoff survive.
-vec3 pitchedStone(vec2 p,vec2 dx,vec2 dy,float pixel,float stain,float runoff,float grit,out vec2 tilt){
-  float detail=1.-smoothstep(.036,.234,pixel);
-  vec3 rock=mix(vec3(.121,.099,.073),vec3(.276,.259,.221),stain);
-  float shading=.777+.4*runoff+.069*stain;
-  tilt=vec2(.0);
-  if(detail>.001){
-    vec2 q=p*vec2(2.197,2.701);
-    q+=1.016*vec2(runoff,stain)+vec2(.108,-.134)*grit;
-    if(pixel<.069)q+=.281*(pavingMist(p*5.023)-.5)*(1.-smoothstep(.022,.069,pixel));
-    vec2 cell=floor(q),sub=fract(q),point=vec2(.0),second=vec2(0.);
-    float first=4.,next=4.,shade=.5;
-    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-      vec2 id=cell+vec2(x,y);
-      vec2 seed=fieldOffset(id);
-      vec2 v=vec2(x,y)+.055+.89*seed-sub;
-      float d=dot(v,v);
-      if(d<first){
-        next=first;second=point;
-        first=d;point=v;shade=fract(23.65*seed.x+13.82*seed.y);
-      }else if(d<next){next=d;second=v;}
+// The stone follows the batter rather than the plane of the viewer.
+// Positive U runs along the cut, positive V climbs the bank. The relief
+// below one hand-width is view-dependent, bounded inside a single bed.
+uniform highp sampler2DArray uPitch;
+float exposedHeight(vec2 p,vec2 ds,vec2 dt){
+  return textureGrad(uPitch,vec3(p,1.),ds,dt).b;
+}
+vec3 pitchedStone(vec2 p,vec2 dx,vec2 dy,vec3 up,vec3 sun,float pixel,
+                  out vec3 facing,out float localLight,out float dent){
+  const mat2 axis=mat2(.70710678,.70710678,.70710678,-.70710678);
+  vec3 n=normalize(vN),a=vec3(up.y,-up.x,1.);
+  vec3 right=normalize(a-up*(dot(n,a)/max(.375,dot(n,up))));
+  vec3 top=cross(n,right);
+  mat3 frame=mat3(right,top,n);
+  // Measure across the sloping surface. A vertical interval counts
+  // towards course height at the mean batter of the revetment.
+  vec2 at=axis*p;
+  vec2 q=at+vec2(.136*sin(.48*at.y)+.331*sin(.276*at.x),
+                  .451*vHeight+.156*cos(.531*at.x));
+  const vec2 repeatM=vec2(3.068,2.941);
+  q/=repeatM;
+  vec2 ds=axis*dx/repeatM,dt=axis*dy/repeatM;
+  // A block projects a 68 mm ranged depth in the 2 m source scan.
+  // The prepared stones are slightly larger. At the perspective limit
+  // attenuate sub-pixel translation to avoid crawling specular edges.
+  const float relief=.0352;
+  float deep=1.-smoothstep(.012,.071,pixel);
+  if(deep>.0){
+    vec3 eye=normalize(cameraPosition-vP)*frame;
+    vec2 movement=eye.xy*(relief*deep/max(.227,eye.z));
+    int nSteps=int(10.+9.*(1.-clamp(eye.z,.0,1.)));
+    float stepZ=1./float(nSteps);
+    vec2 start=q+.392*movement;
+    vec2 travel=stepZ*movement;
+    float z=1.;
+    float gap=1.-exposedHeight(start,ds,dt),last=gap;
+    vec2 pos=start;
+    for(int i=0;i<19;i++){
+      if(gap<=.0||i>=nSteps)break;
+      last=gap;
+      z-=stepZ;pos-=travel;
+      gap=z-exposedHeight(pos,ds,dt);
     }
-    vec2 normal=second-point;
-    float reciprocal=inversesqrt(max(1.e-6,dot(normal,normal)));
-    float margin=.217*(next-first)*reciprocal;
-    float recess=1.-smoothstep(.006-pixel,.021+pixel,margin);
-    float face=1.-smoothstep(.011,.053+pixel,margin);
-    float bevel=1.-smoothstep(.0,.019+pixel,margin);
-    vec2 rake=fract(vec2(92.141,15.377)*shade)-.5;
-    tilt=detail*(-.468*point+.314*rake+normal*(.793*reciprocal*face*(1.-bevel)));
-    shading*=mix(1.,(.43+1.163*shade)*(1.-.557*recess-.164*face),detail);
-    rock*=mix(vec3(1.),mix(vec3(.714,.795,.879),vec3(1.21,1.092,.995),fract(shade*23.49)),detail);
-    #ifdef SOIL
-      vec2 t=p*.373+vec2(.182,.722);
-      vec3 scan=textureGrad(t_cliff,t,dx*.373,dy*.373).rgb;
-      rock*=1.+clamp((scan-vec3(.344,.329,.286))*1.47,vec3(-.366),vec3(.416))*detail;
-      #ifdef NORMAL_LAYERS
-        vec2 chip=textureGrad(uSoilNormals,vec3(t,1.),dx*.373,dy*.373).xy;
-      #else
-        vec2 chip=textureGrad(n_cliff,t,dx*.373,dy*.373).xy;
-      #endif
-      tilt+=(chip-.5)*(1.417*detail);
-    #endif
+    // Intersect the final interval instead of snapping to a layer.
+    q=pos+travel*clamp(-gap/max(.00001,last-gap),.0,1.);
   }
-  return rock*shading;
+  vec3 sampled=textureGrad(uPitch,vec3(q,1.),ds,dt).rgb;
+  vec3 rock=textureGrad(uPitch,vec3(q,.0),ds,dt).rgb;
+  dent=1.-sampled.z;
+  vec2 slope=sampled.rg*2.-1.;
+  vec3 normal=vec3(slope,sqrt(max(.026,1.-dot(slope,slope))));
+  facing=normalize(frame*normal);
+  localLight=1.;
+  if(deep>.0&&dot(n,sun)>.0){
+    vec3 l=sun*frame;
+    float obstruction=.0;
+    for(int i=1;i<=5;i++){
+      float run=.104*float(i*i);
+      float b=exposedHeight(q+run*relief*l.xy,ds,dt);
+      obstruction=max(obstruction,b-(sampled.z+l.z*run));
+    }
+    localLight-=.88*deep*smoothstep(.026,.138,obstruction);
+  }
+  return rock*rock;
 }
 `;

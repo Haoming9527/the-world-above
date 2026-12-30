@@ -10,12 +10,39 @@ const origin=process.env.WORLD_URL||'http://127.0.0.1:5178/';
 const divisor=Number(process.env.DIVISOR||1);
 const houses=process.env.HOUSES==='1';
 const yard=process.env.YARD==='1';
+const strand=process.env.STRAND==='1';
+if(strand)assert(!houses&&!yard,'Export one district at a time');
 assert.ok(Number.isInteger(divisor)&&divisor>0&&divisor<10);
 assert.ok(['127.0.0.1','[::1]','localhost'].includes(new URL(origin).hostname),'Offline export requires a local server');
 await mkdir(output,{recursive:true});
 const {browser,page,errors}=await launch({url:null,width:880,height:500});
 const files={};
 try{
+  if(strand){
+    // The solve depends only on construction and albedo. Supplying a
+    // neutral slab here permits regeneration with no previous cache.
+    const {gzipSync}=await import('node:zlib');
+    const {width,height}= (await import('../../src/land/estate/yards/strand/boundary.js')).reach;
+    const slab=Buffer.alloc(8+width*height*6);
+    slab.write('BRI1');slab.writeUInt16LE(width,4);slab.writeUInt16LE(height,6);
+    await page.route('**/estate/basin.bin*',route=>route.fulfill({
+      contentType:'application/octet-stream',body:gzipSync(slab)
+    }));
+    await page.route('**/src/land/estate/yards/strand/houses.js*',async route=>{
+      const response=await route.fetch(),source=await response.text(),anchor='const cull=details(b.parts);';
+      assert.ok(source.includes(anchor),'Changed shop compaction API');
+      const near='const nearby=details(plant.parts);';
+      assert.ok(source.includes(near),'Changed waterworks compaction API');
+      const body=source.replace(anchor,'const cull=()=>{};')
+        .replace(near,'globalThis.filterHouse=plant; const nearby=()=>{};');
+      await route.fulfill({response,body});
+    });
+  }
+  if(strand)await page.route('**/src/land/estate/yards/index.js*',async route=>{
+    const response=await route.fetch(),source=await response.text(),anchor='attach(grid);';
+    assert.ok(source.includes(anchor),'Changed city assembly API');
+    await route.fulfill({response,body:source.replace(anchor,'globalThis.northPlots=grid;'+anchor)});
+  });
   if(houses)await page.route('**/src/quarter/residents.js*',async route=>{
     const response=await route.fetch(),source=await response.text(),anchor='K.commit();';
     assert.ok(source.includes(anchor),'Changed residents assembly API');
@@ -41,7 +68,7 @@ try{
       const anchor='const bounds=family.'+name+'.clone().applyMatrix4(m)';
       assert.ok(source.includes(anchor),'Changed '+file+' placement API');
       const body=source.replace(anchor,`
-        if(Math.abs(position.x)<350&&Math.abs(position.z)<307)
+        if(${strand?'position.x> -78&&position.x<626&&position.z> -818&&position.z< -72':'Math.abs(position.x)<350&&Math.abs(position.z)<307'})
           (globalThis.penCanopy??=[]).push({
             geo:family.${geo}[1],matrix:m.clone(),photo:maps.sprigs,species:${species}
           });
@@ -66,14 +93,17 @@ try{
   await page.goto(new URL('?freeze&q=2&trace=1',origin).href,{waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForFunction(()=>window.app,{},{timeout:60000});
   console.time('snapshot');
-  const meta=await page.evaluate(async ([n,square])=>(await import('/scripts/peninsula/collect.js')).collect(app,n,square),[divisor,yard]);
+  const meta=await page.evaluate(async ([n,square,strand])=>{
+    const site=strand?(await import('/scripts/estate/strand/light/collect.js')).strand(app,n):null;
+    return (await import('/scripts/peninsula/collect.js')).collect(app,n,square,site);
+  },[divisor,yard,strand]);
   console.timeEnd('snapshot');
   if(errors.length)throw Error(errors.join('\n'));
   console.log({triangles:meta.count,emitters:meta.lights,energy:meta.energy,points:meta.points,displays:meta.displays.length,plants:meta.plants});
   console.table(meta.layout.concat(meta.yard??[]).map(({name,w,h,count,measured})=>({name,w,h,count,measured})));
   await writeFile(output+'/world.json',JSON.stringify(meta));
-  if(houses)assert.ok(meta.houses?.length,'No residential boxes captured');
-  for(const key of ['tri','receivers',...(houses?['houses']:[]),...(yard?['yard']:[])])files[key]=await open(output+'/'+key+'.bin','w');
+  if(houses||strand)assert.ok(meta.houses?.length,'No residential boxes captured');
+  for(const key of ['tri','receivers',...(houses||strand?['houses']:[]),...(yard?['yard']:[])])files[key]=await open(output+'/'+key+'.bin','w');
   // A full snapshot can exceed one gigabyte. Transfer it in bounded local
   // blobs so Chromium copies the native data to disk without encoding it
   // as JSON. No binary payload is sent to the server or out of the browser

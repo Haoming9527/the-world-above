@@ -1,4 +1,8 @@
+import {attachService} from '../../../../peninsula/houses.js';
+import {sedges} from './sedges.js';
 import {drainage} from './drainage.js';
+import {conduitStairs} from './stair.js';
+import {buildConduit} from './sluices.js';
 import {currentMarker} from './sleeve.js';
 import {displayGate} from './wicket.js';
 import {canoes} from './wherry.js';
@@ -191,7 +195,7 @@ function arcade(app,b,row,palette){
   if(!open||door) b.box(m.steel,0,bottom-.113,d+(door?.215:.081),w-.024,door?.246:.165,door?.215:.166,{color:frame});
   b.box(m.steel,0,bottom-.056,.102,width-.014,.177,.214,{color:trim});
 }
-export function arcades(app,plan,courts){
+export function arcades(app,plan,courts,pump){
   const b=works(app,{name:'North strand · porches and shops'});
   const signs=shopLetters(app,b),goods=provisions(app,b,signs);
   for(const row of plan.figures){
@@ -209,10 +213,23 @@ export function arcades(app,plan,courts){
   cloth(app,b,plan,courts.curtains,courts.parasols,courts.stall,courts.awning);
   signs.install();goods.finish(courts);
   const settle=currentMarker(app,b);
-  drainage(app,b);
+  const plant=b.plant=works(app,{name:'North strand · filter beds'});
+  b.conduit=buildConduit(app,plant);
+  b.conduit.exclude.push(...conduitStairs(app,plant));
+  plant.commit();
+  b.conduit.light=attachService(app.depot,plant,pump);
+  plant.lightCount=lightCounters(plant.group.children);
+  const nearby=details(plant.parts);
+  drainage(app,b,plan.surface,b.conduit.exclude);
+  b.conduit.sedges=sedges(app.land.height,plan.surface,b.conduit.exclude,(f,dim,shade)=>{
+    app.woods.grove.add('grass',f.p,f.q,dim,-1,shade,1,46);
+  });
   b.commit();
   b.lightCount=lightCounters(b.group.children);
   const cull=details(b.parts);
-  b.detailUpdate=(camera,n)=>{cull(camera,n);settle()};
+  b.detailUpdate=(camera,n)=>{
+    cull(camera,n);settle();
+    plant.setQuality(n);plant.update(camera);nearby(camera,n);b.conduit.update(camera);
+  };
   return b;
 }

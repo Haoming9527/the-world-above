@@ -76,6 +76,9 @@ function shell(type){
     // Its radius and depth are independent of the visible soil thickness.
     else if(type==='soil')g=new T.CylinderGeometry(.5,.5,1,48,1,false);
     else if(type==='face')g=new T.PlaneGeometry(1,1);
+    // Rolled riser elbows have the same bend radius in plan and in
+    // elevation. Share their tangent rings with 16-sided stock pipe.
+    else if(type==='elbow')g=new T.TorusGeometry(1,.36,16,16,Math.PI*.5);
     else if(type[0]==='t'){
       const [segments,taper]=type.slice(1).split(':').map(Number);
       g=new T.CylinderGeometry(.5*taper,.5,1,segments,1,false);

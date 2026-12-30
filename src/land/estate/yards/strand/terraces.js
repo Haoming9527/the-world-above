@@ -1,3 +1,4 @@
+import {servicePads} from './conduit.js';
 import {cutting,scarp} from './scarp.js';
 import {estate} from '../../plans.js';
 
@@ -93,4 +94,5 @@ export function terraces(survey,ribbon,panel,lines){
   lane('villages',brick,3.647,[split,cutting(76.118,-36.652),porch(10708,9.5,5.831)]);
   lane('ridge',chalk,4.179,[end,cutting(68.637,-49.575),cutting(92.332,-45.625),porch(25461,6.829,5.317,flags)]);
   scarp(ribbon,panel);
+  servicePads(survey,ribbon,panel);
 }

@@ -13,6 +13,7 @@ export function makeStrand(survey,ground){
   const exclude=[];
   function strand(app){
     if(shop)return exclude;
+    atlas.stone.bind(app.depot);
     const {access}=app.ward;
     for(const row of plan.surface){
       const {s,z,w,d,c,si,kind,yaw}=row;
@@ -23,8 +24,13 @@ export function makeStrand(survey,ground){
       exclude.push({s,z,width:w,depth:d,angle:yaw,pad:.051});
     }
     regulars(app,courts);
-    shop=arcades(app,plan,courts);
-    stats.parts=shop.count;stats.calls=shop.parts.length;stats.fixtures=shop.lightCount;
+    shop=arcades(app,plan,courts,atlas.pump);
+    atlas.pump=null;
+    exclude.push(...shop.conduit.exclude);
+    app.land.city.conduit=shop.conduit;
+    stats.parts=shop.count+shop.plant.count;
+    stats.calls=shop.parts.length+shop.plant.parts.length;
+    stats.fixtures=shop.lightCount+shop.plant.lightCount;
     app.land.city.riverFront={stats,plan,courts};
     return exclude;
   }

@@ -40,14 +40,17 @@ def geometry(root, tier, solution):
     origin=place[:,3,:3]
     shape=np.zeros((len(place),2),'d')
     lamp=np.zeros(len(place),bool)
+    sheet=np.zeros(len(place),bool)
     for row in meta['houses']:
         part=slice(row['first'],row['first']+row['count'])
-        if row['tube']:
+        if row.get('sheet'):
+            sheet[part]=True
+        if row.get('tube'):
             shape[part]=[row['tube']['sides'],row['tube']['taper']]
         if row['lamp']:
             lamp[part]=True
     curved=shape[:,0]>0
-    assert np.all(((charts[:,3]&32768)>0)==curved)
+    assert np.all(((charts[:,3]&32768)>0)==(curved|sheet))
     # Compare all sample positions to the actual planes in metres. On
     # tapered cylinders each supporting plane moves with the axial height.
     # The normals stored by Three are smooth between neighbouring chords.
@@ -55,8 +58,14 @@ def geometry(root, tier, solution):
     normals=np.stack([normal_axis%3,normal_axis//3,3-normal_axis%3-normal_axis//3],1)
     area=np.zeros((len(place),6),'d')
     for face in range(6):
-        i=np.flatnonzero(~curved)
+        i=np.flatnonzero(~(curved|sheet))
         area[i,face]=np.prod(scale[i],axis=1)/scale[i,normals[i,face//2]]
+    if np.any(sheet):
+        face=place[sheet,:,:3]
+        # Twice the polygon area is the length of the cross product
+        # of its diagonals for the aligned faces.
+        a,b,c,d=face.transpose(1,0,2)
+        area[sheet,0]=.5*(np.linalg.norm(np.cross(b-a,c-a),axis=1)+np.linalg.norm(np.cross(c-a,d-a),axis=1))
     k=np.flatnonzero(curved)
     sides=shape[k,0];r=scale[k,0]*.5;t=r*shape[k,1];half=np.pi/sides
     projected=np.sin(half*2)*.5*sides
@@ -93,7 +102,26 @@ def geometry(root, tier, solution):
         transformed=np.einsum('nij,nj->ni',direction[i],world-origin[i])
         local=transformed/scale[i]
         n=np.einsum('nij,nj->ni',direction[i],row[:,3:])
-        box=np.flatnonzero(~curved[i])
+        panel=np.flatnonzero(sheet[i])
+        if len(panel):
+            # Reconstruct the shaded point from the barycentric
+            # interpolation of the GPU chart, independent of the exporter.
+            j=i[panel]
+            pixels=location[start:end][panel].astype('i')
+            xy=charts[j,:2].astype('i')
+            size=np.column_stack([charts[j,2],charts[j,3]&127])
+            p=(np.column_stack([pixels%width,pixels//width])-xy+.25)/(size-.5)
+            assert np.all((p>=0)&(p<=1))
+            x,y=p.T
+            v0,v1,v2,v3=place[j,:,:3].transpose(1,0,2)
+            p0=np.where((x>=y)[:,None],v1,v2)
+            p1=np.where((x>=y)[:,None],v2,v3)
+            sample=v0*(1-np.maximum(x,y))[:,None]+v1*np.maximum(x-y,0)[:,None]+v2*np.minimum(x,y)[:,None]+v3*np.maximum(y-x,0)[:,None]
+            n0=np.cross(p0-v0,p1-v0)
+            n0/=np.linalg.norm(n0,axis=1)[:,None]
+            assert np.min(np.sum(n0*row[panel,3:],axis=1))>.99999
+            bound=max(bound,np.max(abs(sample-world[panel])).item())
+        box=np.flatnonzero(~(curved[i]|sheet[i]))
         ax=normals[i[box],side[box]//2]
         pos=transformed[box,ax]
         sign=np.where(side[box]%2,1.,-1.)
@@ -176,7 +204,7 @@ if __name__=='__main__':
     args=parser.parse_args()
     signature=digest(args.directory/'tri.bin')
     report={}
-    for tier in ['full','compact']:
+    for tier in ['full'] if any(p.get('sheet') for p in json.loads((args.directory/'world.json').read_text())['houses']) else ['full','compact']:
         assert json.loads((args.directory/tier/'solve.json').read_text())['scene']==signature
         report[tier]=validate(args.directory,args.output,tier)
     (args.directory/'housing-validation.json').write_text(json.dumps(report,indent=2))
