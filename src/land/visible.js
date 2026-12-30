@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {C,L,R,TAU} from '../base/space.js';
+import {crownReach} from '../tracks/clearance.js';
 
 // Only select the terrain drawn for the eye. Shadow casters, all six
 // environmental faces, the bathroom mirror, contact and street builders
@@ -71,16 +72,23 @@ export function terrainBounds(survey){
 export function cuttingTest(axes,curves){
   const boxes=axes.map(({x,y,z:u,w:v},i)=>{
     const {x:run,y:a,z:b,w:width}=curves[i];
+    // Use one shading path across the approach and over its roof.
+    // Switching to early depth inside this interval can change the
+    // derivative footprint on a nearly tangent triangle at the crest.
     const r=width+Math.max(Math.abs(a),Math.abs(a+b))*.25+4;
     const s=x+run*u,t=y+run*v;
-    return [Math.min(x,s)-r,Math.min(y,t)-r,Math.max(x,s)+r,Math.max(y,t)+r];
+    return [Math.min(x,s)-r,Math.min(y,t)-r,Math.max(x,s)+r,Math.max(y,t)+r,Math.max(0,crownReach-width)];
   });
   return (x,z,w)=>{
     const s=C*(x-.5),b=L*(z-.5),u=C*w,v=L*w;
     // Keep two extra grid intervals on all four sides. The uncertainty of
     // a pixel grows with its projected footprint on a distant skirt.
     for(const q of boxes){
-      if(s+1.125*u>=q[0]&&b+1.125*v>=q[1]&&s-.125*u<=q[2]&&b-.125*v<=q[3])return true;
+      // Match surfacePoint in relief.js. Sixteen intervals across
+      // 1/128 of the map are exactly one texel each in the 2048 DEM.
+      // Keep whole-texel patches in their original footprint.
+      const guard=w<1/128?q[4]:0;
+      if(s+1.125*u>=q[0]-guard&&b+1.125*v>=q[1]-guard&&s-.125*u<=q[2]+guard&&b-.125*v<=q[3]+guard)return true;
     }
     return false;
   };

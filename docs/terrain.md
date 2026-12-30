@@ -42,7 +42,7 @@ With the expanded forest, canopy depth pass, buttress shadows and service deck s
 
 Only the four railway cuttings can remove terrain fragments. A conditional discard inside the fragment program made the GPU shade large areas behind walls. Omitting the hidden river bed changed the reflection buffer, even where the colour of the river looked unchanged. That experiment was rejected.
 
-With reversed depth the main eye pass separates the list for each quadrant at the first and last visible tiles that could contain a cutting. For a lateral curve parameterized by `t(1-t)(a + bt)` on the unit interval, the maximum magnitude cannot exceed one quarter of the greater of `|a|` and `|a+b|`. The bounds include the full width, a 4 m survey margin and two grid cells on every side. Tiles in that interval run the original shader. The tiles before and after it share the same uniforms, vertex code, materials, textures and light response, with the discard compiled out. This also preserves the order in which overlapping skirts arrive at equal depth. Reflections and shadow maps still receive the complete terrain. The logarithmic depth path keeps the original program on all tiles.
+With reversed depth the main eye pass separates the list for each quadrant at the first and last visible tiles that could contain a cutting. For a lateral curve parameterized by `t(1-t)(a + bt)` on the unit interval, the maximum magnitude cannot exceed one quarter of the greater of `|a|` and `|a+b|`. The bounds include the lateral cut, a 4 m survey margin and two grid cells on every side. Fine patches use the entire 36 m region of constrained skirts on each side of a portal. The transition follows the same one-texel spacing as the height interpolator. On nearly tangent triangles, switching depth behaviour can change the neighbouring samples that supply a texture derivative. Keeping the fine patches together removed an isolated three-level colour difference near the ridge. Applying the same width to coarse patches displaced a far seam by one half-float step in a north gate test, so the coarse survey keeps the original footprint. Tiles in that interval run the original shader. The tiles before and after it share the same uniforms, vertex code, materials, textures and light response, with the discard compiled out. This also preserves the order in which overlapping skirts arrive at equal depth. Reflections and shadow maps still receive the complete terrain. The logarithmic depth path keeps the original program on all tiles.
 
 At four quadrants of 3,072 entries the two extra lists, cut flags and source indices cost 324 KiB in typed arrays, plus up to 288 KiB in instance attributes on the GPU. There are at most eight extra instanced calls. For controlled timing of **other** material variations set `app.portals.hills.split=false` in the test tab, as in the estate lighting comparison.
 
@@ -55,4 +55,19 @@ DIST=dist node tests/terrain-cost.mjs '{"cull":true,"kinds":["base","shared"],"f
 DIST=dist node tests/terrain-cost.mjs '{"cull":true,"kinds":["base","shared"],"frames":32,"q":0,"width":390,"height":844,"touch":true}' ../scratch/ground-touch-time.json
 ```
 
-The CPU check includes 688,296 samples over the four curves. The browser check adds four angles at each portal to the existing 24 perspectives. It compares all three resolved coordinates in a half-float pass on the same multisample buffer. The regular HDR and display comparisons run separately. The control program is repeated to bound differences from unrelated draws in the frame. For a material comparison, `base` is the shipping split, and `shared` runs the cut shader on the same visible tiles throughout.
+The CPU check includes 917,728 samples over the four curves, including both sides of each approach and its shoulder. The browser check adds four angles at each portal to the existing 24 perspectives. It compares all three resolved coordinates in a half-float pass on the same multisample buffer. The regular HDR and display comparisons run separately. The control program is repeated to bound differences from unrelated draws in the frame. For a material comparison, `base` is the shipping split, and `shared` runs the cut shader on the same visible tiles throughout.
+
+### Paired build checks at the two display settings
+
+Both passes matched all resolved position channels in 40 desktop and 40 portrait images, including the four-sample resolve. Of the isolated colour comparisons before tone mapping, two desktop pixels changed by a single half-float step and the portrait set was identical. In the full application, one display pixel per profile changed by one 8-bit code value across all views. Repeating the control changed six such pixels in the desktop set. The timed camera was also checked as a passenger through both tunnels with the exterior visible and culled. See [railway checks](tracks.md).
+
+The following timings measure just terrain draws in WebGL 2 on a GB10. They compare the original shared program with the narrower discard scope over the same visible survey, 32 pairs per view with alternating order. Desktop uses 1920 × 1080 on High. Portrait uses an emulated 390 × 844 viewport on Lite, displayed at 499 × 1080. The GPU also resolves its 749 × 1620 colour buffer. The figures do not measure frame cadence or phone hardware.
+
+| Camera | Desktop median GPU ms | Portrait median GPU ms |
+| --- | ---: | ---: |
+| Amber bank | 7.617 → 3.045 | 1.846 → 0.860 |
+| Market | 5.706 → 2.690 | 1.211 → 0.668 |
+| Balcony | 5.120 → 2.304 | 1.297 → 0.687 |
+| Veranda | 6.196 → 2.238 | 1.169 → 0.575 |
+| Wheat | 4.895 → 1.416 | 0.948 → 0.446 |
+| Café | 2.919 → 0.258 | 0.684 → 0.119 |

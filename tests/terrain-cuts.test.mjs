@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as T from 'three';
 import {C,L,toXYZ} from '../src/base/space.js';
 import {cuttingTest,terrainView} from '../src/land/visible.js';
+import {crownReach} from '../src/tracks/clearance.js';
 import {schedules} from '../scripts/tracks/geometry.mjs';
 
 const {portals}=schedules();
@@ -15,9 +16,9 @@ test('The four cubic tunnel openings stay in the excavated tiles at every spacin
     const {x,y,z:u,w:v}=axes[i],{x:run,y:a,z:b,w:r}=curves[i];
     for(let k=0;k<=4096;k++){
       const t=k/4096,c=t*(1-t)*(a+b*t);
-      for(const yOffset of [c-r,c,c+r]){
+      for(const yOffset of [c-r,c,c+r,c-crownReach,c+crownReach]){
         const s=x+u*t*run+v*yOffset,z=y+v*t*run-u*yOffset;
-        for(let n=2;n<=16384;n*=2){
+        for(let n=Math.abs(yOffset-c)>r+.01?256:2;n<=16384;n*=2){
           const tileX=Math.floor(n*(.5+s/C))/n,tileZ=Math.floor(n*(.5+z/L))/n;
           assert.ok(cut(tileX,tileZ,1/n));
           tested++;

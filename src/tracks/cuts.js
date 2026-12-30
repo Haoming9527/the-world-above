@@ -2,6 +2,7 @@ import { DataTexture, FloatType, RGFormat, Vector4 } from 'three';
 import { C, R, smooth, toSHZ, wrap } from '../base/space.js';
 import { railcar } from '../transit/form.js';
 import { contactGLSL } from './contact.js';
+import { crownReach } from './clearance.js';
 
 export const cutGLSL=/*glsl*/`
 uniform vec4 railCutAxes[4];
@@ -35,7 +36,7 @@ float clearCrown(vec2 sz,float height,float skirt){
   if(skirt>=0.||abs(sz.y)>1800.)return skirt;
   int i=int(floor(mod(sz.x,16084.95438638)*.125));
   vec2 roof=texelFetch(railRoof,ivec2(i,0),0).rg;
-  float edge=smoothstep(36.,65.,abs(sz.y-roof.x));
+  float edge=smoothstep(${crownReach.toFixed(1)},65.,abs(sz.y-roof.x));
   return mix(min(0.,max(skirt,roof.y-height)),skirt,edge);
 }
 `;
