@@ -85,7 +85,7 @@ async function enter(){
   depot.lightComponents=lightComponents(renderer);
   depot.maxTextures=renderer.capabilities.maxTextures;
   depot.field=createFieldSurfaces(depot.loader,{compact:settings.compact});
-  const rig=lightRig(),view=film(renderer,scene,camera,rig,quality,startup.retry);
+  const rig=lightRig(),view=film(renderer,scene,camera,rig,quality,startup.retry||settings.lean);
   const sun=solar(scene,renderer,rig,quality);
   const time=calendar(settings.freeze);
   const barriers=new Barriers(),user=new Player(camera,barriers);
@@ -126,10 +126,11 @@ async function enter(){
     settings,woods,windows,yard,houses,display:screen
   };
   const listen=app.listen=listening(sound,world,user,camera,actions,home,points,time,app);
-  await document.fonts.ready;
+  await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,4000))]);
   const quay=app.quay=createQuay(app,quality,topCache);
   markPromenade(app);
   dawn(.4);
+  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
   const arcade=square(app);
   aheadOfStreet(depot,'water');
   const ward=app.ward=await arcade;
@@ -148,9 +149,11 @@ async function enter(){
   indirect=app.indirect=illuminate(home,rig,cache,studio);
   visitor.setLightField(indirect.uniforms);
   dawn(.65);
+  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
   aheadOfStreet(depot,'trees');
   const finishUploads=firstPass(app,peninsula);
   dawn(.69);
+  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
   crowd.start();
   works.visitors.forEach(({frame,pose,seated,collide},i)=>crowd.settle(621+i,frame,pose,seated,{collide}));
   baths.visitors.forEach(({frame,pose,seated,collide},i)=>crowd.settle(661+i,frame,pose,seated,{collide}));
@@ -175,6 +178,7 @@ async function enter(){
   const serviceCuts=[...(land.city.servicePath?.(app)??[]),...(land.city.strand?.(app)??[])];
   woods.commit();
   dawn(.79,'Warming the mirrors');
+  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
   const herbs=app.herbs=await createUnderstory(app,{
     quality,
     exclude:[[-34,-58.275,34,12.2],[-66,-58.275,69,-37.764],[-7.064,-118,7.064,-58.275],[-190.02,-132,110.03,-118],
@@ -241,6 +245,7 @@ async function enter(){
   // The forward scene writes linear radiance. Compile for that target,
   // including its sample count, before a vehicle enters the near tier.
   dawn(.83);
+  if(settings.lean)await new Promise(resolve=>setTimeout(resolve,0));
   await preflight(app,n=>dawn(.87+n*.063));
   if(startup.lost)return;
   finishUploads();

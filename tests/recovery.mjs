@@ -66,9 +66,9 @@ for(const id of tests){
     });
     console.log(id,loads,state,'unhandled',unhandled);
     assert.equal(loads,2);
-    assert.equal(state.tier,id==='asset'?2:0);
+    assert.equal(state.tier,0);
     assert.ok(!state.lost&&!state.err&&state.compact&&state.hash&&state.travel>.25);
-    if(id!=='asset')assert.equal(state.samples,0);
+    assert.equal(state.samples,0);
     assert.deepEqual(unhandled,[]);
     if(id==='play'){
       await page.evaluate(()=>{

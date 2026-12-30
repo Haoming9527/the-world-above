@@ -64,9 +64,12 @@ export function recovery(canvas,curtain){
     done=true;
     console.error(error);
     const gl=error?.message?.includes('WebGL 2');
+    const stage=curtain.querySelector('#prelude')?.textContent||'startup';
+    const detail=error?.message==='Canvas memory exhausted'?
+      'The browser ran out of canvas memory. Close other tabs and retry in Lite mode.':
+      'Loading stopped during “'+stage+'”. Check your connection and retry in Lite mode.';
     message('Unable to enter',gl?'This world needs WebGL 2. Try a browser with hardware acceleration enabled.':
-      'The world could not finish loading. Check your connection and try again.',
-      'Reload the world',reload);
+      detail,gl?'Reload the world':'Retry in Lite mode',gl?reload:()=>location.replace('?safe=1'));
   }
   return {retry,problem,get lost(){return lost}};
 }

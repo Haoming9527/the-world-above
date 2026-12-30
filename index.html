@@ -23,12 +23,27 @@
     <h1>The World <em>Above</em></h1>
     <p class="folio-caption">Tamarind Quay &nbsp; · &nbsp; 22 April 6341</p>
   </div>
-  <div class="register"><progress value="0" max="1" aria-label="Loading the world"></progress><p id="prelude">Before first light</p></div>
+  <div class="register"><progress value="0" max="1" aria-label="Loading the world"></progress><p id="prelude">Before first light</p>
+    <a id="retry" hidden style="color:inherit;text-decoration:underline" href="?safe=1">Retry in Lite mode</a>
+  </div>
   <noscript>JavaScript and WebGL 2 are needed to explore.</noscript>
 </div>
 <div id="hud" hidden></div>
 <div id="iris" aria-hidden="true"></div>
 <div id="iristext" class="scope-label" hidden>Egret &nbsp; 84</div>
+<script>
+  // Remain usable even when the module never downloads or cannot start.
+  (function(){
+    const curtain=document.getElementById('curtain'),meter=curtain.querySelector('progress');
+    const retry=document.getElementById('retry');
+    let last=meter.value,since=Date.now();
+    const timer=setInterval(function(){
+      if(curtain.classList.contains('ready')||!meter.isConnected)return clearInterval(timer);
+      if(last!==meter.value){last=meter.value;since=Date.now()}
+      retry.hidden=Date.now()-since<60000;
+    },1000);
+  })();
+</script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

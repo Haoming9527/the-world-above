@@ -1,3 +1,4 @@
+import {leanStart} from './budget.js';
 // Small construction primitives used for the hand-detailed parts of the set.
 // Centred, in metres. Grains and grout are measured in the actual plane of the face.
 import * as T from 'three';
@@ -128,6 +129,10 @@ export function panel(parent,mat,pos,[w,h,thick],radius,bevel=.001,rot){
 function raster(w,h,draw){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d');
+  if(!ctx){
+    canvas.width=canvas.height=1;
+    throw Error('Canvas memory exhausted');
+  }
   draw(ctx,w,h);return canvas;
 }
 export function painted(w,h,draw){
@@ -164,10 +169,12 @@ function unpin(map,w,h,draw){
 // Use fullResolution for fine type and retainCanvas for a painter that
 // cannot reproduce its pixels on a fresh context.
 export function paper(w,h,draw,{fullResolution=false,retainCanvas=false,...params}={}){
-  const coarse=w*h>=65536&&globalThis.matchMedia?.('(pointer: coarse)').matches;
+  const lean=leanStart();
+  const coarse=w*h>=65536&&(lean||globalThis.matchMedia?.('(pointer: coarse)').matches);
   const small=!fullResolution&&coarse&&w>512&&w*h>=300000;
-  const width=small?Math.round(w*2/3):w,height=small?Math.round(h*2/3):h;
-  const render=small?g=>{
+  const scale=lean&&coarse?Math.min(1,Math.sqrt((fullResolution?196608:81920)/(w*h))):small?2/3:1;
+  const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+  const render=scale<1?g=>{
     g.save();g.scale(width/w,height/h);draw(g,w,h);g.restore();
   }:draw;
   const map=painted(width,height,render);
