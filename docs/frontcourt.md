@@ -52,11 +52,11 @@ The old four-bit ray count would overflow in a cell with 17 casters. The count n
 The opening at 28536 removes the first section of wall 27685. In an earlier light field the blocked sky from the old wall left dark dots across clean paving. Check the new field on the paved approach between the folded gates. The camera stands at (170.474, −374.094), looks toward (169.61, −382.031) and uses pitch 0.027 for the entrance and −0.564 for its paving at local hour 9.117.
 
 ```sh
-node scripts/estate/strand/gate-light.mjs public/estate/basin.bin --profile
+node scripts/estate/strand/gate-light.mjs public/estate/basin.bin --profile --check
 VIEWS=gardenGateE,gateFloor OUT="$OUT/portal" node scripts/estate/strand/watch.mjs
 ```
 
-The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. After regenerating the bank light, add `--check` to flag a median below half the adjacent values. The street view should also be inspected for any remaining individual marks.
+The binary reader matches the terrain shader’s corner decoding and bilinear reconstruction. Its 27 probes cross 2.55 m of the opening, comparing the original wall line to parallel strips 0.831 m on each side. The old solve had a median centre-to-neighbour ratio of 0.278. At (169.477, −377.090) the decoded sky moment was 0.065, with 0.586 and 0.710 on either side. With the rebuilt bank light the median is 1.003 and the minimum is 0.950. At the same position the three readings are 0.631 at the centre and 0.561 and 0.646 on either side. The gate and paving views show the joints between the flags continuing across the former wall without a line of dark marks. The `--check` flag tests for a median below half the adjacent values.
 
 ## Same-camera measurements
 
