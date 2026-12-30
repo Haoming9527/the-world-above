@@ -4,7 +4,7 @@ The apartment, gallery, café, archive, grafting room and cycle workshop share t
 
 ## Rebuild
 
-Use the [apartment bake and installation steps](planter-light.md) for a complete apartment rebuild, including the anchored pottery records. For the other interiors the standard pack step writes both sizes directly. Supply the corresponding raw light response, settings and chart metadata. The example below refreshes the apartment compact plates only and rebuilds both archive sizes.
+Use the [apartment bake and installation steps](planter-light.md) for a complete apartment rebuild, including the anchored pottery records. [Gallery 17](gallery-light.md) also needs an additional pass for its planter pairs. For the four shops the standard pack step writes both sizes directly. Supply the corresponding raw light response, settings and chart metadata. The example below refreshes the apartment compact plates only and rebuilds both archive sizes.
 
 ```sh
 python3 scripts/light/pack.py "$D/corrected" public/light --compact-only
@@ -28,6 +28,8 @@ python3 scripts/light/validate_plates.py --shots ../private/peninsula/plates
 ```
 
 The numerical tests check odd and even origins, one-pixel charts, competing neighbouring colours and linear averaging. The browser pair uses the same touch profile and render settings with a temporary route override to load the full-resolution control. It verifies the 24 fetches, uploaded widths, retained upload callback and WebGL errors. Both bitmap paths remain available for context recovery through the original source image.
+
+The following matched timing study predates the gallery plant stands and the second upholstery pass.
 
 | Measured on Chrome, Linux ARM64, NVIDIA GB10 | Control | Compact |
 |---|---:|---:|

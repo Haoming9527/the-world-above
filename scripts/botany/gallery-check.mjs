@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {BufferGeometry,Matrix4} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
-import {galleryPlants} from '../../src/quay/gallery.js'
+import {galleryPlants} from '../../src/quay/stands.js'
 
 // Use the complete decoded sheets, including any transparent texels. The
 // shader displaces vertices before scaling. A point inside a triangle moves
@@ -25,8 +25,8 @@ function place(collection,bound,side,[id,centre,yaw,size]){
     const along=side?Math.min(z-4.391,6.2-z):Math.min(8.1095-z,z-6.2)
     const across=side?side*x-4.05:-x
     trim=Math.min(trim,Math.min(5.3295-Math.abs(x),2.895-y,along,across)-travel)
-    // The side plinths recess the rigid pot bases into the resin top.
-    if(travel>0||garden.getZ(i)>0)trim=Math.min(trim,y-(side?.471:0)-travel)
+    // Test moving tissue above the full bearing surface and dish rim.
+    if(travel>0||garden.getZ(i)>0)trim=Math.min(trim,y-(side?.359:0)-travel)
   }
   g.boundsTree=new MeshBVH(g,{indirect:true})
   return {g,reach,trim}

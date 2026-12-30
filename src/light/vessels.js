@@ -24,14 +24,14 @@ export function vesselBinding(g,matrix){
 // Moving leaves and fixed ceramic share a draw. A zero motion and tissue
 // mask selects a twelve-byte light record at the rigid vertices only.
 // The gallery can still use the same source geometry with its own material.
-export function anchorGardens(room,values,meta){
+export function anchorGardens(room,values,meta,gallery=false){
   const spec=meta.anchors;
   if(!spec)return null;
-  const grids=17*6*21*6;
+  const grids=gallery?spec.field?.count:17*6*21*6;
   const begin=(meta.vertexCount+grids)*12;
   const pending=[],seen=new Set();
   const fallback=()=>{
-    console.warn('Using the apartment probe grid for the garden. Check the anchored light data.');
+    console.warn('Using general light for the garden. Check the anchored light data.');
     return null;
   };
   if(spec.start!==begin||spec.count*12+begin!==values.length||!spec.table)return fallback();
@@ -49,10 +49,11 @@ export function anchorGardens(room,values,meta){
   let count=0,bytes=0;
   room.traverse(m=>{
     if(!m.userData.botanical)return;
-    const g=m.geometry,key=g.name;
+    const g=m.geometry;
     if(!g?.attributes.garden||!g.attributes.normal||!m.material?.defines?.LEAF_SHEET)return;
     const local=inverse.clone().multiply(m.matrixWorld);
     const {ids,signature}=vesselBinding(g,local);
+    const key=gallery?g.name+'-'+signature:g.name;
     pending.push({m,g,key,ids,signature});
   });
   for(const {key,ids,signature} of pending){
@@ -70,9 +71,18 @@ export function anchorGardens(room,values,meta){
       for(let j=0;j<12;j++)storage[dst+j]=values[src++];
     }
     const stream=new T.InterleavedBuffer(storage,12);
+    // Gallery copies share the mesh buffers with 17D. Keep the transfer
+    // attributes separate so that repeated species can face different light.
+    if(gallery){
+      const local=new T.BufferGeometry();
+      local.attributes={...g.attributes};
+      local.index=g.index;local.name=g.name;
+      local.boundingSphere=g.boundingSphere;
+      m.geometry=local;
+    }
     for(let j=0;j<3;j++)
-      g.setAttribute('gardenGI'+j,new T.InterleavedBufferAttribute(stream,4,4*j,true));
-    m.material.defines.ANCHOR_LIGHTS=1;
+      m.geometry.setAttribute('gardenGI'+j,new T.InterleavedBufferAttribute(stream,4,4*j,true));
+    m.material.defines[gallery?'GALLERY_LIGHTS':'ANCHOR_LIGHTS']=1;
   }
   return {count,bytes};
 }

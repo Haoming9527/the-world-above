@@ -1,6 +1,6 @@
 // Use the same dequantized positions, world transforms, wind weights and sRGB
 // atlases as the garden shader. The tracer takes one linear albedo per face.
-// This module runs only when exporting the apartment from the local browser.
+// This module runs only when exporting the apartment or gallery from the local browser.
 import * as T from 'three';
 
 const linear=Float64Array.from({length:256},(_,i)=>{

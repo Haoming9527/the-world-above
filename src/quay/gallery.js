@@ -3,6 +3,7 @@ import {group,box,cyl,ring,ball,peg,wire,panel,leaf,quad,paper} from '../base/fo
 import {HOME,rng} from '../base/space.js';
 import {paint,label,arrow,line,disk,flower,plaque} from './wayfinding.js';
 import {join,sides} from './finish.js';
+import {galleryPlants,planterStand} from './stands.js';
 import {HALL,FRONT,AXIS} from './address.js';
 
 const half=Math.PI/2;
@@ -76,23 +77,6 @@ function parcels(root,m){
   box(unit,m.lamp,[0,2.666,.094],[2.207,.012,.043],.003);
 }
 
-const plinth=4.994;
-
-// The leaves move relative to their mounts. Keep these same transforms for
-// the full-travel clearance test. Zero selects the pair beside the glazing.
-export function galleryPlants(side){
-  if(side===0)return [
-    ['pachira',[-4.45,.001,7.393],1.439,1.076],
-    ['tomato',[-3.913,.001,7.58],-1.047,.899]
-  ];
-  const x=plinth*side,east=side===1;
-  return [
-    // Turn the long shoot into the gallery and the vines clear of their neighbours.
-    [east?'pachira':'calathea',[x,.291,5.218],east?-1.73:-1.3,east?.954:1.14],
-    ['heart',[x,.345,4.728],east?.441:-2.166,.857]
-  ];
-}
-
 function gardenHall(root,m,plant){
   // The sprung bench is carried by the balustrade uprights.
   const rest=group(root,'Waiting bench',[3.672,0,7.911]);
@@ -113,33 +97,35 @@ function gardenHall(root,m,plant){
   }
   // Small scars of denser, darker stone cap each anchored head.
   for(const side of sides){
-    const x=plinth*side;
-    box(root,m.cinder,[x,.227,5.15],[.671,.458,1.448],.016);
-    box(root,m.resin,[x,.459,5.15],[.556,.024,1.324],.011);
+    planterStand(root,m,side);
     for(const placement of galleryPlants(side))plant(root,...placement);
-    box(root,m.powder,[x,.096,5.15],[.708,.085,1.471],.008);
   }
   for(const placement of galleryPlants(0))plant(root,...placement);
 }
 
-export function createGallery(parent,m,plants,keep=false){
-  const root=group(parent,'The gallery',[0,HALL,0]);
+export function galleryPavers(root,m){
   const rand=rng(546);
-  const plant=(g,id,xyz,yaw,size=1)=>{
-    const p=plants.plant(id);const original=p.material;
-    p.material=original.clone();p.material.onBeforeCompile=original.onBeforeCompile;
-    p.material.customProgramCacheKey=original.customProgramCacheKey;
-    p.position.set(...xyz);p.rotation.y=yaw;p.scale.setScalar(size);
-    g.add(p);
-  };
-  box(root,m.concrete,[0,-.193,6.368],[11.145,.317,4.015],.009);
-  box(root,m.cinder,[0,-.023,6.313],[10.84,.022,3.995]);
   const z0=4.376;
   const w=10.8/18,d=(8.22-z0)/6;
   for(let k=0;k<6;k++)for(let i=0;i<18;i++){
     const x=(i-8.5)*w,z=z0+(k+.5)*d;
     box(root,m.tread,[x,-.012,z],[w-.002,.024,d-.002],.0012,{u:rand(0,1.99),v:rand(0,1.99)});
   }
+}
+
+export function createGallery(parent,m,plants,keep=false){
+  const root=group(parent,'The gallery',[0,HALL,0]);
+  const plant=(g,id,xyz,yaw,size=1)=>{
+    const p=plants.plant(id);const original=p.material;
+    p.material=original.clone();p.material.onBeforeCompile=original.onBeforeCompile;
+    p.material.customProgramCacheKey=original.customProgramCacheKey;
+    p.material.defines.LEAF_SHEET=1;
+    p.position.set(...xyz);p.rotation.y=yaw;p.scale.setScalar(size);
+    g.add(p);
+  };
+  box(root,m.concrete,[0,-.193,6.368],[11.145,.317,4.015],.009);
+  box(root,m.cinder,[0,-.023,6.313],[10.84,.022,3.995]);
+  galleryPavers(root,m);
   for(const s of sides){
     const x=s*5.47;
     box(root,m.concrete,[x,1.47,6.37],[.14,3.081,4.054],.003);

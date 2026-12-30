@@ -35,6 +35,14 @@ void applyVeil(inout ReflectedLight c,vec3 point){
 }
 `;
 
+export const leafIncidence=/*glsl*/`
+  // The two sides of the leaf see different things. Refract the
+  // pigment-weighted fraction of the diffuse field on the far side.
+  vec3 frontField = gl_FrontFacing ? giAmbient : giOpposite;
+  vec3 reverseField = gl_FrontFacing ? giOpposite : giAmbient;
+  irradiance=PI*(frontField+reverseField*leafAbsorption*(.68*clamp(leafData.x,0.,1.)));
+`;
+
 export const relight=/*glsl*/`
 uniform vec3 skyEnergy;
 uniform vec3 directEnergy;
@@ -166,11 +174,7 @@ export function attachDiffuse(mat,uniforms,dynamic){
         radiance=sampleStudio(reflect(rEye,rNor),localPos,material.roughness);
         irradiance = PI*${dynamic?'giAmbient':'irradianceAt()'};
         #ifdef LEAF_SHEET
-          // The two sides of the leaf see different things. Refract the
-          // pigment-weighted fraction of the diffuse field on the far side.
-          vec3 frontField = gl_FrontFacing ? giAmbient : giOpposite;
-          vec3 reverseField = gl_FrontFacing ? giOpposite : giAmbient;
-          irradiance=PI*(frontField+reverseField*leafAbsorption*(.68*clamp(leafData.x,0.,1.)));
+          ${leafIncidence}
         #endif
         ${normalHorizon('sunInRoom')}
         #include <lights_fragment_end>
@@ -205,9 +209,9 @@ export function attachDiffuse(mat,uniforms,dynamic){
   };
   mat.needsUpdate=true;
 }
-export function probeGrid(bytes,offset){
-  const buf=new Uint16Array(17*36*21*4);
-  const map=new T.Data3DTexture(buf,17,36,21);
+export function probeGrid(bytes,offset,nx=17,ny=6,nz=21){
+  const buf=new Uint16Array(nx*ny*6*nz*4);
+  const map=new T.Data3DTexture(buf,nx,ny*6,nz);
   map.type=T.HalfFloatType;map.format=T.RGBAFormat;
   map.magFilter=map.minFilter=T.LinearFilter;
   map.needsUpdate=true;
@@ -216,8 +220,8 @@ export function probeGrid(bytes,offset){
   const pack=T.DataUtils.toHalfFloat;
   const update=(sky,sun,wt,gain)=>{
     const a=sky.toArray(),b=sun.toArray();
-    for(let x=0,i=offset;x<17;x++)for(let y=0;y<6;y++)for(let z=0;z<21;z++)for(let f=0;f<6;f++,i+=12){
-      const out=4*(x+(y+6*f+z*36)*17);
+    for(let x=0,i=offset;x<nx;x++)for(let y=0;y<ny;y++)for(let z=0;z<nz;z++)for(let f=0;f<6;f++,i+=12){
+      const out=4*(x+(y+ny*(f+6*z))*nx);
       const extra=(wt.y*sq[bytes[i+9]]+wt.z*sq[bytes[i+10]]+wt.w*sq[bytes[i+11]])/6;
       for(let j=0;j<3;j++){
         buf[out+j]=pack(a[j]*sq[bytes[i+j]]+b[j]*(.2*wt.x*sq[bytes[i+j+3]]+extra)+.4*gain*sq[bytes[i+j+6]]);

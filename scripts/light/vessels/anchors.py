@@ -1,4 +1,4 @@
-"""Trace rigid pottery, append its transfer bytes to the existing apartment stream."""
+"""Trace rigid pottery, append its transfer bytes to a room stream."""
 from pathlib import Path
 import argparse
 import gzip
@@ -30,6 +30,8 @@ def bake(root,exe,output):
     args=[str(exe),str(root/'tri.bin'),str(root/'anchors.bin'),str(root/'anchors.lit'),
           '--spp',str(spp),'--bounces',str(settings['bounces']),'--batch','8388608',
           '--portal','-3.85','0.055','3.85','2.692','-3.786']
+    gallery=meta.get('section')=='gallery'
+    if gallery:args=args[:args.index('--portal')]
     if os.getenv('VESSEL_CPU')=='1':
         args+=['--cpu']
     for sun in meta['suns']:
@@ -49,10 +51,18 @@ def bake(root,exe,output):
     if output.resolve()!=base.resolve():
         shutil.copytree(base,output,dirs_exist_ok=True)
     payload=gzip.decompress((base/'details.bin').read_bytes())
-    grid=17*6*21*6
+    if gallery:
+        from gallery import volume
+        assert len(payload)==meta['vertexCount']*12
+        field,light=volume(root,meta,args,spp)
+        payload+=light
+        grid=field['count']
+    else:
+        grid=17*6*21*6
     start=(meta['vertexCount']+grid)*12
     assert len(payload)==start
     index['anchors']=dict(start=start,count=len(entries),samples=spp,table=table)
+    if gallery:index['anchors']['field']=field
     (output/'details.bin').write_bytes(gzip.compress(payload+entries.tobytes(),compresslevel=6,mtime=0))
     (output/'index.json').write_text(json.dumps(index,separators=(',',':')))
     for name,item in table.items():

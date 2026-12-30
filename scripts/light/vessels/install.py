@@ -1,4 +1,4 @@
-"""Validate and optionally install only the ten apartment plates and records."""
+"""Validate and optionally install only the ten room plates and records."""
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from hashlib import sha256
@@ -13,7 +13,7 @@ def files(root):
     index=json.loads((root/'index.json').read_text())
     assert index['width']%2==0 and index['height']%2==0 and index['hash']
     spec=index['anchors']
-    start=(index['vertexCount']+17*6*21*6)*12
+    start=(index['vertexCount']+spec.get('field',{}).get('count',17*6*21*6))*12
     assert spec['start']==start and spec['samples']>0
     payload=gzip.decompress((root/'details.bin').read_bytes())
     assert len(payload)==start+12*spec['count']
@@ -54,7 +54,7 @@ def install(root,destination):
             finally:
                 Path(tmp.name).unlink(missing_ok=True)
         assert files(destination)==blobs
-        print('Verified',len(blobs),'installed apartment files')
+        print('Verified',len(blobs),'installed room files')
     return report
 
 

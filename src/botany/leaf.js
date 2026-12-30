@@ -442,7 +442,7 @@ export function botanicalMaterials([map, normalMap], uniforms, species=null) {
         `vec3 shadowWorldNormal = transformNormalByInverseViewMatrix( transformedNormal, viewMatrix );
          if (garden.z > .22 && dot(gardenSun, shadowWorldNormal)<0.) shadowWorldNormal *= -1.;`));
     shader.fragmentShader = `centroid varying vec2 leafData;
-      #ifdef ANCHOR_LIGHTS
+      #if defined(ANCHOR_LIGHTS) || defined(GALLERY_LIGHTS)
         centroid varying float gardenRigid;
       #endif
     ` + shader.fragmentShader
@@ -460,7 +460,7 @@ export function botanicalMaterials([map, normalMap], uniforms, species=null) {
         // Covered samples of a subpixel blade can miss the pixel center. Keep
         // ambient visibility bounded even with centroid interpolation.
         float ambient = clamp(leafData.y,0.,1.);
-        #ifdef ANCHOR_LIGHTS
+        #if defined(ANCHOR_LIGHTS) || defined(GALLERY_LIGHTS)
           // Rigid transfer already contains the vessel, its supporting
           // surface and the foliage visibility measured at the vertex.
           reflectedLight.indirectDiffuse *= mix(ambient,1.,clamp(gardenRigid,0.,1.));

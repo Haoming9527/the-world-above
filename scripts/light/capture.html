@@ -32,6 +32,7 @@ window.collect=async density=>{
    result.meta.section=section;window.baked=result;return result.meta;
  }
  if(section==='gallery'){
+   const {fixtures}=await import('/scripts/light/vessels/fixtures.js');
    const {topDeck,topLayout,topMasks}=await import('/src/quay/top.js');
    const {createFieldSurfaces}=await import('/src/fieldmats/index.js');
    const {architecture}=await import('/src/quay/finish.js');
@@ -40,7 +41,7 @@ window.collect=async density=>{
    depot.field=createFieldSurfaces(depot.loader);
    const {roots}=topDeck(new T.Scene(),architecture(depot),await createBotany(depot),liftDrive([.119,54]));
    await depot.ready();
-   const result=acquire(null,density,topLayout(roots,density),topMasks());
+   const result=acquire(null,density,topLayout(roots,density),[...topMasks(),...fixtures(roots[0])]);
    result.meta.section=section;window.baked=result;return result.meta;
  }
  const h=await createHome(new T.Scene(),depot,lightRig(),new Barriers());

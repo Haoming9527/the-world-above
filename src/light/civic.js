@@ -2,7 +2,7 @@ import * as T from 'three';
 import {lightOnQuay} from './quay.js';
 import {yardGLSL} from './yard.js';
 import {tenancy} from '../quay/tenancy.js';
-import {normalHorizon} from './lobes.js';
+import {normalHorizon,leafIncidence} from './lobes.js';
 import {airGLSL} from '../land/haze.js';
 import {shadowGLSL} from './blocks.js';
 import {HOME,clamp} from '../base/space.js';
@@ -65,6 +65,7 @@ function hook(material,u){
   const key=material.customProgramCacheKey(),before=material.onBeforeCompile;
   const window=!!material.userData.civicGlass;
   const fx=material.userData.transport;
+  const plant=material.defines?.GALLERY_LIGHTS;
   const pad=!!material.userData.pavingYard;
   const occupied=!!material.userData.inhabited&&!!u.uDwLayout;
   // Glazing supplies its own outgoing light. Unused volume samplers can
@@ -89,7 +90,7 @@ function hook(material,u){
       vec3 ray=reflect(wEye,wNor);
       vec3 reflected=sampleLane(place,wNor,ray,material.roughness);
       radiance=reflected;
-      irradiance=PI*${fx?'irradianceAt()':yard?'receiveYard(place,wNor,ambientAt(place,wNor))':'ambientAt(place,wNor)'};
+      ${plant?leafIncidence:`irradiance=PI*${fx?'irradianceAt()':yard?'receiveYard(place,wNor,ambientAt(place,wNor))':'ambientAt(place,wNor)'};`}
       ${normalHorizon('uLocalKey')}
       #include <lights_fragment_end>
       float available=${pier?(pad?'crossingLight(place,groundUp(place))':'crossingLight(place,wNor)'):'shadowVisibility(place,wNor)'};

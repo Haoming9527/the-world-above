@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {galleryGuards} from './stands.js';
 import {HOME} from '../base/space.js';
 import {connectLift} from '../controls/drive.js';
 
@@ -15,8 +16,8 @@ export function connectGallery({user,barriers,actions,sound,world}){
   for(const side of [-1,1]){
     top(side*4.82,4.261,1.29,.223);
     top(AXIS+side*3.73,8.197,4.5,.109);
-    top(side*5.177,5.163,.546,1.572);
   }
+  galleryGuards(barriers,HALL);
   top(-2.86,4.549,2.333,.381);
   top(3.672,7.911,2.574,.608);
   world.wells.push(well);world.lift=well.motor;

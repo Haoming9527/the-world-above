@@ -1,4 +1,4 @@
-// Decode and bind actual apartment records independently of the capture
+// Decode and bind actual room records independently of the capture
 // process. Check fallback atomicity with a changed anchor and a short upload.
 import * as T from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -27,9 +27,12 @@ for(const f of geometry.fixtures){
   room.add(m);
 }
 const last=room.children.at(-1);
+const gallery=geometry.section==='gallery',flag=gallery?'GALLERY_LIGHTS':'ANCHOR_LIGHTS';
+const sorted=Object.entries(records.anchors.table).sort(([,a],[,b])=>a.offset-b.offset);
+assert.equal(sorted.length,room.children.length);
 function untouched(){
   for(const m of room.children){
-    assert.equal(m.material.defines.ANCHOR_LIGHTS,undefined);
+    assert.equal(m.material.defines[flag],undefined);
     assert.equal(m.geometry.attributes.gardenGI0,undefined);
   }
 }
@@ -38,21 +41,28 @@ const diagnostic=[];
 console.warn=message=>diagnostic.push(message);
 try{
   last.position.z+=.001;
-  assert.equal(anchorGardens(room,values,records),null);untouched();
+  assert.equal(anchorGardens(room,values,records,gallery),null);untouched();
   last.position.z-=.001;
-  assert.equal(anchorGardens(room,values.subarray(0,-12),records),null);untouched();
+  assert.equal(anchorGardens(room,values.subarray(0,-12),records,gallery),null);untouched();
   const broken=structuredClone(records);
-  broken.anchors.table[last.geometry.name].offset=0;
-  assert.equal(anchorGardens(room,values,broken),null);untouched();
-  assert.equal(anchorGardens(room,values,{}),null);untouched();
+  broken.anchors.table[sorted.at(-1)[0]].offset=0;
+  assert.equal(anchorGardens(room,values,broken,gallery),null);untouched();
+  assert.equal(anchorGardens(room,values,{},gallery),null);untouched();
   assert.equal(diagnostic.length,3);
 }finally{console.warn=warn}
-const binding=anchorGardens(room,values,records);
+const binding=anchorGardens(room,values,records,gallery);
 let count=0,checked=0;
 for(const m of room.children){
-  assert.equal(m.material.defines.ANCHOR_LIGHTS,1);
+  assert.equal(m.material.defines[flag],1);
   const {attributes:a}=m.geometry;
-  const e=records.anchors.table[m.geometry.name];
+  const e=sorted[room.children.indexOf(m)][1];
+  if(gallery){
+    const master=plants.get(m.geometry.name).geometry;
+    assert.equal(master.attributes.gardenGI0,undefined);
+    assert.equal(a.position,master.attributes.position);
+    assert.equal(m.material.defines.ANCHOR_LIGHTS,undefined);
+    assert.equal(room.children.filter(o=>o.geometry===m.geometry).length,1);
+  }
   let off=records.anchors.start+12*e.offset;
   for(let i=0;i<a.garden.count;i++){
     const fixed=a.garden.getX(i)===0&&a.garden.getY(i)===0&&a.garden.getZ(i)===0;

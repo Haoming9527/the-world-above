@@ -61,7 +61,14 @@ async function run(compact){
     assert.equal(report.error,0);
     for(const entry of report.plateTime)assert.equal(entry.w,compact?1024:2048);
     const miB=report.plateTime.reduce((s,e)=>s+e.w*e.h*4,0)/2**20;
-    assert.equal(miB,compact?93.125:372.5);
+    // Measure all six local atlas sizes against the exact build's
+    // metadata, including the odd chart shelf heights at Gallery 17.
+    const expected=await page.evaluate(async compact=>{
+      const all=await Promise.all(['','/gallery','/cafe','/archive','/workshop','/grafts']
+        .map(section=>fetch('/light'+section+'/index.json').then(r=>r.json())));
+      return all.reduce((sum,{width,height})=>sum+width*height,0)*(compact?4:16)/2**20;
+    },compact);
+    assert.equal(miB,expected);
     const uploadMS=report.plateTime.reduce((s,e)=>s+e.call,0);
     console.log(name,{miB,uploadMS,worstMS:Math.max(...report.plateTime.map(e=>e.call)),draw:report.draw});
     const images=requests.filter(u=>/\/light\/(?:\w+\/)?(?:compact\/)?(?:sky|sun|lamp|aux)\.webp/.test(u));

@@ -64,7 +64,9 @@ for(const f of meta.fixtures){
     n.applyNormalMatrix(normalMatrix);
     all.push(...p.toArray(),...n.toArray());
   }
-  table[f.id]={signature,count:ids.length,offset};
+  const key=meta.section==='gallery'?f.id+'-'+signature:f.id;
+  assert.ok(!table[key]);
+  table[key]={signature,count:ids.length,offset};
   const mean=visibility.slice(offset).reduce((x,y)=>x+y,0)/ids.length;
   console.log(f.id,'vertices',ids.length,'of',mask.length,'mixed triangles',mixed,'retained',mean.toFixed(5));
 }
