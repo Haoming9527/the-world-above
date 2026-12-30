@@ -72,3 +72,19 @@ The [socket tests](../tests/transfer.test.mjs) drop local connections before the
 The [asset reader](../src/base/transfer.js) allows two more attempts for a same-origin HTTP(S) GET, after 200 and 800 ms. A rejected network read or HTTP 408, 502, 503 or 504 can trigger the next attempt. A visible `Retry-After` header, a redirected response or an abort ends the sequence. Each managed asset stays pending through the delay. Parsing and decompression errors do not trigger a new download. Existing alternatives such as the WebP fallback for an invalid compressed texture packet are separate assets.
 
 [Native images](../src/base/images.js) keep browser preloading and sharing. An image error alone cannot distinguish a lost connection from a missing or corrupt file. A retry requires a matching resource timing entry with status zero or one of the transient statuses above. Engines without `PerformanceResourceTiming.responseStatus` retain native image handling. The reader still covers their fetched images, geometry, audio and other data. Document, script and worker startup remain browser-managed.
+
+## Full aerial detail at the WebGL 2 minimum
+
+High quality on a 16-slot desktop needed 16 fragment textures and three vertex textures, with two in common. The program linked and rendered. Three counted all 17 against the fragment limit and emitted a warning on every terrain draw. Standard compact settings already use 16 shared units.
+
+The [narrow desktop layout](../src/land/solar-plate.js) retains the four 4096 × 4096 aerial tiles. It stores three measured horizon angles in the unused alpha plane of the 2049 × 2049 crop map. The two outward-looking end rows are both empty. The cross-valley angle closes on its first column, so the shader interpolates explicitly over that join. The shader samples the angles at the original resolution. The crop channels retain their original mip chain. Layouts on 17- and 18-unit systems share a texture array for soil normals and keep the original angle map.
+
+The 16-slot test on Chrome with a GB10 reported 16 distinct terrain bindings, 15 fragment samplers and three vertex samplers. The road surface used 15 bindings, 13 fragment samplers and three vertex samplers. No crop bytes changed. A comparison to the native texture found no half-code differences at the 1,050,625 texel centres. Five grids including subpixel offsets and edge samples gave an RMS difference of 0.00048 and a maximum of 0.164 on a 0–255 channel scale. This test constrains reported capabilities on a larger GPU.
+
+Run these with the development server active.
+
+```sh
+node --test tests/solar-plate.test.mjs
+node scripts/estate/ground-light/horizon.mjs
+node scripts/estate/ground-light/verify.mjs --q 2 --limited --views front,foot,quarter --output ../scratch/horizon
+```

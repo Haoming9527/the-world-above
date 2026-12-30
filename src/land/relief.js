@@ -1,5 +1,6 @@
 import {seatCoverage} from '../sky/coverage.js';
 import {bearingShade} from '../sky/umbra.js';
+import {sampleHorizon,solarCover} from './solar-plate.js';
 import {terrainPlates} from './plates.js';
 import {soilMaps,groundSkin} from './soil.js';
 import {fieldAccess,cropsGLSL} from './crops.js';
@@ -91,16 +92,21 @@ vec3 groundReceiver(vec3 n){
 }
 `;
 
-export const reliefShadow=/*glsl*/`
-uniform sampler2D uHorizon;
+const access=/*glsl*/`
 float solarAccess(vec2 uv,vec3 normal,vec3 sun){
-  vec3 horizon=textureLod(uHorizon,uv,0.).xyz*1.5707963;
+  vec3 horizon=readHorizon(uv)*1.5707963;
   float elevation=asin(clamp(dot(normal,sun),-1.,1.));
   float azimuth=abs(sun.z);
   float rim=mix(horizon.y,horizon.x,step(0.,sun.z*-1.));
   float shadow=mix(0.,mix(horizon.z,rim,smoothstep(.02,.126,abs(sun.x))),smoothstep(.81,.946,azimuth));
   return smoothstep(shadow-.016,shadow+.043,elevation);
 }
+`;
+
+export const reliefShadow=/*glsl*/`
+uniform sampler2D uHorizon;
+vec3 readHorizon(vec2 uv){return textureLod(uHorizon,uv,0.).xyz;}
+${access}
 `;
 
 export const surveyNormals=/*glsl*/`
@@ -134,7 +140,14 @@ ${cloudShadowGLSL}
 ${shadowGLSL}
 ${groundReceiverGLSL}
 ${localSunGLSL}
+uniform sampler2D uCover;
+#ifdef PACKED_HORIZON
+${sampleHorizon}
+vec3 readHorizon(vec2 uv){return packedHorizon(uv);}
+${access}
+#else
 ${reliefShadow}
+#endif
 ${groundSkin}
 #ifdef SOIL
 ${parkGLSL}
@@ -152,7 +165,6 @@ ${cropsGLSL}
 uniform sampler2D uTile;
 uniform float uOpacity;
 uniform vec2 uQuadrant;
-uniform sampler2D uCover;
 ${surveyNormals}
 float r21(vec2 p) {
   vec3 q=fract(vec3(p.xyx)*vec3(.14321,.11369,.13787));
@@ -293,9 +305,15 @@ export function countryside(scene,depot,rig,survey,clouds,shadows,quality=2){
   const defines={GROUND_CASTER:1};
   if(depot.field)defines.SOIL=1;
   if(depot.compact)defines.BASE_MAP_ONLY=1;
-  if(depot.field&&depot.ready&&(depot.maxTextures<=17||depot.compact)){
+  if(depot.field&&depot.ready&&(depot.maxTextures<=18||depot.compact)){
     defines.NORMAL_LAYERS=1;
     soilLayers(depot,uniforms);
+  }
+  // Three counts the vertex slot used for displacement against the same
+  // limit as the fragment set. Keep full aerial detail on narrow desktops.
+  if(!depot.compact&&depot.maxTextures<=16&&depot.field&&depot.ready){
+    uniforms.uCover.value=solarCover(survey.cover,survey.horizon);
+    defines.PACKED_HORIZON=1;
   }
   const albedo=t=>{
     t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.anisotropy=depot.compact?4:12;

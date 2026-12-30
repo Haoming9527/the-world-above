@@ -157,7 +157,7 @@ try{
     for(const [count,unique,last,vert,frag] of Object.values(row.units)){
       assert.equal(count,unique);
       assert.ok(vert+frag>=count);
-      if(q.limited)assert.ok(count<=32&&last<32&&vert<=16&&frag<=16,JSON.stringify(row.units));
+      if(q.limited)assert.ok(count<=16&&last<16&&vert<=16&&frag<=16,JSON.stringify(row.units));
     }
     assert.equal(row.frame.calls,row['frame-base'].calls);
     assert.equal(row.frame.tris,row['frame-base'].tris);
@@ -167,4 +167,5 @@ try{
   }
   await writeFile(resolve(q.output,'report.json'),JSON.stringify(report,null,2));
 }finally{await browser.close()}
+if(q.limited)assert.equal(log.filter(s=>/Trying to use .*texture units/i.test(s)).length,0);
 if(errors.length||log.some(s=>s.includes('INVALID_OPERATION')))throw Error(errors.join(','));
