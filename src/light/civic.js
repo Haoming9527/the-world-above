@@ -135,7 +135,8 @@ export function civicLight(scene,rig,shadows,renderer,sun,quality){
   });
 
   const camera=new T.CubeCamera(.067,18000,null);
-  const centre=new T.Vector3(),hidden=[];
+  const centre=new T.Vector3(),probeEye=new T.Vector3(),hidden=[];
+  let well;
   let src=null,dst=null,last=-44,phase=6,hour=-48,paused=false;
   let convolve=null,ggx=null;
   function prepare(){
@@ -156,7 +157,13 @@ export function civicLight(scene,rig,shadows,renderer,sun,quality){
     const t=f.uTime.value,h=f.uHour.value;
     // Only adjacent objects use this glossy component. Six equal cube
     // facets are captured over successive frames and swapped as one unit.
-    const p=view.position;
+    const p=probeEye.copy(view.position);
+    // The courtyard, including its paving, uses this one outdoor probe.
+    // At the bottom stop keep it just outside the moving doors. Capturing
+    // the car's lit ceiling here would put its reflection over the whole
+    // square until the visitor walks another 1.7 m and the probe refreshes.
+    if(well&&p.y<well.stops[0]+3&&Math.abs(p.x-well.x)<1.15&&
+       p.z>well.z-.48&&p.z<well.z+2.45)p.z=well.z-.48;
     if(!force&&phase>=6&&(p.y>100||Math.abs(p.x)>480||
       Math.abs(p.z)>480||p.z<4.24&&p.z>-8&&Math.abs(p.x)<5&&p.y>53.7))return;
     if(!force&&phase>=6&&t>=last&&t-last<.24)return;
@@ -202,6 +209,7 @@ export function civicLight(scene,rig,shadows,renderer,sun,quality){
     }
   }
   function update(shaft){
+    well=shaft;
     u.uLiftH.value=shaft.motor.h;
     u.uLocalKey.value.subVectors(sun.key.position,sun.key.target.position).normalize();
     for(const [m,g,start] of lamps)m.emissiveIntensity=g*(start+(1-start)*f.uNight.value);
