@@ -33,7 +33,7 @@ try{
     base='http://127.0.0.1:'+server.httpServer.address().port+'/';
   }
   const url=new URL('./',base);
-  url.search='freeze&q='+q;
+  url.search=(process.env.POCKET?'phone&':'')+'freeze&q='+q;
   const page=await browser.newPage({isMobile:touch&&engine!=='firefox',hasTouch:touch,
     viewport:size,deviceScaleFactor:touch?2:1});
   const error=m=>{report.problems.push(m);if(report.problems.length<6)console.error(m.slice(-2800))};

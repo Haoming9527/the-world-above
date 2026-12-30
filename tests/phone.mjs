@@ -1,3 +1,5 @@
+import {installLedger} from "./memory-gl.mjs";
+import {writeFile} from "node:fs/promises";
 // Real WebKit on the host with an iPhone viewport and user agent.
 // Optionally seed the history entry as if the web process was terminated.
 import {webkit} from 'playwright-core';
@@ -20,6 +22,7 @@ try{
   });
   const url=new URL(process.env.WORLD_URL||'http://127.0.0.1:'+server.httpServer.address().port+'/');
   if(!process.env.NORMAL)url.searchParams.set('safe','1');
+  if(process.env.LEDGER)await page.addInitScript(installLedger,{});
   await page.goto(url.href);
   if(process.env.INTERRUPTED){
     await page.getByText('Loading was interrupted').waitFor();
@@ -32,6 +35,7 @@ try{
     stream:window.app?.settings.stream,programs:window.app?.renderer.info.programs.length
   }));
   console.log(state);
+  if(process.env.LEDGER)await writeFile(process.env.LEDGER,JSON.stringify(await page.evaluate(()=>__worldBudget.finish())));
   assert.equal(state.gl,0);assert.equal(state.compact,true);assert.equal(state.tier,0);
   assert.equal(state.stream,true);assert.equal(plates.length,0);
   await page.keyboard.down('w');

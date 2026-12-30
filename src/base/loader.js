@@ -236,7 +236,7 @@ export async function ahead(renderer,t,keep=18000,release){
 
 class BlockLoader extends AdvanceLoader{
   load(url,ok,progress,fail){
-    if(!paths.has(url))return super.load(url,ok,progress,fail);
+    if(!paths.has(url)&&!this.nativeBlocks?.has(url))return super.load(url,ok,progress,fail);
     const texture=new CompressedTexture([],0,0,RGBA_ASTC_6x6_Format);
     texture.name=url;
     const {manager}=this;
@@ -258,7 +258,7 @@ class BlockLoader extends AdvanceLoader{
         texture.isCompressedTexture=false;
         texture.format=RGBAFormat;
         texture.generateMipmaps=true;
-        texture.flipY=!cover&&!url.includes('/compact/');
+        texture.flipY=this.nativeBlocks?.get(url)??(!cover&&!url.includes('/compact/'));
         texture.image=img.image;
         texture.needsUpdate=true;
         ok?.(texture);

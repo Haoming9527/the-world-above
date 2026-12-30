@@ -239,6 +239,7 @@ class Guard{
     this.sun=this.room.parent.children.find(o=>o.isDirectionalLight&&o.castShadow).shadow;
     const u=this.uniforms={
       guardSunMatrix:{value:this.sun.matrix},guardSunMap:{value:null},
+      canalLand:{value:null},canalGrain:{value:null},canalHasLand:{value:false},
       ...rig.uniforms,...landscape,skyAccess:{value:1},
       guardView:{value:this.view.texture},guardDepth:{value:null},resolved:{value:false},
       guardZ:{value:axis},guardUV:{value:new T.Vector4()}
