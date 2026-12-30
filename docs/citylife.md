@@ -62,5 +62,5 @@ node scripts/citylife/rush.mjs "$D/plan.json" 3600 45.1 -134.2 6.3 --visitor
 node scripts/citylife/rush.mjs "$D/plan.json" 3600 82.03 -196.2 6.3 --visitor
 ```
 
-The original five central runs counted 405,737,967 pair checks. Six North Bank runs counted 69,140,641. All four collision counters stayed at zero. The longest stops were 5.967 and 4.033 seconds, respectively. These are simulations of the local walkers, bicycles and cargo traffic. They omit the remote streets and do not measure browser frame rate.
+With the ferry shift and the larger obstacle inventory, the five central runs counted 1,634,917,762 nearby pair checks and the six North Bank runs counted 543,585,770. The last four, including the two visitor runs, added 1,073,321,388. All collision counters stayed at zero. The longest wait was 11.167 seconds with all shifts present. These are simulations of the local walkers, bicycles and cargo traffic. They omit the remote streets and do not measure browser frame rate.
 
