@@ -1,3 +1,4 @@
+import {carded} from '../surfaces/carded.js';
 import * as T from 'three'
 import {material} from '../base/form.js'
 import {ashGlaze} from '../surfaces/tableware.js'
@@ -50,15 +51,17 @@ export function finishes({surface,loader,compact},m){
   printed.userData.albedo=[.322,.278,.213]
   const boards=material(0xffffff,.72,0,{vertexColors:true})
   boards.name='Library cloth'
-  const wool=surface('weave',{color:new T.Color().setRGB(2.12,2.04,1.976),vertexColors:true})
+  const wool=surface('weave',{color:new T.Color().setRGB(2.195,2.23,2.28),vertexColors:true})
   wool.name='Pale herringbone wool'
   const ticking=map('saffron',true)
   ticking.wrapS=ticking.wrapT=T.RepeatWrapping
   ticking.repeat.set(1/.453,1/.444)
   ticking.updateMatrix()
   const linen=surface('linen',{vertexColors:true,map:ticking})
-  linen.userData.albedo=[.388,.164,.089]
+  linen.userData.albedo=[.418823,.151150,.077747]
   linen.name='Cushion ticking'
+  carded(wool,loader,compact,'wool',[.48,.451,.404],.71)
+  carded(linen,loader,compact,'tick',[.31,.191,.148],.65)
   const pottery=material(0xffffff,.239,0,{vertexColors:true,...ashGlaze(loader,compact)})
   pottery.userData.albedo=[.927,.901,.888]
   const tea=material(0x6c381d,.089,.04)

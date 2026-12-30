@@ -1,3 +1,4 @@
+import {carded} from '../surfaces/carded.js';
 import * as T from 'three';
 import {assetGzip} from '../base/unpack.js';
 
@@ -36,7 +37,8 @@ export async function pullover(loader,compact=false){
    return t;
  };
  const m=new T.MeshStandardMaterial({name:'Lian’s boatneck',map:get('marled',true),normalMap:get('stitch'),
-    normalScale:new T.Vector2(.76,.76),roughness:.91,vertexColors:true,side:T.DoubleSide,userData:{albedo:[.666,.655,.629]}});
+    normalScale:new T.Vector2(.76,.76),roughness:.91,vertexColors:true,side:T.DoubleSide,userData:{albedo:[.665963,.654602,.628943]}});
+ carded(m,loader,compact,'knit',[.342,.464,.518],.71);
  const bytes=await assetGzip(root+'boatneck.bin');
  const cloth=new T.Mesh(knitGeometry(bytes.buffer),m);
  cloth.name='Tamarind · boatneck';cloth.castShadow=cloth.receiveShadow=true;

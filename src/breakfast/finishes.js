@@ -1,3 +1,4 @@
+import {carded} from '../surfaces/carded.js';
 import * as T from 'three';
 import {rgb} from './workshop.js';
 
@@ -21,7 +22,8 @@ export function finishes(surface,loader,compact=false) {
   }
   const ash=surface('ash',{color:0xd4ccbf,vertexColors:true});
   const oak=surface('oak',{color:0xe3daca,vertexColors:true});
-  const cloth=surface('weave',{color:new T.Color(1.82,1.92,2.06),vertexColors:true});
+  const cloth=surface('weave',{color:new T.Color(2.18,2.63,3.32),vertexColors:true});
+  carded(cloth,loader,compact,'chair',[.54,.537,.496],.69);
   const thread=image('thread.webp');
   thread.wrapS=T.RepeatWrapping;
   const stitches=new T.MeshStandardMaterial({

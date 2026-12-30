@@ -29,6 +29,18 @@ function spar(parent, mat, name, axis, rows, seed, powerK=1, n=20) {
   return put(parent,name,g,mat);
 }
 
+// Oil penetrates further where the cut opens the fibres. Project the
+// smoothed normal onto the direction of the grain. On an eased edge the
+// uptake falls continuously to zero on the flat crown.
+function cutEnds(g,axis) {
+  const {normal,color}=g.attributes;
+  for(let i=0;i<normal.count;i++){
+    const end=normal.getComponent(i,axis)**2;
+    const base=color.getX(i);
+    color.setXYZ(i,base*(1-.23*end),base*(1-.296*end),base*(1-.364*end));
+  }
+}
+
 // Pegs have a slightly domed end. Their grain differs from their hosts.
 function pin(g,mat,x,y,z,tint=.44,r=.0046) {
   const rows=[[-.004,1,.7],[0,1,.6],[.0007,.87,.66],[.00095,.5,.82]];
@@ -96,8 +108,12 @@ function chairEnd(g,ash,s) {
     const t=1/(1+exp(-17*(z-.065)));
     const x=s*(.305+.011*t)+a*k*(.593+.407*t);
     const shade=1-.089*exp(-((z-.217)**2)*147-((a+.014*s)**2)*820);
-    return [x,.576+.007*t+y,z,seed+x+.4*(.009-y)*(a/.052),seed+z,shade];
+    // Through the exposed end, continue the slight rake of the growth rings.
+    const end=Math.max(0,(abs(b)*k-.253)/(.034-cut));
+    const grain=.4*a/.052+.34*s*end*end;
+    return [x,.576+.007*t+y,z,seed+x+(.009-y)*grain,seed+z,shade];
   },{wrap:true});
+  cutEnds(rest,2);
   put(g,'Palm rest',rest,ash);
   pin(g,ash,s*.3318,.332,.273);
   pin(g,ash,s*.3276,.29,-.24);
@@ -154,7 +170,7 @@ function pad(g,cloth,back,stitchMat) {
     const [a,b]=gusset(i,uvLengths[j][0],uvLengths[j][1],Math.max(.008,r+e)*s);
     // Extend UVs across the gusset from the crown, along the bias.
     const over=.97*(t-h*t);
-    return [...form(i,s,e,h),a*(1+over/w),-b*(1+over/d),k];
+    return [...form(i,s,e,h),a*(1+over/w)+(back?0:1.0804),-b*(1+over/d),k];
   },{wrap:true});
   put(g,back?'Bow-backed lumbar pad':'Wool seat pad',geo,cloth);
   const lip=Array.from({length:65},(_,i)=>form(i,1,.00138,.637));
@@ -224,7 +240,10 @@ export function buildTable({oak}) {
     const x=a*sin(t), z=b*cos(t);
     // Preserve the grain across the lip. Use arc distance for the rolled edge.
     const rise=j>0 && j<10 ? edgeLength[10-j] : 0;
-    const U=rise ? (d-.004+rise)*cos(t) : z;
+    // At both sawn ends the annual rings cross the thickness on a bias.
+    // Preserve the radial figure around the sides and the match to the crown.
+    const rake=abs(sin(t))**5*(.62-.95*z);
+    const U=rise ? (d-.004+rise)*cos(t)-h*rake : z;
     const V=rise ? (w-.004+rise*abs(sin(t))**5)*sin(t) : x;
     return [x,tableHeight+h,z,.486+U,.782+V,j>0&&j<7?.9:1];
   },{wrap:true});
@@ -232,6 +251,7 @@ export function buildTable({oak}) {
   // the whole crown down into the bevel.
   const normals=top.getAttribute('normal');
   for(let i=normals.count-129;i<normals.count;i++) normals.setXYZ(i,0,1,0);
+  cutEnds(top,0);
   put(g,'Eased library top',top,oak);
   const crown=patch(128,1,(u,v)=>{
     const x=(w-.004)*(1-v)*sin(tau*u),z=(d-.004)*(1-v)*cos(tau*u);

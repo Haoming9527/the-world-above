@@ -26,7 +26,7 @@ def rolled(builder,p,n,f,where):
             start=len(verts)
             i,j,face=where[item]
             wrist=abs(i)==EXTENT
-            shade=np.array([.394,.49,.511]) if not wrist else np.array([.359,.414,.432])
+            shade=np.array([.381,.529,.584]) if not wrist else np.array([.359,.414,.432])
             normal=n[item];t=unit(p[after]-p[before]);out=unit(np.cross(t,normal))
             radius=min(.00133,.285*np.linalg.norm(p[after]-p[item]),.285*np.linalg.norm(p[before]-p[item]))
             if j==0 and not wrist and abs(i)==8:radius=0.

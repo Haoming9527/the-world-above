@@ -23,7 +23,8 @@ PARAMETERS=['--slouch','.174','--pliancy','.235','--twist','.122','--x','.359',
 
 def build(args, work):
     chair_shell(work)
-    data=pattern()
+    cloth=dict(zip(PARAMETERS[::2],PARAMETERS[1::2]))
+    data=pattern(*(float(cloth[key]) for key in ('--pliancy','--gather','--slouch')))
     pose=np.ascontiguousarray(np.load(args.pose)['mesh'],dtype=np.float64)
     if pose.shape!=data['norm'].shape or not np.isfinite(pose).all():
         raise ValueError('Pose must contain one finite XYZ position for each garment point')
@@ -34,7 +35,7 @@ def build(args, work):
         test=np.load(work/'candidate.npz')['mesh']
         delta=np.linalg.norm(test-data['mesh'],axis=1)
         print('Replayed release. RMS distance from approved pose in mm',float(np.mean(delta**2)**.5*1e3))
-    shape=SimpleNamespace(smooth=8,support=True,work=work)
+    shape=SimpleNamespace(smooth=8,support=True,slack=True,work=work)
     target=work/'boatneck.bin'
     write(target,make(data,shape))
     subprocess.run(['node',str(HERE/'clearance.mjs'),str(work/'chair.json'),str(target)],check=True)

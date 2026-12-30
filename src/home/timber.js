@@ -47,10 +47,17 @@ const table=/*glsl*/`
   // Repeated toe contact is concentrated on the outside of the taper,
   // above the felt. The housed stretcher sits just below the worktop.
   float rail=exp(-dot(vec2(p.z/.043,(p.y-.402)/.029),vec2(p.z/.043,(p.y-.402)/.029)));
-  vec2 knock=vec2((p.y-.071)/.049,(abs(p.z)-.196)/.029);
-  oil+=.27*rail*smoothstep(.1,.32,abs(p.x))-.324*exp(-dot(knock,knock));
+  vec2 taper=abs(p.xz)-vec2(.361,.202)+vec2(.063,.121)*p.y;
+  float contact=smoothstep(-.007,.012,dot(taper,vec2(.36,.93)));
+  float height=(p.y-.064+.33*taper.x)/.017;
+  float front=1.-smoothstep(-.19,-.05,p.z);
+  float toe=exp(-height*height)*contact*(.55+.45*front);
+  oil+=.27*rail*smoothstep(.1,.32,abs(p.x))-.97*toe;
   oil*=uWoodAmount;
-  roughnessFactor=clamp(roughnessFactor-.157*oil,.135,.98);
+  // Use the wiping field on the top few millimetres of the eased lip.
+  vec2 rim=p.xz/vec2(.575,.32);
+  float burnish=smoothstep(.94,.992,dot(rim,rim))*smoothstep(.449,.457,p.y);
+  roughnessFactor=clamp(roughnessFactor-.157*oil-.079*burnish*max(0.,oil),.135,.98);
   diffuseColor.rgb*=1.-vec3(.173,.218,.255)*oil;
   normal=normalize(mix(normal,nonPerturbedNormal,.27*oil));
 `;
@@ -59,8 +66,13 @@ const chair=/*glsl*/`
   vec2 st=vec2(1536.,928.)+vec2(512.,608.)*(.5+p.xz/vec2(.808,.876));
   float palm=smoothstep(.52,.572,p.y)*(1.-smoothstep(.6,.64,p.y));
   float thumb=timberFilm(st/vec2(2048.,1536.))*palm;
-  float toe=exp(-pow(abs(p.y-.059)/.044,2.))*smoothstep(.22,.31,p.z);
-  float oil=uWoodAmount*(thumb-.19*toe);
+  // The inner face of the rising leg is within reach of a lifted shoe.
+  // Follow the splay so the rub stays on that face as the leg narrows.
+  vec2 taper=vec2(abs(p.x)-.32,p.z-.33)+vec2(.027,.186)*p.y;
+  float contact=smoothstep(-.008,.011,dot(taper,vec2(-.89,.45)));
+  float height=(p.y-.058-.39*taper.y)/.017;
+  float toe=exp(-height*height)*contact*smoothstep(.22,.28,p.z);
+  float oil=uWoodAmount*(thumb-.86*toe);
   roughnessFactor=clamp(roughnessFactor-.202*oil,.135,.98);
   diffuseColor.rgb*=1.-vec3(.147,.173,.236)*oil;
   normal=normalize(mix(normal,nonPerturbedNormal,.33*oil));
