@@ -86,8 +86,8 @@ test('Missing weak references, texture replacement and non-configurable data nev
   assert.deepEqual(fallback.image.marks,first.marks);
 });
 test('Staged prints release their canvas and redraw at exactly the same dimensions',t=>{
-  const {install,paint}=fixture(t);
-  install('location',{search:'?safe=1'});
+  const {paint}=fixture(t);
+  t.mock.getter(globalThis,'navigator',()=>({userAgent:'AppleWebKit/605.1.15 Version/18.5 Safari/605.1.15'}));
   let paints=0;
   const map=paper(800,560,(...a)=>{paints++;paint(...a)}).map;
   assert.equal(paints,0);

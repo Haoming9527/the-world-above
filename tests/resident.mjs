@@ -20,7 +20,7 @@ try{
     };
   });
   const url=new URL(process.env.WORLD_URL||'http://127.0.0.1:'+server.httpServer.address().port+'/');
-  url.search='freeze&safe=1';
+  url.search='freeze&q=0';
   await page.goto(url.href);
   await page.waitForFunction(()=>window.app&&document.querySelector('#curtain.ready'),null,{timeout:120000});
   const report=await page.evaluate(()=>{

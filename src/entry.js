@@ -2,10 +2,16 @@ import './style.css';
 import {handheld} from './base/device.js';
 import {recovery} from './view/recovery.js';
 
-// Do this before even importing Three. All links, including previously
-// distributed recovery URLs, go through the same desktop-only gate.
+// Retire old bookmarks without a redirect, keeping unrelated controls.
+const address=new URL(location.href);
+if(address.searchParams.has('safe')){
+  address.searchParams.delete('safe');
+  try{history.replaceState(history.state,'',address.href)}catch{}
+}
+
+// Decide before importing Three so a phone only loads the invitation.
 const mobile=handheld();
-const preview=mobile||new URLSearchParams(location.search).has('trailer');
+const preview=mobile||address.searchParams.has('trailer');
 if(preview){
   const emblem=document.querySelector('.orrery');
   const title=document.querySelector('h1');

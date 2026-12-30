@@ -8,5 +8,5 @@ export function appleDevice(n=globalThis.navigator){
 }
 export function leanStart(){
   const {handheld,safari}=appleDevice();
-  return handheld||safari||new URLSearchParams(globalThis.location?.search).has('safe');
+  return handheld||safari;
 }

@@ -23,7 +23,13 @@ try{
     const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:3,
       userAgent:'Mozilla/5.0 ('+ua+') AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 '+(model.startsWith('iPad')?'':'Mobile/15E148 ')+'Safari/604.1'});
     page.on('pageerror',e=>problems.push(e.message));
-    page.on('request',r=>{if(r.url().startsWith('http'))requests.push(new URL(r.url()).pathname)});
+    page.on('request',r=>{
+      if(!r.url().startsWith('http'))return;
+      const {origin,pathname}=new URL(r.url());
+      // The hosted HTML adds its own same-origin traffic check.
+      if(origin===new URL(url).origin&&pathname.startsWith('/cdn-cgi/challenge-platform/'))return;
+      requests.push(pathname);
+    });
     page.on('response',r=>{if(r.status()>=400)problems.push(r.status()+' '+r.url())});
     const nativeCopy=engine==='chromium'&&!suffix;
     if(nativeCopy)await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(url).origin});
@@ -40,6 +46,7 @@ try{
     },nativeCopy);
     await page.goto(url+suffix,{timeout:60000});
     await page.locator('#watch').waitFor();
+    if(model==='iPhone recovery')assert.equal(page.url(),new URL('/',url).href);
     await page.evaluate(()=>document.fonts.ready);
     const info=await page.evaluate(()=>({contexts,scene:!!window.app,world:!!document.querySelector('#world'),
       fits:document.querySelector('.invitation').scrollWidth<=innerWidth,

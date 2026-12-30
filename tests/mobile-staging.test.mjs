@@ -24,7 +24,9 @@ test('A phone changes simultaneous work independently of a requested graphics ti
   globalThis.matchMedia=query=>({matches:query.includes('coarse')||query.includes('max-width')});
   t.after(()=>{if(old)globalThis.matchMedia=old;else delete globalThis.matchMedia});
   const regular=profile(new URLSearchParams('q=2'));
-  const safe=profile(new URLSearchParams('safe=1&q=2'));
+  t.mock.getter(globalThis,'navigator',()=>({deviceMemory:4}));
+  const limited=profile(new URLSearchParams('q=2'));
   assert.equal(regular.tier,2);assert.equal(regular.stream,true);
-  assert.equal(safe.parallel,2);assert.ok(regular.parallel>=safe.parallel);
+  assert.equal(limited.tier,2);assert.equal(limited.parallel,2);
+  assert.ok(regular.parallel>=limited.parallel);
 });

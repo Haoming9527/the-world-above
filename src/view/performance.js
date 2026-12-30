@@ -14,13 +14,13 @@ export function profile(params){
   const stream=!!(lean||phone||lowMemory||matchMedia('(pointer:coarse)').matches);
   // WebKit omits deviceMemory. A missing value is not unlimited memory.
   // Bound work in progress independently of the selected picture quality.
-  const parallel=params.has('safe')||lowMemory?2:phone?4:6;
+  const parallel=lowMemory?2:phone?4:6;
   const auto=phone||lowMemory||lean?0:navigator.hardwareConcurrency<=4?1:2;
   const preferred=Number(params.get('q')??prefs.tier??auto);
-  const tier=params.has('safe')?0:[0,1,2,3].includes(preferred)?preferred:auto;
+  const tier=[0,1,2,3].includes(preferred)?preferred:auto;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
   return {
-    tier,lean,stream,parallel,safe:params.has('safe'),compact:lean||phone||lowMemory||tier===0,mobile:phone,freeze:params.has('freeze'),
+    tier,lean,stream,parallel,compact:lean||phone||lowMemory||tier===0,mobile:phone,freeze:params.has('freeze'),
     adaptive:params.get('adaptive')!=='0'&&prefs.adaptive!==false,
     reduce:prefs.reduce??reduced,sound:prefs.sound??true,
     gestures:true,hints:prefs.hints!==false,
@@ -39,7 +39,7 @@ export function display(settings,camera,view,renderer,pipeline){
     if(settings.freeze)return 1;
     const n=settings.tier;
     const native=devicePixelRatio||1;
-    const maxPixels=[settings.safe?360000:settings.lean?640000:1048576,1695744,3145728,8294400][n];
+    const maxPixels=[settings.lean?640000:1048576,1695744,3145728,8294400][n];
     const maxDim=renderer.capabilities.maxTextureSize;
     const limit=Math.min(maxDim/innerWidth,maxDim/innerHeight,Math.sqrt(maxPixels/(innerWidth*innerHeight)));
     const maxDensity=settings.mobile?[1.28,1.63,2,2.48][n]:[1,1,1.5,2][n];
