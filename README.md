@@ -8,6 +8,12 @@ To reach the street, turn back through the apartment and take the lift. A trail 
 
 [Play on desktop](https://spacecity.world-execute.chatgpt.site/) · [Watch the trailer](https://spacecity.world-execute.chatgpt.site/?trailer) · [Performance](docs/performance.md) · [Review history](docs/review.md) · [4K captures and source recordings](https://github.com/Haoming9527/the-world-above/releases/tag/v1.0.0)
 
+## How Space City was built
+
+I gave Codex one creative brief and used [my Realistic skill](https://github.com/Haoming9527/realistic/tree/783c077a52aa1f14b682fb8d588e2deea53e00af). [Explore the build timeline](https://haoming9527.github.io/the-world-above/) and select **Inputs** to read the brief and all 23 follow-ups through “publish it”. Switch to **All** to follow the code, tests and reviews alongside the conversation.
+
+[Read the GitHub Release](https://github.com/Haoming9527/the-world-above/releases/tag/build-log-2026-12-30) · [Download logs.zip](https://github.com/Haoming9527/the-world-above/releases/download/build-log-2026-12-30/logs.zip)
+
 ## Run the world
 
 Phones and tablets open a lightweight trailer and can copy the desktop link. The game and world assets load on computers only. The [trailer production guide](tools/trailer/README.md) covers the 4K camera paths and score.
