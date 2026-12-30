@@ -43,6 +43,8 @@ async function aim(pose){
 
 function exposure(halfFloatType){
   const {land,view,renderer,time,draw}=window.app;
+  // Compare alternate shading on exactly the same terrain batches.
+  window.app.portals.hills.split=false;
   const overrides=[];
   const mark='gl_FragColor=vec4(lightThroughAir(col,vP),1.);';
   const label='if(loc.x>-190.&&loc.x<73.&&loc.y< -331.1&&loc.y> -332.05&&vHeight<-.05&&vHeight>-2.5)gl_FragColor=vec4(1.,0.,1.,1.);';

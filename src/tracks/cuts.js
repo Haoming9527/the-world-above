@@ -193,7 +193,10 @@ export function installTrackCuts(app,portals,contact=null){
     mat.fragmentShader=mat.fragmentShader.replace(main,
       (shadow?'varying vec2 vT;\n':'')+cutGLSL+`
       void main(){
-        if(railCut(vec2(16084.95438638,20480.)*(vT-.5)))discard;`);
+        #ifndef CONTINUOUS_GROUND
+          if(railCut(vec2(16084.95438638,20480.)*(vT-.5)))discard;
+        #endif
+      `);
     if(contact&&!shadow&&mat.fragmentShader.includes('sky*=shelter.x;')){
       Object.assign(mat.uniforms,contact.uniforms);
       mat.fragmentShader=mat.fragmentShader

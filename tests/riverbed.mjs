@@ -18,6 +18,8 @@ try{
   await page.evaluate(installFrameProbe);
   log.device=await page.evaluate(({versions,coverage})=>{
     const {time,land,settings,display,renderer:r,view:v}=app;
+    // Compare alternate shading on exactly the same terrain batches.
+    window.app.portals.hills.split=false;
     settings.adaptive=false;settings.freeze=false;display.resize();
     time.meter=true;time.rate=0;time.snap=true;
     const parts=land.ground.parts,base=versions.base;

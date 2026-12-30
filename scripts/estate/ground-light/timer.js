@@ -3,6 +3,8 @@
 export async function install(){
   const app=window.app;
   const {renderer,land,ways}=app,gl=renderer.getContext();
+  // Compare alternate shading on exactly the same terrain batches.
+  window.app.portals.hills.split=false;
   const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
   if(!ext)throw Error('No GPU timer extension');
   const slot=await import('/src/land/estate/diffuse.js');

@@ -12,6 +12,8 @@ try{
   if(measureGrade)await chooseGrade(page,url);
   const result=await page.evaluate(async ([n,grade])=>{
     const {renderer,camera,shadows,land,time,user,view,actions,draw}=app;
+    // Compare alternate shading on exactly the same terrain batches.
+    window.app.portals.hills.split=false;
     const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
     if(!ext)throw Error('No WebGL2 timer queries');
     app.settings.adaptive=false;

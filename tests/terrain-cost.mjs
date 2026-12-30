@@ -37,7 +37,7 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
     ground.group.add(o);o.visible=false;return o;
   });
   const lens=app.portals.hills;
-  const apply=lens.apply;
+  const apply=lens.apply,partition=lens.split&&kinds.includes('shared');
   let crop=true;
   lens.apply=()=>{if(crop)apply()};
   const omission={
@@ -48,7 +48,7 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
     crop:s=>s.replace('base=cultivated(','if(false)base=cultivated(')
   };
   for(const id of kinds){
-    if(id==='base'||id==='dual'||id==='uncut'){modes[id]=mains;continue}
+    if(id==='base'||id==='dual'||id==='uncut'||id==='shared'){modes[id]=mains;continue}
     const change=versions[id];
     if(!change&&!omission[id])throw Error('Missing variant '+id);
     modes[id]=mains.map(m=>variant(m,change?s=>{
@@ -57,7 +57,7 @@ const data=await page.evaluate(async({frames,views,kinds,versions})=>{
     }:omission[id],id));
   }
   function select(key){
-    crop=key!=='uncut';
+    crop=key!=='uncut';lens.split=partition&&key!=='shared';
     for(const [i,{mesh}] of ground.parts.entries()){
       depth[i].visible=key==='dual';
       mesh.material=modes[key][i];

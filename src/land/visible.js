@@ -63,27 +63,91 @@ export function terrainBounds(survey){
     return out;
   };
 }
-function selection({g,tile,mesh},bounds){
+
+// Bound each cutting in unrolled survey space. In the chord frame the
+// centre lies at t * (1 - t) * (a + b * t) for t in [0,1]. Its absolute
+// displacement never exceeds 1/4 of the larger end coefficient. Keep
+// the full lateral width and a guard for crest fitting and interpolation.
+export function cuttingTest(axes,curves){
+  const boxes=axes.map(({x,y,z:u,w:v},i)=>{
+    const {x:run,y:a,z:b,w:width}=curves[i];
+    const r=width+Math.max(Math.abs(a),Math.abs(a+b))*.25+4;
+    const s=x+run*u,t=y+run*v;
+    return [Math.min(x,s)-r,Math.min(y,t)-r,Math.max(x,s)+r,Math.max(y,t)+r];
+  });
+  return (x,z,w)=>{
+    const s=C*(x-.5),b=L*(z-.5),u=C*w,v=L*w;
+    // Keep two extra grid intervals on all four sides. The uncertainty of
+    // a pixel grows with its projected footprint on a distant skirt.
+    for(const q of boxes){
+      if(s+1.125*u>=q[0]&&b+1.125*v>=q[1]&&s-.125*u<=q[2]&&b-.125*v<=q[3])return true;
+    }
+    return false;
+  };
+}
+
+function bucket(g,capacity){
+  const geometry=new T.InstancedBufferGeometry();
+  geometry.setAttribute('position',g.attributes.position);
+  geometry.setIndex(g.index);
+  const list=new T.InstancedBufferAttribute(new Float32Array(3*capacity),3).setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute('tile',list);
+  geometry.instanceCount=0;
+  return {geometry,list,fill(n){
+    geometry.instanceCount=n;
+    if(n){list.clearUpdateRanges();list.addUpdateRange(0,n*3);list.needsUpdate=true}
+  }};
+}
+
+// Only a handful of tiles carry tunnel mouths. Compiling a discard on
+// the entire valley can force fragment shading even behind opaque walls.
+// The second program shares every uniform and the entire vertex stage.
+function openGround(mesh,g,capacity,rank){
+  const source=mesh.material;
+  const {railCutAxes,railCutCurves}=source.uniforms??{};
+  if(!railCutAxes||!railCutCurves||!mesh.parent||!source.fragmentShader.includes('CONTINUOUS_GROUND'))return null;
+  const nearCut=cuttingTest(railCutAxes.value,railCutCurves.value);
+  const {vertexShader,fragmentShader,uniforms,defines}=source;
+  const material=new T.ShaderMaterial({name:source.name+' • continuous',vertexShader,fragmentShader,uniforms,
+    defines:{...defines,CONTINUOUS_GROUND:1}});
+  function span(delta){
+    const bin=bucket(g,capacity);
+    const plane=new T.Mesh(bin.geometry,material);
+    plane.name=mesh.name+' • continuous';plane.visible=false;
+    plane.frustumCulled=false;plane.renderOrder=rank+delta;
+    plane.layers.mask=mesh.layers.mask;
+    mesh.parent.add(plane);
+    return {...bin,plane};
+  }
+  return {rank,before:span(-.001),after:span(.001),nearCut,source,version:source.version,cut:new Uint8Array(capacity)};
+}
+
+function selection({g,tile,mesh},bounds,separate,index){
   const extents=new Float32Array(6*tile.count);
-  const visible=new T.InstancedBufferGeometry();
-  visible.setAttribute('position',g.attributes.position);
-  visible.setIndex(g.index);
-  const eye=new T.InstancedBufferAttribute(new Float32Array(tile.count*3),3).setUsage(T.DynamicDrawUsage);
-  visible.setAttribute('tile',eye);
-  visible.instanceCount=0;
-  let version=-1;
-  function crop(planes,changed){
+  const primary=bucket(g,tile.count);
+  const normalOrder=mesh.renderOrder;
+  const other=separate?openGround(mesh,g,tile.count,normalOrder+.01*index):null;
+  const order=new Uint16Array(tile.count);
+  let version=-1,lastSplit=false,n=0;
+  function crop(planes,changed,partition){
     if(!mesh.visible){version=-1;return 0}
+    // An inspection tool may substitute a different surface. Always draw
+    // the requested material on every tile in that case.
+    const split=!!(partition&&other&&other.source===mesh.material&&other.version===mesh.material.version);
     if(version!==tile.version){
       for(let j=0;j<g.instanceCount;j++){
         const i=3*j;
-        bounds(tile.array[i],tile.array[i+1],tile.array[i+2],extents,j*6);
+        const x=tile.array[i],z=tile.array[i+1],w=tile.array[i+2];
+        bounds(x,z,w,extents,j*6);
+        if(other)other.cut[j]=other.nearCut(x,z,w);
       }
       changed=true;version=tile.version;
     }
-    if(changed){
-      let n=0;
+    if(changed||lastSplit!==split){
+      lastSplit=split;
+      n=0;
       const volume=extents;
+      let first=tile.count,last=0;
       tiles:for(let j=0;j<g.instanceCount;j++){
         const m=6*j;
         const x=volume[m],y=volume[m+1],z=volume[m+2];
@@ -92,25 +156,43 @@ function selection({g,tile,mesh},bounds){
           const {normal:a,constant:b}=planes[k];
           if(a.x*x+a.y*y+a.z*z+b+Math.abs(a.x)*dx+Math.abs(a.y)*dy+Math.abs(a.z)*dz<0)continue tiles;
         }
-        const t=3*j;
-        eye.setXYZ(n++,tile.array[t],tile.array[t+1],tile.array[t+2]);
+        if(split&&other.cut[j]){first=Math.min(first,n);last=n+1}
+        order[n++]=j;
       }
-      visible.instanceCount=n;
-      if(n){
-        eye.clearUpdateRanges();eye.addUpdateRange(0,n*3);eye.needsUpdate=true;
+      // Keep every instance in survey order, even the crack skirts. At
+      // a grazing angle two such edges can round to identical depth.
+      function copy(bin,a,b){
+        for(let j=a;j<b;j++){
+          const t=3*order[j];
+          bin.list.setXYZ(j-a,tile.array[t],tile.array[t+1],tile.array[t+2]);
+        }
+        bin.fill(b-a);
+      }
+      if(!split)copy(primary,0,n);
+      else{
+        if(!last)first=last=n;
+        copy(other.before,0,first);copy(primary,first,last);copy(other.after,last,n);
       }
     }
-    mesh.geometry=visible;
-    return visible.instanceCount;
+    mesh.geometry=primary.geometry;
+    if(other){
+      if(split)mesh.renderOrder=other.rank;
+      other.before.plane.visible=split&&other.before.geometry.instanceCount>0;
+      other.after.plane.visible=split&&other.after.geometry.instanceCount>0;
+    }
+    return n;
   }
-  return {crop,restore(){mesh.geometry=g}};
+  return {crop,restore(){
+    mesh.geometry=g;mesh.renderOrder=normalOrder;
+    if(other)other.before.plane.visible=other.after.plane.visible=false;
+  }};
 }
-export function terrainView({ground,survey},camera,target){
+export function terrainView({ground,survey},camera,target,separate=true){
   const bounds=terrainBounds(survey);
-  const bins=ground.parts.map(part=>selection(part,bounds));
+  const bins=ground.parts.map((part,index)=>selection(part,bounds,separate,index));
   const frustum=new T.Frustum(),last=new T.Matrix4(),next=new T.Matrix4();
   let count=0;
-  return {get count(){return count},
+  const options={split:separate,get count(){return count},
     apply(){
       next.copy(camera.projectionMatrix);
       // The exposure pass can shift the projection up to 7/16 of a pixel
@@ -126,8 +208,9 @@ export function terrainView({ground,survey},camera,target){
         last.copy(next);
       }
       count=0;
-      for(const group of bins)count+=group.crop(frustum.planes,changed);
+      for(const group of bins)count+=group.crop(frustum.planes,changed,options.split);
     },
     restore(){for(const group of bins)group.restore()}
   };
+  return options;
 }

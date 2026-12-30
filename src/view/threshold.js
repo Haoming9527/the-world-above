@@ -9,7 +9,7 @@ import {roomMask} from './room-mask.js';
 export function threshold(app){
   const {camera,home,land,sun,time,renderer}=app;
   const maskRoom=roomMask(app);
-  const hills=terrainView(land,camera,app.view.target);
+  const hills=terrainView(land,camera,app.view.target,renderer.capabilities.reversedDepthBuffer);
   const updateOrder=(g,n=20)=>g.traverse(o=>{
     if(o.isGroup)o.renderOrder=n;
     if(o.isMesh&&!o.material.transparent)o.renderOrder=Math.max(n,o.renderOrder);

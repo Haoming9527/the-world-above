@@ -37,3 +37,22 @@ See [the rendering checks](preflight.md) and [the station visibility tests](stat
 ## Integration check
 
 With the expanded forest, canopy depth pass, buttress shadows and service deck supports, all 24 isolated HDR terrain comparisons matched on both profiles. Both desktop whole-scene comparisons changed three display pixels by one level in total. Compact at 499 × 1080 retained exact HDR and display values. The framebuffer used four samples on desktop and two on compact. The balcony submitted 245 of 793 patches on desktop and 85 of 316 on compact. Median rendering time for the terrain there was 4.368 ms against the uncut 4.452 ms on desktop, and 0.852 ms against 0.878 ms on compact.
+
+## Tunnel mouths and early depth rejection
+
+Only the four railway cuttings can remove terrain fragments. A conditional discard inside the fragment program made the GPU shade large areas behind walls. Omitting the hidden river bed changed the reflection buffer, even where the colour of the river looked unchanged. That experiment was rejected.
+
+With reversed depth the main eye pass separates the list for each quadrant at the first and last visible tiles that could contain a cutting. For a lateral curve parameterized by `t(1-t)(a + bt)` on the unit interval, the maximum magnitude cannot exceed one quarter of the greater of `|a|` and `|a+b|`. The bounds include the full width, a 4 m survey margin and two grid cells on every side. Tiles in that interval run the original shader. The tiles before and after it share the same uniforms, vertex code, materials, textures and light response, with the discard compiled out. This also preserves the order in which overlapping skirts arrive at equal depth. Reflections and shadow maps still receive the complete terrain. The logarithmic depth path keeps the original program on all tiles.
+
+At four quadrants of 3,072 entries the two extra lists, cut flags and source indices cost 324 KiB in typed arrays, plus up to 288 KiB in instance attributes on the GPU. There are at most eight extra instanced calls. For controlled timing of **other** material variations set `app.portals.hills.split=false` in the test tab, as in the estate lighting comparison.
+
+```sh
+npm run build
+node --test tests/terrain-view.test.mjs tests/terrain-cuts.test.mjs
+DIST=dist node tests/terrain-probe.mjs ../scratch/cuts '{"tunnels":true}'
+DIST=dist node tests/terrain-probe.mjs ../scratch/cuts-touch '{"tunnels":true,"q":0}'
+DIST=dist node tests/terrain-cost.mjs '{"cull":true,"kinds":["base","shared"],"frames":32}' ../scratch/ground-time.json
+DIST=dist node tests/terrain-cost.mjs '{"cull":true,"kinds":["base","shared"],"frames":32,"q":0,"width":390,"height":844,"touch":true}' ../scratch/ground-touch-time.json
+```
+
+The CPU check includes 688,296 samples over the four curves. The browser check adds four angles at each portal to the existing 24 perspectives. It compares all three resolved coordinates in a half-float pass on the same multisample buffer. The regular HDR and display comparisons run separately. The control program is repeated to bound differences from unrelated draws in the frame. For a material comparison, `base` is the shipping split, and `shared` runs the cut shader on the same visible tiles throughout.
