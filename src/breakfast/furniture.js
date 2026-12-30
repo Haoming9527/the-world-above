@@ -101,6 +101,13 @@ function chairEnd(g,ash,s) {
     [0,.005,1],[.0008,.0074,1],[.002,.0086,1],[.0036,.009,1],
     [.0036,.009,.81],[.0036,.009,.55],[.0036,.009,.342],[.0036,.009,.13],[.0036,.009,0]
   ];
+  // Unroll the small radii in both directions. The palm end has a
+  // vertical span where projecting only onto the top collapses a UV axis.
+  const rise=sections.map(()=>0);
+  for(let i=7;i>0;--i){
+    const [a,b]=sections[i],[c,d]=sections[i+1];
+    rise[i]=rise[i+1]+Math.hypot(a-c,b-d)+a-c;
+  }
   const rest=patch(64,sections.length-1,(u,v,i,j)=>{
     const [cut,y,k]=sections[j];
     const [a,b]=gusset(i,.052-cut,.287-cut,.034-cut);
@@ -109,9 +116,10 @@ function chairEnd(g,ash,s) {
     const x=s*(.305+.011*t)+a*k*(.593+.407*t);
     const shade=1-.089*exp(-((z-.217)**2)*147-((a+.014*s)**2)*820);
     // Through the exposed end, continue the slight rake of the growth rings.
-    const end=Math.max(0,(abs(b)*k-.253)/(.034-cut));
-    const grain=.4*a/.052+.34*s*end*end;
-    return [x,.576+.007*t+y,z,seed+x+(.009-y)*grain,seed+z,shade];
+    const side=sign(a)*Math.max(0,(abs(a)-.018)/(.034-cut));
+    const end=sign(b)*Math.max(0,(abs(b)*k-.253)/(.034-cut));
+    const grain=rise[j]*side+(.009-y)*.34*s*end*end;
+    return [x,.576+.007*t+y,z,seed+x+grain,seed+z+rise[j]*end,shade];
   },{wrap:true});
   cutEnds(rest,2);
   put(g,'Palm rest',rest,ash);

@@ -33,6 +33,8 @@ node scripts/light/timber/check.mjs
 python3 scripts/light/timber/check.py
 ```
 
+Both palm rests continue their grain around the rolled edge. A top projection had collapsed the wood directions on 80 vertical facets. The unfolding now keeps all 3,072 triangles regular. The check rejects a fold in the texture on any exposed facet. A new 58-sample-per-metre export retained the room triangles, lighting receivers and chart descriptors byte for byte.
+
 The WebP check decodes the two source dyes, regenerates the height fields and compares the shipped maps. The Node check compares every affected triangle in the real lighting export for both quality settings. Each profile contained 84,478 such triangles. The furniture checks cover 53 contacts, 63 supported books and all 1,953 book pairs. The cooked pullover has no intersecting faces or chair crossings. Its smallest gap is 0.146 mm.
 
 With the application on Vite, set `WORLD_URL` if the server runs at another origin. The optional `READ=1` uses the development engine module to measure lighting before exposure. It needs float colour targets. The closer inspection poses use the free space around the table and armchair.

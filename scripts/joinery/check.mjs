@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from 'three';
 import {createSurfaces,surfaceCatalog} from '../../src/surfaces/index.js';
+import {buildChair} from '../../src/breakfast/furniture.js';
 import {createBreakfast} from '../../src/breakfast/index.js';
 import {createLibrary} from '../../src/library/index.js';
 import {finishes} from '../../src/home/shell.js';
@@ -116,6 +117,36 @@ async function verify(compact){
   console.log(compact?'Compact':'Standard',counts,'strong end cuts',endCuts);
   return {hash:meta.hash,counts,endCuts};
 }
+
+// At the vertical cut the grain must still have two independent tangents.
+// An orthographic top projection collapses the end face into a line.
+function checkArms(){
+  const chair=buildChair({});
+  let total=0;
+  const p=[0,1,2].map(()=>new T.Vector3());
+  const t=[0,1,2].map(()=>new T.Vector2());
+  chair.traverse(part=>{
+    if(part.name!=='Palm rest')return;
+    const {index,attributes:{position,uv,normal}}=part.geometry;
+    for(let j=0;j<index.count;j+=3){
+      let up=0;
+      for(let k=0;k<3;k++){
+        const i=index.getX(j+k);
+        p[k].fromBufferAttribute(position,i);
+        t[k].fromBufferAttribute(uv,i);
+        up+=normal.getY(i);
+      }
+      const area=p[1].sub(p[0]).cross(p[2].sub(p[0])).length();
+      const scale=t[1].sub(t[0]).cross(t[2].sub(t[0]))/area;
+      assert(Number.isFinite(scale)&&Math.abs(scale)>.01);
+      if(up>-.93*3)assert(scale<0,'Grain folds back on a visible edge');
+      total++;
+    }
+  });
+  assert(total>0);
+  console.log('Regular palm rest UV triangles',total);
+}
+checkArms();
 
 const full=await verify(false),pocket=await verify(true);
 assert.deepEqual(full,pocket);
