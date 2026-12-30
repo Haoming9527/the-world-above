@@ -22,6 +22,8 @@ Trees use the [grove’s meshes, bark and leaf sources](grove.md). The leaf litt
 
 Each occupied 4 × 4 area of the 1,792 × 2,048 planting chart has a distant representation. Of 174,697 instances drawn across the whole rim, 91,046 retain a single tree’s measured size, root, rotation and nursery variant. These include cells holding up to three trees, or eight where a field boundary or orchard crosses the cell. This preserves gates and open ground in the spaces between crowns. Larger stands share twelve measured group shapes.
 
+Deep broadleaf, pine and mixed woods carry a second age variation on the scale of canopy gaps. A smooth field repeats across the angular seam and follows an oblique grain through the existing survey. Local younger growth has less height and spread and admits more light to the ground. The original planting and collision reservations stay fixed. Surveyed leaf age passes from the branch meshes to each projected crown. Distant groups retain the mean age of their actual members alongside the atlas row, without extra per-instance storage.
+
 The shader uses the eye direction and local gravity to interpolate three side projections and one view from above. A software pass measures solar access through tree geometry and attenuates the light through neighbouring crown volumes. The renderer reconstructs the directional response under the moving relay, adds sky light and applies the habitat’s cloud and air models. It rejects stands outside the camera frustum before evaluating light transport. The bound includes the height of the tree, the farthest rotated corner of the projection and the rise of the terrain it spans.
 
 Closer to the eye the groups resolve into individually rotated tree projections. Each gets its own elevation, width, height, tint, shadow and silhouette. A 64 × 64 cell cache retains recently used terrain sectors. A smaller pool streams the grove’s wind-responsive foliage and branch geometry in 32 × 16 cell patches. Understorey uses a separate 8 × 8 grid. The full and compact settings use the same stems. The two ends of each distance interval mark the limits of the transition.
@@ -33,7 +35,7 @@ Closer to the eye the groups resolve into individually rotated tree projections.
 | 2 | 138–190 | 784–1,176 | 48–72 |
 | 3 | 162–223 | 987–1,460 | 54–83 |
 
-The intermediate surveyed crown uses a 6 × 8 surface shared with the planted district. Its depth follows the same side and overhead views as the leaves. It flattens gradually before the next distance level. Directional shadow samples across this surface distinguish the lit shoulders of a tree from the darker foliage beneath. The zenith light transfer and leaf depth control diffuse sky access. At larger distances, irregular growth at the crown can shift the projected tips by up to 1.02 m without shifting the root. The vertical remapping of the skirt is monotonic and fixes both ends.
+The planted grove can use a 6 × 8 surface with depth sampled from the leaf views. The streamed survey projects its individual crowns on two triangles. Directional shadow samples distinguish the lit shoulders of a tree from the darker foliage beneath. The zenith light transfer and leaf depth control diffuse sky access. As individual crowns and wider groups turn from side to overhead projections, the angular light response accounts for the partial shade of neighbouring crowns. At larger distances, irregular growth at the crown can shift the projected tips by up to 1.02 m without shifting the root. The vertical remapping of the skirt is monotonic and fixes both ends.
 
 Across open water inside the port survey, the existing shrubs under riverbank trees stay in a separate resident batch. Their outer fades are 234–320, 346–423, 444–534 and 509–618 m at levels 0 to 3 respectively. The screen size limit may fade a small shrub sooner. The ordinary close grass continues to stream from the smaller cells. No additional map or geometry download is required.
 
@@ -67,7 +69,7 @@ shadows.update(camera)
 
 ## Reproducing the assets
 
-The five files under `public/forest` occupy 1,423,689 bytes. Their build uses the aligned rasters and source watercourses from the [geography generator](../scripts/geography/README.md), the [network masks](network.md), the installed survey, estate and grove. After installing the project’s Node dependencies, run these commands from the application root. A complete geographical rebuild needs the storage and network access described in the geography guide.
+The five survey files under `public/forest` occupy 1,423,689 bytes. The separate [north bank mesh](north-bank.md#reproduce-the-geometry-and-physical-checks) brings the total to 1,912,706 bytes. Their build uses the aligned rasters and source watercourses from the [geography generator](../scripts/geography/README.md), the [network masks](network.md), the installed survey, estate and grove. After installing the project’s Node dependencies, run these commands from the application root. A complete geographical rebuild needs the storage and network access described in the geography guide.
 
 ```sh
 python3.11 -m venv /tmp/forest-tools
@@ -88,7 +90,7 @@ node scripts/forest/passages.mjs /tmp/passages.json /tmp/forest-build/plots.bin
 
 Omitting `--out` writes to the published directory. Keep the unaugmented 1,047,487-root plan from `field.py` for regenerating the estate and road verges. Once these are in place, `margins.py` checks their reservations, crop codes and published path widths. It adds 27,175 positions to empty cells and verifies that every existing stem retains its age and species code. The two canopy atlases are generated from the 144-pixel tree projections. Individual trees reuse the existing nursery textures, saving four rows in each atlas. The litter maps are unchanged.
 
-For checks against the installed runtime data alone, use the following commands. The last three need a development server at `WORLD_URL`, defaulting to `http://127.0.0.1:5178/`. GPU timing also requires the WebGL 2 disjoint timer query extension.
+For checks against the installed runtime data alone, use the following commands. The browser checks need a development server at `WORLD_URL`, defaulting to `http://127.0.0.1:5178/`. GPU timing also requires the WebGL 2 disjoint timer query extension.
 
 ```sh
 node scripts/forest/verify.mjs
@@ -99,6 +101,7 @@ LOG_DEPTH=1 QUICK=1 node scripts/forest/profile.mjs /tmp/forest-log-depth
 node scripts/forest/margins.mjs /tmp/field-web --limit --frames 19 --views loggia,east,west,farm,garden,walk
 node scripts/forest/margins.mjs /tmp/field-compact --compact --limit
 node scripts/forest/margins.mjs /tmp/field-canopy --coverage --limit --skip-images
+node scripts/forest/margins.mjs /tmp/field-stands --stands --limit --skip-images
 ```
 
 ## Validation and performance
@@ -111,13 +114,20 @@ The new stems remain at least 5.136 m from the edge of a surveyed road, 10.903 m
 
 The JavaScript passage test reconstructed the actual planting at the two quality extremes. It sampled the ground and checked trunk clearance 162,356 times. With a 0.12 m allowance for shrub movement the narrowest measured passage was 1.151 m. The player walked each passage and ran back at 30 simulation steps per second, completing 8,776 traversals. The maximum lateral drift was 7 mm. This is a local terrain, trunk and shrub check. Some slopes reach 53% grade and an opening through the hedge does not imply a surfaced path leading to it.
 
-Twenty-four fixed views compare the intermediate crowns to the distant representation at 941 m. The instrument renders isolated crown coverage into a separate linear target and measures the central 360 × 280 pixels before film processing. Across eight plantings and three angles, median coverage intersection divided by union was 86.5%. The median distant-to-intermediate area ratio was 1.002. During the actual blend, the ratio ranged from 0.942 to 1.052. The lowest overlap was 54.2% looking down into a dense conifer stand.
+The [handoff test](../scripts/forest/silhouette.js) forces individual crowns, distant stands and the actual blend at a fixed 941 m range. It measures the central 360 × 280 pixels of an isolated linear render before film processing. The area ratio compares distant coverage to individual coverage. The green ratio compares mean green radiance per covered sample. The blend ratio divides blended area by the mean of both endpoints.
+
+| Test | Median mask intersection over union | Median area ratio | Median green ratio | Blend ratio range |
+|---|---:|---:|---:|---:|
+| Eight plantings, three angles each | 91.2% | 1.001 | 0.985 | 0.981–1.027 |
+| Twelve dense woods, three angles each | 58.4% | 1.003 | 0.976 | 0.953–1.108 |
+
+The denser plots include groups in early regrowth and exposed treetops. Viewed from above, one of these plots had 30.4% mask overlap and 24.2% more coverage at the far endpoint. At those angles the projection approximates the arrangement of individual gaps. The main contour and average light survive the transition more faithfully than the fine outlines.
 
 The [sun transmission check](../scripts/forest/transmission.mjs) uses an isolated tree of 5 m crown radius on a tangent plane. It compares the paired sampling rule to an independent three-point Gaussian integral on each of the linear sections of the bilinear cover map. The product of cover and vertical density is at most fourth degree there, so the reference integral is exact up to rounding. Across 10,400 combinations of grid scale, heading, position and solar elevation, the absolute error in transmitted sunlight averaged 0.184 percentage points. The 95th percentile was 0.928 points and the maximum was 4.224. The test checks numerical integration of this model. It excludes actual foliage geometry, shadow map filtering, interpolation between mip levels and curved terrain.
 
 Evaluating only the midpoint of each height interval overestimated leaf density on a uniformly covered site by up to 9.5%. The final formula integrates the weight of each interval and samples at its weighted centre. In the same uniform case the largest residual in double precision was below 4 × 10⁻¹⁶.
 
-### Measuring the field margins
+### Earlier field margin measurements
 
 Two matched Chrome builds on the same NVIDIA GB10 used a 16-unit texture cap, an open balcony door and fixed viewpoints. The test alternated 27 whole-scene WebGL timer queries with 27 frames timing the affected draws separately. The affected draws comprise the terrain, paths, intermediate crowns and distant canopy. The numbers are median GPU milliseconds. The whole scene can include driver stalls. Level 2 used 1920 × 1080 pixels and level 0 used a 390 × 844 touch emulation on the same desktop hardware.
 

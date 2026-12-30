@@ -63,7 +63,11 @@ void main(){
   vec3 eye=normalize(cameraPosition-base-B*.53);
   vec2 bearing=vec2(dot(east,eye),dot(north,eye));
   bearing=length(bearing)<1.e-6?vec2(0.,1.):normalize(bearing);
-  float elevation=smoothstep(.50,.841,dot(up,eye));
+  #ifdef STREET_TREE
+    float elevation=smoothstep(.50,.841,dot(up,eye));
+  #else
+    float elevation=smoothstep(.31,.815,dot(up,eye));
+  #endif
   float row=floor(instanceColor.y);
   vec2 st=position.xy;
   vec3 point;
@@ -137,7 +141,13 @@ void main(){
   vP+=tilt*side*min(.071*length(B),.72)*lift*mix(.49,1.,willow);
   vLights=vec4(instanceColor.x,tint,instanceColor.z,
                cloudVisibility(base+B*.65,uAperture,uTime)*visibility);
-  vLights.z*=mix(.31,1.108,min(1.,st.y+.91*elevation));
+  #ifdef STREET_TREE
+    vLights.z*=mix(.31,1.108,min(1.,st.y+.91*elevation));
+  #else
+    // The forest plate already carries sky transfer and self-shadow on
+    // its growing tips. Reserve the extra shelter for the lower branch.
+    vLights.z*=mix(.46,1.02,min(1.,st.y+.91*elevation));
+  #endif
   vec4 mvPosition=viewMatrix*vec4(vP,1.);
   gl_Position=projectionMatrix*mvPosition;
   #include <logdepthbuf_vertex>
@@ -150,7 +160,11 @@ vec4 bough(sampler2D mapField,vec2 st){
   float size=length((abs(dx)+abs(dy))*vec2(textureSize(canopy,0)));
   // Preserve separate gaps between shoots, returning to the full
   // filter width once a pixel covers several twigs.
-  float f=.339+.661*smoothstep(6.,18.,size);
+  #ifdef STREET_TREE
+    float f=.339+.661*smoothstep(6.,18.,size);
+  #else
+    float f=.56+.44*smoothstep(6.,18.,size);
+  #endif
   return textureGrad(mapField,st,dx*f,dy*f);
 }
 float transfer(vec2 st,vec4 weights,float zenith){
@@ -236,6 +250,11 @@ void main(){
   float gain=1.+mix(grazing,side,smoothstep(.23,.57,dot(light,up)));
   float skyRay=clamp((finish.a*255.-64.)/191.,0.,1.);
   float roof=vCap.w;
+  #ifndef STREET_TREE
+    // As the tree reveals the top projection it no longer needs
+    // the full side view compensation for sunlit upper foliage.
+    gain=mix(gain,1.,.67*roof);
+  #endif
   float skyHeight=smoothstep(.19,.99,mix(height,1.,roof));
   // A patch of sunlit upper foliage can also see the bright zenith
   // while a skirt of hanging shoots screens the concave volume behind.
@@ -244,9 +263,17 @@ void main(){
   albedo*=mix(vec3(1.01,.974,.904),vec3(.90,.924,1.02),willow);
   albedo*=mix(1.,varied,.69+.31*willow);
   float mass=smoothstep(.05,.31,height+roof);
-  openness*=mix(.946,openLeaf*(.53+.40*skyHeight+1.06*skyRay),mass);
-  float plume=1.-smoothstep(.5,.97,pigment.a);
-  direct*=(.74+.45*skyHeight)*(1.+.35*plume*skyHeight);
+  #ifdef STREET_TREE
+    openness*=mix(.946,openLeaf*(.53+.40*skyHeight+1.06*skyRay),mass);
+    float plume=1.-smoothstep(.5,.97,pigment.a);
+    direct*=(.74+.45*skyHeight)*(1.+.35*plume*skyHeight);
+  #else
+    // Thin ends already carry the unoccluded solar integral. Coverage
+    // controls area only. Use the zenith coefficient for the diffuse sky
+    // and a broad distribution of side light through the canopy.
+    openness*=mix(.91,(.70+.26*skyHeight+.59*skyRay)*mix(1.,openLeaf,.48),mass);
+    direct*=mix(.88,1.,skyHeight);
+  #endif
   if(row>=4.&&row<5.){
     albedo*=vec3(.83,.97,1.14);
   }

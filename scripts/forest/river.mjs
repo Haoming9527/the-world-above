@@ -3,16 +3,18 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {gunzipSync} from 'node:zlib'
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {readPlan,plot,NX,NZ} from '../../src/forest/plan.js'
+import {readPlan,plot,NX,NZ,species} from '../../src/forest/plan.js'
 import {groundQuat,toXYZ,toSHZ,Y,upAt} from '../../src/base/space.js'
 import {decodeGrove} from '../../src/grove/decode.js'
 import {indexStreets} from '../../src/ways/survey.js'
 import {survey} from '../tracks/survey.mjs'
+import {border} from '../../src/forest/nursery.js'
 
 const load=name=>readFile(new URL('../../public/'+name,import.meta.url))
 const raw=async name=>Uint8Array.from(await load(name)).buffer
 const plots=readPlan(gunzipSync(await load('forest/plots.bin')))
 const meshes=await decodeGrove(await raw('forest/forks.bin'))
+const grove=await decodeGrove(await raw('grove/grove.bin'))
 const field=survey()
 const walk=indexStreets(await raw('network/streets.bin'),[],await raw('estate/steps.bin'))
 const lanes=new Map()
@@ -22,7 +24,7 @@ for(const ref of walk.addresses.subarray(512*640)){
   if(s>390||s< -290||z< -555||z> -220)continue
   lanes.set(id,{s,z,a,b,inverse:1/(a*a+b*b),width:((ref>>>20)&255)*.05})
 }
-const result={layouts:[],rooted:0,bytes:0,instances:0,spread:[],lanes:lanes.size}
+const result={layouts:[],rooted:0,bytes:0,instances:0,families:{},updated:0,spread:[],lanes:lanes.size}
 assert(lanes.size>24)
 const arms=new Set()
 for(const [key,g] of meshes){
@@ -95,8 +97,8 @@ for(const [key,g] of meshes){
   if(level==='2')assert(skyHi-skyLo>.69&&lit/total>.18&&lit/total<.9)
   result.layouts.push({key,vertices:n,triangles:g.index.count/3,y0,y1,r,sky:total?lit/total:null,aoLo,aoHi})
 }
-assert.equal(meshes.size,6)
-assert.deepEqual(arms,new Set(['willow2','willow3']))
+assert.equal(meshes.size,8)
+assert.deepEqual(arms,new Set(['willow0','willow1','willow2','willow3']))
 const body=2.23
 let clearance=Infinity,opening=Infinity,swing=0,under=0,planted=0,growth=0
 let separation=Infinity,wedges=0
@@ -136,6 +138,35 @@ function clearanceBelow(xyz,index,lanes,id,lod){
   }
 }
 const pos=new Vector3(),qy=new Quaternion()
+// A coarse shrub can project beyond the branch radius of a detailed
+// one. Include the widest extent at every level and the sway envelope.
+const extents=[0,1].map(v=>{
+  let reach=0,amplitude=0
+  for(let lod=0;lod<3;lod++){
+    const {position,twig}=grove.get('shrub'+v+'-'+lod).attributes
+    for(let i=0;i<position.count;i++){
+      reach=Math.max(reach,Math.hypot(position.getX(i),position.getZ(i)))
+      amplitude=Math.max(amplitude,.21*twig.getX(i)+.119*twig.getY(i))
+    }
+  }
+  return {reach,amplitude}
+})
+let shrubs=0,verge=Infinity
+const brush={add(kind,point,q,size,variant){
+  assert.equal(kind,'shrub')
+  const {x:s,y:h,z}=toSHZ(point)
+  assert(Math.abs(h-field.height(s,z)+.038)<1e-7)
+  assert(pos.set(0,1,0).applyQuaternion(q).distanceTo(upAt(s))<1e-9)
+  const {reach,amplitude}=extents[variant]
+  const spread=Math.max(size.x,size.z)*reach+amplitude
+  for(const l of lanes.values()){
+    const x=s-l.s,y=z-l.z,t=Math.max(0,Math.min(1,(x*l.a+y*l.b)*l.inverse))
+    const margin=Math.hypot(x-t*l.a,y-t*l.b)-l.width-spread-.03
+    assert(margin>.18,'Shrub near path at '+[s,z,margin])
+    verge=Math.min(verge,margin)
+  }
+  shrubs++
+}}
 for(let j=NZ/2-54;j<NZ/2-29;j++){
   for(let i=NX/2-24;i<NX/2+20;i++){
     const id=j*NX+i
@@ -144,9 +175,13 @@ for(let j=NZ/2-54;j<NZ/2-29;j++){
     assert(p.width>0&&p.width<=p.w&&p.height<25)
     if(p.width<p.w)growth++
     if(p.z> -361&&p.z< -337&&p.s>=-107&&p.s<=132)result.spread.push([id,p.height,p.fork])
-    if(!p.fork)continue
-    assert.equal(p.kind,2)
-    assert.equal(p.zone,5)
+    if(p.zone!==5||p.s< -190||p.s>138||p.z< -518||p.z> -337)continue
+    border(p,field,brush,2,true)
+    const fork=p.fork!=null
+    if(fork)assert(p.kind===2||p.kind===0)
+    const model=species[p.kind]+(p.fork??p.variant)
+    if(fork)result.families[model]=(result.families[model]??0)+1
+    result.updated++
     const level=field.height(p.s,p.z)
     const q=groundQuat(p.s,new Quaternion()).multiply(qy.setFromAxisAngle(Y,p.angle))
     const point=toXYZ(p.s,level-.018,p.z)
@@ -160,8 +195,11 @@ for(let j=NZ/2-54;j<NZ/2-29;j++){
       const d=Math.hypot(x-t*lane.a,z-t*lane.b)-lane.width
       if(d<p.radius+2)lanesHere.push(lane)
     }
-    for(let lod=0;lod<3;lod++){
-      const g=meshes.get('willow'+p.fork+'-'+lod)
+    // Test both actual branch meshes of every stem inside the cuts.
+    // A retained standard also has a third, simplified 3D silhouette.
+    for(let lod=0;lod<(fork?3:2);lod++){
+      const name=model+'-'+lod
+      const g=meshes.get(name)??grove.get(name)
       const {position,twig}=g.attributes
       const xyz=new Float64Array(position.count*4)
       let deep=0,above=0
@@ -186,11 +224,14 @@ for(let j=NZ/2-54;j<NZ/2-29;j++){
       if(lanesHere.length)clearanceBelow(xyz,g.index.array,lanesHere,id,lod)
       planted++
     }
-    result.instances++
+    if(fork)result.instances++
   }
 }
-console.log(JSON.stringify({...result,planted,growth,clearance,opening,swing,under,separation,wedges},null,2))
-assert(result.instances>30&&planted===3*result.instances)
+console.log(JSON.stringify({...result,planted,growth,clearance,opening,swing,under,separation,wedges,shrubs,verge},null,2))
+assert.equal(result.updated,226)
+assert(shrubs>0&&Number.isFinite(verge))
+assert.deepEqual(Object.keys(result.families).sort(),['plane2','plane3','willow0','willow1','willow2','willow3'])
+assert.equal(planted,2*result.updated+result.instances)
 assert(clearance>.26&&opening>body)
 assert(result.bytes<1600000)
 
@@ -198,7 +239,6 @@ assert(result.bytes<1600000)
 // approved trained forms that happen to be installed in this build.
 if(process.argv[2]){
   const list=JSON.parse(await readFile(process.argv[2],'utf8'))
-  const grove=await decodeGrove(await raw('grove/grove.bin'))
   let min=Infinity,bad=[]
   for(const {s,z,id,matrix} of list){
     const m=new Matrix4().fromArray(matrix)

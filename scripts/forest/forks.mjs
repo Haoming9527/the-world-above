@@ -52,10 +52,42 @@ for(const [name,m] of meshes){
       if(b.shape.intersectsGeometry(a.g,identity))parent[root(a.key)]=root(b.key)
     }
   }
+  if(/^willow[01]-2$/.test(name))attachments(m,parts)
   const trees=[...new Set(parts.map(t=>root(t.key)))]
   const main=root(parts[0].key)
   const floating=parts.filter(t=>root(t.key)!==main)
   console.log(name,pieces.size,trees.length,'groups and',floating.length,'unjoined')
   assert.equal(floating.length,0,'Disconnected bough in '+name)
 }
-assert.equal(meshes.size,6)
+assert.equal(meshes.size,8)
+
+// Streamers inherit a living branch end in the grove's nursery stock.
+// Each two-triangle spray has one constant-v edge per triangle. Their
+// midpoints are the hinges even when texture coordinates are mirrored.
+function attachments(m,parts){
+  const {position,twig,uv}=m.attributes
+  const roots=[],elbows=[],skirts=[]
+  for(let i=0;i<m.index.count;i+=3){
+    const ids=[0,1,2].map(j=>m.index.getX(i+j))
+    if((twig.array[ids[0]*4+2]&7)<4)continue
+    ids.sort((a,b)=>uv.getY(a)-uv.getY(b))
+    const [a,b,c]=ids
+    const start=uv.getY(c)===uv.getY(b)
+    const long=uv.getY(c)-uv.getY(a)>.20
+    if(!start&&long)continue
+    const centre=new Vector3().fromBufferAttribute(position,start?c:a)
+    centre.lerp(p.fromBufferAttribute(position,b),.5)
+    if(long)skirts.push(centre)
+    else if(start)roots.push(centre)
+    else elbows.push(centre)
+  }
+  assert(roots.length>0&&skirts.length>=roots.length)
+  assert.equal(roots.length,elbows.length)
+  const anchorage=Math.max(...roots.map(x=>Math.min(...parts.map(part=>part.shape.closestPointToPoint(x).distance))))
+  const joint=Math.max(...skirts.map(x=>Math.min(...elbows.map(y=>y.distanceTo(x)))))
+  // The edge midpoints can move by one quantization cell in the
+  // compressed asset. Check both ends within a millimetre at rest.
+  assert(anchorage<.001&&joint<.001)
+  assert(elbows.every(x=>skirts.some(y=>y.distanceTo(x)<.001)))
+  console.log('attachments',roots.length,skirts.length,anchorage,joint)
+}

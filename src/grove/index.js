@@ -156,7 +156,7 @@ export async function createGrove(assets,rig,{
   const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
   const stats={total:0,primed:0,depthTriangles:0,cells:0,activeCells:0,visible:0,submitted:0,triangles:0,draws:0,lod:[0,0,0,0],street:0}
   let dirty=false,invalidate=true,shadowsDirty=true
-  function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0,stand=null){
+  function add(id,position,quaternion=identity,scale=1,variant=-1,shade=1,reach=1,retain=0,stand=null,flush=null){
     const spec=GROVE[id]
     if(!spec)throw Error('Unknown grove species '+id)
     const h=hash(position)
@@ -172,9 +172,14 @@ export async function createGrove(assets,rig,{
     const tree=spec.row>=0
     let family=families.get(key)
     if(!family){
-      const stock=local!=null?plantings.meshes:meshes
-      const shapes=[stock.get(key+'-0'),stock.get(key+'-1')]
-      if(!tree||trained)shapes.push(stock.get(key+'-2'))
+      // Some surveyed trees add only a distant fork mesh to the
+      // nursery. Their close shoots stay shared with the street grove.
+      const shape=lod=>{
+        const name=key+'-'+lod
+        return (local!=null?plantings.meshes.get(name):null)??meshes.get(name)
+      }
+      const shapes=[shape(0),shape(1)]
+      if(!tree||trained)shapes.push(shape(2))
       const box=new T.Box3()
       for(const g of shapes){
         if(!g.boundingBox)g.computeBoundingBox()
@@ -204,7 +209,7 @@ export async function createGrove(assets,rig,{
       cell={rows:[],sphere:new T.Sphere(),trained:false}
       cells.set(folder,cell)
     }
-    const tint=trimmed?trimmed[2]:((h>>>7)/33554432)*2-1-(bronze?3:0)
+    const tint=flush??(trimmed?trimmed[2]:((h>>>7)/33554432)*2-1-(bronze?3:0))
     // Carry low bank vegetation farther across open water, retaining the
     // same close geometry thresholds, fade width, frustum and shadow culling.
     const outer=trained?Infinity:(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?517*Math.max(1,reach):517

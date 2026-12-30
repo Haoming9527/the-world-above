@@ -20,12 +20,15 @@ function persistent(p){
 export function border(p,survey,layer,quality,bank=false){
   const seed=hash32(p.key+54263)
   const {s,z,angle,zone,deep}=p
+  const coppice=p.coppice??0
+  if(coppice<0)return
   const margin=zone===5||zone===7
   const wet=.5+.5*Math.sin(s*.088+z*.036)*Math.sin(z*.103-s*.034)
   const patch=(seed&255)/255
   const orchard=zone===4
   const lush=margin?.96:deep?.73:.52
-  if(patch>lush+.34*(wet-.5))return
+  if(patch>lush+.34*(wet-.5)+.24*coppice)return
+  const woody=1+Math.floor(3*wet+3.3*coppice)
   const n=orchard?3:Math.round((quality<1?4.8:8.7)*(.51+.76*wet))
   const h0=survey.height(s,z),onBank=persistent(p)
   const opening=angle+((seed>>>8)&1023)/1023*3.6
@@ -34,11 +37,12 @@ export function border(p,survey,layer,quality,bank=false){
     const u=(v&1023)/1023
     const r=((v>>>10)&1023)/1023
     const tall=((v>>>20)&1023)/1023
-    const shrub=!orchard&&k<1+Math.floor(3*wet)
+    const shrub=!orchard&&k<woody
     if((shrub&&onBank)!==bank)continue
     const a=opening+k*.88+u*1.55
-    const size=(shrub?.48+.96*tall:.38+.64*tall)*(orchard?.55:1.)
-    const distance=(shrub?1.15:.73)+(deep?4.68:1.13)*r
+    const wild=shrub?coppice:0
+    const size=(shrub?.48+.96*tall:.38+.64*tall)*(orchard?.55:1.+.67*wild)
+    const distance=(shrub?1.15:.73)+(deep?4.68:1.13+2.36*wild)*r
     const x=s+Math.cos(a)*distance
     const y=z+Math.sin(a)*distance
     const h=survey.height(x,y)
@@ -61,48 +65,31 @@ function embankment({plots},survey,layer,willows){
     if(((code>>4)&7)!==5)continue
     const p=plot(i,code,out)
     if(persistent(p))border(p,survey,layer,2,true)
-    if(p.fork){
+    if(p.fork!=null){
       const g=(z&~3)*NX+((i%NX)&~3)
       const stagger=((hash32(g+6623)>>>8)&65535)/32768-1
       groundQuat(p.s,fromRim).multiply(yaw.setFromAxisAngle(Y,p.angle))
       toXYZ(p.s,survey.height(p.s,p.z)-.018,p.z,point)
-      willows.add('willow',point,fromRim,scale.set(p.width,p.h,p.width),p.fork,p.shade,1,0,stagger)
+      willows.add(species[p.kind],point,fromRim,scale.set(p.width,p.h,p.width),p.fork,p.shade,1,0,stagger,p.flush)
     }
   }
   layer.commit()
   willows.commit()
-  darkenRoots(willows.group)
+  forestSurface(willows.group)
+  forestSurface(layer.group)
 }
 
-function darkenRoots(group){
-  // The forest owns its own material even when it shares the survey's
-  // meshes. Shield the bole under its crown, especially near damp soil.
+function forestSurface(group){
+  // The forest owns its own material when sharing the grove meshes.
+  // Use wet bark on trees and aggregate blade response on distant sprays.
   for(const {material:m} of group.children){
     if(m.uniforms?.canopy&&!m.defines.SURVEY_TREE){
       m.defines.SURVEY_TREE=1
       m.needsUpdate=true
     }
-    if(!m.uniforms?.sprigs||m.userData.rootShadow)continue
-    const mark='float occlusion=vCondition.y;'
-    if(!m.fragmentShader.includes(mark))throw Error('Incompatible grove surface')
-    m.fragmentShader=m.fragmentShader.replace(mark,mark+/*glsl*/`
-      if(!tissue){
-        float altitude=dot(vStem,up);
-        float wet=1.-smoothstep(.065,.87+1.23*(finish.r-.5),altitude);
-        albedo*=mix(vec3(1.),vec3(.53,.61,.41),wet);
-        occlusion*=.49+.51*smoothstep(.1,7.75,altitude);
-      }
-    `)
-    // On the remote mesh a single leaf spray covers differently folded
-    // blades. Its unresolved slopes broaden the reflected sun, particularly
-    // at grazing angles. The first two meshes still carry separate blades.
-    const roughness='float rough=clamp(finish.b,.32,.99);'
-    if(!m.fragmentShader.includes(roughness))throw Error('Incompatible leaf surface')
-    m.fragmentShader=m.fragmentShader.replace(roughness,roughness+/*glsl*/`
-      if(vParams.x>4.5)rough=sqrt(sqrt(min(.965,rough*rough*rough*rough+.283)));
-    `)
+    if(!m.uniforms?.sprigs||m.defines.WOODLAND)continue
+    m.defines.WOODLAND=1
     m.defines.SURVEY_TREE=1
-    m.userData.rootShadow=true
     m.needsUpdate=true
   }
 }
@@ -161,15 +148,15 @@ function grid(layers,sizeX,sizeZ,range,brush,field){
       const p=plot(k,code,out)
       if(brush){
         border(p,survey,layer,quality)
-      }else if(!p.fork){
+      }else if(p.fork==null){
         const h=survey.height(p.s,p.z)
         groundQuat(p.s,fromRim).multiply(yaw.setFromAxisAngle(Y,p.angle))
         toXYZ(p.s,h-.018,p.z,point)
-        layer.add(species[p.kind],point,fromRim,scale.set(p.width,p.h,p.width),p.variant,p.shade)
+        layer.add(species[p.kind],point,fromRim,scale.set(p.width,p.h,p.width),p.variant,p.shade,1,0,null,p.flush)
       }
     }
     layer.commit()
-    if(!brush)darkenRoots(layer.group)
+    if(!brush)forestSurface(layer.group)
     field.group.add(layer.group)
     patch.layer=layer
     active.set(patch.id,patch)
@@ -248,7 +235,8 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
   const edge=await Promise.all(Array.from({length:28},()=>layer(under,1.48)))
   const bankRange=[444,534]
   const bank=await layer(bankRange,1.48)
-  const plantings={meshes:await forks,rows:{willow2:0,willow3:0},castRange:731}
+  bank.group.name='Woodland • bank shrubs'
+  const plantings={meshes:await forks,rows:{willow0:0,willow1:1,willow2:0,willow3:1},castRange:731}
   const forkRange=[784,1176]
   const willows=await createGrove(assets,rig,{source,clouds,shadows:shadowView,quality,range:forkRange,detail:.748,plantings})
   willows.group.name='Woodland • the north bank'
@@ -267,7 +255,7 @@ export async function makeNear({source,assets,rig,clouds,shadows,quality,range})
   }
   sample(trees[0].surface)
   for(const crown of trees[0].crowns)sample(crown.material,crown.geometry)
-  darkenRoots(seed)
+  forestSurface(seed)
   // Outlying brush has neither the damp stems of surveyed trees nor
   // the building radiance used for the resident embankment shrubs.
   sample(edge[0].surface)

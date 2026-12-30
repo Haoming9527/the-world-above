@@ -190,7 +190,15 @@ function encode(plan,level){
   return [{id:plan.id,variant:plan.variant,level,n,m:index.length,q:quant,
            v:verts.length,i:inds.length,...(drive?{sun:true}:{})},verts,inds,solar]
 }
-const chunks=plans.flatMap(plan=>plan.files.map((_,level)=>encode(plan,level)))
+const chunks=plans.flatMap(plan=>{
+  if(plan.coarseOnly){
+    // Reuse the installed grove for both closer tiers. The detailed
+    // geometry still supplies sky exposure and five solar directions.
+    if(preview!=='reuse')encode(plan,0)
+    return [encode(plan,2)]
+  }
+  return plan.files.map((_,level)=>encode(plan,level))
+})
 const json=Buffer.from(JSON.stringify(chunks.map(c=>c[0])))
 const header=Buffer.alloc(8)
 header.write('TGR2')

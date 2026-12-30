@@ -1,4 +1,4 @@
-"""Grow two riverside Salix forms using the existing calibrated bark and twig atlas.
+"""Grow two riverside willows and coarse branch levels for two weeping forms.
 
 Run with the dependencies of scripts/grove and the released sprigs.webp.
 The single additional TGR2 does not change any original geometry or images.
@@ -22,6 +22,7 @@ sys.path.insert(0, str(GROVE))
 from geometry import UP, along, direction, unit
 from trees import Tree, shape_light
 from trained import Trained, STOCK
+from streamers import Streamers
 
 
 # The few old polls were cut back above the path and now carry a fan of
@@ -135,6 +136,7 @@ def produce(cache, out):
     assert frame.shape == (2048, 2048, 4)
     frame[:, :, 3].tofile(cache/'sprigs.mask')
     plans = [RiverWillow('willow', k).export(cache) for k in (2, 3)]
+    plans.extend(Streamers(k).export(cache) for k in (0, 1))
     (cache/'plants.json').write_text(json.dumps(plans, indent=2)+'\n')
     subprocess.run(['node', str(GROVE/'pack.mjs'), str(cache), str(cache)], check=True)
     out.write_bytes((cache/'grove.bin').read_bytes())

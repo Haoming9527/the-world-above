@@ -21,13 +21,13 @@ try{
       isMobile:compact,hasTouch:compact
     })
     const errors=[]
-    page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());if(process.env.DEBUG_RUN)console.log(msg.text())})
+    page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.location().url+' '+msg.text());if(process.env.DEBUG_RUN)console.log(msg.text())})
     page.on('pageerror',err=>errors.push(err.message))
     const routes={
       'deps/':'node_modules/','src/':'src/','scripts/':'scripts/forest/',
       'clouds/':'public/clouds/','grove/':'public/grove/','forest/':'public/forest/',
       'river/':'public/river/','geography/':'public/geography/','fieldmats/':'public/fieldmats/',
-      'understory/':'public/understory/','surfaces/':'public/surfaces/'
+      'understory/':'public/understory/','surfaces/':'public/surfaces/','sky/':'public/sky/'
     }
     await page.route('**/*',route=>{
       const {hostname,pathname}=new URL(route.request().url())

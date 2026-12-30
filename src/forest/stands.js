@@ -57,7 +57,7 @@ void main(){
   vec3 eye=delta/distanceToEye;
   vec2 bearing=vec2(dot(eye,east),eye.z);
   bearing=length(bearing)<1.e-5?vec2(0.,1.):normalize(bearing);
-  float row=shapeData.z;
+  float row=floor(shapeData.z);
   bool single=row>=12.;
   float narrow=.57*step(7.,row);
   float incidence=dot(up,eye);
@@ -65,10 +65,10 @@ void main(){
   // grouped slope the incidence includes the fall of the ground. A single
   // tree always keeps the local gravity axis and its own aspect.
   float elevation;
-  if(single)elevation=smoothstep(.50,.841,incidence);
+  if(single)elevation=smoothstep(.31,.815,incidence);
   else{
     incidence+=(datum-highPoint(sz+bearing*18.))*.041;
-    elevation=smoothstep(.158+.297*narrow,.516+.317*narrow,incidence);
+    elevation=smoothstep(.202+.216*narrow,.616+.199*narrow,incidence);
   }
   float yaw=single?shapeData.y:fract(centreData.w*41.739)*2.*PI;
   mat2 turn=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
@@ -117,7 +117,7 @@ void main(){
   float openSky=solarAccess(projectSurvey(sz),up,light)*cloudVisibility(base+up*height*.69,uAperture,uTime);
   vec2 band=mix(uCanopyBands.zz,uCanopyBands.ww,vec2(.31,.69)+.31*centreData.w);
   vAppearance=vec4(-smoothstep(band.x,band.y,distanceToEye),
-                     single?.0:centreData.w,shapeData.w,openSky);
+                     (fract(shapeData.z)-.5)*2.12,shapeData.w,openSky);
   vHaze=lightThroughAir(vec3(0.),vP);
   vTrans=lightThroughAir(vec3(1.),vP)-vHaze;
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
@@ -144,11 +144,15 @@ vec4 sampleWood(vec2 st,vec2 sun,float level) {
     float y=(.94-fract(uv.y*8.))/.88;
     float reach=smoothstep(.19,.99,mix(y,1.,vWeight.y));
     float openLeaf=mix(.57,1.36,smoothstep(.47,.71,finish.b));
-    float openness=mix(.946,openLeaf*(.53+.4*reach+1.06*sky),smoothstep(.05,.31,y+vWeight.y));
-    float e=vCapSun.z,gain=1.+vCapSun.w;
+    float openness=mix(.91,(.70+.26*reach+.59*sky)*mix(1.,openLeaf,.48),smoothstep(.05,.31,y+vWeight.y));
+    float gain=1.+vCapSun.w*(1.-.67*vWeight.y);
+    float e=vCapSun.z;
     vec3 ambient=uSkylight*(.81+.065*e)*openness;
-    vec3 direct=uFlux*light*vAppearance.w*(.74+.45*reach)*gain/hPi;
-    return vec4(paint.rgb*(ambient+direct)*paint.a*(.925+.116*e),paint.a);
+    vec3 direct=uFlux*light*vAppearance.w*mix(.88,1.,reach)*gain/hPi;
+    // Match the projected crown’s interpolated height gradient. A
+    // side view has two rows of vertices, both exposed in the cap.
+    float shoulder=mix(.06+.88*y,1.,.91*vWeight.y);
+    return vec4(paint.rgb*(ambient+direct)*paint.a*mix(.46,1.02,shoulder),paint.a);
   }
   // The common projection above uses a row pitch of 1/16. The joined
   // atlas has twelve rows, both nursery plates have eight.
@@ -161,18 +165,23 @@ vec4 sampleWood(vec2 st,vec2 sun,float level) {
   // shoulder sees more open sky than the shaded skirt. The atlas already
   // contains attenuation by the neighbouring crowns.
   float e=vCapSun.z;
-  float shoulder=smoothstep(.624,.905,e);
+  float shoulder=smoothstep(.542,.83,e);
   float openLeaf=clamp((light.a*255.-64.)/191.,0.,1.);
   float side=vCapSun.w*(1.-.33*smoothstep(.367,.573,e));
-  vec3 diffuse=uSkylight*(.81+.065*e)*(1.+shoulder*(.216+.744*openLeaf));
-  vec3 incident=uFlux*(drive*vAppearance.w/hPi)*(1.+side+.451*shoulder);
+  vec3 diffuse=uSkylight*(.79+.05*e)*(1.+shoulder*(.12+.41*openLeaf));
+  vec3 incident=uFlux*(drive*vAppearance.w/hPi)*(.93+side+.195*shoulder);
+  // Seen obliquely, the top of the stand still has crowns in front
+  // of it. Account for shade until each tree also shows its cap.
+  float overlapCap=vWeight.y*(1.-smoothstep(.394,.691,e));
+  diffuse*=1.-.095*overlapCap;
+  incident*=1.-.38*overlapCap;
   return vec4(colour.rgb*(diffuse+incident)*colour.a,colour.a);
 }
 void main(){
   #include <logdepthbuf_fragment>
   float footprint=length(fwidth(vViews.xy)*vec2(512.,2048.));
   float level=clamp(log2(max(.5,footprint))-.24,0.,4.9);
-  if(vWeight.w>11.5)level=clamp(log2(max(.5,1.125*footprint)*mix(.34,1.,smoothstep(5.33,16.,footprint))),0.,4.9);
+  if(vWeight.w>11.5)level=clamp(log2(max(.5,1.125*footprint)*mix(.56,1.,smoothstep(5.33,16.,footprint))),0.,4.9);
   if(vAppearance.x>=-.0001)discard;
   // The fine crown and an isolated tree share their coverage. Make the
   // matching silhouette opaque before the individual crown gives up any
@@ -197,6 +206,12 @@ void main(){
   }else if(colour.a<edge)discard;
   float age=vAppearance.y;
   vec3 tint=vec3(1.+.18*age,1.+.039*age,1.-.16*age)*vAppearance.z;
+  if(vWeight.w>11.5){
+    float willow=step(15.5,vWeight.w)*(1.-step(17.5,vWeight.w));
+    tint*=mix(vec3(1.01,.974,.904),vec3(.90,.924,1.02),willow);
+    tint*=1.+.235*age*(.69+.31*willow);
+    if(abs(vWeight.w-16.)<.5)tint*=vec3(.83,.97,1.14);
+  }
   gl_FragColor=vec4(colour.rgb*tint/colour.a*vTrans+vHaze,reveal);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

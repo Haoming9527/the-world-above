@@ -20,14 +20,6 @@ function repose(root,survey){
   return h
 }
 
-// Match the surface variation applied by the shared grove library.
-function age(p){
-  let h=Math.imul(Math.floor(p.x*1000),1597334677)^Math.imul(Math.floor(p.y*1000),3812015801)^Math.imul(Math.floor(p.z*1000),2798796415)
-  h=Math.imul(h^(h>>>15),0x85ebca6b)
-  h=Math.imul(h^(h>>>13),0xc2b2ae35)
-  return ((h^(h>>>16))>>>7)/16777216-1
-}
-
 function sectors(survey,plots){
   const regions=[]
   for(let z=0;z<NZ;z+=tile)for(let x=0;x<NX;x+=tile){
@@ -67,7 +59,7 @@ function populate(region,plots,survey,crowns){
       const code=plots[i]
       if(!code)continue
       const p=plot(i,code,out)
-      if(p.fork)continue
+      if(p.fork!=null)continue
       repose(p,survey)
       box.expandByPoint(point)
       const details=GROVE[species[p.kind]]
@@ -76,7 +68,7 @@ function populate(region,plots,survey,crowns){
       mesh.setMatrixAt(n,model)
       const g=(j&~3)*NX+((i%NX)&~3)
       const jitter=((hash32(g+6623)>>>8)&65535)/32768-1
-      mesh.instanceColor.setXYZ(n,jitter,details.row+p.variant+.5+.46*age(point),p.shade)
+      mesh.instanceColor.setXYZ(n,jitter,details.row+p.variant+.5+.46*p.flush,p.shade)
       n++
     }
   }

@@ -30,6 +30,39 @@ export function hash32(x){
   x=Math.imul(x^(x>>>15),0x846ca68b)
   return (x^(x>>>16))>>>0
 }
+
+// Bud break and years since a cut are shared across a compartment. Its
+// grain runs obliquely through the woods. Repeat the first column at
+// the chart seam. Leave the cultivated plots on their own schedules.
+const columns=NX/16,rows=NZ/16,pitch=columns+1
+const ages=new Float32Array(pitch*(rows+1))
+for(let z=0;z<=rows;z++)for(let x=0;x<=columns;x++)
+  ages[x+pitch*z]=hash32(x%columns+z*columns+95131)/2147483648-1
+
+function cohort(p,index,seed){
+  const z=(Math.floor(index/NX)+p.fz)/16
+  const x=((index%NX+p.fx)/16+.483*z)%columns
+  const i=Math.floor(x)+pitch*Math.floor(z)
+  let u=x-Math.floor(x),v=z-Math.floor(z)
+  u*=u*(3-2*u)
+  v*=v*(3-2*v)
+  const a=ages[i]+u*(ages[i+1]-ages[i])
+  const b=ages[i+pitch]+u*(ages[i+pitch+1]-ages[i+pitch])
+  const tender=a+v*(b-a)
+  // Retain occasional veterans at the edges and let the lowest
+  // regrowth admit light down to the understorey.
+  const rank=((seed>>>10)&1023)/1023
+  const cut=Math.max(0,Math.min(1,1.85*(tender-.21)-.39*rank))
+  const reach=1-.48*cut
+  const stretch=1-.07*tender-.51*cut
+  p.height*=stretch
+  p.h*=stretch
+  p.width*=reach
+  p.radius*=reach
+  p.flush=Math.max(-.99,Math.min(.99,1.25*tender+.53*(rank-.5)))
+  p.shade=Math.max(.565,p.shade*(1+.137*tender))
+}
+
 export function plot(index,code,out={}){
   const key=hash32(index+104729)
   const variant=hash32(index+533113)
@@ -74,8 +107,11 @@ export function plot(index,code,out={}){
   const filtered=juvenile?.71:code>127?.865:zone===6?.87:.98
   out.shade=(.90+.19*((stock>>>21)&1023)/1023)*filtered
   out.width=w
-  out.fork=0
+  out.coppice=0
+  out.fork=null
+  out.flush=hash32(index+370933)/2147483648-1
   if(zone===5)riverGrowth(index,out)
+  else if(out.deep&&(zone===1||zone===2||zone===6))cohort(out,index,stock)
   return out
 }
 
@@ -108,7 +144,7 @@ export function expand(plots,compact=false){
     buffer[k++]=((seed>>>8)&65535)/32768-1
     buffer[k++]=1.4*p.width*heights[p.kind]
     buffer[k++]=p.angle
-    buffer[k++]=12+2*p.kind+p.variant
+    buffer[k++]=12+2*p.kind+p.variant+.5+.46*p.flush
     buffer[k++]=p.shade
     return k
   }
@@ -118,7 +154,7 @@ export function expand(plots,compact=false){
     for(let z=tz;z<tz+block;z+=4)for(let x=tx;x<tx+block;x+=4){
       let n=0,pine=0,willow=0,pear=0,border=false
       let loS=Infinity,hiS=-Infinity,loZ=Infinity,hiZ=-Infinity
-      let total=0,tallest=0,tone=0
+      let total=0,tallest=0,tone=0,buds=0,surplus=0
       for(let j=z;j<z+4;j++)for(let i=x;i<x+4;i++){
         const id=i+NX*j,code=plots[id]
         if(!code)continue
@@ -130,6 +166,8 @@ export function expand(plots,compact=false){
         if(p.zone===4||p.zone===7)border=true
         total+=p.height
         tone+=p.shade
+        buds+=p.flush
+        if(p.deep)surplus+=1.-p.width/p.w
         tallest=Math.max(tallest,p.height)
         const spread=radii[p.kind]*p.width
         loS=Math.min(loS,p.s-spread)
@@ -170,7 +208,7 @@ export function expand(plots,compact=false){
         continue
       }
       const row=family(n,pine,willow,pear,seed)
-      const spread=n<7?1.27:1.18
+      const spread=(n<7?1.27:1.18)*(1.-.53*surplus/n)
       const drift=Math.min(1,(n-1)/7)
       buffer[k++]=(loS+hiS)*.5+((seed&255)/255-.5)*1.36*DX*drift
       buffer[k++]=(loZ+hiZ)*.5+((seed>>>24)/255-.5)*1.36*DZ*drift
@@ -178,7 +216,9 @@ export function expand(plots,compact=false){
       buffer[k++]=((seed>>>8)&65535)/32768-1
       buffer[k++]=(hiS-loS)*spread
       buffer[k++]=(hiZ-loZ)*spread
-      buffer[k++]=row
+      // Keep row in the integer part and mean leaf age in the
+      // fraction. This replaces an unrelated random tint per patch.
+      buffer[k++]=row+.5+.46*buds/n
       buffer[k++]=tone/n
       trees+=n
       stands++

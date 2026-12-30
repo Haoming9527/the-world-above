@@ -1,4 +1,4 @@
-/** Validate optical response on the very same willows, camera and solar time. */
+/** Validate optical response on the same bank trees or shrubs, camera and solar time. */
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
@@ -8,8 +8,9 @@ const directory=process.argv[2]
 if(!directory)throw Error('node scripts/forest/silver.mjs OUT')
 await mkdir(directory,{recursive:true})
 const views=JSON.parse(await readFile(new URL('river-views.json',import.meta.url)))
-const names=process.argv.slice(3)
-if(!names.length)names.push('glass','later','edge','shade','up')
+const brush=process.argv.includes('--brush')
+const names=process.argv.slice(3).filter(k=>k!=='--brush')
+if(!names.length)names.push(...(brush?['glass','polls']:['glass','later','edge','shade','up']))
 const {page,browser,errors}=await launch({width:1920,height:1080,url:null})
 const data={}
 try{
@@ -42,7 +43,7 @@ try{
   },views.loggia)
   await writeFile(join(directory,'leases.json'),JSON.stringify(records,null,2))
   for(const name of names){
-    const {images,stats,gl}=await page.evaluate(capture,{...views[name],name})
+    const {images,stats,gl}=await page.evaluate(capture,{...views[name],name,brush})
     assert(!gl)
     data[name]=stats
     console.log(name,stats)
@@ -67,7 +68,7 @@ async function capture(pose){
   if(pose.ev!==undefined){view.u.uGain.value=2**pose.ev;time.meter=false}
   draw(0);draw(0)
   time.meter=false
-  const trees=woods.forest.group.getObjectByName('Woodland • the north bank')
+  const trees=woods.forest.group.getObjectByName(pose.brush?'Woodland • bank shrubs':'Woodland • the north bank')
   const m=trees.children[0].material
   if(!m.uniforms.uRead){
     // Validation only. These toggles are absent from production code.

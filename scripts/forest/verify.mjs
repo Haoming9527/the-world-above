@@ -57,6 +57,8 @@ for(let i=0;i<plots.length;i++){
   if(p.deep)deep++
   assert(p.zone>=1&&p.zone<=7&&p.variant>=0&&p.variant<=1)
   assert(Math.abs(p.s)<ARC/2&&Math.abs(p.z)<LENGTH/2)
+  assert(Math.abs(p.flush)<=1&&p.width>0&&p.width<=p.w)
+  if(p.deep&&p.zone!==5)assert(Math.abs(p.radius-p.width*GROVE[id].radius)<1e-6)
   assert(p.radius>0&&p.radius<12&&p.height>0&&p.height<32)
   assert(body>0&&body<.57&&p.shade>.55&&p.shade<1.2)
   largest=Math.max(largest,p.height)
@@ -89,27 +91,58 @@ assert(precision<.042)
 assert(rangeError<1.e-8&&checks>10000&&seamChecks>100)
 assert.equal(Object.values(counts).reduce((sum,v)=>sum+v,0),full.trees)
 assert(full.trees>900000&&deep>250000)
+// Walk the surveyed cells independently. Each far instance represents
+// either a whole occupied block or exactly one of its component stems.
+function* blocks({tx,tz,block}){
+  const root={}
+  for(let j=tz;j<tz+block;j+=4)for(let i=tx;i<tx+block;i+=4){
+    const origin=j*NX+i
+    let n=0,sum=0
+    for(let y=0;y<4;y++)for(let x=0;x<4;x++){
+      const id=origin+y*NX+x
+      if(!plots[id])continue
+      sum+=plot(id,plots[id],root).flush
+      n++
+    }
+    if(n)yield {origin,n,mean:sum/n}
+  }
+}
 let patches=0
 const rows=Array(20).fill(0)
 let singles=0
 for(let j=0;j<full.tiles.length;j++){
   const {data}=full.tiles[j]
+  const records=blocks(full.tiles[j])
+  let block,left=0
   assert.deepEqual(data,compact.tiles[j].data)
   assert.equal(data.length%8,0)
   for(let i=0;i<data.length;i+=8){
     patches++
-    const [s,z,h,t,w,l,row,shade]=data.subarray(i,i+8)
+    const [s,z,h,t,w,l,pigment,shade]=data.subarray(i,i+8)
+    const row=Math.floor(pigment),flush=(pigment-row-.5)/.46
+    assert(Math.abs(flush)<=1.00001)
+    if(!left){
+      block=records.next().value
+      left=block.n
+    }
     assert(Math.abs(s)<ARC/2+6&&Math.abs(z)<LENGTH/2+6)
     assert(h>0&&h<32&&Math.abs(t)<=1&&shade>.55&&shade<1.2)
     assert(w>0&&w<92)
     assert(Number.isInteger(row)&&row>=0&&row<20)
-    if(row<12)assert(l>0&&l<92)
-    else{
+    if(row<12){
+      assert(l>0&&l<92)
+      assert.equal(left,block.n)
+      assert(Math.abs(flush-block.mean)<.00001)
+      left=0
+    }else{
+      left--
       singles++
       const index=Math.floor(NX*.5+s/DX)+NX*Math.floor(NZ*.5+z/DZ)
       assert(plots[index])
+      assert.equal((Math.floor(index/NX)&~3)*NX+((index%NX)&~3),block.origin)
       const q=plot(index,plots[index])
       assert.equal(row,12+2*q.kind+q.variant)
+      assert(Math.abs(flush-(q.flush??0))<.00001)
       assert(Math.hypot(s-q.s,z-q.z)<.0008)
       assert(Math.abs(l-q.angle)<1e-6)
       assert(Math.abs(h-q.height)<2e-6)
@@ -117,6 +150,8 @@ for(let j=0;j<full.tiles.length;j++){
     }
     rows[row]++
   }
+  assert.equal(left,0)
+  assert(records.next().done)
 }
 assert.equal(patches,full.stands)
 // Small pear orchards now remain distinct at range. The small joined

@@ -31,7 +31,7 @@ def inspect(cache,output):
     leaf=cv2.imread(str(ROOT/'public/grove/sprigs.webp'),cv2.IMREAD_UNCHANGED)
     angles=np.deg2rad([(0,0),(46,0),(107,0),(210,9),(265,23),(49,43),(110,66),(45,90)])
     boards=[]
-    for variant in (2,3):
+    for variant in (2,3,0,1):
         levels=[]
         for lod in (0,1,2):
             prefix=cache/f'willow{variant}-{lod}'

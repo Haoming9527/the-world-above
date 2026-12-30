@@ -256,6 +256,15 @@ void main(){
   vec3 light=dirLight(vWorld);
   float ao=vParams.z;
   float occlusion=vCondition.y;
+  #ifdef WOODLAND
+    // Root darkening from the crown's own shade and damp bark.
+    if(!tissue&&vRow>=0.){
+      float altitude=dot(vStem,up);
+      float wet=1.-smoothstep(.065,.87+1.23*(finish.r-.5),altitude);
+      albedo*=mix(vec3(1.),vec3(.53,.61,.41),wet);
+      occlusion*=.49+.51*smoothstep(.1,7.75,altitude);
+    }
+  #endif
   float age=vCondition.x;
   float tint=tissue?age:age*.16;
   albedo*=vParams.y*vec3(1.+.18*tint,1.+.039*tint,1.-.16*tint);
@@ -285,6 +294,19 @@ void main(){
   if(tissue){
     float fwd=pow(max(0.,-dot(light,eye)),4.);
     response+=vec3(.71,.82,.49)*max(0.,-cosI)*(.72+.46*fwd);
+    #ifdef WOODLAND
+      // An unresolved spray contains both oriented and dispersed blades.
+      // The mean positive cosine of isotropic normals is one quarter.
+      // Unresolved slopes also broaden the reflected solar lobe.
+      // Small bank shrubs lack a dedicated transfer channel. Their
+      // leaves become unresolved over a 1.4–6 cm surface footprint.
+      float blur=vRow<0.?smoothstep(.0002,.0036,min(dot(dp,dp),dot(dq,dq))):step(4.5,vParams.x);
+      if(blur>0.){
+        vec3 rear=vec3(.71,.82,.49)*(.72+.46*fwd);
+        response=mix(response,.25*(vec3(1.)+rear),.51*blur);
+        rough=sqrt(sqrt(min(.965,rough*rough*rough*rough+.541*blur)));
+      }
+    #endif
     response=.111+.87*response;
     diffuseSky=uSkylight*(.69+.235*abs(dot(n,up)));
   }
