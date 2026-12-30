@@ -88,14 +88,14 @@ Fixed retail cases may expose one `userData.displaySpill` per opening with `widt
 
 The final neighbourhood included 99,353 housing boxes, 9,852 round pieces, 3,092 residential panes, 12 display apertures and 60 porch lamp fittings. The display check measured a maximum absolute radiance error of 0.00000446 against the rectangular reference. Transmission through the installed reveals measured at least 99.96% at distances from 12 cm to 1.5 m. No sampled light crossed the rear backing.
 
-The following component measurements used the 22,940,567 nondegenerate triangles in the shared district snapshot, a GB10 and OptiX with 384 paths per receiver and five bounces. The full and compact solves ran sequentially. Other tests shared the GPU.
+The following component measurements used the 23,004,986 nondegenerate triangles in the shared district snapshot, a GB10 and OptiX with 384 paths per receiver and five bounces. The full and compact solves ran sequentially. Other tests shared the GPU.
 
 | Tier | Receivers | Trace including transfers | Encoded bytes excluding metadata | GPU texture |
 |---|---:|---:|---:|---:|
-| Full | 3,830,778 | 88.33 s | 2,557,789 | 16 MiB |
-| Compact | 2,039,032 | 52.16 s | 1,511,383 | 9 MiB |
+| Full | 3,830,778 | 121.19 s | 2,558,212 | 16 MiB |
+| Compact | 2,039,032 | 83.13 s | 1,511,272 | 9 MiB |
 
-CPU and JavaScript decoding agreed on all 23,479,240 coefficient bytes at the receiver sites. The 30,240 paired seams decoded identically at both ends. Maximum registration error was 9.2 micrometres. Across independently integrated faces the largest error in total energy by channel was below 0.24%. At bright electric receivers alone the area-weighted difference was +2.49% or smaller. The four-channel version reduced the root mean square solar transfer error at the four anchor times by at least 41%, 57%, 90% and 67% relative to the two-channel predictor.
+CPU and JavaScript decoding agreed on all 23,479,240 coefficient bytes at the receiver sites. The 30,240 paired seams decoded identically at both ends. Maximum registration error was 9.2 micrometres. Across independently integrated faces the largest error in total energy by channel was below 0.24%. At bright electric receivers alone the area-weighted difference was +2.37% or smaller. The four-channel version reduced the root mean square solar transfer error at the four anchor times by at least 41%, 57%, 90% and 67% relative to the two-channel predictor.
 
 The installed shaders used 10 vertex attribute slots including the four consumed by the existing instance matrix, and eight samplers. The 109,205 instance records used 873,640 bytes. Across 21 browser views per tier the controller verified each transform against its original chart after 78,906 desktop and 55,745 compact reorderings. The largest response error against independent CPU interpolation was below 0.00208 on desktop and 0.00262 in touch emulation. The paired timing below predates the storefront changes. It isolates this material's cost on the shared desktop GPU. Small negative changes are within run-to-run variation.
 
