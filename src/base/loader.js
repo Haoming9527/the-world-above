@@ -55,6 +55,9 @@ const transfer=/^\/(?:grafts\/(?:boat|bench|bench-n|bark|bark-n|bloom|bloom-n|po
 const relief=/^\/(?:grafts\/pot-n|cafe\/(?:copper|copper-rm)|archive\/notices|workshop\/powder-[nr])\.webp$/;
 const compactRelief=/^\/cafe\/(?:sand-n|harvest-n|kiln-n)\.webp$/;
 const advances=new WeakMap();
+// Keep the original encoded blobs for two large prints on compact. Their
+// full mips can return from the same asynchronous path on a second visit.
+const prints=new WeakMap();
 class AdvanceLoader extends LocalTextureLoader{
   constructor(manager,compact){super(manager);this.compact=compact}
   early=[];
@@ -130,6 +133,7 @@ function buffered(loader,t,key,ok,progress,fail){
       return native();
     }finally{if(link)URL.revokeObjectURL(link)}
     advances.set(t.source,blob);
+    if(loader.compact&&/^\/(?:atelier\/print|scope\/marks-c)\.webp$/.test(key))prints.set(t.source,blob);
     return image;
   };
   return fillImage(loader.manager,key,t,original,ok,fail);
@@ -145,6 +149,13 @@ export async function streamedPlate(renderer,url,flipY){
   texture.flipY=flipY;
   await ahead(renderer,texture);
   return texture;
+}
+
+export function returnPrint(renderer,t){
+  const blob=prints.get(t.source);
+  if(!blob||!(t.image instanceof HTMLImageElement))return;
+  advances.set(t.source,blob);
+  return ahead(renderer,t);
 }
 
 // Three ignores unpack orientation for ImageBitmap sources. Old engines

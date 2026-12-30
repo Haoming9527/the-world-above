@@ -389,3 +389,18 @@ DIST=dist PROFILES=touch,desktop ASSERT_WARM=1 CHECK_TILES=1 node tests/memory.m
 DIST=dist node tests/portable.mjs native ../private/checks/surface-memory/controls
 DIST=dist node scripts/portable/views.mjs architecture native ../private/checks/surface-memory/architecture
 ```
+
+## Leaving and returning to 17D on compact devices
+
+The [residency check](../src/view/return.js) looks for immutable room surfaces that nothing outside the apartment uses. The first attempt dropped the selected textures entirely. A glance up from the pavement then forced a full upload through the distant opening. The current version copies the smaller mip levels on the GPU before releasing the original allocation. The bedding, rugs nearest the eye, glass, shared materials and generated textures keep their original detail. The existing room visibility test still applies.
+
+During the lift ride back to 17D or an approaching flight, the closest finishes return first. Returning directly to bed keeps the first frame available for the camera and shadows. The [loader](../src/base/loader.js) can decode the large prints again from the blobs kept in memory. A close approach can override the background queue. The renderer releases a distant copy after the corresponding full image becomes available.
+
+In a 390 × 844 CSS-pixel touch session, Chrome on the GB10 measured a reduction of 101,471,680 bytes (96.77 MiB) of allocated WebGL storage on each of two trips. For the 23 images, all 201 reduced levels matched the corresponding original levels and all 247 restored levels matched their originals. These are requested GL stores. The measurement excludes CPU memory, GPU driver overhead and any delayed reclamation. It describes the period outside the apartment, with no reduction to the initial peak.
+
+The browser check reads complete textures from the production build on each trip. Run it after `npm run build`.
+
+```sh
+node --test tests/room-textures.test.mjs
+DIST=dist node tests/room-textures.mjs
+```

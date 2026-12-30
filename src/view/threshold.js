@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {homeTransfers} from './return.js';
 import {HOME} from '../base/space.js';
 import {terrainView} from '../land/visible.js';
 import {roomMask} from './room-mask.js';
@@ -9,6 +10,7 @@ import {roomMask} from './room-mask.js';
 export function threshold(app){
   const {camera,home,land,sun,time,renderer}=app;
   const maskRoom=roomMask(app);
+  const transfer=homeTransfers(app);
   const hills=terrainView(land,camera,app.view.target,renderer.capabilities.reversedDepthBuffer);
   const updateOrder=(g,n=20)=>g.traverse(o=>{
     if(o.isGroup)o.renderOrder=n;
@@ -26,6 +28,7 @@ export function threshold(app){
     // When seen from the public gallery the apartment is reachable only
     // through the entrance. A narrow shell remains visible to aerial views.
     home.room.visible=close<221;
+    transfer?.(close);
     stats.apartment=home.room.visible;
     stats.enclosed=false;
     return stats;
