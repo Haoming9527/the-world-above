@@ -20,7 +20,8 @@ export async function install(){
       .replace(slot.responseGLSL,'')
       .replace('groundReturn(sky,estateDay,light);','')
       .replace('base*=mix(vec3(1.),vec3(.823,.547,.483),vBed.x);','')
-      .replace(';\n  float estateDay=light;\n  light*=localSunVisibility(vP,','*localSunVisibility(vP,')
+      // The independent district shadow still needs unoccluded daylight.
+      // Dead local assignments in the street variant are left to GLSL.
       .replace('groundReturn(ambient,estateDay,light);','')
       .replace('float residual=1.-vBed.y;','')
       .replaceAll('*residual','');
@@ -67,7 +68,9 @@ export async function install(){
       }
       return raw;
     });
-    if(gl.getParameter(ext.GPU_DISJOINT_EXT)||gl.getError())throw Error('Disjoint GL');
+    const disjoint=gl.getParameter(ext.GPU_DISJOINT_EXT),fault=gl.getError();
+    if(fault)throw Error(`Ground draw GL 0x${fault.toString(16)}`);
+    if(disjoint)throw Error('Disjoint GPU timer');
     if(samples.some(row=>!row[3]))throw Error('Draw was culled');
     return samples;
   }
