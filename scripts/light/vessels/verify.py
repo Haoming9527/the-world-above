@@ -69,7 +69,10 @@ def verify(root):
     ambient=np.memmap(root/'corrected/response.bin','<f4','r').reshape(-1,18)
     coefficients=encode(compress(ambient[meta['totalPixels']:]))
     size=index['anchors']['start']
-    assert len(code)>size and code[:size]==coefficients.tobytes()
+    from field import project
+    spec,light=project(root,False,index['anchors']['samples'])
+    assert spec==index['anchors']['field']
+    assert len(code)>size and code[:size]==coefficients.tobytes()+light
     raw=np.fromfile(root/'anchors.lit','<f4').reshape(-1,18)
     weight=np.fromfile(root/'foliage.bin','<f4').reshape(-1,1)
     exact=compress(raw)*weight

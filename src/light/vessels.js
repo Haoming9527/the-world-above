@@ -27,8 +27,8 @@ export function vesselBinding(g,matrix){
 export function anchorGardens(room,values,meta,gallery=false){
   const spec=meta.anchors;
   if(!spec)return null;
-  const grids=gallery?spec.field?.count:17*6*21*6;
-  const begin=(meta.vertexCount+grids)*12;
+  const grids=gallery?0:17*6*21*6;
+  const begin=(meta.vertexCount+grids)*12+(spec.field?.bytes??0);
   const pending=[],seen=new Set();
   const fallback=()=>{
     console.warn('Using general light for the garden. Check the anchored light data.');

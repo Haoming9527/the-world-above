@@ -65,6 +65,8 @@ try{
       const hdr=gl.getExtension('EXT_color_buffer_float');
       const data=quay.plants.grids.map(g=>{
         const tex=g.map,buf=tex.image.data;
+        // Flush pending updates even when a mount was outside the frustum.
+        renderer.initTexture(tex);
         const handle=renderer.properties.get(tex).__webglTexture;
         if(!handle)throw Error('Missing uploaded grid');
         if(hdr){
@@ -77,8 +79,8 @@ try{
               throw Error('Missing irradiance layer');
             gl.readPixels(0,0,w,h,gl.RGBA,gl.FLOAT,slice);
             for(let i=0;i<slice.length;i++){
-              const v=buf[z*slice.length+i],e=v>>10;
-              const linear=((v&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
+              const v=buf[z*slice.length+i],e=(v>>10)&31;
+              const linear=(v&32768?-1:1)*((v&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
               if(Math.abs(slice[i]-linear)>1e-7)throw Error('Uploaded texel mismatch at '+[z,i]);
             }
           }
@@ -87,8 +89,8 @@ try{
         for(let i=0;i<buf.length;i++){
           digest=Math.imul(digest^buf[i],16777619);
           if(i%4!==3){
-            if(buf[i]>=31744)throw Error('Invalid half-float');
-            const e=buf[i]>>10;
+            const e=(buf[i]>>10)&31;
+            if(e===31)throw Error('Invalid half-float');
             energy+=((buf[i]&1023)+(e?1024:0))*2**(Math.max(e,1)-25);
           }
         }

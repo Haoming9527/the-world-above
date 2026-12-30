@@ -5,6 +5,7 @@ import {surfaceSet,layout} from './layout.js';
 import {batchRoom} from './batch.js';
 import {attachDiffuse,probeGrid} from './lobes.js';
 import {anchorGardens} from './vessels.js';
+import {canopyVolumes} from './canopy.js';
 import {rugContacts} from './rug.js';
 import {smooth,mix} from '../base/space.js';
 
@@ -53,6 +54,7 @@ export function illuminate(home,rig,cache,studio){
     throw Error(error);
   }
   const anchors=anchorGardens(room,values,meta);
+  const canopy=anchors&&canopyVolumes(meta,values,room.position.y);
   const grid=probeGrid(values,atlas.vertexCount*12);
   const u=rig.uniforms;
   const weights=new T.Vector4(1,0,0,0);
@@ -87,7 +89,19 @@ export function illuminate(home,rig,cache,studio){
   footShade?.(fixed.copies);
   const pool=new Set();
   room.traverse(o=>{
-    const mat=o.material;
+    let mat=o.material;
+    if(canopy&&o.userData.botanical&&mat?.defines?.ANCHOR_LIGHTS){
+      // The same atlas supplies two locations with different irradiance.
+      // Preserve the texture and compiled program, vary only the field.
+      const copy=mat.clone();
+      copy.defines={...mat.defines,ANGULAR_LIGHTS:1};
+      copy.customProgramCacheKey=mat.customProgramCacheKey;
+      copy.onBeforeCompile=mat.onBeforeCompile;
+      o.material=mat=copy;
+      attachDiffuse(mat,{...uniforms,...canopy.select(o)},true);
+      pool.add(mat);
+      return;
+    }
     if(o===home.bath?.mirror||!mat?.isMeshStandardMaterial||mat.transparent||mat.userData.outdoor||o.parent===fixed.group||pool.has(mat))return;
     attachDiffuse(mat,uniforms,true);
     pool.add(mat);
@@ -112,8 +126,9 @@ export function illuminate(home,rig,cache,studio){
         Math.abs(lastBeam-flux)>.039||Math.abs(gate-state.gather)>.034)){
       last=h;illum=g;gate=state.gather;lastBeam=flux;
       grid.update(uniforms.skyEnergy.value,uniforms.directEnergy.value,weights,g);
+      canopy?.update(uniforms.skyEnergy.value,uniforms.directEnergy.value,weights,g);
     }
   }
   update();
-  return {update,uniforms,fixed,hash:atlas.hash,meta,anchors};
+  return {update,uniforms,fixed,hash:atlas.hash,meta,anchors,canopy};
 }

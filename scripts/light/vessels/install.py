@@ -13,7 +13,18 @@ def files(root):
     index=json.loads((root/'index.json').read_text())
     assert index['width']%2==0 and index['height']%2==0 and index['hash']
     spec=index['anchors']
-    start=(index['vertexCount']+spec.get('field',{}).get('count',17*6*21*6))*12
+    field=spec['field']
+    assert field['kind']=='quadratic'
+    nx,ny,nz=field['dims']
+    assert len(field['scales'])==len(field['boxes'])==(6 if field['roomGrid'] else 3)
+    assert field['samples']==spec['samples']
+    assert nx>1 and ny>1 and nz>1
+    for lo,hi in field['boxes']:
+        assert len(lo)==len(hi)==3 and all(a<b for a,b in zip(lo,hi))
+    for row in field['scales']:
+        assert len(row)==6 and all(0<x<1 for x in row)
+    assert field['bytes']==nx*ny*nz*9*18*len(field['scales'])
+    start=(index['vertexCount']+(17*6*21*6 if field['roomGrid'] else 0))*12+field['bytes']
     assert spec['start']==start and spec['samples']>0
     payload=gzip.decompress((root/'details.bin').read_bytes())
     assert len(payload)==start+12*spec['count']

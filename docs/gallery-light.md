@@ -8,7 +8,7 @@ The geometry collector uses [the stands and plant placements](../src/quay/stands
 
 There are 764 charts at a nominal 56 sites per metre. The resin drip surface uses 1.65 times that density. The full atlas measures 2,048 × 1,296 pixels, the compact atlas 1,024 × 648. Both have layout signature `be777c12`. Of 96,527 exported triangles, 389 are degenerate. The solver measures 1,726,290 chart sites and 48,780 vertex sites using 1,024 paths per site and up to five bounces. It measures another 18,745 rigid garden vertices at 4,096 paths each. The largest RMS encoding error across the twelve stored components is below 0.00063.
 
-The sky coefficient below 8 mm at the base of the tree by the window averages 0.00204. Above 25 mm it averages 0.07626. For the second tree on the east stand these values are 0.00127 and 0.02596. The lower sky level on the stand follows from the nearby walls. Both red pots have wall shade and extra occlusion from the edge of the dish.
+The sky coefficient below 8 mm at the base of the tree by the window averages 0.00204. Above 25 mm it averages 0.07626. For the second tree on the east stand these values are 0.00127 and 0.02596. The lower sky level on the stand follows from the nearby walls. Both red pots have wall shade and extra occlusion from the edge of the dish. The moving leaves sample three separate [directional volumes](leaf-field.md), one above each stand and one at the window.
 
 ## Rebuild
 

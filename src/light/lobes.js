@@ -1,3 +1,4 @@
+import {canopyGLSL} from './canopy.js';
 import {finishBoards} from '../home/staves.js';
 import {roomReflection} from './reflection.js';
 import * as T from 'three';
@@ -86,6 +87,9 @@ vec3 irradianceAt(){
 }
 `;
 const movingVS=/*glsl*/`
+#ifdef ANGULAR_LIGHTS
+  ${canopyGLSL}
+#endif
 uniform highp sampler3D movingLight;
 #ifdef ANCHOR_LIGHTS
   ${relight}
@@ -150,14 +154,23 @@ export function attachDiffuse(mat,uniforms,dynamic){
           #ifdef ANCHOR_LIGHTS
             // A single garden draw combines moving foliage and stoneware.
             gardenRigid=all(equal(garden.xyz,vec3(0.)))?1.:0.;
-            giAmbient=gardenRigid>.5 ?
-              integrateDiffuse(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
-                               vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw):
-              probeLight(probePoint,probeNormal);
+            if(gardenRigid>.5){
+              giAmbient=integrateDiffuse(gardenGI0.xyz,vec3(gardenGI0.w,gardenGI1.xy),
+                                         vec3(gardenGI1.zw,gardenGI2.x),gardenGI2.yzw);
+              #ifdef ANGULAR_LIGHTS
+                giOpposite=giAmbient;
+              #endif
+            }else{
+              #ifdef ANGULAR_LIGHTS
+                leafField(probePoint,probeNormal,giAmbient,giOpposite);
+              #else
+                giAmbient=probeLight(probePoint,probeNormal);
+              #endif
+            }
           #else
             giAmbient=probeLight(probePoint,probeNormal);
           #endif
-          #ifdef LEAF_SHEET
+          #if defined(LEAF_SHEET) && !defined(ANGULAR_LIGHTS)
             giOpposite=garden.z>0.?probeLight(probePoint,-probeNormal):giAmbient;
           #endif
         `:

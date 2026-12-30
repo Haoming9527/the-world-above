@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {resolve} from 'node:path';
 import {decodePlants} from '../../../src/botany/index.js';
+import {canopyVolumes} from '../../../src/light/canopy.js';
 import {anchorGardens} from '../../../src/light/vessels.js';
 
 const root=resolve(process.argv[2]),folder=resolve(process.argv[3]||root+'/finished');
@@ -77,3 +78,34 @@ for(const m of room.children){
 }
 assert.deepEqual(binding,{count,bytes:checked});
 console.log('All rigid data, moving vertices and fallback checks passed',binding);
+
+// Use analytic bounds on the room-space gust and flutter. Both are
+// independently reversible. Check all corners of their swept parallelogram.
+const coverage=canopyVolumes(records,values,room.position.y);
+let moving=0,margin=Infinity;
+const seen=new Set();
+for(const m of room.children){
+  const {garden,position}=m.geometry.attributes;
+  const selected=coverage.select(m);
+  const g=coverage.grids.find(item=>item.uniforms===selected);
+  seen.add(g);
+  const [lo,hi]=g.box;
+  const a=m.matrix.elements;
+  for(let i=0;i<garden.count;i++){
+    const wind=garden.getX(i),flutter=garden.getY(i);
+    if(!wind&&!flutter&&!garden.getZ(i))continue;
+    moving++;
+    const pos=new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(m.matrix);
+    for(let c=0;c<3;c++){
+      const amplitude=1.36*wind*Math.abs(.014*a[c]-.0016*a[c+4]+.009*a[c+8])+
+        flutter*Math.abs(.003*a[c]+.0055*a[c+4]-.004*a[c+8]);
+      const p=pos.getComponent(c);
+      const room=Math.min(p-lo[c],hi[c]-p)-amplitude;
+      assert.ok(room>0,'Vertex '+m.geometry.name+' / '+i+' leaves field by '+(-room)+' m');
+      margin=Math.min(margin,room);
+    }
+  }
+}
+assert.equal(seen.size,coverage.grids.length);
+assert.equal((moving+count)*12,checked);
+console.log('Full gust and flutter envelope',{moving,margin});

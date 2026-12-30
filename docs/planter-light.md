@@ -108,7 +108,7 @@ The collector in `src/light/export.js` uses the garden weights to select triangl
 
 The contact survey uses the complete scene. Movable materials have a coarser field at 50 cm spacing. One knot lay inside the tall planter at (−3, 0.17, −2.75) m. It reported no sky in all directions. Its separate air solve measured a mean sky response of 0.0807. The correction retraces six directions at 49 nearby knots without the botanical solids and fades between the shader's 15 cm sampling offset and the botanical visibility radius of 35.5 cm. This removes duplicate self-occlusion in the local air estimate. The floor and shelves keep the full geometric shadow.
 
-The final pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices continue to sample the moving field, including the opposite hemisphere of a leaf. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
+The final pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices use six [local volumes](leaf-field.md). The shader samples the light arriving at both faces of each blade. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
 
 ## Physical checks and limitations
 
@@ -132,7 +132,7 @@ The projected-area test compared 42 sites, each with 65,536 rays, against indepe
 
 The coarse filter darkens narrow herb and flower supports beyond their physical contact. The fully resolved sky gradient is clearest on the tree's floor. At 4, 13, 38, 90 and 250 mm beyond its saucer, the measured fractions were 0.190, 0.255, 0.479, 0.720 and 0.876 respectively. In linear units the lower 8 mm of the pot received a mean of 0.00298 against 0.04250 above 25 mm. The red pot measured 0.00357 and 0.04511 at those heights.
 
-The GB10 OptiX trace at 3,549,263 points took 149.97 s including transfers. The knitwear refinement took 4.37 s and the upholstery refinement 16.90 s. Tracing the 18,045 anchored points took 4.71 s. None of the twelve coefficients clipped. The largest per-channel RMS encoding error was 0.000619. The additional stream costs 111,109 gzip bytes and 903,336 bytes of interleaved GPU data, including empty records at the moving vertices.
+The GB10 OptiX trace at 3,549,263 points took 149.97 s including transfers. The knitwear refinement took 4.37 s and the upholstery refinement 16.90 s. Tracing the 18,045 anchored points took 4.71 s. None of the twelve coefficients clipped. The largest per-channel RMS encoding error was 0.000619. The anchor stream alone costs 111,109 gzip bytes and 903,336 bytes of interleaved GPU data, including empty records at the moving vertices.
 
 ### Historical reference solve
 

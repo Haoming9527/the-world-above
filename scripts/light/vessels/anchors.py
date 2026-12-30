@@ -36,7 +36,9 @@ def bake(root,exe,output):
         args+=['--cpu']
     for sun in meta['suns']:
         args+=['--sun',*map(str,sun)]
+    from field import solve
     subprocess.run(args,check=True)
+    solve(root,args,meta)
     raw=np.fromfile(root/'anchors.lit','<f4').reshape(-1,18)
     assert len(raw)==len(visibility) and np.isfinite(raw).all() and (raw>=0).all()
     transfer=compress(raw)*visibility[:,None]
@@ -51,18 +53,11 @@ def bake(root,exe,output):
     if output.resolve()!=base.resolve():
         shutil.copytree(base,output,dirs_exist_ok=True)
     payload=gzip.decompress((base/'details.bin').read_bytes())
-    if gallery:
-        from gallery import volume
-        assert len(payload)==meta['vertexCount']*12
-        field,light=volume(root,meta,args,spp)
-        payload+=light
-        grid=field['count']
-    else:
-        grid=17*6*21*6
-    start=(meta['vertexCount']+grid)*12
-    assert len(payload)==start
-    index['anchors']=dict(start=start,count=len(entries),samples=spp,table=table)
-    if gallery:index['anchors']['field']=field
+    from field import project
+    assert len(payload)==(meta['vertexCount']+(0 if gallery else 17*6*21*6))*12
+    field,light=project(root,gallery,spp)
+    payload+=light
+    index['anchors']=dict(start=len(payload),count=len(entries),samples=spp,table=table,field=field)
     (output/'details.bin').write_bytes(gzip.compress(payload+entries.tobytes(),compresslevel=6,mtime=0))
     (output/'index.json').write_text(json.dumps(index,separators=(',',':')))
     for name,item in table.items():
