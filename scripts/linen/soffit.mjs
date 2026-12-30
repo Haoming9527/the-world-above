@@ -3,6 +3,7 @@ import * as T from 'three';
 import {windowWall,loggia} from '../../src/home/glazing.js';
 import {shell,finishes} from '../../src/home/shell.js';
 import {lightRig} from '../../src/base/day.js';
+import {staveLot} from '../../src/home/timber.js';
 import {HOME} from '../../src/base/space.js';
 
 const room=new T.Group(),rig=lightRig();
@@ -18,6 +19,19 @@ room.traverse(o=>{
  o.material.side=T.DoubleSide;
  const p=o.getWorldPosition(new T.Vector3());
  if(p.z< -3.1)solid.push(o);
+ if(o.material.userData.surface==='exterior-oak'){
+   const bounds=o.geometry.userData.jointBounds;
+   const [x0,x1,z0,z1]=bounds;
+   const [w,h,d]=o.geometry.userData.lmBox;
+   const [, ,pull,rip]=staveLot(bounds);
+   const row=Math.round((-4.085-z1)/.13);
+   if(Math.abs((x0+x1)/2-p.x)>1e-6||Math.abs((z0+z1)/2-p.z)>1e-6||
+      Math.abs(p.y-h/2-HOME-2.8335)>1e-6)throw Error('oak seating');
+   if(Math.abs(x1-x0-w-.00188-.00032*pull)>1e-6||
+      Math.abs(z1-z0-d-.00260-.00062*rip)>1e-6)throw Error('oak gaps');
+   profiles.push({o,p,row});
+   return;
+ }
  if(!o.material.customProgramCacheKey().endsWith('-lining'))return;
  const shader={uniforms:{},vertexShader:'',fragmentShader:''};
  o.material.onBeforeCompile(shader,{});
@@ -28,7 +42,9 @@ room.traverse(o=>{
  if(Math.abs(profile.y-o.geometry.userData.lmBox[2]-.005)>.000001)throw Error('joint width');
  profiles.push({o,p,row,profile});
 });
-if(profiles.length!==14)throw Error('expected 11 oak battens and three tracks');
+const boards=profiles.filter(item=>item.o.material.userData.surface==='exterior-oak');
+if(boards.length!==51||new Set(boards.map(item=>item.row)).size!==11||profiles.length!==54)
+  throw Error('expected 51 oak cuts in eleven courses and three tracks');
 
 const ray=new T.Raycaster();
 ray.near=.000002;ray.far=.8;
@@ -51,7 +67,11 @@ for(const h of [6.3,6.88,7.7,8.15,9.55,11.8,14.5,16.3,17.7]){
    for(const [wa,wb] of [[.333,.333],[.063,.867],[.867,.063],[.071,.071]]){
     point.copy(a).multiplyScalar(wa).addScaledVector(b,wb).addScaledVector(c,1-wa-wb);
     if(point.y>p.y+.000001)continue;
-    if(point.z>p.z?row===0:row===profile.z)continue;
+    // Only the exposed oak edge is outside the seam mask. The metal
+    // tracks have exposed ends on both sides of the three-track set.
+    if(o.material.userData.surface==='exterior-oak'){
+      if(point.z< -5.506)continue;
+    }else if(point.z>p.z?row===0:row===profile.z)continue;
     meter.samples++;
     ray.set(point,sun);
     if(!ray.intersectObjects(others,false).length)meter.unblocked++;
@@ -75,17 +95,20 @@ if(process.argv.includes('--motion')){
   const check=await page.evaluate(()=>{
     const {user,camera,view,indirect,draw,renderer,time,home}=app;
     if(indirect.stale)throw Error('Lightmaps do not fit');
+    Object.assign(app.settings,{freeze:false,adaptive:false,reduce:false});
+    app.display.resize();
     Object.assign(time,{elapsed:1.625,hour:6.3,meter:false,snap:true});
     Object.assign(home.state,{slide:.789,slider:true,gather:0,drawn:false});
     camera.fov=79;camera.updateProjectionMatrix();
     user.pose([-2.028,54,1.666],-.188,-.166,.928);
     draw();
     const {width:w,height:h}=view.target;
-    if(w!==390||h!==844||!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Needs a 390 × 844 HDR target');
+    if(Math.abs(w/h-390/844)>.002||!renderer.extensions.has('EXT_color_buffer_float'))
+      throw Error('Needs a portrait HDR target, got '+w+' by '+h);
     const pitch=2*Math.tan(camera.fov*Math.PI/360)/h;
     const raw=new Uint16Array(w*h*4);
     const linear=new Float16Array(raw.buffer);
-    const stats={count:0,jumps:0,max:0,rms:0,mean:0};
+    const stats={w,h,count:0,jumps:0,max:0,rms:0,mean:0};
     let prev=null;
     for(let k=0;k<=16;k++){
       user.pitch=-.166+k*pitch/16;
@@ -95,8 +118,8 @@ if(process.argv.includes('--motion')){
       const samples=[];
       // Within the timber, excluding the two vertical stiles and sky.
       for(let x=210;x<334;x++)for(let j=0;j<20;j++){
-        const y=Math.floor(167.9+.058*(x-210)+j);
-        const red=linear[4*(x+w*(h-y-1))];
+        const y=Math.floor(h/844*(167.9+.058*(x-210)+j));
+        const red=linear[4*(Math.floor(w/390*x)+w*(h-y-1))];
         if(!Number.isFinite(red))throw Error('Nonfinite radiance');
         if(prev){
           const jump=Math.abs(red-prev[samples.length]);

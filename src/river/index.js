@@ -169,5 +169,6 @@ export async function createRiver({renderer,rig,survey,network,clouds,landMap,sh
     spans.dispose();softTarget.dispose();softMaterial.dispose();filter.dispose();
     target.dispose();water.dispose();pass.dispose();flow.dispose();volume.dispose();grain.dispose();wake.dispose();
   }
-  return {render,setVessels,dispose};
+  const landscape={canalLand:uniform.canalLand,canalHasLand:uniform.canalHasLand,canalGrain:uniform.canalGrain};
+  return {render,setVessels,dispose,landscape};
 }

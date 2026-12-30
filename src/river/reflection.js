@@ -10,6 +10,25 @@ float screenEdge(vec2 st){
 }
 `;
 
+export const outsideGLSL=/*glsl*/`
+// For a camera pointed away from the reflected direction, intersect the
+// distant habitat wall or endcap and look up its surveyed colour.
+vec3 outsideView(vec3 p,vec3 r) {
+  vec2 origin=p.xy-vec2(0.,worldR);
+  float A=max(1.e-6,dot(r.xy,r.xy)),B=dot(origin,r.xy);
+  float d=B*B-A*(dot(origin,origin)-worldR*worldR);
+  float wall=max(230.,(-B+sqrt(max(0.,d)))/A);
+  float gate=(worldL*.5-sign(r.z)*p.z)/max(abs(r.z),1.e-6);
+  vec3 hit=p+r*min(wall,gate);
+  vec3 up=groundUp(hit);
+  vec2 st=vec2(atan(hit.x,worldR-hit.y)/(2.*hPi),hit.z/worldL)+.5;
+  vec3 base=canalHasLand?textureLod(canalLand,st,3.65).rgb:vec3(.097,.119,.076);
+  vec3 c=base*(uSkylight*.79+uFlux*max(0.,dot(up,dirLight(hit)))/hPi);
+  c=mix(c,uSkylight*.32,smoothstep(gate-10.,gate+10.,wall));
+  return lightThroughAir(c,hit);
+}
+`;
+
 // All distances are in metres and radiance is scene-linear. A reflected
 // camera ray starts at the actual cylindrical intercept of this pixel.
 export const reflectionGLSL=/*glsl*/`
@@ -31,22 +50,7 @@ vec3 sceneRay(vec2 st,float z,vec3 dir,float spread){
   return mix(compositeClouds(c,st,z*length(viewRay(st)),dir),soft,blur);
 }
 
-// For a camera pointed away from the reflected direction, intersect the
-// distant habitat wall or endcap and look up its surveyed colour.
-vec3 outsideView(vec3 p,vec3 r) {
-  vec2 origin=p.xy-vec2(0.,worldR);
-  float A=max(1.e-6,dot(r.xy,r.xy)),B=dot(origin,r.xy);
-  float d=B*B-A*(dot(origin,origin)-worldR*worldR);
-  float wall=max(230.,(-B+sqrt(max(0.,d)))/A);
-  float gate=(worldL*.5-sign(r.z)*p.z)/max(abs(r.z),1.e-6);
-  vec3 hit=p+r*min(wall,gate);
-  vec3 up=groundUp(hit);
-  vec2 st=vec2(atan(hit.x,worldR-hit.y)/(2.*hPi),hit.z/worldL)+.5;
-  vec3 base=canalHasLand?textureLod(canalLand,st,3.65).rgb:vec3(.097,.119,.076);
-  vec3 c=base*(uSkylight*.79+uFlux*max(0.,dot(up,dirLight(hit)))/hPi);
-  c=mix(c,uSkylight*.32,smoothstep(gate-10.,gate+10.,wall));
-  return lightThroughAir(c,hit);
-}
+${outsideGLSL}
 
 ${crossingsGLSL}
 

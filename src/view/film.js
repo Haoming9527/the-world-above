@@ -4,6 +4,7 @@ import {integration} from '../optics/integration.js';
 import {lensTransport} from './optics.js';
 import {contacts,contactFilter} from './contact.js';
 import {cloudGLSL} from '../clouds/index.js';
+import {prepareGuard} from '../home/laminate.js';
 import {lens,rays} from './rays.js';
 import * as T from 'three';
 
@@ -114,16 +115,19 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
       try{
         renderer.setRenderTarget(target);
         const thin=record?this.filaments?.prepare(camera,target):null;
-        try{renderer.render(scene,camera)}finally{thin?.restore()}
+        const guard=prepareGuard(scene,camera);
+        try{renderer.render(scene,camera)}finally{thin?.restore();guard?.restore()}
         ray.update(camera,target);
         if(u.uOcclusion.value>0.)relief.render(target,quality);
         if(!enclosed||!u.uClouds.value)u.uClouds.value=this.clouds.render(camera,target,quality);
         u.uFrame.value=enclosed?target.texture:this.river?.render(camera,target,u.uClouds.value,quality)??target.texture;
+        if(!record)guard?.draw(renderer,camera,target,u.uFrame.value.renderTarget,quality,rig,this.river?.landscape);
         transport.render(u.uFrame.value,target,dt,auto,snap);
         field.render(target,quality,focus);
         if(record){
           const plate=field.plate(target);
           thin?.draw(renderer,camera,target,plate.renderTarget);
+          guard?.draw(renderer,camera,target,plate.renderTarget,quality,rig,this.river?.landscape);
           emulsion.develop(plate);
         }
         output.draw(renderer,null);

@@ -1,4 +1,6 @@
 import {rollers} from './roller.js';
+import {eaves} from './eaves.js';
+import {registerGuard} from './laminate.js';
 import {channelFinish} from './shoe.js';
 import {roomReflection} from '../light/reflection.js';
 import * as T from 'three';
@@ -190,7 +192,7 @@ function viewportHeight(renderer){
   const buffer=new T.Vector2();
   return {get value(){return renderer.getRenderTarget()?.height??renderer.getDrawingBufferSize(buffer).y}};
 }
-// The 5 mm openings in the loggia lining subtend a fraction of a pixel
+// The 5 mm openings in the shutter tracks subtend a fraction of a pixel
 // at the bed. Close only the unresolved part of each joint in the colour
 // pass, then integrate both the groove and the eased edge over a pixel.
 // Keep the original profiles for the light atlas and shadow camera.
@@ -274,10 +276,7 @@ export function loggia(room,m,assets,glass){
   box(g,m.concrete,[0,3.038,-4.825],[8.8,.367,1.676],.019);
   box(g,drip(m.satin,-5.641,.015,.057),[0,2.864,-5.641],[8.743,.049,.057],.006);
   box(g,drip(m.oil,-5.595,.006,.027),[0,2.856,-5.595],[8.742,.015,.027],.003);
-  const underside=lining(m.fumed,-4.085,.13,11,2.8335,.004);
-  for(let j=0;j<11;j++){
-    box(g,underside,[0,2.846,-4.15-j*.13],[8.5,.025,.125],.004,{swap:'x',u:.202*j,v:.493*j});
-  }
+  eaves(g,m,viewportHeight);
   for(const side of [-1,1]){
     // Closed party wall tapers to a slatted wind break; perimeter bolts at each bracket.
     box(g,m.concrete,[side*4.289,1.491,-4.522],[.223,3.16,1.52],.017);
@@ -311,19 +310,20 @@ export function loggia(room,m,assets,glass){
   box(g,channelFinish(m.oil),[0,.091,-6.464],[8.582,.044,.114],.005);
   box(g,m.seal,[0,.101,-6.464],[8.543,.03,.052],.003);
   box(g,m.metal,[0,1.027,-6.465],[8.45,.047,.038],.003);
-  const thickness=material(0x6e9991,.32,.14);
+  const thickness=material(0x6e9991,.32,.14),panes=[];
   for(let i=-2;i<=2;i++){
     const x=i*1.675;
     // Stagger the handrail joints to land over the shoes.
     box(g,m.fumed,[x,1.067,-6.465],[1.672,.054,.079],.012,{swap:'x',u:i*.28,v:i*.52});
     const glassPane=visualOnly(quad(g,glass,[x,.56,-6.466],[1.662,.898]));
-    glassPane.renderOrder=1;
+    glassPane.renderOrder=1;panes.push(glassPane);
     for(const s of [-1,1]){
       box(g,thickness,[x+s*.831,.559,-6.466],[.003,.892,.017]);
       box(g,m.satin,[x+s*.623,.142,-6.464],[.096,.067,.044],.004);
       cyl(g,m.metal,[x+s*.623,.151,-6.439],.0065,.007,12,undefined,[turn,0,0]);
     }
   }
+  registerGuard(room,panes);
   for(let i=-2.5;i<=2.5;i++){
     box(g,m.metal,[i*1.675,.529,-6.49],[.019,1.004,.03],.002);
     box(g,m.oil,[i*1.675,1.003,-6.48],[.049,.029,.052],.003);
