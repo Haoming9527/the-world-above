@@ -101,37 +101,32 @@ function visibility(plant,mesh) {
   return ao
 }
 
-const frondData = (cache, plant) => {
+// Append the articulated crown to the actual trunk. Its own vertex order
+// carries the optical data, independent of the number of roots and pots.
+// Rebuild the room anchors whenever the rigid surfaces or visibility change.
+function attachCrown(mesh) {
   const path = kind => Uint8Array.from(readFileSync(join(cache,'fronds.'+kind))).buffer
-  const tissue=new Float32Array(path('vert')), faces=new Uint32Array(path('tri'))
-  const leaves=tissue.length/stride
-  const {attributes,index,size}=plant
-  // Keep the ceramic, soil and trunk vertices at their original anchors.
-  // The new canopy uses only the old tissue range, contiguous after the
-  // last piece of bark. A changed vertex layout needs a new anchor bake.
-  const base=size-leaves, split=index.findIndex(i=>i>=base)
-  if(base!==5928||split!==10238*3||index.subarray(split).some(i=>i<base))
-    throw Error('Unexpected rigid garden layout')
-  attributes.set(tissue,base*stride)
-  const next=new Uint32Array(split+faces.length)
-  next.set(index.subarray(0,split))
-  next.set(faces.map(i=>i+base),split)
-  plant.index=next
-  plant.leafStart=base
-  return base
+  const tissue = new Float32Array(path('vert')), faces = new Uint32Array(path('tri'))
+  const leaves = tissue.length / stride
+  if (!Number.isInteger(leaves) || !leaves || faces.length%3 || faces.some(i=>i>=leaves))
+    throw Error('Invalid Pachira crown buffers')
+  const {attributes,index,size} = mesh
+  mesh.attributes = new Float32Array(attributes.length+tissue.length)
+  mesh.attributes.set(attributes)
+  mesh.attributes.set(tissue,attributes.length)
+  mesh.index = new Uint32Array(index.length+faces.length)
+  mesh.index.set(index)
+  mesh.index.set(faces.map(i=>i+size), index.length)
+  mesh.leafStart=size
+  mesh.size=size+leaves
 }
 
 function encode(plant) {
   const mesh = simplify(plant)
-  const {attributes:v,size} = mesh
+  if (plant.name==='pachira') attachCrown(mesh)
+  const {attributes:v,size,index} = mesh
   if(size>65535) throw Error('plant exceeds 16-bit indexing')
   const ao = visibility(plant,mesh)
-  if(plant.name==='pachira'){
-    const base=frondData(cache,mesh)
-    const next=visibility(plant,mesh)
-    ao.set(next.subarray(base),base)
-  }
-  const index=mesh.index
   const buf = new Uint8Array(size*20), data = new DataView(buf.buffer)
   const byte = x => Math.round(Math.min(1,Math.max(0,x))*255)
   for (let i=0;i<size;i++) {

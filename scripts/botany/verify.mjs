@@ -6,7 +6,9 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {Triangle,Vector3} from 'three'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {checkGalleryPlants} from './gallery-check.mjs'
 import {checkCrown} from './pachira-check.mjs'
+import {checkPlanters} from './planters.mjs'
 import {decodePlants} from '../../src/botany/index.js'
 
 const [dir=fileURLToPath(new URL('../../public/botany/',import.meta.url)),cache] = process.argv.slice(2)
@@ -42,21 +44,11 @@ for (const key in height) {
     assert(gauze?.count===p.count && pinna?.count===p.count,'missing crown attributes')
     assert(gauze.itemSize===4 && pinna.itemSize===4 && gauze.normalized && pinna.normalized,
       'wrong transfer stream')
-    // East gallery copy. Treat all projecting wall fins as one solid
-    // boundary and include the full sweep of every vertex.
-    let gap=Infinity
-    const turn=-1.73,size=.954
     for(let i=0;i<p.count;i++){
-      const x=4.994+size*(Math.cos(turn)*p.getX(i)+Math.sin(turn)*p.getZ(i))
-      const z=5.218+size*(Math.cos(turn)*p.getZ(i)-Math.sin(turn)*p.getX(i))
-      const range=size*bound(w.getX(i),w.getY(i))
-      gap=Math.min(gap,5.3295-x-range,z-4.391-range)
       if(w.getZ(i)>.25)assert(pinna.getW(i)>.17 && pinna.getW(i)<.63,'rib scale')
       if(w.getZ(i)===0)assert(gauze.getX(i)+gauze.getY(i)+gauze.getZ(i)+gauze.getW(i)===0,
         'extra scattering data on opaque trunk or ceramic')
     }
-    assert(gap>.012,'gallery trim clearance')
-    console.log('Gallery trim clearance ≥',(gap*1000).toFixed(2),'mm including wind')
   }
   g.computeBoundingBox()
   const {min,max}=g.boundingBox
@@ -87,6 +79,8 @@ for (const key in height) {
 }
 console.log(payload,'bytes,',triangles,'triangles')
 assert(payload<=5_000_000 && triangles<=100_000,'botany budget')
+checkPlanters(collection)
+checkGalleryPlants(collection,bound)
 
 if(cache) {
   checkCrown(collection.get('pachira').geometry,cache)

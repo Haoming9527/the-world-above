@@ -76,6 +76,23 @@ function parcels(root,m){
   box(unit,m.lamp,[0,2.666,.094],[2.207,.012,.043],.003);
 }
 
+const plinth=4.994;
+
+// The leaves move relative to their mounts. Keep these same transforms for
+// the full-travel clearance test. Zero selects the pair beside the glazing.
+export function galleryPlants(side){
+  if(side===0)return [
+    ['pachira',[-4.45,.001,7.393],1.439,1.076],
+    ['tomato',[-3.913,.001,7.58],-1.047,.899]
+  ];
+  const x=plinth*side,east=side===1;
+  return [
+    // Turn the long shoot into the gallery and the vines clear of their neighbours.
+    [east?'pachira':'calathea',[x,.291,5.218],east?-1.73:-1.3,east?.954:1.14],
+    ['heart',[x,.345,4.728],east?.441:-2.166,.857]
+  ];
+}
+
 function gardenHall(root,m,plant){
   // The sprung bench is carried by the balustrade uprights.
   const rest=group(root,'Waiting bench',[3.672,0,7.911]);
@@ -96,16 +113,13 @@ function gardenHall(root,m,plant){
   }
   // Small scars of denser, darker stone cap each anchored head.
   for(const side of sides){
-    const x=4.994*side;
+    const x=plinth*side;
     box(root,m.cinder,[x,.227,5.15],[.671,.458,1.448],.016);
     box(root,m.resin,[x,.459,5.15],[.556,.024,1.324],.011);
-    // Point the longest money-tree shoot into the gallery, clear of the wall.
-    plant(root,side===1?'pachira':'calathea',[x,.291,5.218],side===1?-1.73:-1.3,side===1?.954:1.14);
-    plant(root,'heart',[x,.345,4.728],side*.816,.857);
+    for(const placement of galleryPlants(side))plant(root,...placement);
     box(root,m.powder,[x,.096,5.15],[.708,.085,1.471],.008);
   }
-  plant(root,'pachira',[-4.45,.001,7.393],1.439,1.076);
-  plant(root,'tomato',[-3.913,.001,7.58],-1.047,.899);
+  for(const placement of galleryPlants(0))plant(root,...placement);
 }
 
 export function createGallery(parent,m,plants,keep=false){

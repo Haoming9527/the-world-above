@@ -114,6 +114,27 @@ try {
     }
     patch.material.roughness=1
     patch.material.normalScale.set(.86,-.86)
+    // A dark blade and a variegated vein on the same two-sided vine.
+    // Use linear swatches so the expected optical path is independent
+    // of the atlas resolution and texture compression.
+    const arrow=botany.plant('heart')
+    patch.material=arrow.material
+    patch.customDepthMaterial=arrow.customDepthMaterial
+    const pigmentMap=arrow.material.map
+    const pigment=new T.DataTexture(new Uint8Array([25,48,20,255]),1,1)
+    pigment.needsUpdate=true
+    arrow.material.map=pigment
+    arrow.material.normalScale.set(0,0)
+    tests.vine=light({tissue:.78})
+    pigment.image.data.set([105,120,45,255])
+    pigment.needsUpdate=true
+    tests.vinePale=light({tissue:.78})
+    tests.vineBlocked=light({tissue:.78,block:true})
+    tests.vineDark=light({tissue:.78,power:0})
+    tests.vineOpaque=light({tissue:0})
+    arrow.material.map=pigmentMap
+    arrow.material.normalScale.set(.86,-.86)
+    pigment.dispose()
     // Probe a small patch of Pachira with the same pigment, relief and
     // lighting while varying optical path length and measured rib distance.
     const tree=botany.plant('pachira')
@@ -271,6 +292,16 @@ try {
   assert(rib[1]<young[1],'Pachira vascular thickness')
   let worst=0
   const mu0=1/Math.hypot(.09,.16,1)
+  const {vine,vinePale,vineBlocked,vineDark,vineOpaque}=result.tests
+  assert(vinePale[1]>1.55*vine[1]&&vine[1]>.01,'Vine pigment response')
+  assert(Math.max(...vineBlocked,...vineDark,...vineOpaque)<.0005,'Vine light leak')
+  for(const [thickness,extinction,measured] of [[.18,[22,13.15,31],vine],[.084,[16,12.75,26],vinePale]]){
+    const scale=4*mu0*(.538+.426*mu0**4)/(.68*Math.PI)
+    for(const [j,k] of extinction.entries()){
+      const expected=scale*.956*Math.exp(-k*thickness)
+      assert(Math.abs(expected-measured[j])<.0018,'Vine transmission '+JSON.stringify({expected,measured,j}))
+    }
+  }
   for(const {tilt,tissue,edge,measured} of result.series){
     const age=(tissue-.62)/.35
     const sin=Math.sin(tilt)

@@ -5,6 +5,7 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 from source import CALATHEA, PACHIRA, HEART, ZEBRA, VINCA, SORREL, FERN, SOIL
+from kiln import oatmeal, terracotta, smooth, mix
 
 
 def u8(values):
@@ -58,6 +59,57 @@ def scan(scans, asset, size, prefix='', tint=(1., 1., 1.), weight=1., rough=None
         rgb = rgb*(.83+dust[...,None]) + speckle[...,None] * (.74,.63,.56)
         nr[:,:,2] = np.clip(nr[:,:,2]-.13+speckle*.20+dust*.47,.59,.95)
     return rgb, alpha, nr
+
+
+def compost(scans, size):
+    rgb,alpha,nr = scan(scans,SOIL,size)
+    # Preserve the scanned clods but include finer, pale porous material in
+    # the gaps. A few of the coarser grains actually project above the mix.
+    grid = alpha.shape
+    dust = noise(grid,1,906)
+    coarse = noise(grid,(2,4),991)
+    scatter = noise(grid,(7,16),460)
+    chip = smooth(1.9,2.62,.86*coarse+.38*dust+.25*scatter)
+    rgb = mix(rgb,[.757,.675,.562],chip*.88)
+    nr[:,:,2] = np.clip(nr[:,:,2]-.09+.25*chip,.43,.96)
+    return rgb,alpha,nr
+
+
+def cork(scans, size):
+    """Pale scales of mature bark give way to fresh green growth."""
+    rgb,alpha,nr = scan(scans,PACHIRA,size,'bark_',crop=(816,838,2048,2048))
+    age = smooth(-.044,.033,rgb[:,:,0]-rgb[:,:,1])
+    grain = noise(alpha.shape,1,110)
+    streak = noise(alpha.shape,(4,1),111)
+    scale = noise(alpha.shape,(6,11),573)
+    value = rgb @ np.array([.45,.41,.14])
+    mottling = gaussian_filter(value,(1.,2.9))
+    flakes = smooth(.089,.26,value-mottling+.079*scale+.044*streak+.023*grain)
+    warm = mix(rgb,value[...,None],.46*age)
+    warm *= (1.16+.46*age)[...,None]
+    warm += age[...,None]*[.046,.053,.069]
+    warm += (age*(.009*grain+.015*streak+.038*scale))[...,None]
+    rgb = mix(warm,[.793,.695,.519],(.18+.66*age)*flakes)
+    nr[:,:,2] = np.clip(nr[:,:,2]-.08+.017*grain,.35,.94)
+    return rgb,alpha,nr
+
+
+def feeder(scans, size):
+    rgb,alpha,nr = scan(scans,PACHIRA,size,'bark_',crop=(1294,1494,1438,1630))
+    grain = noise(alpha.shape,(8,1),788)
+    rgb = (rgb+.18)*[1.24,1.17,1.10]+.046*grain[...,None]
+    return rgb,alpha,nr
+
+
+def grit(size):
+    w,h = size
+    grid = (h,w)
+    pumice = noise(grid,7,416)
+    grain = noise(grid,1,852)
+    pits = gaussian_filter(np.maximum(0.,noise(grid,3,61)-1.15),.6)
+    color = 1.+.103*pumice+.083*grain-.45*pits
+    nr = relief(.4*pumice+.21*grain-.8*pits,.74+.073*grain)
+    return color[...,None]*[.736,.71,.67],np.ones(grid),nr
 
 
 def clay(size, base, seed, fine=True):
@@ -191,11 +243,13 @@ def make_atlases(scans):
                 lambda size: scan(scans, HEART, size, 'leaves_', weight=.76))
     room.insert('calathea', 2048, 0, 768, 768, lambda size: scan(scans, CALATHEA, size, weight=.85))
     room.insert('glaze', 2048, 768, 768, 256, glaze)
-    room.insert('pot', 0, 1024, 768, 768, lambda size: scan(scans, HEART, size, 'pot_'))
+    room.insert('pot', 0, 1024, 672, 304, lambda size: terracotta(scans,size))
+    room.insert('root', 672, 1024, 96, 144, lambda size: feeder(scans,size))
+    room.insert('grit', 672, 1168, 96, 48, grit)
     room.insert('zebra', 1792, 1024, 1024, 1024, lambda size: scan(scans, ZEBRA, size))
-    room.insert('bark', 768, 1024, 1024, 384, lambda size: scan(scans, PACHIRA, size, 'bark_',crop=(816,838,2048,2048)))
-    room.insert('soil', 768, 1408, 1024, 384, lambda size: scan(scans, SOIL, size))
-    room.insert('clay', 0, 1792, 1792, 256, lambda size: clay(size, (178,154,129), 45))
+    room.insert('bark', 768, 1024, 1024, 384, lambda size: cork(scans,size))
+    room.insert('soil', 768, 1408, 1024, 384, lambda size: compost(scans, size))
+    room.insert('clay', 0, 1792, 1792, 256, oatmeal)
 
     terrace = Atlas('garden', 2048, 1536)
     terrace.insert('vinca', 0, 0, 768, 768, lambda size: scan(scans, VINCA, size, rough=.603))

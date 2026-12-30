@@ -13,20 +13,22 @@ const motion = /*glsl*/`
 
 // Add a second diffuse lobe for chlorophyll transmission. This runs *after*
 // each light's visibility query, so an occluded leaf is not a glow source.
-const scatter = /*glsl*/`
+// On the two calibrated species, the cosine-weighted mean at normal
+// incidence is .538 + .426/3 = .68, matching the room's diffuse fields.
+const scatter = calibrated => /*glsl*/`
   #include <lights_physical_pars_fragment>
   // Keep both sides separate until a host surface applies its macro horizon.
   // Thin pigment can transmit a grazing or back-side source which cannot
   // form a mirror reflection on the visible surface.
   vec3 leafTransmission=vec3(0.);
-  const vec3 leafAbsorption=vec3(.73,.89,.41);
+  ${calibrated?'':'const '}vec3 leafAbsorption=vec3(.73,.89,.41);
   void leafDirect( const in IncidentLight light, const in vec3 positionVS,
                    const in vec3 N, const in vec3 V, const in vec3 Nc,
                    const in PhysicalMaterial m, inout ReflectedLight result ) {
     RE_Direct_Physical( light, positionVS, N, V, Nc, m, result );
     float transmitted = max(0., -dot(N, light.direction)) * leafData.x;
     float forwardScatter = saturate(-dot(V,light.direction));
-    vec3 response = leafAbsorption * (.61 + .57*pow4(forwardScatter));
+    vec3 response = leafAbsorption * (${calibrated?'.538 + .426':'.61 + .57'}*pow4(forwardScatter));
     vec3 behind = light.color * response * transmitted * BRDF_Lambert(m.diffuseContribution);
     leafTransmission += behind;
     result.directDiffuse += behind;
@@ -85,10 +87,6 @@ function pachiraSkin(shader){
       return clamp((min(d+.5*pixel,radius)-max(d-.5*pixel,-radius))/pixel,0.,1.);
     }
   `+shader.fragmentShader
-    .replace('const vec3 leafAbsorption=', 'vec3 leafAbsorption=')
-    // The cosine-weighted mean of the forward lobe at normal incidence is
-    // 0.68, matching the normalization of both diffuse room fields.
-    .replace('.61 + .57*pow4(forwardScatter)', '.538 + .426*pow4(forwardScatter)')
     .replace('#include <emissivemap_fragment>',/*glsl*/`
       #include <emissivemap_fragment>
       // Dimensions are metres on the actual blade, independent of its UVs.
@@ -98,7 +96,7 @@ function pachiraSkin(shader){
       float across=2.*vPinna.x-1.;
       float span=max(.08,.5*vPinna.w);
       float axialDistance=.2*(vPinna.z-128./255.);
-      float ribRadius=(.00123-.00103*lengthwise)*clamp(3.7*span,.66,1.16);
+      float ribRadius=(.00148-.00116*lengthwise)*clamp(3.7*span,.66,1.16);
       float pixel=max(.000085,fwidth(axialDistance));
       vec2 sheet=vec2(1000.*axialDistance,1000.*span*lengthwise);
       float pitch=max(.025,.5*(length(dFdx(sheet))+length(dFdy(sheet))));
@@ -108,6 +106,8 @@ function pachiraSkin(shader){
       float leafSide=1.-2.*lower;
       float margin=smoothstep(.66,.99,abs(across));
       float edge=smoothstep(.85,.992,abs(across));
+      float opened=smoothstep(.057,.192,lengthwise);
+      float youngFlank=opened*smoothstep(.0,1.,youth);
 
       // Scanned minor veins disappear in the coarser mips. Resolve the
       // relief of the larger, paired ribs in leaf space. The lateral veins
@@ -147,11 +147,11 @@ function pachiraSkin(shader){
       float patternX=dh*dFdx(lengthwise)+da*dFdx(across)+dslope*dFdx(axialDistance)+flank*.214*dFdx(trough);
       float patternY=dh*dFdy(lengthwise)+da*dFdy(across)+dslope*dFdy(axialDistance)+flank*.214*dFdy(trough);
       float footprint=max(.001,abs(patternX)+abs(patternY));
-      float relief=veinMask*(1.-smoothstep(.27,.76,footprint))*fullness;
+      float relief=veinMask*(1.-smoothstep(.35,.82,footprint))*fullness;
       float width=(.018+.012*(1.-lengthwise))*(1.-.76*across*across);
       float lateral=clamp((min(wave+.5*footprint,width)-max(wave-.5*footprint,-width))/
                           footprint,0.,1.)*relief;
-      float pleat=sin(6.2831853*wave)*relief*(.67+.13*roll);
+      float pleat=sin(6.2831853*wave)*relief*(.79+.14*roll);
       float ridge=exp(-abs(wave)*9.)*relief;
       float corrugation=grain-.4*trough;
       // An oval bundle widening at the branching points. Its flanks
@@ -229,9 +229,9 @@ function pachiraSkin(shader){
       crossRib*=inversesqrt(max(1.e-26,dot(crossRib,crossRib)));
       float lip=clamp(axialDistance/max(.00025,ribRadius+.34*pixel),-1.,1.);
       float centre=1.-smoothstep(.09,.81,abs(across));
-      float ribSlope=lip*(.39*mainRib-.282*centre+.128*margin);
+      float ribSlope=lip*(.31*mainRib+opened*(.201*centre+(.218+.063*roll)*margin));
       ribSlope+=convex*(crossSection*(.215+.179*lower)/max(.42,oval)-.105*lip);
-      normal=normalize(normal+blade*(leafSide*(axis*ribSlope+crossRib*(.123*pleat))
+      normal=normalize(normal+blade*(leafSide*(axis*ribSlope+crossRib*(.176*pleat))
                        +.42*(normal-nonPerturbedNormal)));
 
       // Approximate a hydrated blade as a pigmented lamina plus a clear
@@ -244,23 +244,69 @@ function pachiraSkin(shader){
       float path=1.+.79*(slant-1.);
       float lamina=.173-.031*youth-.008*lengthwise*lengthwise-.026*margin;
       float pigment=clamp(1.079-.66*diffuseColor.g,.87,1.07)*mix(1.02,.774,youth);
-      float sheath=(.032*mainRib+.060*sheathEdge)*(1.-.37*lengthwise)
-                   +.032*lateral+.015*ridge+.075*corrugation*veinMask-.032*apex;
-      float thickness=path*max(.042,lamina*pigment+sheath+.010*pleat+film);
-      vec3 transmittance=.956*exp(-thickness*vec3(24.5,13.4,31.6));
+      // Young tissue midway down each flank opens before the
+      // shoulder does. A taper and uneven pigmentation place the
+      // lightest zones below the last lateral bundle.
+      float mottling=clamp(.32*roll+.31*fibre+2.7*grain,-1.,1.);
+      // Small islands of depigmented tissue, in local millimetres.
+      // A second, off-centre spot sometimes merges with the first.
+      float flecks=0.,wear=0.;
+      // Both inputs are constant bytes over a blade. Reconstruct
+      // those bytes before hashing to remove interpolation roundoff.
+      float seed=1.88*floor(255.*vPinna.w+.5)+.76*floor(255.*leafData.x+.5);
+      if(blade>.5&&pitch<8.){
+        vec2 tile=(sheet+seed)/19.;
+        vec2 cell=floor(tile);
+        vec3 rnd=centres(vec3(dot(cell,vec2(173.,947.))+seed)+vec3(5.,213.,452.));
+        vec2 q=(fract(tile)-.5)*19.-7.*(rnd.xy-.5);
+        q+=.61*vec2(mottling,grain*9.);
+        q.x+=.17*sin(1.87*q.y+.39*q.x)+.47*trough;
+        q.y+=.26*sin(1.11*q.x+.35*q.y)+.21*sin(2.7*q.x-1.7*q.y);
+        q.y*=.79+.44*rnd.x;
+        float r=.73+2.11*rnd.y;
+        float d=min(length(q),length(q-vec2(1.91,-1.37))+r*.6);
+        float footprintMM=max(.35,pitch);
+        float speck=fibreWidth(d,r,footprintMM)*min(1.,r*1.7/footprintMM);
+        float age=1.-.4*youth;
+        float patchy=(.59+.41*rnd.x)*smoothstep(.821,1.,rnd.z)*age;
+        patchy*=opened*sideMask*(1.-smoothstep(4.8,8.,pitch))*(.76+.38*margin);
+        flecks=speck*patchy;
+        wear=patchy*smoothstep(.39,.73,rnd.x)*fibreWidth(d,r*.71,footprintMM);
+        wear*=min(1.,r*1.45/footprintMM);
+      }
+      // Dry, narrow points on a few of the oldest drooping leaves.
+      float dry=smoothstep(.78,.94,centres(vec3(seed)).x)*(1.-youth);
+      dry*=smoothstep(.909,.986,lengthwise+.018*mottling+.014*across);
+      wear=clamp(wear+.92*dry,0.,1.);
+      float tip=smoothstep(.58,.92,lengthwise);
+      float flare=clamp(.19+.158*mottling+.068*tip,0.,.35);
+      pigment*=1.-youngFlank*flare;
+      pigment*=1.-opened*(.079*mottling+edge*(.097+.045*mottling));
+      pigment*=1.-.43*flecks;
+      float sheath=(.079*mainRib+.108*sheathEdge)*(1.-.37*lengthwise)
+                   +.047*lateral+.022*ridge+.081*corrugation*veinMask-.032*apex+.052*wear;
+      float thickness=path*max(.042,lamina*pigment+sheath+.013*pleat+film);
+      vec3 extinction=vec3(24.5,13.4,31.6)+opened*vec3(.58,0.,8.9)+vec3(-9.,2.,7.)*wear;
+      vec3 transmittance=.956*exp(-thickness*extinction);
       vec3 pith=vec3(.396,.488,.154);
       diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.06,1.24),lower*blade);
       diffuseColor.rgb=mix(diffuseColor.rgb,pith,blade*(.82*mainRib+.20*lateral));
       diffuseColor.rgb+=blade*(vec3(.056,.045,.015)*conduit+vec3(.041,.027,.014)*lobes);
-      diffuseColor.rgb*=1.+blade*(.148*pleat+.152*margin-.169*sheathEdge+.77*apex);
+      diffuseColor.rgb*=1.+blade*(.157*pleat+.171*margin-.265*sheathEdge+.77*apex+.128*opened*mottling);
+      diffuseColor.rgb+=vec3(.167,.116,.026)*flecks;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.082,.013),wear);
       // The room probe and the direct lobe multiply by the pigment again.
       // Express transmission relative to that reflectance, conserving
       // energy even at the bright, nearly unpigmented primary bundle.
-      vec3 paint=clamp(diffuseColor.rgb,vec3(.009),vec3(.89));
+      if(blade>.0)diffuseColor.rgb=min(diffuseColor.rgb,vec3(.89));
+      vec3 paint=max(diffuseColor.rgb,vec3(.009));
       vec3 budget=max(vec3(0.),.90-paint);
       vec3 throughput=min(transmittance,budget)/(paint*max(.32,.68*leafData.x));
       leafAbsorption=mix(leafAbsorption,throughput,blade);
-      roughnessFactor=clamp(roughnessFactor+blade*(-.075-.027*youth+.138*lower+.10*mainRib),.265,1.);
+      // The clear glaze at the rim can form a narrower reflection
+      // than the waxy foliage. Keep the old floor on moving stems.
+      roughnessFactor=leafData.x<.001?clamp(roughness*botanicalFinish.b,.108,1.):
+        clamp(roughnessFactor+blade*(-.075-.027*youth+.138*lower+.10*mainRib),.265,1.);
     `)
     .replace('#include <opaque_fragment>',/*glsl*/`
       #if defined(ANCHOR_LIGHTS) && NUM_DIR_LIGHTS > 0
@@ -279,6 +325,94 @@ function pachiraSkin(shader){
     `);
 }
 
+// Convert four Gauss points from angular to linear coordinates on
+// the curtain. The growing tip is about 0.90 m from the cloth. Sample
+// densely near its projection, where the solid angle changes fastest.
+// Compute the tangent and its Jacobian once, outside the shader.
+function curtainAxis(span,centre){
+  const depth=.9;
+  const lo=Math.atan(-centre/depth);
+  const arc=Math.atan((span-centre)/depth)-lo;
+  const nodes=[.069431844,.330009478,.669990522,.930568156];
+  const weights=[.173927423,.326072577,.326072577,.173927423];
+  const slopes=nodes.map(node=>Math.tan(lo+node*arc));
+  const vec4=values=>'vec4('+values.map(v=>v.toFixed(8)).join(',')+')';
+  return {
+    point:vec4(slopes.map(s=>centre+depth*s)),
+    weight:vec4(slopes.map((s,i)=>weights[i]*depth*arc*(1+s*s)))
+  };
+}
+
+// The smaller vine sits below the brightest part of the curtain.
+// Both faces see part of it. The existing visibility field accounts
+// for close foliage. Width and height are in metres from the left hem.
+function arrowheadSkin(shader){
+  const full=curtainAxis(2.563,.46),drawn=curtainAxis(2.563*.39,.46);
+  const height=curtainAxis(2.66,.50);
+  const sides='centroid varying vec2 vSheer;\n';
+  shader.vertexShader=sides+/*glsl*/`
+    #ifdef ANCHOR_LIGHTS
+      uniform float curtainFold;
+      vec2 sheerAt(vec3 p,vec3 n,vec3 sun,float held) {
+        vec4 x=mix(${full.point},${drawn.point},held);
+        vec4 wx=mix(${full.weight},${drawn.weight},held);
+        const vec4 y=${height.point};
+        const vec4 wy=${height.weight};
+        vec2 light=vec2(0.);
+        for(int i=0;i<4;i++)for(int j=0;j<4;j++){
+          vec3 ray=vec3(-3.933+x[i],54.056+y[j],-3.408)-p;
+          float invR=inversesqrt(max(.01,dot(ray,ray)));
+          vec3 d=ray*invR;
+          float mu=max(0.,dot(d,sun));
+          float mu4=mu*mu*mu*mu;
+          float incident=.00725+.0332*mu*mu+.0582*mu4*mu4;
+          float cosN=dot(d,n);
+          float solid=wx[i]*wy[j]*max(0.,-d.z)*invR*invR;
+          light+=incident*solid*max(vec2(0.),vec2(cosN,-cosN));
+        }
+        return light*((1.-.89*held)/3.14159265);
+      }
+    #endif
+  `+shader.vertexShader.replace('#include <project_vertex>',/*glsl*/`
+    vSheer=vec2(0.);
+    #ifdef ANCHOR_LIGHTS
+      if(garden.z>.35){
+        vec3 pt=(modelMatrix*vec4(transformed,1.)).xyz;
+        vec3 face=normalize((vec4(transformedNormal,0.)*viewMatrix).xyz);
+        vSheer=sheerAt(pt,face,gardenSun,clamp(curtainFold,0.,1.))*garden.w;
+      }
+    #endif
+    #include <project_vertex>
+  `);
+  shader.fragmentShader=sides+shader.fragmentShader
+    .replace('#include <emissivemap_fragment>',/*glsl*/`
+      #include <emissivemap_fragment>
+      float vine=smoothstep(.26,.64,leafData.x);
+      float pale=smoothstep(.201,.401,diffuseColor.r);
+      float yellow=smoothstep(.14,.26,diffuseColor.g-diffuseColor.b);
+      float striation=clamp(.65*pale+.35*yellow,0.,1.);
+      vec3 veinTint=mix(vec3(.61,.91,1.04),vec3(1.21,1.19,1.15),striation);
+      diffuseColor.rgb*=mix(vec3(1.),veinTint,vine);
+      if(vine>.0)diffuseColor.rgb=min(diffuseColor.rgb,vec3(.89));
+      vec3 paint=max(diffuseColor.rgb,vec3(.009));
+      float width=.18-.096*striation;
+      vec3 transmitted=.956*exp(-width*mix(vec3(22.,13.15,31.),vec3(16.,12.75,26.),striation));
+      vec3 through=min(transmitted,.90-paint)/(paint*max(.32,.68*leafData.x));
+      leafAbsorption=mix(leafAbsorption,through,vine);
+      roughnessFactor=clamp(roughnessFactor+vine*(gl_FrontFacing?-.049:.092),.246,1.);
+    `)
+    .replace('#include <opaque_fragment>',/*glsl*/`
+      #if defined(ANCHOR_LIGHTS) && NUM_DIR_LIGHTS > 0
+        vec2 signal=gl_FrontFacing?vSheer:vSheer.yx;
+        float slope=sunInRoom.y/max(.0001,-sunInRoom.z);
+        vec3 panel=directionalLights[0].color*vec3(1.,.898,.716)*(1.-smoothstep(.18,.825,slope));
+        vec3 farSide=leafAbsorption*(.68*clamp(leafData.x,0.,1.));
+        outgoingLight+=panel*material.diffuseContribution*(signal.x+signal.y*farSide);
+      #endif
+      #include <opaque_fragment>
+    `);
+}
+
 function sway(shader, uniforms, shadow) {
   shader.uniforms.gardenTime=uniforms.time;
   shader.vertexShader = /*glsl*/`
@@ -289,7 +423,9 @@ function sway(shader, uniforms, shadow) {
       '#include <begin_vertex>\n' + motion + (shadow ? '' : '\nleafData = garden.zw;\n'));
 }
 
-export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
+export function botanicalMaterials([map, normalMap], uniforms, species=null) {
+  const pachira=species==='pachira'||species===true;
+  const heart=species==='heart';
   const settings = {map, alphaTest:pachira ? 0 : .43, side:T.DoubleSide};
   const surface = new T.MeshStandardMaterial({...settings, normalMap, vertexColors:true});
   surface.name='Botany • leaves and stoneware';
@@ -310,7 +446,7 @@ export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
         centroid varying float gardenRigid;
       #endif
     ` + shader.fragmentShader
-      .replace('#include <lights_physical_pars_fragment>',scatter)
+      .replace('#include <lights_physical_pars_fragment>',scatter(pachira||heart))
       .replace('#include <roughnessmap_fragment>',`
         vec3 botanicalFinish = texture2D(normalMap, vNormalMapUv).rgb;
         float roughnessFactor = clamp(roughness * botanicalFinish.b, .24, 1.);
@@ -334,8 +470,9 @@ export function botanicalMaterials([map, normalMap], uniforms, pachira=false) {
         reflectedLight.indirectSpecular *= sqrt(ambient);
       `);
     if(pachira)pachiraSkin(shader);
+    if(heart)arrowheadSkin(shader);
   };
-  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-2':'leaf-skin-2';
+  surface.customProgramCacheKey=()=>pachira?'pachira-leaf-4':heart?'heart-leaf-1':'leaf-skin-2';
   const depth = new T.MeshDepthMaterial({...settings,depthPacking:T.RGBADepthPacking});
   depth.onBeforeCompile=shader => sway(shader,uniforms,true);
   depth.customProgramCacheKey=()=> 'leaf-depth-1';

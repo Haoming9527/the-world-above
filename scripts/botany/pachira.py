@@ -121,40 +121,33 @@ def survey(scans):
     return shape, shoots
 
 
-# Individual short stalks start within the swollen end of the petiole.
-# Each sheet has two pairs of lateral rails across its broadest section.
-# Extra stations at the neck and point keep their silhouette smooth.
-def stations(shoots):
-    # Allocate more stations to blades with longer, more curved midribs.
-    scale = np.array(
-        [
-            sum(np.linalg.norm(np.diff(c[::4], axis=0), axis=1))
-            for fan, path, blades in shoots
-            for c, n, left, right in blades
-        ]
-    )
-    demand = np.clip(scale - 0.102, 0.018, 0.266) ** 1.52
-    for i in range(5):
-        demand[13 * 5 + i] *= 1.24
-    n = 11 + np.floor(demand * 270 / demand.sum()).astype(int)
-    priority = np.argsort(-(11 + demand * 270 / demand.sum() - n))
-    n[priority[: 1260 - n.sum()]] += 1
-    # The fully unfolded five leaflets on the highest shoot see sky
-    # through almost their entire perimeter. Keep the shared motion
-    # buffer size by using fewer stations on short blades in the core.
-    top = np.arange(65, 70)
-    more = np.array([10, 10, 7, 5, 10])
-    n[top] += more
-    priority = np.argsort(scale)
-    release = [k for k in priority if k // 5 not in (1, 9, 13, 16, 17)]
-    n[release[: more.sum()]] -= 1
-    detail = np.full_like(n, 6)
-    detail[66] += 1
-    detail[69] += 1
-    detail[80] += 1
-    detail[top] += more
-    detail[release[: more.sum()]] -= 1
-    return n.reshape(18, 5), detail.reshape(18, 5)
+# Per scanned shoot, (total stations, stations with five rails) for
+# each of its five blades. Allocate extra samples to long, free edges,
+# especially the highest fan (row 13) and the three lowest fans against
+# the light. Store the chosen counts to keep tessellation independent
+# of how equal length estimates are sorted on the build machine.
+STATIONS = np.array(
+    [
+        [(14, 5), (14, 5), (11, 4), (10, 4), (20, 7)],
+        [(25, 7), (17, 5), (11, 5), (13, 5), (18, 5)],
+        [(11, 4), (11, 4), (9, 4), (10, 4), (10, 4)],
+        [(13, 5), (14, 5), (10, 4), (10, 4), (15, 5)],
+        [(16, 5), (13, 5), (10, 4), (10, 4), (12, 4)],
+        [(13, 5), (12, 4), (10, 4), (10, 4), (13, 5)],
+        [(17, 5), (14, 5), (13, 5), (10, 4), (14, 5)],
+        [(11, 4), (12, 4), (10, 4), (9, 4), (10, 4)],
+        [(12, 4), (11, 4), (9, 4), (10, 4), (10, 4)],
+        [(13, 5), (14, 5), (10, 5), (11, 5), (13, 5)],
+        [(10, 4), (10, 4), (10, 4), (10, 4), (9, 4)],
+        [(17, 5), (18, 5), (10, 4), (10, 4), (16, 5)],
+        [(10, 4), (10, 4), (10, 4), (10, 4), (10, 4)],
+        [(33, 16), (40, 27), (25, 13), (17, 11), (35, 17)],
+        [(15, 5), (15, 5), (10, 4), (10, 4), (13, 5)],
+        [(13, 5), (14, 5), (10, 4), (9, 4), (12, 5)],
+        [(21, 7), (21, 6), (12, 6), (12, 6), (15, 6)],
+        [(29, 8), (13, 5), (11, 5), (11, 5), (16, 5)],
+    ]
+)
 
 
 def layout(length, span):
@@ -284,6 +277,70 @@ LIMIT = {
 }
 
 
+# The outer leaflets have free space to turn. Angles in radians, scale
+# factors relative to the width of the uncurled scan. The more horizontal
+# shoots arch before dropping, and twist out of plane near the drip point.
+#                         fall, roll, breadth, crease
+EXPOSED = {
+    (13, 0): (0.54, 0.33, 0.95, 0.55),
+    (13, 1): (0.31, 0.39, 1.05, 0.69),
+    (13, 2): (0.52, 0.32, 0.96, 0.44),
+    (13, 3): (-0.01, -0.61, 0.99, 0.49),
+    (13, 4): (0.40, -0.44, 1.06, 0.68),
+    (16, 1): (-0.59, 0.38, 0.86, 0.36),
+    (17, 0): (0.84, 0.61, 1.02, 0.65),
+    (17, 1): (0.14, 0.20, 0.98, 0.45),
+    (17, 4): (0.55, -0.51, 0.96, 0.43),
+    (1, 0): (0.42, 0.56, 1.02, 0.57),
+    (1, 2): (-0.21, -0.72, 0.93, 0.41),
+    (1, 3): (0.43, 0.36, 0.93, 0.38),
+    (1, 4): (0.69, -0.65, 1.02, 0.47),
+    (0, 4): (0.44, -0.65, 1.03, 0.51),
+    (3, 0): (0.44, 0.28, 0.98, 0.31),
+    (3, 1): (-0.34, -0.52, 0.90, 0.26),
+    (3, 4): (0.31, 0.39, 0.96, 0.20),
+    (11, 1): (0.31, -0.57, 0.99, 0.51),
+    (11, 2): (0.04, 0.75, 0.91, 0.30),
+    (11, 4): (0.31, 0.41, 0.92, 0.21),
+}
+
+
+def ramp(t, start, end):
+    q = np.clip((t - start) / (end - start), 0.0, 1.0)
+    return q * q * (3 - 2 * q)
+
+
+# Integrate each half from the raised rib to the rolled margin. The angles
+# change asymmetrically across the width. Keeping arc length while rolling
+# the lip lets one side become a narrow sliver without a rubbery stretch.
+NODES, WEIGHTS = np.polynomial.legendre.leggauss(7)
+NODES = (NODES + 1) / 2
+WEIGHTS /= 2
+
+
+def section(u, h, crease, turn, phase, width, outline):
+    flank = np.sign(u)
+    a = np.abs(u)[:, None] * NODES
+    # Constraints from the branch veins relax toward the margin.
+    trough = 1 - ramp(a, 0.0, 0.42)
+    roll = ramp(a, 0.44, 1.0)
+    angle = crease * (0.67 + 0.44 * trough)
+    arch = np.sin(8.6 * h + phase + flank * 1.12)
+    flex = np.cos(17.3 * h + 2.0 * phase - flank * 2.11)
+    rim = np.sin(34.9 * h + phase + flank * 0.93 + 0.57 * flex)
+    opening = (0.84 + 0.22 * arch) * np.sin(np.pi * h) ** 0.52
+    blade = angle + (opening * (0.118 * arch + 0.11 * flex))[:, None] * a
+    fold = (0.21 + 0.71 * arch + 0.18 * flex + 0.16 * rim + turn * flank * 0.60)
+    blade += (opening * fold)[:, None] * roll
+    # Width imbalance follows the margin in the colour scan. Unequal
+    # flanks keep the left and right silhouette changes out of phase.
+    ratio = (width[1] - width[0]) / max(0.01, width.sum())
+    bias = np.clip(ratio, -0.18, 0.18) * (1 - ramp(h, 0.72, 0.92))
+    stretch = 1 + 0.72 * flank * bias + 0.021 * flex + 0.018 * rim
+    arc = outline * stretch
+    return u * arc * (np.cos(blade) @ WEIGHTS), -np.abs(u) * arc * (np.sin(blade) @ WEIGHTS)
+
+
 def form(j, i, ts, spine, side):
     """Rotate each segment about the transverse axis without stretching it."""
     f = np.random.default_rng(3807 + j * 13 + i).uniform
@@ -310,13 +367,124 @@ def form(j, i, ts, spine, side):
         # An exposed tip, with its long axis curving across the fall line.
         asymmetry = np.clip((h - 0.61) / 0.39, 0.0, 1.0)
         new = unit(new + asymmetry[:, None] * [-0.71, 0.29, 0.43])
+    if (j, i) in EXPOSED:
+        fall = EXPOSED[j, i][0]
+        # Retain an arch at the shoulder as the unsupported tip falls.
+        bend2 = fall * (ramp(h, 0.57, 0.98) ** 1.7 - 0.111 * np.sin(np.pi * h))
+        direction = np.cross(unit(np.cross(new, gravity)), new)
+        az = np.linalg.norm(np.cross(new, gravity), axis=1)
+        angle = (bend2 * np.sqrt(az))[:, None]
+        new = unit(new * np.cos(angle) + direction * np.sin(angle))
     out = np.vstack((spine[0], spine[0] + np.cumsum(s[:, None] * new, axis=0)))
     return out, roll * release, f(0.64, 1.1) * release
 
 
+def petiole(j, line, knots, radius, pale, cap_height=0.0048):
+    tangent = unit(np.gradient(line, axis=0))
+    ax = np.eye(3)[np.argmin(np.abs(tangent[0]))]
+    cross = []
+    for t in tangent:
+        ax = unit(ax - t * np.dot(ax, t))
+        cross.append([ax, np.cross(t, ax)])
+    d = np.arange(6) * np.pi / 3
+    circular = np.column_stack([np.cos(d), np.sin(d)]) @ np.asarray(cross)
+    p = line[:, None, :] + circular * radius[:, None, None]
+    p = np.vstack([p.reshape((-1, 3)), line[-1] + cap_height * tangent[-1]])
+    tri = faces(len(knots), 7)
+    tri = tri % 7 % 6 + tri // 7 * 6
+    base = 6 * (len(knots) - 1)
+    cap = base + np.array([[k, (k + 1) % 6, 6] for k in range(6)])
+    tri = np.concatenate([tri, cap])
+    # Interior of the measured stem strip. Stay clear of the
+    # dark gutter on the right in the smaller texture mips.
+    uv = np.column_stack([np.tile(1891 + 6 * np.sin(d), len(knots)), np.repeat(1900 - 535 * knots, 6)])
+    uv = np.vstack([uv, [1891, 1341]])
+    tint = np.array([1.1, 1.26, 0.85]) * (0.82 + pale * 0.42)
+    return p, uv, tri, tint, 0.11, j, -1, np.zeros((len(p), 2))
+
+
+# The young shoot is still opening, its blades suspended from the
+# pulvinus like an umbrella. Each tip has its own angle of descent.
+def new_shoot(shape):
+    knots = np.array([0.0, 0.08, 0.273, 0.46, 0.68, 0.864, 0.968, 1.0])
+    t = knots[:, None]
+    path = np.array([[-87, 1363, 14], [-133, 1517, 75], [-177, 1708, 91], [-252, 1806, 35]])
+    line = 0.001 * np.hstack([(1 - t)**3, 3 * t * (1 - t)**2, 3 * t**2 * (1 - t), t**3]) @ path
+    radius = 0.001 * np.array([3.85, 3.8, 3.69, 3.51, 3.36, 3.18, 4.94, 4.53])
+    pieces = [petiole(18, line, knots, radius, 1.07, 0.0036)]
+    # Azimuth, length, open width, inclination at midspan, half-fold,
+    # torsion, number of midrib samples and rows with an extra pair of rails.
+    unfolding = [
+        (164, 121, 30, 56, 51, -47, 11, 4),
+        (112, 148, 34, 71, 51, 42, 12, 5),
+        (64, 134, 30, 55, 48, 31, 11, 4),
+        (-23, 98, 27, 27, 44, -46, 11, 4),
+        (-97, 104, 25, 67, 53, -31, 10, 4),
+    ]
+    for i, (az, mm, width, fall, crease, turn, n, detail) in enumerate(unfolding):
+        h = layout(n, mm * 0.001)
+        s = 0.5 * (h[:-1] + h[1:])
+        angle = np.deg2rad(az) + 0.165 * np.sin(i * 1.9 + 5.11 * s)
+        incline = np.deg2rad(fall) * (1 - 1.3 * np.exp(-s * 6.9))
+        incline += (0.53 + 0.21 * np.cos(2.24 * i)) * s**2 - 0.129 * np.cos(8 * s + 2.13 * i)
+        d = np.column_stack((np.cos(angle) * np.cos(incline), -np.sin(incline), np.sin(angle) * np.cos(incline)))
+        ds = 0.001 * mm * np.diff(h)
+        spine = line[-1] + np.vstack(([0, 0, 0], (d * ds[:, None]).cumsum(axis=0)))
+        tangent = unit(np.gradient(spine, h, axis=0))
+        wide = np.array([-np.sin(np.deg2rad(az)), 0, np.cos(np.deg2rad(az))])
+        wide = unit(wide - tangent * (tangent @ wide)[:, None])
+        normal = np.cross(wide, tangent)
+        rotation = np.deg2rad(turn) * (h + 0.215 * np.sin(6.97 * h + i * 2.8))
+        c, s = np.cos(rotation[:, None]), np.sin(rotation[:, None])
+        wide, normal = c * wide + s * normal, c * normal - s * wide
+        rails = np.full(n, 3)
+        rails[-1] = 1
+        rails[np.argsort(abs(h - 0.50))[:detail]] = 5
+        outline = 0.0005 * width * np.sin(np.pi * h)**0.76 * (1.07 - 0.32 * h**3)
+        outline[:2] = [0.00127, 0.00135]
+        outline[2] *= 0.75
+        a, tex, extent, U = shape[1][i]
+        p, uv, guide = [], [], []
+        for k, q in enumerate(h):
+            u = np.linspace(-1, 1, rails[k]) if rails[k] > 1 else np.array([0.0])
+            angle = np.deg2rad(crease) + 0.08 * np.sin(8.3 * q + u + i)
+            envelope = ramp(q, 0.03, 0.32) * (1 - ramp(q, 0.84, 1.0))
+            fold = angle * (0.37 + 0.43 * envelope) + 0.12 * np.abs(u) * np.sin(12.9 * q + i)
+            x, y = u * np.cos(fold), -np.abs(u) * np.sin(fold)
+            p.extend(spine[k] + outline[k] * (x[:, None] * wide[k] + y[:, None] * normal[k]))
+            station = 0.115 + 0.726 * q
+            A = np.array([np.interp(station, a, sample) for sample in tex.T])
+            E = np.array([np.interp(station, a, sample) for sample in extent.T])
+            uv.extend(A + (u * np.where(u < 0, E[0], E[1]) * 0.79)[:, None] * U)
+            guide.extend(np.column_stack([u, q + u * 0]))
+        tint = np.array([1.54, 2.0, 1.06])
+        pieces.append((np.array(p), np.array(uv), strip(rails), tint, 0.99 - 0.007 * i, 18, i, np.array(guide)))
+    return pieces
+
+
+def relax_margin(p, guide, spine):
+    # Tension along the edge opposes short kinks. Relax the wing offset
+    # in a neighbourhood approximately the width of a single side vein
+    # pair, preserving the midrib and the narrow attachment and point.
+    h = guide[:, 1]
+    u = guide[:, 0]
+    _, row = np.unique(h, return_inverse=True)
+    for rail in (-1.0, -0.5, 0.5, 1.0):
+        mask = u == rail
+        x = h[mask]
+        if len(x) < 4:
+            continue
+        origin = spine[row[mask]]
+        wing = p[mask] - origin
+        smooth = gaussian_filter1d(wing, 0.94, axis=0, mode="nearest")
+        envelope = ramp(x, 0.075, 0.24) * (1 - ramp(x, 0.819, 0.976))
+        p[mask] += envelope[:, None] * (smooth - wing)
+    return p
+
+
 def grow(shape, shoots):
     pieces = []
-    density, channels = stations(shoots)
+    assert len(shoots) == len(STATIONS)
     y = np.array([0.0, 1.0, 0.0])
     for j, (fan, path, blades) in enumerate(shoots):
         r = np.random.default_rng(1457 + j).uniform
@@ -353,32 +521,16 @@ def grow(shape, shoots):
         l = ((b - a) / (c - a))[:, None]
         for _ in range(2):
             line[1:-1] = 0.47 * line[1:-1] + 0.53 * ((1 - l) * line[:-2] + l * line[2:])
-        tangent = unit(np.gradient(line, axis=0))
-        ax = np.eye(3)[np.argmin(np.abs(tangent[0]))]
-        cross = []
-        for t in tangent:
-            ax = unit(ax - t * np.dot(ax, t))
-            cross.append([ax, np.cross(t, ax)])
-        d = np.arange(6) * np.pi / 3
-        circular = np.column_stack([np.cos(d), np.sin(d)]) @ np.asarray(cross)
         size = r(0.89, 1.12) * np.clip(np.linalg.norm(line[-1] - line[0]) * 1.2 + 0.69, 0.88, 1.13)
         radius = (
             np.array([0.0055, 0.0053, 0.0048, 0.00435, 0.0039, 0.00365, 0.0035, 0.00425, 0.00775, 0.00675])
             * size
         )
-        p = line[:, None, :] + circular * radius[:, None, None]
-        p = np.vstack([p.reshape((-1, 3)), centre + 0.0048 * tangent[-1]])
-        tri = faces(len(knots), 7)
-        tri = tri % 7 % 6 + tri // 7 * 6
-        cap = np.array([[54 + k, 54 + (k + 1) % 6, 60] for k in range(6)])
-        tri = np.concatenate([tri, cap])
-        uv = np.column_stack([np.tile(1964 + 8 * np.sin(d), len(knots)), np.repeat(1900 - 535 * knots, 6)])
-        uv = np.vstack([uv, [1964, 1341]])
-        tint = np.array([1.1, 1.26, 0.85]) * (0.82 + pale * 0.42)
-        pieces.append((p, uv, tri, tint, 0.11, j, -1, np.zeros((len(p), 2))))
+        pieces.append(petiole(j, line, knots, radius, pale))
         for i, (c, n, l, rgt) in enumerate(blades):
             t, tex, extent, U = shape[fan][i]
-            ts = layout(density[j, i], np.linalg.norm(c[-1] - path[0]))
+            density, channels = STATIONS[j, i]
+            ts = layout(density, np.linalg.norm(c[-1] - path[0]))
             depth = np.clip(pale + r(-0.093, 0.115), 0, 1)
             old = path[0]
             # Recover each lamina around the midrib of the captured fan.
@@ -433,6 +585,11 @@ def grow(shape, shoots):
             if (j, i) == (13, 2):
                 twist -= 0.145 * ts
             twist += winding * np.sin(np.pi * ts * 0.76) * ts + 0.48 * winding * ts**5
+            if (j, i) in EXPOSED:
+                turn = EXPOSED[j, i][1]
+                twist += turn * (0.75 * np.sin(np.pi * ts * 0.87) + 0.88 * ramp(ts, 0.73, 1.0))
+                if j in (0, 1, 17):
+                    twist += 0.32 * np.sin(11.5 * ts + 1.13 * j + i) * ramp(ts, 0.12, 0.56)
             normal = up * np.cos(twist[:, None]) - wide * np.sin(twist[:, None])
             wide = wide * np.cos(twist[:, None]) + up * np.sin(twist[:, None])
             width = np.quantile(np.linalg.norm(rgt - l, axis=1), 0.91)
@@ -452,23 +609,25 @@ def grow(shape, shoots):
             )
             outline[:2] = [0.0048 / width, 0.0045 / width]
             if len(ts) > 15:
-                outline[2] *= 0.58
+                if (j, i) in EXPOSED:
+                    open_base = 0.52 + 0.48 * ramp(ts[2:], 0.012, 0.089)
+                    outline[2:] *= open_base
+                else:
+                    outline[2] *= 0.58
             outline[2:] *= np.clip(0.59 + 2.84 * ts[2:], 0.70, 1.0)
             asym = r(-0.105, 0.105)
             phase = r(0, 2 * np.pi)
             fold = r(0.185, 0.411)
             curl = r(-0.205, 0.189)
             rails = [3] * (len(ts) - 1) + [1]
-            detail = np.argsort(abs(ts - 0.51))[: channels[j, i]]
+            detail = np.argsort(abs(ts - 0.51))[:channels]
             for k in detail:
                 rails[k] = 5
             tissue = 0.635 + 0.345 * depth
             tint = (0.95 + depth * 0.14) * np.array(
                 [0.85 + depth * 0.16, 1.19 + 0.49 * depth, 1.06 + 0.14 * depth]
             )
-            p = []
-            uv = []
-            guide = []
+            p, uv, guide = [], [], []
             for k, h in enumerate(ts):
                 u = np.linspace(-1, 1, rails[k]) if rails[k] > 1 else np.array([0.0])
                 row = spine[k]
@@ -501,6 +660,16 @@ def grow(shape, shoots):
                     edge += 0.010 * np.cos(wave * 2 * np.pi) * u * u
                 # Conserve the transverse length as the margin rotates.
                 breadth = u * shift1 * (1 - 0.61 * pleat - 0.062 * reverse)
+                if (j, i) in EXPOSED:
+                    _, turn, factor, crease = EXPOSED[j, i]
+                    s0 = 0.08 + 0.85 * h
+                    halves = np.array([np.interp(s0, t, x) for x in extent.T])
+                    narrow = ramp(h, 0.68 + 0.07 * np.sin(phase), 0.96)
+                    factor *= 1 - narrow * (0.33 + 0.14 * np.cos(phase))
+                    side_x, side_y = section(u, h, crease, turn, phase, halves, factor)
+                    alpha = ramp(h, 0.04, 0.22)
+                    breadth += alpha * (side_x - breadth)
+                    edge += alpha * (side_y - edge)
                 p.extend(row + g * (breadth[:, None] * wide[k] + edge[:, None] * normal[k]))
                 s = np.clip(0.108 + h * 0.788, 0.11, 0.897)
                 if fan == 3 and i == 2:
@@ -510,6 +679,8 @@ def grow(shape, shoots):
                 UV = A + (u * np.where(u < 0, E[0], E[1]) * (0.847 if k > 1 else 0.59))[:, None] * U
                 uv.extend(UV)
                 guide.extend(np.column_stack([u, h + u * 0]))
+            if (j, i) in EXPOSED:
+                p = relax_margin(np.asarray(p), np.asarray(guide), spine)
             tri = strip(rails)
             if not order:
                 tri = tri[:, ::-1]
@@ -525,11 +696,24 @@ def grow(shape, shoots):
             h = guide[:, 1]
             factor = h if mode == 0 else np.sin(np.pi * 0.77 * h) if mode == 1 else 4 * h * (1 - h)
         p += 0.001 * factor[:, None] * np.array([x, y, z])
-    return pieces
+    return pieces + new_shoot(shape)
 
 
 def crowns(scans):
     return grow(*survey(scans))
+
+
+def leaflet_normals(p, tri):
+    # Weight each triangle by its angle at this vertex. This bisects a
+    # folded rib even where the number of vertices differs left and right.
+    n = np.zeros_like(p)
+    for i in range(3):
+        a, b, c = p[np.roll(tri, -i, axis=1).T]
+        u, v = b - a, c - a
+        axis = np.cross(u, v)
+        angle = np.arctan2(np.linalg.norm(axis, axis=1), (u * v).sum(1))
+        np.add.at(n, tri[:, i], unit(axis) * angle[:, None])
+    return unit(n)
 
 
 def write(pieces, cache):
@@ -544,7 +728,7 @@ def write(pieces, cache):
         index.extend(tri + count)
         labels.append([branch, leaf, count, len(p), len(tri)])
         count += len(p)
-        n = normals(p, tri)
+        n = normals(p, tri) if leaf < 0 else leaflet_normals(p, tri)
         assert np.isfinite(n).all() and (np.linalg.norm(n, axis=1) > 0.99).all()
         x, y, z = p.T
         h = (y - 0.414) / 1.16

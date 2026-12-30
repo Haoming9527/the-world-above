@@ -1,3 +1,4 @@
+import {windowPlants} from '../botany/places.js';
 import {oilFinish} from './timber.js';
 import * as T from 'three';
 import {group,box,cyl,add,mobile} from '../base/form.js';
@@ -84,8 +85,7 @@ export async function createHome(scene,assets,rig,barriers,state=homeState()){
     return shrub;
   }
   plant('succulent',4.034,1.58,-1.942,.62,.805);
-  plant('pachira',-2.824,0,-2.775);
-  plant('heart',-3.467,0,-2.544,.55,.87);
+  for(const {id,x,z,yaw,scale} of windowPlants)plant(id,x,0,z,yaw,scale);
   plant('herbs',-3.942,.895,-5.283,Math.PI*.5);
   plant('flower',3.942,.895,-5.283,-Math.PI*.5);
   plant('tomato',-3.25,-.009,-5.806,.31);

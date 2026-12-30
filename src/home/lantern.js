@@ -1,6 +1,7 @@
 import * as T from 'three';
-import {add,group,box,cyl,peg,wire,ring,turn,ball,luminary} from '../base/form.js';
-import {rng,TAU,smooth} from '../base/space.js';
+import {add,group,cyl,peg,ring,ball} from '../base/form.js';
+import {rng,TAU} from '../base/space.js';
+import {mulberry} from './mulberry.js';
 
 function paperBody(){
   // Meridian parameter follows the surface, so the split bamboo courses
@@ -28,7 +29,7 @@ function paperBody(){
     const opacity=.94+.046*Math.sin(v*9-3*theta)+.018*Math.sin(theta*7-4*v);
     const shade=opacity*(j%cells===0?.76:1);
     verts.push(r*Math.sin(theta),y,r*Math.cos(theta));
-    uv.push(.27*6*u,.845*(v+.12));
+    uv.push(u,v);
     color.push(shade,shade,shade);
     if(i<sectors&&j<rows){
       const a=j*(sectors+1)+i,b=a+1,c=a+sectors+1;
@@ -51,23 +52,8 @@ function paperBody(){
 
 export function pendant(room,m,assets){
   const g=group(room,'Mulberry fibre • koi lantern',[1.352,2.167,-1.08]);
-  const shell=assets.surface('linen',{normalScale:.153,roughness:.978,
-    vertexColors:true,color:0xfffbf3,emissive:0xffcb8d,emissiveIntensity:1.74,side:T.DoubleSide});
-  shell.name='Mulberry';
-  shell.userData.bakePower=.635;
-  shell.onBeforeCompile=s=>{
-    // White paper also scatters light towards the unlit hemisphere.
-    s.fragmentShader=s.fragmentShader
-      .replace('#include <emissivemap_fragment>',`
-        #include <emissivemap_fragment>
-        totalEmissiveRadiance*=diffuseColor.rgb*(1.-.095*cos(vMapUv.y*9.));
-      `).replace('#include <opaque_fragment>',`
-        vec3 bounced=reflectedLight.indirectDiffuse;
-        outgoingLight+=diffuseColor.rgb*.215*bounced;
-        #include <opaque_fragment>
-      `);
-  };
-  // This shader uses the static light map in the finished room.
+  const globe=[0,.043,0];
+  const shell=mulberry(assets,g.localToWorld(new T.Vector3(...globe)));
   const {surface,lower,upper}=paperBody();
   add(g,surface,shell);
   for(const [r,y] of [lower,upper]){
@@ -87,6 +73,6 @@ export function pendant(room,m,assets){
   cyl(g,m.oil,[0,.189,0],.012,.062,24);
   cyl(g,m.brass,[0,.169,0],.022,.021,32);
   cyl(g,m.enamel,[0,.13,0],.03,.083,36);
-  ball(g,m.night,[0,.043,0],[.06,.073,.06],36);
+  ball(g,m.night,globe,[.06,.073,.06],36);
   return g;
 }

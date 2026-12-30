@@ -1,6 +1,6 @@
 # Light around the apartment plants
 
-The red earthenware pot has a 106 mm bearing radius, a 206 mm belly and a lip 292 mm above the floor. A tapered cylinder used in the first lighting survey extended 31 mm past the real foot and stopped short of the curved body. That buried the closest floor samples and left a narrow, hard-edged ring. The installed survey uses the actual ceramic, saucers, folded reservoir trays, soil, mulch, rigid stakes and anchored bark of all seven plants.
+In the installed apartment the red earthenware bearing ring spans radii of 96 to 107 mm. The body reaches a radius of 208 mm and the lip rises 294 mm above the floor. The larger [stoneware planter](botany.md#the-pots-at-the-window) reaches a radius of 259 mm and a height of 393 mm. Its saucer bears on the floor at radii of 131 to 152 mm. Both profiles vary around the circumference. A tapered cylinder used in the first lighting survey extended 31 mm past the real foot and stopped short of the curved body. That buried the closest floor samples and left a narrow, hard-edged ring. The installed survey uses the actual ceramic, saucers, folded reservoir trays, soil, mulch, rigid stakes and anchored bark of all seven plants.
 
 ## Build the apartment
 
@@ -14,7 +14,7 @@ python -m pip install numpy pillow opencv-python-headless
 npm run dev -- --port 5178
 ```
 
-In a second terminal, activate the environment and build a [standalone tracer](../scripts/transport/README.md). The portable CPU version works without a GPU SDK. The reference run used `OPTIX_INCLUDE=/path/to/OptiX-SDK/include bash scripts/transport/rebuild.sh optix "$EXE"` in place of the CPU build. CUDA without OptiX is another supported backend. The full solve launches 3.61 billion primary paths before the separate knitwear, ceramic and verification passes, so GPU acceleration substantially reduces build time.
+In a second terminal, activate the environment and build a [standalone tracer](../scripts/transport/README.md). The portable CPU version works without a GPU SDK. The reference run used `OPTIX_INCLUDE=/path/to/OptiX-SDK/include bash scripts/transport/rebuild.sh optix "$EXE"` in place of the CPU build. CUDA without OptiX is another supported backend. The full solve launches 3.63 billion primary paths before the separate knitwear, ceramic and verification passes, so GPU acceleration substantially reduces build time.
 
 ```sh
 . ../work/env/bin/activate
@@ -60,23 +60,23 @@ python scripts/light/rug/support.py "$D" "$EXE"
 
 | Light contribution | 1,024 paths | 8,192 paths | 8,192 with shared samples |
 |---|---:|---:|---:|
-| Sky | 3.293% | 1.927% | 1.834% |
-| Dawn bounce | 3.168% | 1.372% | 1.318% |
-| Lamps | 9.304% | 3.594% | 3.446% |
+| Sky | 2.857% | 1.677% | 1.621% |
+| Dawn bounce | 2.747% | 1.229% | 1.182% |
+| Lamps | 9.146% | 3.466% | 3.363% |
 
 These are convergence measurements before square-root quantisation. The reference still has sampling noise. In the full room export the garment's mapped fabric and geometry enter every solve as stationary reflectors and blockers. Its transfer is held fixed while the visitor sits down. The directional shadow remains live.
 
-`chair_contact.mjs` removes just the indexed pullover triangles for a control trace. The comparison uses 2,048 paths per point with matching seeds at 2,408 chair vertices whose normals point within 60° of the nearest cloth. At the 351 sites within 5 mm of the pullover, the chair received 7.0% of the bare-chair sky light, 4.9% of the dawn bounce and 3.4% of the lamp light. At 100–200 mm the corresponding ratios were 93.9%, 93.1% and 83.9%. The script writes all six distance bands to `chair-contact.json`.
+`chair_contact.mjs` removes just the indexed pullover triangles for a control trace. The comparison uses 2,048 paths per point with matching seeds at 2,605 chair vertices whose normals point within 60° of the nearest cloth. At the 702 sites within 5 mm of the pullover, the chair received 5.5% of the bare-chair sky light, 5.2% of the dawn bounce and 0.9% of the lamp light. At 100–200 mm the corresponding ratios were 93.4%, 98.5% and 78.9%. The script writes all six distance bands to `chair-contact.json`.
 
 ## Identical points and normals
 
-The centre of each wool pad has 65 vertices. The texture layout needs these separate corners. Their diffuse receivers are physically identical. In a low-light close view the uncorrelated numerical noise at the corners produced streaks along the triangles. Relative standard deviation in lamp luminance at the centre of the seat was 8.49%, and on the back pad it was 8.46%.
+The centre of each wool pad has 65 vertices. The texture layout needs these separate corners. Their diffuse receivers are physically identical. In a low-light close view the uncorrelated numerical noise at the corners produced streaks along the triangles. Relative standard deviation in lamp luminance at the centre of the seat was 9.37%, and on the back pad it was 8.36%.
 
 The rebuild script calls `chair_receivers.mjs` to locate the actual 4,290 upholstery and piping receivers by comparing all positions and normals against the assembled chair. `seams.py` measures their transport with 32,768 paths each. This adds 140,574,720 paths without changing the static geometry, lightmap dimensions, shader cost or moving light grid. A higher main path count takes precedence.
 
-All static vertex records with the same six float32 position and normal components share a single estimate. Positive and negative zero are equivalent. The estimate is the mean in linear space weighted by path count, before colour compression. The shader applies the material tint later. This operation combines 131,275 receivers in 42,641 groups. One unit in the last place, a changed normal or the opposite side of thin fabric keeps a point separate. The sky grid, charts and individual ceramic contacts are handled independently. The merged records reduce the compressed room stream by 257,666 bytes. The original solution stays in `response.bin`. The final unencoded response and path counts are recorded in `corrected/response.bin` and `coincident.json`.
+All static vertex records with the same six float32 position and normal components share a single estimate. Positive and negative zero are equivalent. The estimate is the mean in linear space weighted by path count, before colour compression. The shader applies the material tint later. This operation combines 132,550 receivers in 43,279 groups. One unit in the last place, a changed normal or the opposite side of thin fabric keeps a point separate. The sky grid, charts and individual ceramic contacts are handled independently. The merged records reduce the compressed room stream by 261,269 bytes. The original solution stays in `response.bin`. The final unencoded response and path counts are recorded in `corrected/response.bin` and `coincident.json`.
 
-`check_seams.py` independently sorts the positions and normals by numeric value. It verifies every pooled transfer against the sum of path contributions, every untouched record and every encoded vertex byte. Both visible wool centres now have zero variation between their duplicate vertices. Against an independent 65,536-path reference at 3,844 distinct sites, normalised RMS error fell from 3.009% to 1.631% for sky light, from 3.748% to 1.647% for the dawn bounce and from 9.606% to 2.137% for the lamps. The results are recorded in `chair-accuracy.json`.
+`check_seams.py` independently sorts the positions and normals by numeric value. It verifies every pooled transfer against the sum of path contributions, every untouched record and every encoded vertex byte. Both visible wool centres now have zero variation between their duplicate vertices. Against an independent 65,536-path reference at 3,844 distinct sites, normalised RMS error fell from 3.116% to 1.682% for sky light, from 3.469% to 1.715% for the dawn bounce and from 9.671% to 2.128% for the lamps. The results are recorded in `chair-accuracy.json`.
 
 To inspect this change in isolation, run the following after `check_seams.py`. It uses the original unpooled vertex records for the control while retaining all other light data.
 
@@ -106,11 +106,37 @@ CONTROL="$D/packed" LIVE=1 TOUCH=1 node scripts/light/vessels/views.mjs "$D" "$D
 
 The collector in `src/light/export.js` uses the garden weights to select triangles whose three vertices have zero stem motion, blade motion and tissue fraction. `fixtures.js` transforms the decoded vertices into the room frame, preserving the installed yaw and scale. Its area samples convert atlas sRGB to scene-linear coefficients before applying the interpolated tint. A sampled cutout in a fixed face raises an error. Direct sun, live shadows, transmitting leaves and view-dependent reflections continue to run in Three.js.
 
-The contact survey uses the complete scene. Movable materials have a coarser field at 50 cm spacing. One knot lay inside the tall planter at (−3, 0.17, −2.75) m. It reported no sky in all directions. Its separate air solve measured a mean sky response of 0.0804. The correction retraces six directions at 50 nearby knots without the botanical solids and fades between the shader's 15 cm sampling offset and the botanical visibility radius of 35.5 cm. This removes duplicate self-occlusion in the local air estimate. The floor and shelves keep the full geometric shadow.
+The contact survey uses the complete scene. Movable materials have a coarser field at 50 cm spacing. One knot lay inside the tall planter at (−3, 0.17, −2.75) m. It reported no sky in all directions. Its separate air solve measured a mean sky response of 0.0807. The correction retraces six directions at 49 nearby knots without the botanical solids and fades between the shader's 15 cm sampling offset and the botanical visibility radius of 35.5 cm. This removes duplicate self-occlusion in the local air estimate. The floor and shelves keep the full geometric shadow.
 
 The final pass appends 12 square-root-encoded bytes per anchored vertex to the existing room stream. A second visibility measurement of the rigid surfaces alone separates the additional occlusion by leaves from the visibility already in the room solve. The shader uses the measured static transfer for those vertices, retaining the original specular occlusion. Wind-driven or transmitting vertices continue to sample the moving field, including the opposite hemisphere of a leaf. A mixed stem triangle interpolates the two responses. An incomplete stream, a moved plant or changed geometry selects the ordinary probe grid for the entire garden.
 
 ## Physical checks and limitations
+
+The [decoded surface checks](../scripts/botany/planters.mjs) test the current ceramic profiles, soil and exposed roots. Run them before baking the room. The [garden build](botany.md#build-and-test) includes those checks.
+
+### Window pair with woven roots and exposed soil
+
+The current lighting survey contains 866,355 non-plant triangles and 28,986 rigid garden faces, of which 2,036 and 69 respectively have zero area. The optical survey recovered the decoded vertices within 0.268 µm. All seven pieces sit within 0.50 mm of a supporting surface, including the tile clearance of the balcony tomato tray.
+
+The projected-area test compared 42 sites, each with 65,536 rays, against independent geometric integration. The maximum error in the fraction of obstructed sky was 0.000351. The comparison below measures sky irradiance 13 mm beyond the bearing surface divided by the same site's irradiance with the garden removed. The contact test uses 8,192 paths at 1,408 sites. The legacy column substitutes the original proxy shapes at their former coordinates. The plate columns include WebP compression and texture filtering.
+
+| Receiver | Legacy | Current geometry | Full plate | Compact plate |
+|---|---:|---:|---:|---:|
+| Shelf succulent | 0.994 | 0.913 | 0.886 | 0.765 |
+| Tall tree saucer | 0.000 | 0.255 | 0.297 | 0.255 |
+| Red earthenware | 0.000 | 0.476 | 0.475 | 0.387 |
+| Herb trough | 1.000 | 0.745 | 0.779 | 0.516 |
+| Flower trough | 1.000 | 0.748 | 0.777 | 0.520 |
+| Tomato saucer | 0.413 | 0.011 | 0.015 | 0.036 |
+| Calathea | 0.000 | 0.530 | 0.533 | 0.436 |
+
+The coarse filter darkens narrow herb and flower supports beyond their physical contact. The fully resolved sky gradient is clearest on the tree's floor. At 4, 13, 38, 90 and 250 mm beyond its saucer, the measured fractions were 0.190, 0.255, 0.479, 0.720 and 0.876 respectively. In linear units the lower 8 mm of the pot received a mean of 0.00298 against 0.04250 above 25 mm. The red pot measured 0.00357 and 0.04511 at those heights.
+
+The GB10 OptiX trace at 3,549,263 points took 149.97 s including transfers. The knitwear refinement took 4.37 s and the upholstery refinement 16.90 s. Tracing the 18,045 anchored points took 4.71 s. None of the twelve coefficients clipped. The largest per-channel RMS encoding error was 0.000619. The additional stream costs 111,109 gzip bytes and 903,336 bytes of interleaved GPU data, including empty records at the moving vertices.
+
+### Historical reference solve
+
+The following transfer and storage measurements describe the earlier vessels and canopy.
 
 The reference scene contained 848,869 non-plant triangles and 28,094 fixed garden faces. This count includes the two shaped [rug surfaces](rug.md) and the [individual timber colours](timber.md). The tracer omitted 2,193 degenerate triangles. An independent decoder matched all fixed positions within 0.27 micrometres. The five floor or shelf pots and two balcony trays have measured support gaps of 0 to 0.50 mm. The largest is the existing tomato saucer clearance over the terrace tile. Some calathea bearing points cross narrow gaps between boards.
 

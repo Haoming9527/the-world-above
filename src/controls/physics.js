@@ -1,4 +1,5 @@
 import {Vector3,Quaternion,Euler} from 'three';
+import {windowPlants} from '../botany/places.js';
 import {HOME,R,L,WATER,TAU,C,toXYZ,toSHZ,upAt,groundQuat,clamp,mix,smooth,wrap,damp} from '../base/space.js';
 
 export const BODY=.235, EYE=1.62, START=[-1.704,HOME,1.61];
@@ -84,7 +85,8 @@ export function homeBarriers(barriers){
   shape(1.32,-1.11,1.14,.637,-.255);
   shape(2.336,-2.2,.735,.811,-.75);
   shape(-3.98,-5.225,.47,2.24);shape(3.98,-5.24,.47,2.22);
-  for(const [x,z,r] of [[-2.824,-2.775,.29],[-3.45,-2.513,.23],[3.213,-2.905,.26],[-3.25,-5.806,.259],[3.49,-4.62,.25]])
+  for(const {x,z,radius} of windowPlants)barriers.post(x,z,radius,HOME-.4,HOME+1);
+  for(const [x,z,r] of [[3.213,-2.905,.26],[-3.25,-5.806,.259],[3.49,-4.62,.25]])
     barriers.post(x,z,r,HOME-.4,HOME+1);
 }
 export class Player{

@@ -3,7 +3,7 @@ from math import tau
 
 import numpy as np
 
-from mesh import uvbox, unit, axis, vec
+from mesh import uvbox, unit, axis, vec, normals
 
 
 def fill_cap(obj, ring, material, shade, up, offset=0.):
@@ -99,18 +99,167 @@ def chips(obj,points,rng,count):
         obj.add(centre+delta,unit(delta),uv,tris,'clay' if layer>.83 else 'soil',tone)
 
 
+# Wheel profiles in millimetres, read from the underside toward the well.
+# Supporting rings stay level. The top of the saucer is a flat ledge at 17.
+SAUCER = [
+    (124,5),(132,0),(151,0),(156,3),(202,26),(212,34),(214,41),
+    (212,45),(208,47),(202,44),(201,40),(188,23),(173,17)
+]
+STONEWARE = [
+    (129,26),(138,17),(159,17),(165,20),(167,29),(179,34),
+    (186,41),(199,59),(218,92),(235,140),(245,191),(248,238),
+    (247,270),(243,315),(242,345),(246,356),(251,359),(254,365),
+    (256,378),(253,386),(247,390),(240,391),(233,388),
+    (229,382),(229,373),(226,361),(225,345)
+]
+
+
+def wheel(obj, profile, material, sides, phase, tint=(1.,1.,1.), saucer=False):
+    """One continuous throw, including the returning wall below the soil."""
+    radius, y = np.array(profile).T[:, :, None]/1000.
+    a = np.linspace(tau/4, 5*tau/4, sides+1)[None,:]
+    height = y/y.max()
+    # A slowly changing eccentricity and a smaller thumb ripple at the lip.
+    # Both drift up the piece. Keep the weight on one plane at the bearing.
+    rise = np.clip((height-.15)/.85,0,1)
+    rnd = phase+height*1.7
+    warp = .0056*np.cos(2*a+rnd)+.003*np.cos(3*a-.6*rnd)+.0022*np.sin(6*a+.36*rnd)
+    r = radius*(1.+warp+.002*rise**3*np.cos(11*a+rnd))
+    h = rise*(.00155*np.sin(2*a+phase)+.00063*np.cos(5*a-phase)
+              +.00041*rise**2*np.sin(13*a+.2))
+    if saucer:
+        h *= np.clip((height-.40)/.60,0,1)*.66
+    points = np.stack((r*np.cos(a)+.0014*rise*np.sin(phase),y+h,
+                       -r*np.sin(a)+.0017*rise*np.cos(phase)),axis=2)
+    # Keep both copies of the UV seam coincident through quantization.
+    points[:,-1] = points[:,0]
+    uv = uvbox(len(y),sides+1)
+    v = profile_v(profile,0,len(y)-1)
+    if saucer:
+        # The shallow tray is a separate piece. Only use its own height's
+        # worth of unmarked glaze, with a different angular registration.
+        v = .317+.253*v
+        points = np.roll(points[:,:-1],11,axis=1)
+        points = np.concatenate((points,points[:,:1]),axis=1)
+    uv[:,1] = np.repeat(v,sides+1)
+    obj.grid(points,material,uv,tint=tint,seam=True)
+    fill_cap(obj,points[0],material,tint,False)
+    if saucer:
+        fill_cap(obj,points[-1],material,tint,True)
+
+
+# Measurements follow the scanned red earthenware. Preserve the footprint
+# and the placement of its embossed collar when reducing the hidden bowl.
+RED = [
+    (104,4),(111,0),(122,0),(127,1),(139,15),(163,46),(186,77),
+    (209,112),(225,145),(234,175),(237,198),(235,222),(230,239),
+    (220,260),(210,273),(205,285),(206,296),(211,307),(222,314),
+    (231,320),(233,327),(230,333),(222,336),(213,336),(205,332),
+    (199,326),(192,308),(190,287)
+]
+
+
+def scattering(obj,points,tri,surface,rng,radius,count):
+    """Partly buried pumice, bark flakes and expanded clay in the root zone."""
+    # Candidate sites lie directly on the triangulated surface. Tapered
+    # skirts enter the soil. Discard sites under the trunk or in the wall.
+    pieces = []
+    for i in range(count*12):
+        face = points[tri[rng.integers(len(tri))]]
+        site = rng.dirichlet([2.,2.,2.]) @ face
+        x,y,z = site
+        if np.hypot(x+.032,z-.016)<(.101 if obj.name=='pachira' else .053):
+            continue
+        sample = rng.random()
+        if sample < .46:
+            # Perlite. Angular grains stand proud, the finer ones are
+            # also present in the mix on the texture itself.
+            extent = rng.uniform(.0028,.0067)
+            width = rng.uniform(.52,.91)
+            lift = rng.uniform(.47,.95)
+            tint = np.array([1.44,1.36,1.32])*rng.uniform(.83,1.37)
+        elif sample < .73:
+            extent = rng.uniform(.005,.014)
+            width = rng.uniform(.46,.87)
+            lift = rng.uniform(.47,.90)
+            tint = np.array([.77,.411,.23])*rng.uniform(.66,1.68)
+        else:
+            extent = rng.uniform(.008,.022)
+            width = rng.uniform(.28,.51)
+            lift = rng.uniform(.22,.47)
+            tint = np.array([.41,.265,.214])*rng.uniform(.51,1.41)
+        if np.hypot(x,z)+extent>=radius-.010:
+            continue
+        if any((x-a)**2+(z-b)**2 < (.805*(extent+e))**2 for a,b,e in pieces):
+            continue
+        pieces.append((x,z,extent))
+        phi = rng.random()*tau
+        # An irregular ridge spanning the long axis and a low, broken skirt.
+        # The ridge is shorter on the mineral grains than on the bark flakes.
+        a = np.arange(5)*tau/5 + rng.uniform(-.16,.16,5)
+        radius_xy = rng.uniform(.80,1.08,5)
+        dx,dz = radius_xy*np.cos(a), -radius_xy*np.sin(a)*width
+        along,across = axis(phi),axis(phi+tau/4)
+        ring = dx[:,None]*along+dz[:,None]*across
+        offset = np.vstack((ring,along*rng.uniform(.20,.57),-along*rng.uniform(.16,.47)))
+        offset[:5,1] = rng.uniform(-.31,-.08,5)
+        offset[5:,1] = lift*rng.uniform(.62,1.,2)
+        offset[5:] += across*rng.uniform(-.25,.25,(2,1))*width
+        normals = offset.copy()
+        normals[:5,1] = .29
+        normals[5:,1] += .35
+        faces = np.array([[0,1,5],[1,2,6],[2,3,6],[3,4,6],[4,0,5],[5,1,6],[4,5,6]])
+        uv = rng.uniform(.19,.81,(1,2))+offset[:,[0,2]]*[.108,.16]
+        piece = site+extent*offset
+        # Conform all five open edges to the actual triangles. A chip can
+        # straddle a furrow or lie on a slope where a level cut would hover.
+        rim = piece[:5]
+        step = np.linspace(0.,1.,17)[:,None,None]
+        edge = rim+step*(np.roll(rim,-1,axis=0)-rim)
+        floor = surface(edge[:,:,0],-edge[:,:,2])
+        gap = np.maximum(0.,edge[:,:,1]-floor+.00035).max(axis=0)
+        rim[:,1] -= np.maximum(gap,np.roll(gap,1))
+        obj.add(piece,unit(normals),uv,faces,'grit',tint)
+        if len(pieces)==count:
+            return
+    raise ValueError('Could not place all soil fragments')
+
+
+def heap(obj, seed, level, rise, radius, edges, inside, fragments):
+    """The centre stays higher where the root ball holds on to the compost."""
+    from scipy.interpolate import LinearNDInterpolator
+    from scipy.spatial import Delaunay
+    rng = np.random.default_rng(seed)
+    phi = np.arange(edges)*tau/edges
+    i = np.arange(inside)
+    # Distribute the vertices by surface area, with a closed outer contour
+    # entering the wall. No pole or seam in the centre of the planting.
+    a = np.r_[phi,i*2.3999632297+rng.uniform(-.019,.019,inside)]
+    r = radius*np.r_[np.ones(edges),.953*np.sqrt((i+.382)/inside)]
+    x,z = np.cos(a)*r,-np.sin(a)*r
+    mesh = Delaunay(np.column_stack((x,-z)))
+    tri = mesh.simplices
+    uv = np.column_stack([.5+.48*x/radius,.5+.48*z/radius])
+    distance = np.hypot(x+.023,z-.013)/radius
+    noise = rng.normal(size=x.shape)*.00365+.0027*np.sin(x*40+z*51)
+    h = level + rise*(1-np.minimum(1,distance**1.6)) + noise
+    if obj.name=='pachira':
+        h += .008*np.exp(-((x+.057)**2+(z-.078)**2)/.0031)
+    points = np.column_stack((x,h,z))
+    tone = np.array([1.26,1.22,1.20])*(.95+.135*rng.standard_normal((len(h),1)))
+    obj.add(points,normals(points,tri),uv,tri,'soil',tint=tone)
+    scattering(obj,points,tri,LinearNDInterpolator(mesh,h),rng,radius,fragments)
+
+
 def stoneware(obj):
-    # Earthenware saucer and pale slip pot, separated at the bearing ring.
-    turntable(obj,[(.002,.005),(.130,.005),(.135,0),(.151,0),(.157,.004),
-                   (.206,.025),(.210,.036),(.208,.041),(.201,.041),(.197,.035),
-                   (.184,.021),(.173,.018),(.003,.018)],
-              sides=44, tint=(.80,.76,.70))
-    turntable(obj,[(.003,.028),(.144,.028),(.151,.018),(.170,.018),(.177,.023),
-                   (.191,.046),(.205,.084),(.225,.145),(.239,.215),(.246,.284),
-                   (.246,.334),(.244,.370),(.236,.412),(.226,.450),(.221,.461),
-                   (.216,.462),(.210,.462),(.205,.458),(.207,.448),(.213,.422),(.217,.386)],
-              sides=66,tint=(1.12,1.17,1.2))
-    bed(obj,45,.423,.215,strips=10,edges=45)
+    wheel(obj,SAUCER,'clay',40,2.5,(.67,.60,.52),saucer=True)
+    wheel(obj,STONEWARE,'clay',54,.25)
+    heap(obj,45,.365,.020,.234,48,255,105)
+
+
+def terracotta(obj):
+    wheel(obj,RED,'pot',49,1.4)
+    heap(obj,31,.309,.009,.198,44,198,72)
 
 
 def tomato_pot(obj):

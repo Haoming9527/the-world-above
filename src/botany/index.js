@@ -106,12 +106,12 @@ export async function createBotany({loader=new T.TextureLoader(),compact=false}=
   const models=decodePlants(buffer);
   const uniforms={time:{value:0},sun:{value:new T.Vector3(.17,.19,-1).normalize()}};
   const palette={sill:botanicalMaterials(room,uniforms),garden:botanicalMaterials(terrace,uniforms),
-    pachira:botanicalMaterials(room,uniforms,true)};
+    pachira:botanicalMaterials(room,uniforms,'pachira'), heart:botanicalMaterials(room,uniforms,'heart')};
   return {
     plant(id) {
       const entry=models.get(id);
       if(!entry) throw Error('Unknown plant '+id);
-      const {surface,depth}=palette[id==='pachira'?id:entry.atlas];
+      const {surface,depth}=palette[id]??palette[entry.atlas];
       const mesh=new T.Mesh(entry.geometry,surface);
       mesh.customDepthMaterial=depth;
       mesh.name='Garden • '+id;

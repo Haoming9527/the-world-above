@@ -4,51 +4,88 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
-from mesh import Plant, unit, turn
-from pots import stoneware, bed, turntable
+from mesh import Plant, unit, turn, tube
+from pots import stoneware, terracotta, bed, turntable
 from source import PACHIRA, HEART, ZEBRA, CALATHEA
+
+
+# Measured in the deformed scan's frame. Each collar starts inside a stem
+# and narrows as it winds over the compost. Last rings lie under the soil.
+# The slender feeder branches from the exposed knee on the right.
+ROOTS = [
+    [(-81,415,59,12),(-89,391,78,8),(-101,387,86,6),
+     (-111,384,88,5.7),(-124,379,89,5.4),(-132,377,96,4.6),
+     (-131,375,108,4.1),(-123,373,115,3.3),(-117,350,116,2.5)],
+    [(-27,412,45,10),(-23,386,64,9),(-15,384,83,5.7),
+     (-4,383,94,5),(8,382,98,4.2),(14,381,109,3.8),
+     (8,382,119,3.6),(-3,382,125,3.2),(-12,381,136,2.9),
+     (-8,378,143,2.5),(1,353,149,1.7)],
+    [(25,417,5,12),(39,396,22,11),(56,384,36,8),
+     (73,381,61,6.5),(90,379,67,5),(107,376,64,4.8),
+     (121,376,69,4.3),(129,373,77,3.6),(128,352,92,2.6)],
+    [(73,381,61,3.2),(80,378,77,3),(91,377,95,2.5),
+     (92,377,108,2.2),(86,376,118,2),(75,358,126,1.4)],
+    [(28,414,-23,13),(54,395,-33,10),(67,387,-41,7),
+     (90,375,-51,4.8),(106,370,-63,3.5),(119,350,-79,2.5)],
+    [(-49,405,-52,11),(-57,392,-80,8),(-66,382,-90,7),
+     (-68,379,-104,4.7),(-81,377,-126,3),(-94,352,-138,1.9)]
+]
+
+
+def roots(obj):
+    for i,branch in enumerate(ROOTS):
+        line = np.asarray(branch)/1000.
+        radius = line[:,3]
+        tone = np.array([1.52,1.55,1.55])*(1.10+.17*np.sin(1.64*i+.82))
+        u = .03+.103*i
+        tube(obj,line[:,:3],radius,tone,sides=5 if i==3 else 6,
+             tissue=0.,mat='root',limits=(u,.07,u+.44,.93))
 
 
 def money_tree(scans, atlas):
     obj = Plant('pachira', atlas)
     stoneware(obj)
-    # Spread the mature split canopy laterally above the trunk. The same
-    # deformation field on bark and leaves preserves existing grafts.
-    for i in (0,4):
-        pos,nrm,uv,tri = scans.read(PACHIRA,i)
-        x,y,z = pos.T.copy()
-        layers = np.maximum(y-.45,0.)
-        spread = 1.18 + np.minimum(.51,2.7*layers)
-        derivative = np.where((y>.45) & (layers*2.7<.51),2.7,0.)
-        pos[:,0] = spread*x - .035 + .09*y
-        pos[:,1] = 1.16*y + .414
-        pos[:,2] = 1.18*z
-        nrm[:,0] /= spread
-        nrm[:,1] = (nrm[:,1] - (.09 + derivative*x)*nrm[:,0])/1.16
-        nrm[:,2] /= 1.18
-        nrm = unit(nrm)
-        growth = np.clip(y/1.28,0.,1.)
-        lateral = np.clip(np.hypot(x,z)*3.,0.,1.)
-        stem = i == 0
-        if stem:
-            # Only the mature trunk occupies this part of the source atlas.
-            uv = (2048*uv - [816,838]) / [1232,1210]
-        variation = .84 + .35*growth + .05*np.cos(13*z + .3)
-        tint = variation[:,None] * (np.array([1.,1.,1.]) if stem else np.array([1.12,1.04,.95]))
-        obj.add(pos,nrm,uv,tri,'bark' if stem else 'palm',tint=tint,
-                tissue=0. if stem else .90, breeze=.34*growth**2+.10*lateral*growth,
-                flutter=.45*lateral*growth,limit=5200 if stem else 8730)
+    # The crown builder uses the same spread and lean for each graft.
+    # Only the lower trunk lengthens as it meets the shallower vessel.
+    pos,nrm,uv,tri = scans.read(PACHIRA,0)
+    x,y,z = pos.T.copy()
+    layers = np.maximum(y-.45,0.)
+    spread = 1.18 + np.minimum(.51,2.7*layers)
+    derivative = np.where((y>.45) & (layers*2.7<.51),2.7,0.)
+    pos[:,0] = spread*x - .035 + .09*y
+    pos[:,1] = 1.16*y + .414
+    pos[:,2] = 1.18*z
+    nrm[:,0] /= spread
+    nrm[:,1] = (nrm[:,1] - (.09 + derivative*x)*nrm[:,0])/1.16
+    nrm[:,2] /= 1.18
+    h = np.clip((pos[:,1]-.45)/.39,0.,1.)
+    pos[:,1] -= .054*(1.-h*h*(3.-2.*h))
+    nrm[:,1] /= 1.+(.054/.39)*6.*h*(1.-h)
+    # Place the original, truncated root ball cleanly under the compost.
+    foot = np.clip((.428-pos[:,1])/.054,0.,1.)
+    pos[:,1] -= .010*foot**2
+    nrm[:,1] /= 1.+(.020/.054)*foot
+    growth = np.clip(y/1.28,0.,1.)
+    anchor = np.clip((pos[:,1]-.428)/.204,0.,1.)
+    growth *= anchor*anchor*(3.-2.*anchor)
+    lateral = np.clip(np.hypot(x,z)*3.,0.,1.)
+    uv = (2048*uv - [816,838]) / [1232,1210]
+    variation = .84 + .35*growth + .05*np.cos(13*z + .3)
+    # The lower shoulders carry patches of pale, mature cork. Unequal
+    # collars rise around the individual swollen stems.
+    weather = pos[:,1] + .018*np.sin(39*x+.6) + .013*np.cos(102*z)
+    collar = np.clip((.491-weather)/.074,0.,1.)
+    color = np.ones(3) + collar[:,None]*[.69,.78,.82]
+    roots(obj)
+    obj.add(pos,unit(nrm),uv,tri,'bark',tint=variation[:,None] * color,
+            breeze=.34*growth**2+.10*lateral*growth,
+            flutter=.45*lateral*growth,limit=5200)
     return obj
 
 
 def arrowhead(scans, atlas):
     obj = Plant('heart', atlas)
-    pos,nrm,uv,tri = scans.read(HEART,0,True)
-    pos[:,1] -= pos[:,1].min()
-    obj.add(pos,nrm,uv,tri,'pot',limit=3240)
-    # Retain fine aggregate through relief and a sampled soil bed in place
-    # of thousands of separate grit triangles in the original scan.
-    bed(obj,31,.312,.196,strips=8,edges=43)
+    terracotta(obj)
     pos,nrm,uv,tri = scans.read(HEART,1,True)
     height = np.clip((pos[:,1]-.310)/.53,0.,1.)
     lean = np.clip((np.linalg.norm(pos[:,[0,2]],axis=1)-.04)/.33,0.,1.)

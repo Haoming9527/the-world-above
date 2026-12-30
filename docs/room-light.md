@@ -43,6 +43,16 @@ The [channel shader](../src/home/shoe.js) projects the three upper bevel station
 
 ## Woven surfaces in 17D
 
-The [bed](bed.md), chair, [draped pullover](chaircast.md) and [oak soffit](eaves.md) share a five-bounce solve at 58 samples per metre. Geometry signature `1d810e0f` covers 894,449 exported triangles. The tracer skipped 2,193 zero-area faces. The field uses four solar directions and 1,024 paths per receiver across 3,549,263 locations before selective refinement. A repeat acquisition reproduced the geometry, receiver coordinates and metadata byte for byte. The [planter anchors](planter-light.md) restore the 17,159 points on movable geometry.
+The [bed](bed.md), chair, [draped pullover](chaircast.md) and [oak soffit](eaves.md) share a five-bounce solve at 58 samples per metre. The chart signature is `1d810e0f`. The pots and fixed roots have separate signatures because they share geometry with the moving leaves. The survey exported 895,341 triangles. The tracer skipped 2,105 zero-area faces. The field uses four solar directions and 1,024 paths per receiver across 3,549,263 locations before selective refinement. A repeat acquisition reproduced the geometry, receiver coordinates and metadata byte for byte. The [planter anchors](planter-light.md) supply the 18,045 rigid points on the seven garden meshes.
 
-The ten installed files passed the moving-vertex check. The transfer is 4,213,730 bytes for full lighting or 3,757,724 bytes for compact, including the shared coefficients. In the installation comparison, 14 desktop and 14 emulated portrait views matched the staged bake within one 8-bit code value, including the chair in daylight and at night. Each pass used the same exposure system. This checks reproducibility of installation. The directional and reflection tests above check the light response.
+The ten installed files passed the moving-vertex check. The transfer is 4,222,737 bytes for full lighting or 3,768,123 bytes for compact, including the shared coefficients. In the installation comparison, 14 desktop and 14 emulated portrait views matched the staged bake within one 8-bit code value, including the chair in daylight and at night. Each pass used the same exposure system. This checks reproducibility of installation. The directional and reflection tests above check the light response.
+
+## The mulberry pendant
+
+The [lit and unlit paper](https://image.rakuten.co.jp/iraka/cabinet/kanban/akari/img57211869.jpg) shows how a pasted join catches room light, then darkens against the illuminated paper. A [closer view](https://captainsbamboo.com/cdn/shop/files/DSC03119.jpg?v=1772463446&width=3840) guided the slight variation in rib width and fibre density. Both photographs served as visual references.
+
+The [shade](../src/home/lantern.js) has six paper panels over 32 courses of split bamboo. Its [material](../src/home/mulberry.js) filters each 2.1 mm rib over a pixel and turns the paper normal across the ridge. A generated 128 × 128 texture supplies fibre slope and density. The glow follows the globe position and the bedside switch. The room solve keeps the original emitter power.
+
+A low-order fit estimates the light reaching the inside from the opposite sheet. It integrates the room’s four lighting channels across the paper triangles, accounting for both openings and approximating the globe as a 62 mm occluder. Recheck the fit if the pendant moves or the window changes substantially.
+
+Run `node --test tests/mulberry.test.mjs` to check ceiling contact, socket overlap, rim seating and course registration. The test also installs the full and compact room materials and checks the automatic dimmer and both switch positions.
