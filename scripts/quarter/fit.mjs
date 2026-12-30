@@ -6,6 +6,7 @@ import {lots} from '../../src/quarter/address.js';
 import {streets} from '../../src/quarter/streets.js';
 import {trails,leads} from '../../src/quarter/prospect.js';
 import {courts,stepAt} from '../../src/quarter/lanes.js';
+import {pearCourt} from '../../src/quarter/pear.js';
 import {setOut} from '../../src/quarter/setout.js';
 import {riverfront} from '../../src/quarter/riverside.js';
 import {stoops} from '../../src/quarter/stoop.js';
@@ -25,6 +26,6 @@ ctx.residents={addresses:lots.map((l,index)=>{
  return {...l,projection,index,step:stepAt(l),entry:{frame:l.frame.offset(0,0,l.d/2-projection),x:l.n%2?0:-l.pitch*.5}};
 })};
 ctx.lanes=courts(ctx);trails(ctx);const set=ctx.set=setOut(ctx);
-riverfront(ctx);stoops(ctx);leads(ctx);lanterns(ctx);register(ctx);
+riverfront(ctx);stoops(ctx);leads(ctx);pearCourt(ctx);lanterns(ctx);register(ctx);
 console.log(JSON.stringify({pads:set.pads,hard:set.hard,trees:set.trees}));
 

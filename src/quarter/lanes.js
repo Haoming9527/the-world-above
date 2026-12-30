@@ -1,4 +1,5 @@
 import {R,mix,smooth} from '../base/space.js';
+import {pearWalk} from './pear.js';
 import {COURT} from '../quay/address.js';
 import {pi,half,shz,side,datum,mainAxis,crossZ,eastCentre,axis,outer,westRail} from './paving.js';
 import {court,avenue,boundary,bridle,cedar,market,frontage,willow,elm} from './streets.js';
@@ -54,7 +55,7 @@ export function courts(ctx){
   // a building's own tile slab; these paths keep to the curved shell.
   z(frontage,-76.93,crossZ+4.362,95.326,4.27,'lane');
   x(frontage,-79.065,-32.701,97.227,3.802,'court');
-  z(frontage,-13.852,crossZ+4.362,95.326,3.608,'lane');
+  z(frontage,-13.852,crossZ+4.362,99.128,3.608,'lane');
   z(frontage,-13.852,99.128,137.687,3.608,'lane');
   z(frontage,10.56,crossZ+4.362,111.78,2.712,'lane');
   z(quick,77.012,crossZ+4.362,92.032,2.931,'court');
@@ -143,6 +144,7 @@ export function courts(ctx){
   Z('Linden',3.848,96.26);
   S('White Cloud',3.646,78.4775);
   Z('Stone Fruit',4.772,101.885);
+  pearWalk(ways,connections);
   return {first,laneEnd,connections};
 }
 

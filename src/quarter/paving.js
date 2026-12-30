@@ -25,10 +25,11 @@ const styles={
   trail:[['bank',.161,1.045],['trail',0,.993]],
   soil:[['bank',.14,1.16],['trail',0,.855]],
   quay:[['cinder',.119,.936],['tread',.166,.647],['paving',0,.879]],
+  clay:[['limestone',.104,.735],['cinder',.042,.721],['brick',0,1.009]],
   stone:[['limestone',0,.781]],
   hall:[['tread',0,.639]]
 };
-const surfaceMap={'soil':'grass','trail':'grass','stone':'tile','hall':'tile'};
+const surfaceMap={'soil':'grass','trail':'grass','stone':'tile','clay':'tile','hall':'tile'};
 
 export function paving(ctx){
   const {K,app,planting}=ctx;

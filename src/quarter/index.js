@@ -9,6 +9,7 @@ import {setOut} from './setout.js';
 import {riverfront} from './riverside.js';
 import {trails,leads} from './prospect.js';
 import {courts} from './lanes.js';
+import {pearCourt} from './pear.js';
 import {housing} from './residents.js';
 import {register} from './register.js';
 import {lanterns} from './lanterns.js';
@@ -30,6 +31,7 @@ export async function quarter(app){
   stoops(ctx);leads(ctx);
   const beds=ctx.beds=habitat(ctx);
   beds.plantList();
+  pearCourt(ctx);
   const colonies=beds.spread();
   lanterns(ctx);register(ctx);
   ways.seal();
