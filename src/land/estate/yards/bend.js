@@ -60,13 +60,14 @@ const points=new Int16Array([
 
 export function gardensAtTheBend(woods,extend=true){
   const random=rng(83418);
+  const plant=(kind,s,z,options)=>woods.plant(kind,s,z,kind==='shrub'?{...options,reach:'border'}:options);
   for(let i=0;i<points.length;i+=4){
     const species=stock[points[i+2]];
     const size=points[i+3]*.01;
     const s=points[i]/3,z=points[i+1]/3;
-    woods.plant(species,s,z,{
+    plant(species,s,z,{
       size,theta:random(-Math.PI,Math.PI),shade:random(.723,1.05),variant:trainedStock(species,s,z,size)
     });
   }
-  return points.length/4+(extend?frontage(woods):0);
+  return points.length/4+(extend?frontage({plant}):0);
 }

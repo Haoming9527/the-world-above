@@ -75,8 +75,7 @@ export function servicePlanting(app,r){
       toXYZ(s,h-.041*size,z,root);
       groundQuat(s,tilt);
       tilt.multiply(spin.setFromAxisAngle(Y,random(-3.14,3.14)));
-      const reach=(size>.733?11.9:size>.517?8.42:4.16)/size;
-      woods.grove.add('shrub',root,tilt,size,-1,random(.698,1.014),reach);
+      woods.grove.add('shrub',root,tilt,size,-1,random(.698,1.014),'border');
       short++;
     }
     beds.push({tree,s,z,h,size});

@@ -4,6 +4,7 @@ import {woodlands,sampleLeaves,groveMask} from './material.js'
 import {crownMaterial,crownShell} from './canopy.js'
 import {streetDepth,crownDepth} from './shade.js'
 import {gardenTreatment} from './avenue.js'
+import {borderShell,borderMaterial} from './border.js'
 
 const species=(height,radius,trunk,row=-1)=>Object.freeze({height,radius,trunk,variants:2,row})
 export const GROVE=Object.freeze({
@@ -34,6 +35,11 @@ const steps=[.54,.76,1,1.23]
 const clearRange=[154,176,218,265]
 const smooth=t=>t*t*(3-2*t)
 const visibleReach=22
+// Handover near 28 px of plant height at 1080p, quality 2 and 58°.
+// The smallest tier retains the ensemble across the canal at wide FOV.
+const borderHandover=380
+const borderLensFloor=.628
+const borderCasters=[82,98,122,138]
 
 function batch(parent,geometry,material,count,level,shadowDepth){
   const mesh=new T.InstancedMesh(geometry,material,count)
@@ -90,10 +96,9 @@ function place(item,lod,fade){
   const n=draw.mesh.count++
   draw.matrices.set(matrix,16*n)
   draw.colours[3*n]=fade
-  // The surface can then distinguish a weeping willow from the
-  // silver willow without another draw or vertex attribute. Understorey keeps its
-  // unmodified tint, offset into the negative range.
-  draw.colours[3*n+1]=item.horizon?item.row:item.tint-2
+  // Each shared shell material decodes its species and tint from one
+  // value. The closer understorey takes a signed tint as before.
+  draw.colours[3*n+1]=item.horizon||lod===3?item.row:item.tint-2
   draw.colours[3*n+2]=item.shade
 }
 
@@ -101,13 +106,16 @@ function place(item,lod,fade){
 // ordinary depth test, so opaque objects can still sit between the leaves.
 function select(item,d,near,keep,lens,focal,clear){
   const hold=Math.max(item.retain,Math.min(clear,item.height*focal))
-  for(let layer=0;layer<3;layer++){
+  const last=item.border?3:2
+  for(let layer=0;layer<=last;layer++){
     let limit=layer===0?near:layer===1?129:item.outer
+    if(layer>=2&&item.border)
+      limit=layer===2?borderHandover:item.outer*Math.max(1,borderLensFloor/lens)
     if(hold){
       const reach=hold/(item.measure*lens)
       if(layer===1&&item.horizon)limit=Math.max(limit,reach)
-      if(layer<2&&!item.horizon)limit=Math.max(limit,(layer===0?3.85:17.3)/(item.measure*lens))
-      if(layer===2)limit=Math.max(limit,reach*(item.horizon?1.45:1))
+      if(layer<2&&!item.horizon&&!item.border)limit=Math.max(limit,(layer===0?3.85:17.3)/(item.measure*lens))
+      if(layer===last)limit=Math.max(limit,reach*(item.horizon?1.45:1))
     }
     if(d>limit*1.13)continue
     if(d<limit*.87){
@@ -116,8 +124,11 @@ function select(item,d,near,keep,lens,focal,clear){
     }
     const mix=smooth((d/limit-.87)/.26)
     if(mix<.9999)place(item,layer,(1-mix)*keep)
-    if(mix>.0001)place(item,layer+1,-mix*keep)
-    return layer<2||mix<.9999||!!item.horizon
+    // Numeric-reach shrubs can share their family with a border. The
+    // presence of a fourth batch must not extend their terminal fade.
+    const next=layer<last||!!item.horizon
+    if(mix>.0001&&next)place(item,layer+1,-mix*keep)
+    return next||mix<.9999
   }
   if(!item.horizon)return false
   place(item,3,keep)
@@ -147,7 +158,7 @@ export async function createGrove(assets,rig,{
   // Survey woodland already uses the same caster in its streaming pool.
   const remote=street&&!source?crownDepth(maps):null
   if(remote)remote.uniforms.uShadowBand.value.set(0,1e6)
-  let extension=null
+  let extension=null,borderStock=null
   const group=new T.Group()
   group.name='Tamarind • planted canopy'
   const families=new Map(),cells=new Map()
@@ -185,7 +196,7 @@ export async function createGrove(assets,rig,{
         if(!g.boundingBox)g.computeBoundingBox()
         box.union(g.boundingBox)
       }
-      family={shapes,tree,trained,count:0,local:box.getBoundingSphere(new T.Sphere()),layers:[],shadow:null}
+      family={shapes,tree,trained,count:0,borderCount:0,local:box.getBoundingSphere(new T.Sphere()),layers:[],shadow:null}
       families.set(key,family)
     }
     const frame=typeof scale==='number'?new T.Vector3().setScalar(scale):scale
@@ -210,12 +221,17 @@ export async function createGrove(assets,rig,{
       cells.set(folder,cell)
     }
     const tint=flush??(trimmed?trimmed[2]:((h>>>7)/33554432)*2-1-(bronze?3:0))
-    // Carry low bank vegetation farther across open water, retaining the
-    // same close geometry thresholds, fade width, frustum and shadow culling.
-    const outer=trained?Infinity:(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?517*Math.max(1,reach):517
+    // A border reads as a group. Let the smallest shrubs fade a little
+    // earlier than the large ones (distance proportional to √size)
+    // without cutting regular holes through neighbouring beds.
+    const border=id==='shrub'&&reach==='border'&&!bronze
+    if(border)family.borderCount++
+    const stretch=(id==='shrub'||id==='ivy')&&Number.isFinite(reach)?Math.max(1,reach):1
+    const outer=trained?Infinity:517*(border?11.9/Math.sqrt(span):stretch)
     const hold=Number.isFinite(retain)?Math.max(0,retain):0
     const height=!source&&tree?spec.height*size.y:0
-    cell.rows.push({matrix,horizon,bounds,family,outer,retain:hold,shade,tint,height,stand,row:spec.row+(local??TRAINED[key]??variant)+.5+.46*tint,
+    const row=border?tint+3*variant:spec.row+(local??TRAINED[key]??variant)+.5+.46*tint
+    cell.rows.push({matrix,horizon,bounds,family,outer,border,retain:hold,shade,tint,height,stand,row,
       measure:Math.pow(spec.height/16,.82)*span})
     cell.sphere.union(bounds)
     if(trained&&(remote||plantings))cell.trained=true
@@ -245,8 +261,14 @@ export async function createGrove(assets,rig,{
   function commit(){
     if(!dirty)return
     clear()
-    let count=0
-    for(const family of families.values())if(family.tree&&!family.trained)count+=family.count
+    let count=0,shrubs=0
+    for(const family of families.values()){
+      if(family.tree&&!family.trained)count+=family.count
+      shrubs+=family.borderCount
+    }
+    if(shrubs)borderStock??={geometry:borderShell(),material:borderMaterial(rig,clouds,shadows)}
+    const beds=shrubs?batch(group,borderStock.geometry,borderStock.material,shrubs,3):null
+    if(beds)batches.push(beds)
     const common=count?crowns.map(({geometry,material},i)=>batch(group,geometry,material,count,2+i)):[]
     if(remote&&count){
       extension=batch(shadows.scene,crowns[1].geometry,remote,count,-1)
@@ -262,6 +284,7 @@ export async function createGrove(assets,rig,{
       if(mask)for(const draw of family.layers)addCoverage(draw,mask)
       batches.push(...family.layers)
       if(family.tree&&!family.trained)family.layers.push(...common)
+      if(family.borderCount)family.layers.push(beds)
       if(street){
         family.shadow=batch(shadows.scene,family.shapes[family.tree?1:2],street,family.count,-1)
         // Allow the full wind excursion of a displaced twig in metres.
@@ -287,6 +310,7 @@ export async function createGrove(assets,rig,{
     shadowsDirty=false
     shadowCentre.copy(eye)
     const reach=[84,108,146,166][quality]
+    const borders=borderCasters[quality]
     const range=extension?[312,353,436,519][quality]:reach
     for(const {mesh} of casters)mesh.count=0
     // On the wide solar tile the exposed waterfront stays in view from
@@ -297,7 +321,7 @@ export async function createGrove(assets,rig,{
       for(const row of rows){
         const radius=row.bounds.distanceToPoint(eye)
         const hold=trained&&row.family.trained?plantings?.castRange??Infinity:row.retain?row.retain+24:0
-        if(radius>Math.max(row.horizon?reach:reach*.34,hold)){
+        if(radius>Math.max(row.horizon?reach:row.border?borders:reach*.34,hold)){
           if(extension&&row.horizon&&radius<=range){
             const n=extension.mesh.count++
             extension.matrices.set(row.horizon,n*16)
@@ -402,6 +426,8 @@ export async function createGrove(assets,rig,{
     if(!libraries.delete(layer))return
     reset()
     for(const {geometry,material} of crowns){geometry.dispose();material.dispose()}
+    borderStock?.geometry.dispose()
+    borderStock?.material.dispose()
     mask?.dispose()
     surface.dispose()
     depth.dispose()

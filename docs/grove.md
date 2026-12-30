@@ -34,7 +34,9 @@ shadows.update(camera)
 
 Use world metres for the position and a quaternion that maps local +Y to the local up direction. Keep `grove.group` at identity. The optional scale can be a positive number or a positive `Vector3`. A fifth argument selects variant 0 or 1. Omit it or pass −1 to choose deterministically from position. The optional sixth argument scales the incident light, useful in sheltered bays. Input transforms are copied.
 
-For a `shrub` or `ivy` seen across open water, an optional seventh argument increases the distance to the final fade by that factor. The default is 1. This changes only the last layer with 72 triangles per shrub or 96 per ivy. The high detail, shadow and frustum limits are unchanged.
+For a `shrub` or `ivy` seen across open water, an optional numeric seventh argument increases the distance to the final fade by that factor. The default is 1. This changes only the last layer with 72 triangles per shrub or 96 per ivy. The high detail, shadow and frustum limits are unchanged.
+
+The [Express and North Strand beds](terrace-shrubs.md) use `'border'` in that seventh slot. These green shrubs share one more closed mesh level at range and keep leaf casters through 82, 98, 122 or 138 m by quality.
 
 An eighth argument, `retain`, sets a minimum distance in world metres to the centre of the final fade for low plants or the end of the middle branch level for trees. The default is zero. On the promenade, 190 m keeps the companion plants and middle branches visible through 165 m on all quality settings, then fades them through 215 m. The ordinary frustum test remains active.
 

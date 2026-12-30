@@ -9,11 +9,11 @@ export async function roots(scene,assets,land,rig,clouds,shadows,quality,barrier
   const spin=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3();
   const rand=rng(274626);
   const plant=(species,s,z,{
-    h=land.height(s,z),size=rand(.83,1.08),theta=rand(-Math.PI,Math.PI),variant=-1,shade=1,solid=true
+    h=land.height(s,z),size=rand(.83,1.08),theta=rand(-Math.PI,Math.PI),variant=-1,shade=1,solid=true,reach=1
   }={})=>{
     toXYZ(s,h,z,v);
     groundQuat(s,q);spin.setFromAxisAngle(Y,theta);q.multiply(spin);
-    grove.add(species,v,q,size,variant,shade);
+    grove.add(species,v,q,size,variant,shade,reach);
     const spec=GROVE[species];
     if(solid&&spec.trunk>.1)barriers.post(s,z,size*spec.trunk,h-.306,h+spec.height*size*.651);
   };
