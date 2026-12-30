@@ -7,7 +7,7 @@ export const LOWER=1.580
 export const UPPER=2.026
 
 /** Mill a real slot through each drawer. Preserve chart identifiers across the eased edges. */
-function front(parent,m,x,w,offset){
+function front(parent,m,x,w){
   const h=.220,thickness=.021,r=.0016
   const face=roundShape(w-2*r,h-2*r,.004)
   const slot=roundShape(.112,.022,.010)
@@ -24,12 +24,15 @@ function front(parent,m,x,w,offset){
   for(let i=0;i<position.count;i++){
     const z=normal.getZ(i)
     ids[i]=z>.995?4:z<-.995?5:0
-    if(Math.abs(z)>.995)uv.setXY(i,offset-position.getY(i),x+position.getX(i)+.43)
+    // Keep the figured veneer continuous through all three cuts. The small
+    // transverse slope carries the grain onto the inside of the slot.
+    const depth=.5*thickness-position.getZ(i)
+    uv.setXY(i,.32-position.getY(i)+.10*depth,x+position.getX(i)+.43+.35*depth)
   }
   g.setAttribute('chartFace',new T.BufferAttribute(ids,1))
   const indexed=mergeVertices(g,1e-6)
   indexed.userData.lmBox=[w,h,thickness]
-  add(parent,indexed,m.oak,[x,.19,.651],null,'Through pull')
+  add(parent,indexed,m.pull,[x,.19,.651],null,'Through pull')
   panel(parent,m.oil,[x,.251,.623],[.140,.041,.004],.014,.0007)
   box(parent,m.champagne,[x,.259,.638],[.088,.0025,.009],.001)
 }
@@ -45,7 +48,7 @@ export function banquette(parent,m){
     box(b,m.fumed,[side*1.257,.312,.35],[.048,.011,.63],.001)
   }
   for(let i=0;i<3;i++){
-    front(b,m,(i-1)*.835,.831,.39+i*.016)
+    front(b,m,(i-1)*.835,.831)
   }
   box(b,m.fumed,[0,.312,.341],[2.466,.011,.607],.001,{swap:'x'})
   box(b,m.oak,[0,.33075,.346],[2.590,.0265,.683],.0055,{swap:'x',u:.86,v:.14})

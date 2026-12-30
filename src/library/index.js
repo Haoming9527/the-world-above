@@ -1,3 +1,4 @@
+import {lacquer} from './lacquer.js'
 import * as T from 'three'
 import {finishes} from './finishes.js'
 import {banquette,shelves,LEDGE,LOWER,UPPER} from './structure.js'
@@ -10,6 +11,7 @@ export async function createLibrary(assets,m){
   const root=new T.Group()
   root.name='The reading corner'
   const palette=finishes(assets,m)
+  palette.pull=lacquer(assets,palette)
   banquette(root,palette)
   upholstery(root,palette)
   shelves(root,palette)

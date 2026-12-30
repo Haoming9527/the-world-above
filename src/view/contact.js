@@ -19,18 +19,26 @@ export function contacts(renderer,screenPass,ray,quality){
 
     // Resolve the derivatives against the side which belongs to this
     // surface. A foreground outline must not inherit the normal behind it.
-    vec3 along(vec3 p,vec2 d){
-      vec3 a=viewPos(vT+d)-p;
-      vec3 b=p-viewPos(vT-d);
+    vec3 along(vec2 uv,vec3 p,vec2 d){
+      vec3 a=viewPos(uv+d)-p;
+      vec3 b=p-viewPos(uv-d);
+      if(any(greaterThanEqual(uv+d,vec2(1.))))return b;
+      if(any(lessThan(uv-d,vec2(0.))))return a;
       return abs(a.z)<abs(b.z)?a:b;
     }
     void main(){
-      vec3 p=viewPos(vT);
+      // Depth uses nearest filtering. The contact target is smaller than
+      // the scene, so its centres usually fall between depth samples.
+      // Follow each sampled ray through its own depth texel centre, or
+      // an oblique plane casts stripes of shadow onto itself.
+      vec2 s=1./uSize;
+      vec2 center=floor(vT*uSize)+.5;
+      vec2 uv=center*s;
+      vec3 p=viewPos(uv);
       float z=-p.z;
       float hint=log2(z+1.)/15.;
       if(z>1410.){gl_FragColor=vec4(1.,hint,0.,1.);return;}
-      vec2 s=1./uSize;
-      vec3 n=cross(along(p,vec2(s.x,0.)),along(p,vec2(0.,s.y)));
+      vec3 n=cross(along(uv,p,vec2(s.x,0.)),along(uv,p,vec2(0.,s.y)));
       n*=inversesqrt(max(dot(n,n),1.e-23));
       float radius=mix(min(uRadius,z*.19),min(13.,.073*z),smoothstep(1.6,14.,z));
       float pitch=max(z,.1)*uLens.y*2.*s.y;
@@ -43,8 +51,8 @@ export function contacts(renderer,screenPass,ray,quality){
       for(int i=0;i<24;i++){
         if(i==uCount)break;
         float fraction=(float(i)+.17+.61*increment)/float(uCount);
-        vec2 uv=vT+dir*(1.67+reach*fraction*fraction)*s;
-        vec3 q=viewPos(uv)-p;
+        vec2 pixel=center+round(dir*(1.67+reach*fraction*fraction));
+        vec3 q=viewPos(clamp(pixel,vec2(.5),uSize-.5)*s)-p;
         float ds=dot(q,q)+.00000001;
         float soft=min(1.,ds/(pitch*pitch*5.));
         float c=max(.0,(dot(n,q)-pitch*.075)*inversesqrt(ds)-.079);
