@@ -6,17 +6,16 @@ import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {gannet} from '../../src/flotilla/gannet.js';
-import {oriole} from '../../src/flotilla/oriole.js';
-const samples=Number(process.argv[2]||128);
+import {plans} from '../../src/flotilla/models.js';
+const samples=Number(process.argv[2]||256);
 const tmp=mkdtempSync(join(tmpdir(),'reed-line-')),exe=join(tmp,'bake');
 const gen=new URL('../../public/flotilla/transfer.bin',import.meta.url);
 try{
   execFileSync('g++',['-std=c++17','-O3','-ffast-math','-fopenmp',
     fileURLToPath(new URL('transfer.cpp',import.meta.url)),'-o',exe]);
   const blocks=[];
-  for(const make of [n=>gannet(n,true),n=>oriole(n)])for(const lod of [0,1]){
-    const {solid,glass}=make(lod);
+  for(const make of Object.values(plans))for(const lod of [0,1,2]){
+    const {solid,glass}=make(lod,true);
     const p=solid.attributes.position.count;
     const total=p+(glass?.attributes.position.count||0);
     const faces=solid.index.count+(glass?.index.count||0);
@@ -28,17 +27,18 @@ try{
       const {position,normal,pigment,coat}=g.attributes;
       for(let i=0;i<position.count;i++){
         const code=Math.round(coat.getZ(i)*255);
+        const transmission=coat.getW(i)<.99?coat.getW(i):.587;
         for(let k=0;k<3;k++){
           v[j+k]=position.getComponent(i,k);v[j+k+3]=normal.getComponent(i,k);
           const a=pigment.getComponent(i,k)**2;
-          v[j+k+6]=code===8?-1:code===13?-2:a*(1-.63*coat.getY(i));
+          v[j+k+6]=code===8?-transmission:code===13?-2:a*(1-.63*coat.getY(i));
         }
         j+=9;
       }
       for(const x of g.index.array)ix[offset++]=x+(g===glass?p:0);
     }
     const start=performance.now();
-    const bytes=execFileSync(exe,[String(lod?Math.max(32,samples/2):samples)],{
+    const bytes=execFileSync(exe,[String(Math.max(16,Math.floor(samples/(1<<lod))))],{
       input:Buffer.concat([header,v,ix].map(v=>Buffer.from(v.buffer))),
       env:{...process.env,OMP_NUM_THREADS:process.env.OMP_NUM_THREADS||'6'},
       maxBuffer:16*1024*1024

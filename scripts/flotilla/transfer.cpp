@@ -1,4 +1,4 @@
-// Offline diffuse transfer for the two vessel models, compiled by bake.mjs.
+// Offline diffuse transfer for the vessel models, compiled by bake.mjs.
 // Vertices use cosine-weighted directions with a repeatable phase and two
 // diffuse interreflections. Laminated panels attenuate rays without acting
 // as opaque barriers. The sky and water intensities are set at run time.
@@ -112,7 +112,7 @@ Transfer trace(V p,V d,uint32_t &state){
     auto&t=tris[hit.id];
     p=p+d*hit.t;
     if(t.albedo.x<0){
-      p=p+d*.00068f;transmission*=.587f;
+      p=p+d*.00068f;transmission*=-t.albedo.x;
       continue;
     }
     if(++diffuse>2)break;

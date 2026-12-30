@@ -4,6 +4,9 @@ import {Matrix4} from 'three';
 // contact patch at 0.449 m. Keep the actual cushion and carpet datums shared.
 export const carpet=1.0245;
 export const cushion=carpet+.451;
+// The root of the seated pose lies ahead of the cushion centre. Allow
+// the front hem of the longer coats to fall clear of the leading edge.
+export const pan={centre:-.046,depth:.494,root:.108};
 export const rowX=row=>-8.08+row*1.114;
 export const rowZ=side=>1.423*side;
 
@@ -19,7 +22,7 @@ export const manifest=[
 
 export function seatMatrix(row,side){
   // Seated people face local +Z. The ferry advances along its +X.
-  return new Matrix4().makeRotationY(Math.PI*.5).setPosition(rowX(row)+.058,carpet,rowZ(side));
+  return new Matrix4().makeRotationY(Math.PI*.5).setPosition(rowX(row)+pan.root,carpet,rowZ(side));
 }
 
 export function saloonPassengers(ships){

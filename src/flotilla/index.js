@@ -1,24 +1,15 @@
 import * as T from 'three';
 import { Y, toXYZ,groundQuat,WATER,smooth,clamp } from '../base/space.js';
-import { express,tender,quay,intake,navigation,boardingWalk,placeHull,stepAngle } from './navigation.js';
-import { gannet,entry } from './gannet.js';
-import { oriole,mooring } from './oriole.js';
+import { quay,intake,navigation,boardingWalk,placeHull,stepAngle } from './navigation.js';
+import { entry } from './gannet.js';
+import { mooring } from './oriole.js';
 import { surface } from './surface.js';
 import { solarDetail } from './solar.js';
 import { brokenWater } from './spray.js';
 import { saloonPassengers } from './cabin.js';
 import {assetGzip} from '../base/unpack.js';
+import { manifest,plans } from './models.js';
 
-const manifest=[
-  {...express,name:'Gannet',color:0x17473e,trim:0x923d4e},
-  {...tender,name:'Oriole',color:0x28554b,trim:0x884134},
-  {...express,name:'Heron',color:0x84384b,trim:0xc88652,nameRow:2,loop:'west',offset:.031},
-  {...tender,name:'Pilot 15',color:0x224c54,trim:0x994123,boardRow:5,loop:'west',offset:.358},
-  {...express,name:'Egret',color:0x265553,trim:0xc7834c,nameRow:4,loop:'west',offset:.842},
-  {...express,name:'Ibis',color:0x19483b,trim:0xc57550,nameRow:6,loop:'east',offset:.061},
-  {...tender,name:'Pilot 19',color:0x7b3642,trim:0xb66c38,boardRow:8,loop:'east',offset:.413},
-  {...express,name:'Tern',color:0x703941,trim:0xb0815a,nameRow:9,loop:'east',offset:.827}
-];
 const walk=boardingWalk;
 const forward=new T.Quaternion().setFromAxisAngle(Y,-Math.PI*.5);
 const rim=new T.Quaternion(),tmpQ=new T.Quaternion(),tmpV=new T.Vector3();
@@ -26,9 +17,12 @@ const rim=new T.Quaternion(),tmpQ=new T.Quaternion(),tmpV=new T.Vector3();
 function applyTransfer(models,data){
   const header=new DataView(data.buffer,data.byteOffset,data.byteLength);
   let index=0;
-  for(const kind of ['express','tender'])for(const i of [0,1]){
-    const g=models[kind][i].solid,count=header.getUint32(index,true);
-    if(count!==g.attributes.position.count){console.warn('Stale vessel transfer, using diffuse fallback');return}
+  for(const kind of Object.keys(plans))for(const i of [0,1,2]){
+    const g=models[kind][i].solid,count=g.attributes.position.count;
+    if(index+4+4*count>data.byteLength||count!==header.getUint32(index,true)){
+      console.warn('Stale vessel transfer, using diffuse fallback');
+      return;
+    }
     index+=4;
     g.setAttribute('bounce',new T.BufferAttribute(data.subarray(index,index+4*count),4,true));
     index+=4*count;
@@ -48,10 +42,8 @@ export async function createFlotilla(options){
   const detail=solarDetail(options.renderer,options.rig);
   const loading=surface({...options,detail}),transfer=assetGzip('/flotilla/transfer.bin');
   const routes=navigation(survey.river);
-  const models={
-    express:[0,1,2].map(n=>gannet(n,true)),
-    tender:[0,1,2].map(n=>oriole(n))
-  };
+  const models={};
+  for(const [plan,build] of Object.entries(plans))models[plan]=[0,1,2].map(n=>build(n,true));
   const {gate,ramp}=entry(),lines=mooring();
   const [finishes,lighting]=await Promise.all([loading,transfer]),all=new Set();
   applyTransfer(models,lighting);
@@ -69,17 +61,16 @@ export async function createFlotilla(options){
   }
   const spray=brokenWater(options);
   const ships=manifest.map((style,i)=>{
-    style.number=i;
     const body=new T.Group();
     body.name=style.name;
     group.add(body);
-    const levels=models[style.kind].map(model=>({
+    const levels=models[style.plan].map(model=>({
       solid:add(model.solid,style,body),glass:add(model.glass,style,body,true)
     }));
     const gateMesh=style.kind==='express'?add(gate,style,body):null;
     const rampMesh=style.kind==='express'?add(ramp,style,body):null;
     const moored=i===1?add(lines,style,body):null;
-    const proxy=new T.Mesh(models[style.kind][1].solid,levels[2].solid.material);
+    const proxy=new T.Mesh(models[style.plan][1].solid,levels[2].solid.material);
     const shadow=shadows.add(proxy,{follow:true,side:T.DoubleSide});
     const v={...style,s:0,z:0,ds:0,dz:0,speed:0,lateral:0,yaw:0};
     vessels.push(v);
@@ -142,7 +133,9 @@ export async function createFlotilla(options){
       body.visible=dist<4200;
       item.spray?.(elapsed,dist,level);
       const near=(v.kind==='express'?83:69)*scale;
-      const mid=(v.kind==='express'?435:318)*scale;
+      // At a 79° vertical field and 1080 high, a full catamaran still
+      // spans ~48 px at 320 m. Retain glazing through that interval.
+      const mid=v.kind==='express'?Math.max(320,435*scale):318*scale;
       const lod=dist<near*(item.lod===0?1.16:1)?0:dist<mid*(item.lod<=1?1.12:1)?1:2;
       item.lod=lod;
       if(lod===0&&dist<range){nearest=i;range=dist}

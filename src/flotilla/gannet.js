@@ -1,5 +1,5 @@
 import { mix, smooth } from '../base/space.js';
-import { carpet,cushion,rowX,rowZ } from './cabin.js';
+import { carpet,cushion,pan,rowX,rowZ } from './cabin.js';
 import { step } from './navigation.js';
 import { m, sides, halfPi, Yard } from './yard.js';
 import { cleat, lifebuoy, rail, vent, mast } from './hardware.js';
@@ -7,9 +7,24 @@ import { cleat, lifebuoy, rail, vent, mast } from './hardware.js';
 // Two deep, narrow demi-hulls and a shallow bridge deck. The forward
 // sections close to fine entries beyond the bridge deck. Rubber landing
 // belts lie on the parallel middle body only.
-function twin(y){
-  const nx=y.fine?78:y.close?31:13;
+export function twin(y){
+  const nx=y.fine?63:y.close?31:13;
   const x0=-11.692,x1=11.8;
+  // Keep the fine bow and transom stations. The parallel body between
+  // stations 10 and 56 is straight and needs fewer lighting samples.
+  const runs=y.fine?49:y.close?20:13;
+  const station=(t,a,b,intervals,tail,fore)=>{
+    const k=t*intervals;
+    return k<tail?mix(a,-8.9,k/tail):k<fore?mix(-8.9,5.46,(k-tail)/(fore-tail)):
+      mix(5.46,b,(k-fore)/(intervals-fore));
+  };
+  const sample=t=>{
+    if(y.fine){
+      const k=t*runs;
+      return mix(x0,x1,(k<=10?k:k>=27?k+29:mix(10,56,(k-10)/17))/78);
+    }
+    return y.close?station(t,x0,x1,runs,4,9):station(t,x0,x1,runs,3,5);
+  };
   const foil=(x,d,f,h)=>{
     const nose=Math.max(0,(x-5.46)/6.34);
     const tail=Math.max(0,(-x-8.9)/2.9);
@@ -26,13 +41,15 @@ function twin(y){
       [.966,.889,m.porcelain],[-.946,.889,m.marine],[-1.031,.81,m.marine],
       [-.978,.069,m.bilge],[-.859,-.534,m.bilge],[-.756,-.881,m.bilge],[-.62,-.94]
     ]:[
-      [-.89,-.79,m.bilge],[.91,-.79,m.marine],[1.05,.45,m.porcelain],[1.04,.87,m.porcelain],
-      [-.97,.87,m.marine],[-.89,-.79]
+      [-.62,-.94,m.bilge],[.61,-.95,m.bilge],[.907,-.63,m.marine],[1.02,.116,m.porcelain],
+      [1.05,.206,m.marine],[1.055,.568,m.porcelain],[1.04,.87,m.porcelain],
+      [-.97,.87,m.marine],[-.978,.069,m.bilge],[-.85,-.666,m.bilge],[-.62,-.94]
     ];
     for(let j=1;j<panels.length;j++){
       const [f0,h0,mat]=panels[j-1],[f1,h1]=panels[j];
-      y.grid(mat,nx,y.fine?Math.ceil(Math.hypot(h1-h0,f1-f0)/.32):1,
-        (a,b)=>foil(mix(x0,x1,a),side,mix(f0,f1,b),mix(h0,h1,b)),side<0);
+      const step=mat===m.bilge?.61:.32;
+      y.grid(mat,runs,y.fine?Math.ceil(Math.hypot(h1-h0,f1-f0)/step):1,
+        (a,b)=>foil(sample(a),side,mix(f0,f1,b),mix(h0,h1,b)),side<0);
     }
     // Close each transom by horizontal waterlines intersecting the two
     // sides of its section. This carries each paint stripe around the end.
@@ -66,11 +83,12 @@ function twin(y){
       for(let j=0;j<5;j++)y.rod(m.iron,[-11.787,.723,z-.758+j*.379],[-11.799,.723,z-.758+j*.379],.024,8);
     }
     for(const [h,dz,w,c] of [[.637,.04,.052,m.alloy],[.715,.056,.091,m.rubber],[.785,.045,.037,m.rubber]]){
-      y.grid(c,y.fine?61:21,7,(f,t)=>{
-        const x=mix(-11.775,10.88,f);
+      const turns=y.fine?7:5;
+      y.grid(c,y.fine?61:15,turns,(f,t)=>{
+        const x=y.fine?mix(-11.775,10.88,f):station(f,-11.775,10.88,15,3,7);
         const [px,py,pz]=foil(x,side,1.048,h);
         // The two ends of the section return into the fastening channel.
-        const a=Math.PI*Math.max(0,Math.min(1,(7*t-1)*.2));
+        const a=Math.PI*Math.max(0,Math.min(1,(turns*t-1)/(turns-2)));
         const base=t===0||t===1?-.033:dz+.049*Math.sin(a);
         return [px,py-w*Math.cos(a),pz+side*base];
       },side<0);
@@ -84,7 +102,7 @@ function twin(y){
   }
   const cheek=x=>3.605-.91*Math.max(0,(x-5.2)/5.36)**2-.16*Math.max(0,(-x-8.75)/2.88)**2;
   const deckX=t=>mix(-11.63,10.56,t);
-  y.grid(m.plank,nx,y.fine?38:1,(u,v)=>{
+  y.grid(m.plank,nx,y.fine?28:1,(u,v)=>{
     const x=deckX(u);
     return [x,1,(v*2-1)*cheek(x)];
   },true);
@@ -165,6 +183,7 @@ function prow(y){
 
 const aft=-8.83,fore=6.64,mid=(aft+fore)*.5;
 const radius=2.412,sill=1.532;
+export const panoramaRoom=[aft,fore,3.719];
 function shell(x,theta,offset=0){
   const h=Math.sin(theta);
   return [x-(x-mid)*h*.147,sill+h*(2.256+offset),Math.cos(theta)*(radius+offset)];
@@ -214,12 +233,13 @@ function cabin(y){
     const a=side>0?0:Math.PI;
     pane(cover,aft,-.83,a,a+side*.813,0,steps,2);
     pane(cover,.83,fore,a,a+side*.813,0,steps,2);
-    pane(m.porcelain,aft-.047,fore+.047,a+side*.805,a+side*1.246,.026,
-      y.close?6:3,y.fine?31:1);
+    const stripe=(mat,start,end,n)=>pane(mat,aft-.047,fore+.047,a+side*start,a+side*end,
+      .026,n,y.fine?31:1);
+    stripe(m.marine,.805,.994,y.close?3:2);
+    stripe(m.porcelain,y.close?1.01:.994,1.246,y.close?3:2);
     if(y.close){
+      stripe(m.brass,.994,1.01,1);
       pane(m.gasket,aft,fore,a+side*.78,a+side*.817,.013);
-      pane(m.marine,aft-.05,fore+.05,a+side*.823,a+side*.884,.033);
-      pane(m.brass,aft-.05,fore+.05,a+side*.888,a+side*.90,.029);
       pane(m.gasket,aft,fore,a+side*1.232,a+side*1.255,.029);
       pane(m.porcelain,aft-.041,fore+.041,a+side*.825,a+side*1.255,-.049,4,y.fine?21:1);
       pane(m.sidelight,aft+.19,fore-.19,a+side*1.154,a+side*1.174,-.053,2);
@@ -234,10 +254,14 @@ function cabin(y){
     }
   }
   pane(cover,aft,fore,1.236,Math.PI-1.236,0,steps,1);
-  if(!y.close)return;
+  if(!y.close){
+    y.box(m.porcelain,[-6.427,3.769,0],[1.34,.337,1.34]);
+    y.box(m.iron,[-6.427,3.951,0],[1.09,.052,1.04]);
+    return;
+  }
   for(const x of frame){
     const end=x===aft||x===fore;
-    const w=end?.089:.049;
+    const w=end?.104:.061;
     for(const d of sides){
       pane(m.gasket,x-w-.018,x+w+.018,0,Math.PI,.009*d,steps*2);
       pane(end?m.porcelain:m.alloy,x-w,x+w,0,Math.PI,.031*d,steps*2);
@@ -258,35 +282,36 @@ function cabin(y){
   }
 }
 
-function doorway(y,side,glass){
+export function doorway(y,side,glass,flat=false){
   const depth=side*2.403;
   const lip=side*2.446;
+  const pitch=step=>flat?.48:step;
   // Splayed cheeks meet the curved glazed saloon exactly. A separate
   // double leaf can slide behind them, leaving a flat, full-height opening.
   for(const d of sides){
-    for(const outside of [false,true]){
+    if(!flat)for(const outside of [false,true]){
       y.grid(m.porcelain,y.fine?5:1,y.fine?14:5,(u,v)=>{
         const a=(side>0?0:Math.PI)+side*.814*v;
         const edge=shell(d*.83,a);
         return [mix(edge[0],d*.832,u)+d*(outside?.019:0),edge[1],mix(edge[2],depth,u)];
       },(d*side<0)!==outside);
     }
-    y.box(m.porcelain,[d*.855,2.081,depth],[.119,2.158,.149],.021,null,.233);
-    y.box(m.charcoal,[d*.78,2.064,depth],[.052,2.105,.078],.014,null,.27);
+    y.box(m.porcelain,[d*.855,2.081,depth],[.119,2.158,.149],.021,null,pitch(.233));
+    y.box(m.charcoal,[d*.78,2.064,depth],[.052,2.105,.078],.014,null,pitch(.27));
     y.leaf(side>0?d:0);
     y.grid(glass,1,1,(u,v)=>[d*(.016+.745*u),1.15+1.924*v,depth],side*d<0);
-    y.box(m.gasket,[d*.011,2.053,depth],[.021,1.948,.046],.006,null,.235);
-    y.box(m.alloy,[d*.389,1.106,depth],[.758,.123,.072],.014,null,.286);
-    y.box(m.charcoal,[d*.756,2.082,depth],[.016,1.912,.038],.006,null,.197);
+    y.box(m.gasket,[d*.011,2.053,depth],[.021,1.948,.046],.006,null,pitch(.235));
+    y.box(m.alloy,[d*.389,1.106,depth],[.758,.123,.072],.014,null,pitch(.286));
+    y.box(m.charcoal,[d*.756,2.082,depth],[.016,1.912,.038],.006,null,pitch(.197));
     if(y.fine)for(const k of [0,1,2])y.box(m.gasket,[d*(.124+.249*k),1.072,side*2.442],[.14,.024,.01]);
     y.leaf(0);
   }
-  y.box(m.porcelain,[0,3.168,side*2.046],[1.912,.168,.886],.047,null,.216);
+  y.box(m.porcelain,[0,3.168,side*2.046],[1.912,.168,.886],.047,null,pitch(.216));
   // The boarding-side head contains the plug-door guide. Both leaves
   // move out far enough to clear the fixed button and slide under it.
   const guide=side>0;
   const face=guide?2.647:-2.4575;
-  y.box(m.charcoal,[0,3.031,guide?2.497:depth],guide?[3.151,.112,.30]:[1.524,.112,.109],.022,null,.21);
+  y.box(m.charcoal,[0,3.031,guide?2.497:depth],guide?[3.151,.112,.30]:[1.524,.112,.109],.022,null,pitch(.21));
   if(!y.close)return;
   if(guide)y.box(m.alloy,[0,3.106,2.517],[3.172,.067,.277],.014);
   y.sign(m.ink,[0,3.031,face],.937,.089,side,10);
@@ -314,17 +339,17 @@ function doorway(y,side,glass){
   }
 }
 
-function saloon(y){
+export function saloon(y,back=aft,front=fore,ceiling=3.719){
   if(!y.close)return;
-  y.box(m.carpet,[mid,carpet-.0115,0],[fore-aft-.11,.023,4.69],0,null,.289);
+  y.box(m.carpet,[(front+back)*.5,carpet-.0115,0],[front-back-.11,.023,4.69],0,null,.289);
   for(const side of sides){
     for(let row=0;row<13;row++){
       const x=rowX(row);
-      if(Math.abs(x)<1.15)continue;
+      if(Math.abs(x)<1.15||x<back+.45||x>front-.72)continue;
       const z=rowZ(side);
       if(!y.fine){
         y.box(m.teal,[x-.247,1.797,z],[.141,.81,1.457]);
-        y.box(m.teal,[x-.046,cushion-.056,z],[.494,.112,1.442]);
+        y.box(m.teal,[x+pan.centre,cushion-.056,z],[pan.depth,.112,1.442]);
         y.box(m.iron,[x-.122,1.199,z],[.214,.338,.271]);
         continue;
       }
@@ -334,7 +359,7 @@ function saloon(y){
       y.box(m.wood,[x-.319,1.808,z],[.085,.84,1.47],.031,[0,0,.125]);
       for(let col=-1;col<=1;col++){
         const l=z+col*.489;
-        y.box(padding,[x-.046,cushion-.056,l],[.494,.112,.467],.044);
+        y.box(padding,[x+pan.centre,cushion-.056,l],[pan.depth,.112,.467],.044);
         y.box(padding,[x-.258,1.839,l],[.117,.74,.466],.044,[0,0,.122]);
         if(col!==0)y.box(m.leather,[x-.278,2.114,l],[.152,.174,.398],.041,[0,0,.122]);
       }
@@ -350,7 +375,7 @@ function saloon(y){
     }
     for(const x of [-1.289,1.297]){
       const z=.646*side;
-      y.rod(m.brass,[x,1.04,z],[x,3.719,z],.021);
+      y.rod(m.brass,[x,1.04,z],[x,ceiling,z],.021);
       y.rod(m.iron,[x,1.022,z],[x,1.118,z],.055,8);
     }
   }
@@ -391,15 +416,7 @@ function exterior(y,gate){
   }
   rail(y,[[10.197,1,-2.548],[10.334,1,-1.4],[10.334,1,1.4],[10.197,1,2.548]],{levels:[.215,.42,.625,.83]});
   rail(y,[[-11.249,1,-3.103],[-11.35,1,-1.14],[-11.35,1,1.14],[-11.249,1,3.103]]);
-  // The threshold and two bearings remain fixed when the plate rises.
-  const {z,h}=step;
-  y.box(m.alloy,[0,1.012,z-.099],[1.541,.018,.168],.006,[-.153,0,0]);
-  y.box(m.iron,[-.853,1.011,3.42],[3.347,.024,.044],.006);
-  y.box(m.gasket,[-.853,1.023,3.42],[3.322,.004,.015]);
-  for(const d of sides){
-    y.box(m.iron,[.805*d,1.024,z],[.053,.057,.121],.016);
-    y.rod(m.bright,[.709*d,h,z],[.836*d,h,z],.021);
-  }
+  threshold(y);
   for(const [x,d] of [[7.059,1],[-9.245,-1]]){
     y.box(m.chalk,[x,1.217,-.192],[.541,.434,3.21],.052,null,.34);
     for(let i=-2;i<=2;i++){
@@ -416,6 +433,18 @@ function exterior(y,gate){
     y.box(m.iron,[-10.423,1.017,0],[.904,.033,2.063],.014);
     y.box(m.chalk,[-10.423,1.047,0],[.846,.031,2.005],.014);
     for(const d of sides)y.box(m.gasket,[-10.423,1.066,d*.79],[.246,.011,.072],.004);
+  }
+}
+
+export function threshold(y){
+  // The threshold and two bearings remain fixed when the plate rises.
+  const {z,h}=step;
+  y.box(m.alloy,[0,1.012,z-.099],[1.541,.018,.168],.006,[-.153,0,0]);
+  y.box(m.iron,[-.853,1.011,3.42],[3.347,.024,.044],.006);
+  y.box(m.gasket,[-.853,1.023,3.42],[3.322,.004,.015]);
+  for(const d of sides){
+    y.box(m.iron,[.805*d,1.024,z],[.053,.057,.121],.016);
+    y.rod(m.bright,[.709*d,h,z],[.836*d,h,z],.021);
   }
 }
 

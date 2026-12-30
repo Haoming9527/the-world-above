@@ -7,7 +7,9 @@ import {gunzipSync} from 'node:zlib';
 import {navigation,express,tender,quay,boardingWalk,step,placeHull,stepAngle,doorwayTravel} from '../../src/flotilla/navigation.js';
 import {toSHZ,WATER} from '../../src/base/space.js';
 import {gannet,entry} from '../../src/flotilla/gannet.js';
-import {oriole,mooring} from '../../src/flotilla/oriole.js';
+import {plans,manifest} from '../../src/flotilla/models.js';
+import {Yard,m,sides} from '../../src/flotilla/yard.js';
+import {mooring} from '../../src/flotilla/oriole.js';
 const assets=new URL('../../public/',import.meta.url);
 const read=path=>readFileSync(new URL(path,assets));
 const river=JSON.parse(read('geography/river.json'));
@@ -143,21 +145,31 @@ if(dump){
       assert(Math.max(-min.z,max.z)<=name.beam*.5+.002,[name.kind,min.z,max.z].join(' '));
     }
   }
-  for(const kind of [express,tender]){
+  for(const [key,build] of Object.entries(plans)){
+    const kind=manifest.find(v=>v.plan===key);
     for(const lod of [0,1,2]){
-      const model=kind===express?gannet(lod,true):oriole(lod);
+      const model=build(lod,true);
       check(model.solid,kind);check(model.glass,kind);
-      if(lod<2){
-        const count=bytes.readUInt32LE(offset);
-        assert.equal(count,model.solid.attributes.position.count);
-        const crop=bytes.subarray(offset+4,offset+4+4*count);
-        assert(crop.some(v=>v>0)&&crop.some(v=>v===0));
-        offset+=4+count*4;
-      }
-      log(kind.kind,'LOD',lod,'triangles',(model.solid.index.count+(model.glass?.index.count||0))/3);
+      const count=bytes.readUInt32LE(offset);
+      assert.equal(count,model.solid.attributes.position.count);
+      const crop=bytes.subarray(offset+4,offset+4+4*count);
+      assert(crop.some(v=>v>0)&&crop.some(v=>v===0));
+      offset+=4+count*4;
+      log(key,'LOD',lod,'triangles',(model.solid.index.count+(model.glass?.index.count||0))/3);
     }
   }
   assert.equal(offset,bytes.length);
+  // Side signs must wind outwards and read left to right when seen
+  // from their own side of the vessel. Back faces are culled on solid parts.
+  for(const side of sides){
+    const y=new Yard();
+    y.sign(m.ink,[0,0,0],1,.2,side,0);
+    const g=y.finish().solid,{position,normal,uv}=g.attributes;
+    const [a,b,c]=Array.from(g.index.array.slice(0,3),i=>new Vector3().fromBufferAttribute(position,i));
+    assert.ok(b.sub(a).cross(c.sub(a)).z*side>0);
+    assert.ok(normal.getZ(0)*side>.99);
+    assert.ok((position.getX(1)-position.getX(0))*side>0&&uv.getX(1)>uv.getX(0));
+  }
   for(const g of Object.values(entry()))check(g);
   check(mooring());
   console.info('Vertex counts, material data, unit normals, bounds, transport and docking verified.');

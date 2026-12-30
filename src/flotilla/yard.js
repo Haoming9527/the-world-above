@@ -20,12 +20,15 @@ export const m={
   ochre:paint(0xdf9834,.409),oxide:paint(0xb0442d,.411),seal:paint(0x543e38,.62),
   bilge:paint(0x1f2e30,.625),deck:paint(0x55685e,.669,0,15),
   rope:paint(0xae9676,.803,0,7),line:paint(0x514b42,.808,0,7),
-  glass:paint(0xb1d6d2,.086,0,8),opaqueGlass:paint(0x203536,.166,.31,9,.76),
+  // Laminated panes share a batch. Channel four encodes normal-incidence
+  // transmittance on the commuter's grey side glass and clear bridge screen.
+  glass:paint(0xb1d6d2,.086,0,8),grey:paint(0xb7c1c6,.086,0,8,.44),
+  screen:paint(0xdce5e1,.086,0,8,.80),opaqueGlass:paint(0x203536,.166,.31,9,.76),
   sidelight:paint(0xffe5af,.354,.03,10),port:paint(0xff4631,.216,.02,11),
   starboard:paint(0x73ffc2,.216,.02,11),headlight:paint(0xfff4cf,.196,.03,11),
   telltale:paint(0xffb746,.27,0,12),ring:paint(0xf04922,.482),tape:paint(0xffecc7,.378,.17),
   ink:paint(0xf8e7c5,.375,0,13),letter:paint(0x224942,.385,0,13),
-  banner:paint(0xffffff,.44,0,14)
+  banner:paint(0xede4d1,.337,0,14)
 };
 export const sides=[-1,1],tau=TAU,halfPi=Math.PI*.5;
 const p=new T.Vector3(),n=new T.Vector3(),q=new T.Quaternion();
@@ -46,7 +49,7 @@ export class Yard {
     this.solid.offset=this.glass.offset=direction;
   }
   batch(mat){
-    return mat===m.glass?this.glass:this.solid;
+    return mat.coat[2]===8?this.glass:this.solid;
   }
   // Width parameter followed by height parameter. Explicit edge normals
   // let adjacent painted bands share a tangent while retaining hard chines.
@@ -100,10 +103,23 @@ export class Yard {
       }
       subdiv.push(axis);
     }
+    // A fillet has continuous normals around all six faces, so share
+    // every edge sample. A sharp corner needs distinct face normals.
+    const stride=corner?[1,subdiv[0].length,subdiv[0].length*subdiv[1].length]:null;
+    const shell=corner?new Uint32Array(stride[2]*subdiv[2].length):null;
     if(angles)q.setFromEuler(rot.set(...angles));
     for(let k=0;k<3;k++)for(const side of sides){
       const ix=(k+1)%3,iy=(k+2)%3,bx=subdiv[ix],by=subdiv[iy],base=batch.vertexCount;
-      for(const y of by)for(const x of bx){
+      const face=corner?[]:null;
+      const layer=corner&&side>0?(subdiv[k].length-1)*stride[k]:0;
+      for(let j=0;j<by.length;j++)for(let i=0;i<bx.length;i++){
+        const x=bx[i],y=by[j];
+        if(corner){
+          const id=layer+i*stride[ix]+j*stride[iy];
+          if(shell[id]){face.push(shell[id]-1);continue}
+          face.push(batch.vertexCount);
+          shell[id]=batch.vertexCount+1;
+        }
         p.setComponent(k,half[k]*side);
         p.setComponent(ix,x);
         p.setComponent(iy,y);
@@ -119,7 +135,7 @@ export class Yard {
         p.x+=center[0];p.y+=center[1];p.z+=center[2];
         batch.add(p,n,mat);
       }
-      batch.connect(base,bx.length-1,by.length-1,side<0);
+      batch.connect(base,bx.length-1,by.length-1,side<0,face);
     }
   }
   rod(mat,start,end,radius,segments=0,top=radius,cap=true){
@@ -131,14 +147,18 @@ export class Yard {
     const h=w.length();
     q.setFromUnitVectors(up,w.normalize());
     for(let i=0;i<2;i++){
-      for(let j=0;j<=count;j++){
+      for(let j=0;j<count;j++){
         const t=j/count*TAU,x=Math.sin(t),z=Math.cos(t),r=i?top:radius;
         n.set(x,(radius-top)/h,z).normalize().applyQuaternion(q);
         p.set(r*x,0,r*z).applyQuaternion(q).add(i?b:a);
         target.add(p,n,mat);
       }
     }
-    target.connect(base,count,1,false);
+    // The tube has no UV discontinuity. Wrap back to its first samples.
+    for(let j=0;j<count;j++){
+      const a=base+j,b=base+(j+1)%count;
+      target.index.push(a,b,a+count,b,b+count,a+count);
+    }
     if(!cap)return;
     for(let i=0;i<2;i++){
       const offset=target.vertexCount;
@@ -176,7 +196,7 @@ export class Yard {
   // atlas, leaving all physical material coordinates in vessel space.
   sign(mat,center,width,height,side,row,offset=.002){
     const [x,y,z]=center;
-    this.grid(mat,1,1,(s,t)=>[x+side*width*(s-.5),y+height*(t-.5),z+side*offset],side<0,null,
+    this.grid(mat,1,1,(s,t)=>[x+side*width*(s-.5),y+height*(t-.5),z+side*offset],false,null,
       (s,t)=>[s,(row+1-t)/16]);
   }
   finish(){
@@ -198,9 +218,11 @@ class Batch {
     this.coat.push(...mat.coat);
     this.uv.push(uv?uv[0]:0,uv?uv[1]:0);
   }
-  connect(base,nx,ny,flip){
+  connect(base,nx,ny,flip,face=null){
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
-      const a=base+j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;
+      const u=j*(nx+1)+i,v=u+nx+1;
+      const a=face?face[u]:base+u,b=face?face[u+1]:base+u+1;
+      const c=face?face[v]:base+v,d=face?face[v+1]:base+v+1;
       if(flip)this.index.push(a,c,b,b,c,d);
       else this.index.push(a,b,c,b,d,c);
     }

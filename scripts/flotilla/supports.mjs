@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {MeshBVH,ExtendedTriangle} from 'three-mesh-bvh';
 import {Box3,BufferGeometry,BufferAttribute} from 'three';
 import {Yard,m} from '../../src/flotilla/yard.js';
+import {heron} from '../../src/flotilla/heron.js';
 import {gannet} from '../../src/flotilla/gannet.js';
 import {oriole} from '../../src/flotilla/oriole.js';
 import {doorwayTravel} from '../../src/flotilla/navigation.js';
@@ -91,3 +92,5 @@ function check(create,open=false){
 check(gannet);
 check(gannet,true);
 check(oriole);
+check(heron);
+check(heron,true);

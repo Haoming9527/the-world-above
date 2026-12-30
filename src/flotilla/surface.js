@@ -52,7 +52,7 @@ uniform sampler2D fLetters;
 uniform vec3 fAccent;
 uniform vec3 fStripe;
 uniform vec2 fNames;
-uniform float fCabin;
+uniform vec3 fRoom;
 varying vec3 vHull;
 varying vec3 vPoint;
 varying vec3 vNormalWorld;
@@ -133,19 +133,26 @@ void main(){
   float residue=.0;
   float skyFactor=dot(normal,up)*.34+.64;
   float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  // Derivatives need all four lanes, including across the wet belt.
+  float spread=min(.285,.42*fwidth(p.y));
   if(finish==1)col=fAccent;
   if(finish==2)col=fStripe;
   if(finish==10)lit=.084+1.32*uNight;
   if(finish==11)lit=.563+4.23*uNight;
   if(finish==12)lit=.14+2.*uNight;
-  if(finish==13){
+  if(finish==13||finish==14){
     vec2 coords=vLetter;
     int row=int(coords.y*16.);
     if(row==1)coords.y+=(fNames.x-1.)*.0625;
     if(row==3)coords.y+=(fNames.y-3.)*.0625;
     float mask=texture2D(fLetters,coords).r;
-    if(mask<.42)discard;
+    if(finish==14){
+      if(coords.x>0.&&coords.x<1.)col*=1.-mask*vec3(.98,.925,.929);
+    }else if(row<=1){
+      col=mix(fAccent,col,mask);
+    }else if(mask<.42)discard;
   }
+  vec2 wash=vec2(0.);
   if(dist<128.){
     // Directional fields are mapped with respect to the hull, so the
     // annual rings, scuffs and spray marks travel with a moving vessel.
@@ -153,6 +160,7 @@ void main(){
     vec3 weather=texture2D(fFinish,st).rgb-.5;
     float scale=1.-smoothstep(65.,128.,dist);
     float d=weather.r*scale;
+    wash=weather.rb*scale;
     rough+=d*.135;
     col*=1.+.091*d;
     height=d*.000105;
@@ -215,7 +223,7 @@ void main(){
       height+=residue*.000083;
       rough=clamp(rough+residue*.32,.066,.182);
     }
-    if(fCabin<.5&&p.y<1.77){
+    if(fRoom.z<.5&&p.y<1.77){
       // Abrasion runs lengthwise along the tug's fender and the feet of
       // the handrails. Water dripping through the ports leaves vertical runs.
       float band=1.-smoothstep(.059,.29,abs(p.y-.783));
@@ -226,16 +234,16 @@ void main(){
       if(finish==3)col+=stain*vec3(.039,.031,.024);
       rough+=.134*stain;
     }
-    if(p.y<.67){
-      // Biofilm near immersion, water marks in the spray belt, dark wet
-      // paint and a lower roughness only below the running waterline.
-      float wet=1.-smoothstep(.01,.167,p.y+d*.079);
-      float belt=1.-smoothstep(.029,.225,abs(p.y-.078+weather.b*.122));
-      col*=mix(vec3(1.),vec3(.63,.739,.52),belt*scale);
-      col*=1.-wet*.29;
-      rough=mix(rough,.164,wet);
-      height+=belt*weather.b*.000861;
-    }
+  }
+  if(p.y<.67){
+    // Keep the broad damp paint response as the pits and streaks merge
+    // at distance. Filter the waterline by its vertical pixel footprint.
+    float wet=1.-smoothstep(.01-spread,.167+spread,p.y+wash.x*.079);
+    float belt=1.-smoothstep(.029-spread,.225+spread,abs(p.y-.078+wash.y*.122));
+    col*=mix(vec3(1.),vec3(.63,.739,.52),belt);
+    col*=1.-wet*.29;
+    rough=mix(rough,.164,wet);
+    height+=belt*wash.y*.000861;
   }
   vec3 n=grainNormal(vPoint,normal,height);
   vec3 dx=dFdx(normal),dy=dFdy(normal);
@@ -256,16 +264,21 @@ void main(){
   if((metal>.08||rough<.674||nv<.34)&&dist<675.)env=surroundings(vPoint,mirror,up,rough);
   vec3 fill=uSkylight*(skyFactor*vTransfer.r)+uSkylight*vTransfer.gba;
   vec3 ambient=mix(uSkylight*.043,fill,.956);
-  float room=fCabin*(1.-smoothstep(2.23,2.6,abs(p.z)))*
-    smoothstep(-9.25,-8.14,p.x)*(1.-smoothstep(5.66,6.732,p.x));
+  float bulkhead=min(p.x-fRoom.x,fRoom.y-p.x);
+  float ceiling=min(fRoom.z-p.y,2.456-abs(p.z));
+  float room=smoothstep(0.,.218,min(bulkhead,ceiling))*smoothstep(1.,1.104,p.y);
   ambient+=vec3(.223,.137,.075)*room*uNight*(.253+.747*vTransfer.r);
   vec3 diffuse=col*(1.-metal)*(1.-F)*(ambient*ao+uFlux*(nl*visibility/hPi));
   vec3 c=diffuse+spec+env*F*(ao*(.54+.46*vTransfer.r)*(1.-.67*rough))+col*lit;
   #ifdef LAMINATED
     float f=1.-(1.-F.x)*(1.-F.x)*.973;
-    float absorb=.348+residue*.32+.201*fifth(1.-nv);
+    // Two dielectric faces and the interlayer transmit .90046 at normal
+    // incidence. Separate clear bridge glass and grey passenger glazing.
+    float base=vCoat.w<.99?1.-vCoat.w/.90046:.348;
+    float absorb=base+residue*.32+.201*fifth(1.-nv);
     float alpha=f+absorb*(1.-f);
-    vec3 tint=vec3(.036,.092,.093)*(uSkylight+.149*uFlux*nl*visibility);
+    vec3 colour=vCoat.w<.99?vBase*vec3(.119,.138,.145):vec3(.036,.092,.093);
+    vec3 tint=colour*(uSkylight+.149*uFlux*nl*visibility);
     c=(spec+env*f+tint*absorb*(1.-f))/max(alpha,.01);
     gl_FragColor=vec4(lightThroughAir(c,vPoint),alpha);
   #else
@@ -297,7 +310,7 @@ export async function surface({rig,shadows,clouds,landMap,renderer,civic,detail}
           fDoor:door,fStep:step,fBounds:{value:new T.Vector3(style.length*.5,style.airDraft,style.beam*.5)},
           fLand:{value:landMap},fFinish:{value:grain},fLetters:{value:letters},
           fAccent:{value:new T.Color(style.color)},fStripe:{value:new T.Color(style.trim)},
-          fNames:{value:new T.Vector2(style.nameRow||1,style.boardRow||3)},fCabin:{value:style.kind==='express'?1:0}},
+          fNames:{value:new T.Vector2(style.nameRow||1,style.boardRow||3)},fRoom:{value:new T.Vector3(...(style.room||[0,0,0]))}},
         defines:glass?{LAMINATED:1}:{},
         vertexShader:vertex,fragmentShader:fragment,
         transparent:glass,depthWrite:!glass,side:glass?T.DoubleSide:T.FrontSide,toneMapped:false
