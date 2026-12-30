@@ -67,7 +67,7 @@ function verifyCodes(sheet){
   let mismatches=0;
   for(let j=0,i=0;j<sheet.w;j++)for(let x=0;x<sheet.w;x++,i++){
     raw[i]=T.DataUtils.toHalfFloat(sheet.values[i]);
-    if(raw[i]!==sheet.half[j*sheet.stride+x])mismatches++;
+    if(raw[i]!==sheet.half[j*sheet.stride+x*sheet.pixelStride])mismatches++;
   }
   const map=new T.DataTexture(raw,sheet.w,sheet.w,T.RedFormat,T.HalfFloatType);
   map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;
@@ -147,9 +147,9 @@ function patchHeights({renderer,land}){
   for(let i=0;i<65536;i++)half[i]=T.DataUtils.fromHalfFloat(i);
   const read=(map,x,y)=>{
     const i=Math.min(map.w-2,Math.floor(x)),j=Math.min(map.w-2,Math.floor(y));
-    const p=i+j*map.stride,q=p+map.stride;
+    const k=map.pixelStride,p=i*k+j*map.stride,q=p+map.stride;
     const t=x-i,s=y-j,f=map.half;
-    return (1-s)*((1-t)*half[f[p]]+t*half[f[p+1]])+s*((1-t)*half[f[q]]+t*half[f[q+1]]);
+    return (1-s)*((1-t)*half[f[p]]+t*half[f[p+k]])+s*((1-t)*half[f[q]]+t*half[f[q+k]]);
   };
   const expected=(u,v)=>{
     const s=(u-.5)*C,z=(v-.5)*L;

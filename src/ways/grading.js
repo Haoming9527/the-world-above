@@ -8,7 +8,7 @@ import {grades} from './nursery.js';
 // continue exactly at the original grade.
 export function serviceCut(land){
   if(land.grading!==undefined)return land.grading;
-  const {w,n,values,half,stride=w}=land;
+  const {w,n,values,half,stride=w,pixelStride=1}=land;
   const dx=C/n,dz=L/n;
   let count=0;
   for(const g of grades){
@@ -24,7 +24,7 @@ export function serviceCut(land){
       const blend=(1.-smooth(14.5,29.,v))*(1.-smooth(64.,86.,u));
       const profile=3.04*smooth(7.,75.,u);
       values[key]=mix(h,profile,blend);
-      if(half)half[col+row*stride]=DataUtils.toHalfFloat(values[key]);
+      if(half)half[col*pixelStride+row*stride]=DataUtils.toHalfFloat(values[key]);
       count++;
     }
   }

@@ -29,7 +29,7 @@ ${floodplain}
 // banks use the *actual* four metre rise. The distant terrain triangles
 // can span both the bank and a neighbouring level loading floor.
 float yardHeight(vec2 p){
-  return textureLod(uDEM,vec3((p+768.5)/2049.,1.),.0).r;
+  return textureLod(uDEM,(p+768.5)/2049.,.0).g;
 }
 void plantedSlopes(vec2 p,vec2 dx,vec2 dy,float dist,vec3 up,inout vec3 base,inout vec3 n){
   float size=max(length(dx),length(dy));

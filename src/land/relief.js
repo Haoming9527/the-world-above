@@ -16,18 +16,17 @@ import {refineBank,crestGLSL,parkGLSL} from './foreshore.js';
 
 const facets=16,capacity=3072;
 export const surfaceGLSL=/*glsl*/`
-// Some GPUs return a half float even for an interpolated R16F sample.
+// Some GPUs return a half float even for an interpolated RG16F sample.
 // At the summit the next representable number may be half a metre away.
 // The innermost patches carry fractional texel positions. Reconstruct
 // those vertices in high precision, matching the planting and seating grid.
-float surveyMix(vec2 p,int layer,int end){
+vec2 surveyMix(vec2 p,int end){
   ivec2 i=clamp(ivec2(floor(p)),ivec2(0),ivec2(end-1));
   vec2 f=clamp(p-vec2(i),0.,1.);
-  ivec3 q=ivec3(i,layer);
-  float a=texelFetch(uDEM,q,0).r;
-  float b=texelFetch(uDEM,q+ivec3(1,0,0),0).r;
-  float c=texelFetch(uDEM,q+ivec3(0,1,0),0).r;
-  float d=texelFetch(uDEM,q+ivec3(1,1,0),0).r;
+  vec2 a=texelFetch(uDEM,i,0).rg;
+  vec2 b=texelFetch(uDEM,i+ivec2(1,0),0).rg;
+  vec2 c=texelFetch(uDEM,i+ivec2(0,1),0).rg;
+  vec2 d=texelFetch(uDEM,i+ivec2(1,1),0).rg;
   return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
 float surfacePoint(vec2 sz,vec2 uv,float span){
@@ -36,10 +35,10 @@ float surfacePoint(vec2 sz,vec2 uv,float span){
   float fine=0.;
   float a=max(abs(sz.x),abs(sz.y));
   if(a<768.){
-    fine=surveyMix(sz+768.,1,1536);
+    fine=surveyMix(sz+768.,1536).g;
     if(a<=672.)return fine;
   }
-  float full=surveyMix(uv*2048.,0,2048);
+  float full=surveyMix(uv*2048.,2048).r;
   return mix(fine,full,smoothstep(672.,768.,a));
 }
 `;
@@ -112,9 +111,9 @@ ${access}
 export const surveyNormals=/*glsl*/`
 // The displacement mesh can be several hectares per face at the far side.
 // Use the native survey slopes while a 16–20 m landform still resolves.
-uniform highp sampler2DArray uDEM;
+uniform highp sampler2D uDEM;
 float outerHeight(vec2 uv){
-  return textureLod(uDEM,vec3((vec2(fract(uv.x),clamp(uv.y,0.,1.))*2048.+.5)/2049.,0.),0.).r;
+  return textureLod(uDEM,(vec2(fract(uv.x),clamp(uv.y,0.,1.))*2048.+.5)/2049.,0.).r;
 }
 vec3 surveyedSlope(vec3 n,vec3 up,vec2 uv,float h,float d,vec2 p){
   vec2 sx=dFdx(p),sy=dFdy(p);

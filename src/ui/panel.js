@@ -1,6 +1,7 @@
 import {icon} from './icons.js';
 import {TIMES} from '../base/day.js';
 import {clamp,mod} from '../base/space.js';
+import {places} from '../visitor/places.js';
 const names=['Sunrise','Day','Sunset','Night'];
 const suns=['dawn','day','dusk','night'];
 const key=k=>'<kbd>'+k+'</kbd>';
@@ -12,13 +13,21 @@ const period=h=>h<5.42||h>=18.65?3:h<8.1?0:h<16.13?1:2;
 const choices=(list,what)=>list.map((label,i)=>`<button data-${what}="${i}" aria-pressed="false">${label}</button>`).join('');
 const toggle=(label,id)=>`<button class="toggle" data-click="${id}" role="switch" aria-checked="false"><span>${label}</span><span class="switch" aria-hidden="true"></span></button>`;
 
+function destinations(){
+  return [...new Set(places.map(p=>p.group))].map(group=>`
+    <div class="stops" role="group" aria-label="${group}">
+      <h3>${group}</h3>
+      ${places.filter(p=>p.group===group).map(p=>`<button data-place="${p.id}">${p.label}</button>`).join('')}
+    </div>`).join('');
+}
+
 function markup(){
   return `
     <div class="instrument" role="group" aria-label="Exploration controls">
       ${action('time','Time of day','dawn','<span id="clock"></span>')}
       ${action('sound','Sound','mute')}
       ${action('full','Fullscreen','full')}
-      ${action('options','Options and controls (M)','instrument')}
+      ${action('options','Settings and controls (M)','instrument')}
     </div>
     <div id="point" hidden></div>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -51,11 +60,17 @@ function markup(){
     </div>
     <button id="land" data-click="fly" hidden>${icon('walk')}Land</button>
     <div class="corner-signal" id="lockhint" hidden>${key('Esc')} Release mouse</div>
-    <div class="small-title" id="where"></div>
+    <div class="small-title" id="where" role="status"></div>
     <dialog id="options" aria-label="Exploration settings">
       <div class="sheet">
         <header><div><div class="caption" id="district">Tamarind Quay</div><h2>The World <em>Above</em></h2></div>
           ${action('close','Close settings','close')}</header>
+        <section class="travel">
+          <details id="teleport">
+            <summary>${icon('pin')}Teleport<span>${places.length} places</span></summary>
+            ${destinations()}
+          </details>
+        </section>
         <section class="sun">
           <div class="twin"><label for="hours">Local time</label><output for="hours" id="hoursText"></output></div>
           <input type="range" min="0" max="1439" step="1" id="hours" value="378">
@@ -122,6 +137,7 @@ export function interfaceFor(app) {
   };
   function open(timing=false){
     if(!document.hasFocus&&settings.freeze)return;
+    if(timing)byId('teleport').open=false;
     app.input?.release();modal.showModal();root.classList.remove('quiet');
     if(timing)timeslide.focus({preventScroll:true});
     modal.scrollTop=0;sync();
@@ -147,13 +163,16 @@ export function interfaceFor(app) {
     announce(text);
     sync();interact('fly');
   }
-  function home(){
-    actions.reset();app.input?.reset();
-    if(world.home)world.home();else user.reset();
+  function arrive(destination){
+    if(destination)app.trip.teleport(destination.pose);
+    else world.home();
+    clearTimeout(noticeTimer);toast.classList.remove('show');
+    lastPlace=null;
     if(modal.open)close();
-    credit('Apartment 17D');
+    credit(destination?.label||'Apartment 17D');
     sync();
   }
+  function home(){arrive()}
   function unclutter(){
     root.classList.toggle('quiet',shown);shown=!shown;
     if(!shown)announce('G to restore controls',1500);
@@ -256,6 +275,7 @@ export function interfaceFor(app) {
     const s=button.dataset;
     if(s.click!=='sound'&&settings.sound)app.input?.unlockedSound();
     if(s.click)commands[s.click]?.();
+    if(s.place)arrive(places.find(p=>p.id===s.place));
     if(s.tier)display.setTier(+s.tier);
     if(s.hour)time.choose(TIMES[+s.hour],settings.reduce?0:.73);
     if(s.rate)time.rate=[0,1,12,120][+s.rate];

@@ -36,6 +36,7 @@ Serve the resulting `dist/` at the root of an HTTP or HTTPS origin. The producti
 | Look | Drag, or click to capture the pointer and use Esc to release | Drag elsewhere |
 | Use or finish | Face the object and press E | Tap the object or its action |
 | Inspect | Scroll to zoom during a close look | Pinch |
+| Teleport | Press M and expand Teleport to choose one of 16 places | Tap Settings, then Teleport and a destination |
 | Travel | X changes travel speed, E requests a stop | Use the journey strip |
 | Free flight | F to take off or land, Space to rise, Q to descend, Shift for speed, Z for precision | Open options and select Free flight, then use the vertical buttons |
 | Sun and clock | T cycles the light, M opens the clock | Tap the time |

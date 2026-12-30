@@ -78,12 +78,12 @@ try{
     const ramp=new Float32Array(grid*grid);
     for(let z=0;z<grid;z++)for(let x=0;x<grid;x++)
       ramp[z*grid+x]=42+(x-1024)*.75-(z-1024)*1.25;
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY,ground);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R16F,grid,grid,1);
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,0,grid,grid,1,gl.RED,gl.FLOAT,ramp);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     const tilt=target(16,16);
+    gl.bindTexture(gl.TEXTURE_2D,ground);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16F,grid,grid);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,grid,grid,gl.RED,gl.FLOAT,ramp);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     const t=link(`${contour}
        uniform vec3 profile;
        void main(){

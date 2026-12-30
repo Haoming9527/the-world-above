@@ -10,6 +10,8 @@ Build with `npm ci` and `npm run build`. Use a machine with working hardware Web
 
 ```sh
 node node_modules/playwright-core/cli.js install firefox webkit
+node tests/terrain-inset.mjs
+node tests/teleport.mjs
 node tests/engines.mjs chromium --walk
 node tests/engines.mjs firefox --walk
 node tests/engines.mjs webkit --walk

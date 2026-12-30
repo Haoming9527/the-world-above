@@ -100,27 +100,27 @@ function coverSample(texture){
 
 const halfToMetre=new Float32Array(65536)
 for(let i=0;i<65536;i++)halfToMetre[i]=DataUtils.fromHalfFloat(i)
-function sampleDEM(image,w,u,v,stride=w){
+function sampleDEM(image,w,u,v,stride=w,step=1){
   const i=clamp(Math.floor(u),0,w-2),j=clamp(Math.floor(v),0,w-2)
-  const a=i+j*stride,b=a+stride,x=u-i
-  return mix(mix(halfToMetre[image[a]],halfToMetre[image[a+1]],x),
-    mix(halfToMetre[image[b]],halfToMetre[image[b+1]],x),v-j)
+  const a=i*step+j*stride,b=a+stride,x=u-i
+  return mix(mix(halfToMetre[image[a]],halfToMetre[image[a+step]],x),
+    mix(halfToMetre[image[b]],halfToMetre[image[b+step]],x),v-j)
 }
 
 // The terrain shader samples half floats. At summit elevation rounding the
 // vertex height in the full precision survey can move a turf root by 12 cm.
 // Evaluate the same two triangles at the finest surface spacing instead.
 export function makeSurface(survey){
-  const {land,quay}=survey,ground=land.map.image.data,port=quay.half??quay.map.image.data
+  const {land,quay}=survey,ground=land.half??land.map.image.data,port=quay.half??quay.map.image.data
   const read=(s,z)=>{
     const radius=Math.max(Math.abs(s),Math.abs(z))
     let fine=0
     if(radius<768){
-      fine=sampleDEM(port,quay.w,s+768,z+768,quay.stride)
+      fine=sampleDEM(port,quay.w,s+768,z+768,quay.stride,quay.pixelStride)
       if(radius<=672)return fine
     }
     const a=s/C+.5
-    const coarse=sampleDEM(ground,land.w,(a-Math.floor(a))*land.n,clamp(z/L+.5,0,1)*land.n)
+    const coarse=sampleDEM(ground,land.w,(a-Math.floor(a))*land.n,clamp(z/L+.5,0,1)*land.n,land.stride,land.pixelStride)
     return radius<768?mix(fine,coarse,smooth(672,768,radius)):coarse
   }
   return (s,z,out,resolution=0)=>{

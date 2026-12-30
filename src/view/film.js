@@ -98,8 +98,10 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
       gl_FragColor.rgb+=grain*.007;
     }
   `,true);
+  let cutPending=false;
   return {
     target,u,samples,clouds:null,relief,transport,field,emulsion,
+    cut(){cutPending=true},
     setQuality(tier){
       quality=tier;transport.setQuality(tier);emulsion.reset();
       this.resize(gate.width,gate.height);
@@ -117,6 +119,8 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
       if(gate.width!==w||gate.height!==h)renderer.setSize(w,h,false);
     },
     render(dt,auto=false,snap=false,enclosed=false,focus=null){
+      // A teleport invalidates both the previous frame and the exposure meter.
+      snap=snap||cutPending;cutPending=false;
       renderer.info.reset();
       const record=emulsion.expose(target,quality,dt,snap,focus,gate);
       try{

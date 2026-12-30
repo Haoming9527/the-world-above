@@ -1,4 +1,5 @@
 const shapes={
+  pin:'<path d="M19 10c0 5.1-7 11-7 11s-7-5.9-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.45"/>',
   instrument:'<path d="M3 8h5m4 0h9M3 16h9m4 0h5"/><circle cx="10" cy="8" r="2.1"/><circle cx="14" cy="16" r="2.1"/>',
   sound:'<path d="M4 9h3l5-4v14l-5-4H4zM15.5 8.75a4.6 4.6 0 0 1 0 6.5M18.3 5.8a8.6 8.6 0 0 1 0 12.4"/>',
   mute:'<path d="M4 9h3l5-4v14l-5-4H4zM16.5 9.5l5 5m0-5l-5 5"/>',

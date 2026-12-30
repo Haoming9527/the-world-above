@@ -23,17 +23,16 @@ export function sample(data,width,x,z){
   return a+(b-a)*(z-z0);
 }
 const coastSize=2049,portSize=1537;
-function reliefMap(side,layers=1){
-  const raw=new Uint16Array(side*side*layers);
-  const map=layers>1?new T.DataArrayTexture(raw,side,side,layers):new T.DataTexture(raw,side,side);
-  map.format=T.RedFormat;
+function reliefMap(side,channels=1){
+  const raw=new Uint16Array(side*side*channels);
+  const map=new T.DataTexture(raw,side,side,channels===2?T.RGFormat:T.RedFormat);
   map.type=T.HalfFloatType;
   map.name='Valley and harbour · elevation above datum';
   map.magFilter=map.minFilter=T.LinearFilter;
   map.needsUpdate=true;
   return map;
 }
-export async function elevation(url,shared,layer=0){
+export async function elevation(url,shared,channel=0){
   const bytes=await assetGzip('/geography/'+url+'.bin');
   if(bytes.length<8)throw Error('Incomplete survey '+url);
   const head=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -42,10 +41,11 @@ export async function elevation(url,shared,layer=0){
   const low=bytes.subarray(8,8+n),high=bytes.subarray(8+n);
   const prev=new Int32Array(w).fill(128);
   const map=shared??reliefMap(w);
-  const stride=map.image.width,values=new Float32Array(w*h);
-  const first=layer*stride*stride;
-  const half=map.image.data.subarray(first,first+h*stride);
-  if(half.length!==h*stride||w>stride)throw Error('Incompatible survey '+url);
+  const pixelStride=map.format===T.RGFormat?2:1;
+  const stride=map.image.width*pixelStride,values=new Float32Array(w*h);
+  if(w>map.image.width||h>map.image.height||channel>=pixelStride)throw Error('Incompatible survey '+url);
+  // This view starts at this survey's own channel. All offsets are in half floats.
+  const half=map.image.data.subarray(channel);
   const convert=new Uint16Array(65536);
   for(let i=0;i<convert.length;i++)convert[i]=T.DataUtils.toHalfFloat((i-128)*.1);
   // Restore the stored integer decimetres from mixed differences before
@@ -58,12 +58,13 @@ export async function elevation(url,shared,layer=0){
       row+=(code>>>1)^-(code&1);
       const a=prev[x]+=row;
       values[i]=(a-128)*.1;
-      half[offset+x]=convert[a];
+      half[offset+x*pixelStride]=convert[a];
     }
-    if(w<stride)half[offset+w]=half[offset+w-1];
+    if(w<map.image.width)half[offset+w*pixelStride]=half[offset+(w-1)*pixelStride];
   }
-  if(h<stride)map.image.data.set(half.subarray(-stride),first+h*stride);
-  return {map,values,n:w-1,w,half,stride};
+  if(h<map.image.height)for(let x=0;x<=w;x++)
+    half[h*stride+x*pixelStride]=half[(h-1)*stride+x*pixelStride];
+  return {map,values,n:w-1,w,half,stride,pixelStride};
 }
 export async function surveys(depot){
   const numbers=async id=>{
@@ -74,8 +75,9 @@ export async function surveys(depot){
     m.name='Survey · '+id;
     return m;
   };
-  // One R16F array keeps the full valley at its native sampler spacing.
-  // The inset keeps its own origin and duplicated far edge texels.
+  // A single RG16F surface keeps both surveys at their native texel spacing.
+  // R is the valley, G the quay. No vertex texture-array layer selection:
+  // reading valley heights at quay coordinates lifted the streets into the air.
   const map=reliefMap(coastSize,2);
   const [land,quay,cover,horizon,river,homes]=await Promise.all([
     elevation('ground',map),elevation('quay',map,1),numbers('cover'),numbers('horizon'),
@@ -110,7 +112,7 @@ export async function surveys(depot){
 }
 
 export const relief=/*glsl*/`
-uniform highp sampler2DArray uDEM;
+uniform highp sampler2D uDEM;
 
 const vec2 scaleSurvey=vec2(16084.95438638,20480.);
 vec2 projectSurvey(vec2 sz){return vec2(fract(sz.x/scaleSurvey.x+.5),clamp(sz.y/scaleSurvey.y+.5,0.,1.));}
@@ -118,10 +120,10 @@ float highPoint(vec2 sz){
   float a=max(abs(sz.x),abs(sz.y));
   float fine=0.;
   if(a<768.){
-    fine=textureLod(uDEM,vec3((sz+768.5)/2049.,1.),0.).r;
+    fine=textureLod(uDEM,(sz+768.5)/2049.,0.).g;
     if(a<=672.)return fine;
   }
-  float coarse=textureLod(uDEM,vec3((projectSurvey(sz)*2048.+.5)/2049.,0.),0.).r;
+  float coarse=textureLod(uDEM,(projectSurvey(sz)*2048.+.5)/2049.,0.).r;
   return mix(fine,coarse,smoothstep(672.,768.,a));
 }
 vec3 conform(vec2 sz,float h){

@@ -65,7 +65,7 @@ function trace(q,east) {
 
 function grade(q,box,{run,t0}){
   const [a,b,c,d]=box
-  const {values:h,half,stride,w}=q
+  const {values:h,half,stride,pixelStride=1,w}=q
   let changed=0
   for(let z=b+1;z<d;z++)for(let s=Math.floor(a)+1;s<c;s++){
     let p=run[s+z-t0]
@@ -122,7 +122,7 @@ function grade(q,box,{run,t0}){
     const next=Math.fround(WATER+mix(old,design,fade))
     if(Math.abs(next-h[i])<.000001)continue
     h[i]=next
-    half[s+768+(z+768)*stride]=DataUtils.toHalfFloat(h[i])
+    half[(s+768)*pixelStride+(z+768)*stride]=DataUtils.toHalfFloat(h[i])
     changed++
   }
   return changed

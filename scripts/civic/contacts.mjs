@@ -15,8 +15,8 @@ export async function groundContacts(){
   }
   function bilinear(grid,x,y){
     const i=clamp(Math.floor(x),0,grid.w-2),j=clamp(Math.floor(y),0,grid.w-2);
-    const n=grid.stride||grid.w,a=i+j*n,b=a+n,t=grid.half;
-    return mix(mix(half[t[a]],half[t[a+1]],x-i),mix(half[t[b]],half[t[b+1]],x-i),y-j);
+    const n=grid.stride||grid.w,k=grid.pixelStride||1,a=i*k+j*n,b=a+n,t=grid.half;
+    return mix(mix(half[t[a]],half[t[a+k]],x-i),mix(half[t[b]],half[t[b+k]],x-i),y-j);
   }
   function vertex(s,z,v){
     const r=Math.max(Math.abs(s),Math.abs(z));

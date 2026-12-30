@@ -28,9 +28,17 @@ export function journey(app){
     journey=waiting=null;cadence=0;world.aboard=null;
     traffic.pinned=null;state.active=false;
   };
-  const home=()=>{
-    resetControl();stop();user.reset();
-  };
+  // Leave any vehicle or pending service before moving the eye. Otherwise
+  // the next traffic update can put the visitor back in the carriage.
+  function teleport(pose){
+    stop();resetControl();
+    if(pose){
+      user.pose(...pose);
+      user.phase=user.total=0;
+    }else user.reset();
+    app.view.cut();
+  }
+  const home=()=>teleport();
   // Free flight is also an exit from a vehicle. Resolve the world aim
   // against the nearest radial frame before releasing the moving socket.
   function flight(on){
@@ -178,7 +186,7 @@ export function journey(app){
     return state;
   }
   const result={get ride(){return journey},get active(){return !!(journey||waiting)},get waiting(){return waiting},
-    status,install,advance,home,flight,faster,act,embark};
+    status,install,advance,home,teleport,flight,faster,act,embark};
   traffic.placeRider=placeRider;
   Object.assign(world,{flight,home,journey:result});
   return result;

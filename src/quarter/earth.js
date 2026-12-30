@@ -30,7 +30,7 @@ export function knoll(s,z){
 
 export function restoreSoil(quay){
   if(quay.bermCount!=null)return quay.bermCount;
-  const {w,values,half,stride=w}=quay;
+  const {w,values,half,stride=w,pixelStride=1}=quay;
   let count=0;
   for(const [a,b] of [[-224,-80],[101,165]]){
     for(let z=67;z<=152;z++)for(let s=a;s<=b;s++){
@@ -38,7 +38,7 @@ export function restoreSoil(quay){
       if(h<.00005)continue;
       const j=s+768+(z+768)*w;
       values[j]+=h;
-      if(half)half[s+768+(z+768)*stride]=DataUtils.toHalfFloat(values[j]);
+      if(half)half[(s+768)*pixelStride+(z+768)*stride]=DataUtils.toHalfFloat(values[j]);
       ++count;
     }
   }
