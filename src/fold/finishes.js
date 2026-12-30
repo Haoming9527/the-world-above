@@ -1,5 +1,6 @@
 import {grateGLSL} from '../ways/pickets.js';
 import {coat} from './form.js';
+import {weaveGLSL,shadeOak} from './weave.js';
 
 // The steel sample has about 52% mean reflectance. Multipliers below are
 // linear. The pale enamel returns light to the soffit of the two ribs.
@@ -93,7 +94,7 @@ float bridgeLine(float d,float width,float pixel){
 
 export function timber(m){
   const mat=customize(m.oak,'Spindle · oil and salt','planks',(after,sh)=>{
-    sh.fragmentShader=wear+grateGLSL+sh.fragmentShader;
+    sh.fragmentShader=wear+grateGLSL+weaveGLSL+shadeOak+sh.fragmentShader;
     after('color_fragment',`
       vec2 grid=vMill.xy; // (station, transverse)
       float side=abs(grid.y);
@@ -127,6 +128,12 @@ export function timber(m){
       roughnessFactor*=1.-uWet*(.28+.34*salt);
     `);
     after('metalnessmap_fragment','metalnessFactor=.627*pin;');
+    after('aomap_fragment',`
+      vec3 deckNormal=(vec4(nonPerturbedNormal,0.)*viewMatrix).xyz;
+      float access=netTransmission(grid,groundUp(place),deckNormal,normalize(uAperture-place));
+      reflectedLight.directDiffuse*=access;
+      reflectedLight.directSpecular*=access;
+    `);
     after('normal_fragment_maps',`
       // Narrow eased arrises on each side of the caulking.
       float dist=(fract(grid.x*8.+.5)-.5)*.125;

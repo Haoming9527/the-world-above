@@ -11,13 +11,12 @@ export const ribHeight=t=>root+4*archRise*(t-arcStart)*(arcEnd-t)/(arcEnd-arcSta
 export const ribOffset=h=>edge-.074*(h-root);
 const clear=.071;
 const axisH=(t,d)=>ribHeight(t)+d;
-const profile=(detailed,t,side)=>{
+const profile=(t,side)=>{
   const base=ribHeight(t);
-  const form=detailed?
+  const form=
     [[-.226,-.257],[-.226,.191],[-.209,.242],[-.137,.298],
       [.154,.298],[.227,.235],[.25,.177],[.25,-.187],[.225,-.257],
-      [.14,-.313],[-.158,-.313],[-.226,-.257]]:
-    [[-.224,-.302],[-.224,.285],[.242,.285],[.242,-.302],[-.224,-.302]];
+      [.14,-.313],[-.158,-.313],[-.226,-.257]];
   return section(form.map(([x,y])=>[side*(ribOffset(base+y)+x),base+y]));
 };
 
@@ -51,7 +50,7 @@ function tendons(k,f){
     d.multiplyScalar(1/len);
     const pt=u=>[a.x+d.x*u,a.y+d.y*u,a.z+d.z*u];
     const part=(mat,start,end,radius,level,taper=1)=>
-      k.peg(mat,pt(start),pt(end),radius,{level,seg:8,taper});
+      k.peg(mat,pt(start),pt(end),radius,{level,seg:mat===f.rope?12:8,taper});
     k.origin();
     part(f.rope,-.156,len+.189,.022,1);
     for(const low of [true,false]){
@@ -115,10 +114,11 @@ export function mainSpan({low,plates,k,f}){
   const near=stations(arcStart,arcEnd,.871),far=stations(arcStart,arcEnd,2.7);
   for(const side of sides){
     const edges={reverse:side<0,caps:paint.under};
-    low.sweep(far,t=>profile(false,t,side),[paint.chalk,paint.red,paint.red,paint.chalk],edges);
-    plates.sweep(near,t=>profile(true,t,side),
-      [paint.chalk,paint.chalk,paint.edge,paint.red,paint.red,paint.red,paint.red,
-        paint.under,paint.under,paint.chalk,paint.chalk],edges);
+    const faces=[paint.chalk,paint.chalk,paint.edge,paint.red,paint.red,paint.red,paint.red,
+      paint.under,paint.under,paint.chalk,paint.chalk];
+    // Keep the silhouette and the narrow top facet in both meshes.
+    low.sweep(far,t=>profile(t,side),faces,edges);
+    plates.sweep(near,t=>profile(t,side),faces,edges);
     // Fine drip moulding at the rolled corner, set off the adjacent paint.
     plates.sweep(near,t=>{
       const n=ribHeight(t);

@@ -61,7 +61,12 @@ function occupiesPrism(xyz){
   return !!path.length;
 }
 
-function cableCheck(){
+function cableCheck(group){
+  let rods;
+  group.traverse(o=>{if(o.material?.userData.hanger)rods=o});
+  assert.equal(rods.instanceMatrix.count,76);
+  const m=new T.Matrix4(),delta=new T.Vector3(),end=new T.Vector3();
+  let socketError=0;
   let n=0,length=Infinity,pass=Infinity;
   for(const {base,head,side,sign} of cableNodes()){
     for(const p of [base,head]){
@@ -70,6 +75,17 @@ function cableCheck(){
       assert.ok(Math.sign(p.x-side*ribOffset(p.h))===side*sign);
     }
     const a=absolute(base.t,base.x,base.h),b=absolute(head.t,head.x,head.h);
+    // Check the manufactured cylinders, including the portions hidden
+    // inside both sockets, independently of the design centreline.
+    rods.getMatrixAt(n,m);
+    for(const axis of [0,2]){
+      assert.ok(Math.abs(end.setFromMatrixColumn(m,axis).length()-.044)<1e-6);
+    }
+    delta.subVectors(b,a).normalize();
+    for(const [centre,offset,y] of [[a,-.156,-.5],[b,.189,.5]]){
+      const point=end.set(0,y,0).applyMatrix4(m).addScaledVector(delta,-offset);
+      socketError=Math.max(socketError,point.distanceTo(centre));
+    }
     length=Math.min(length,a.distanceTo(b));
     const incline=(head.t-base.t)/(head.h-base.h);
     assert.ok(Math.abs(incline-sign*.832)<.000003);
@@ -83,7 +99,45 @@ function cableCheck(){
   }
   // Keep room for both swages even on the shortest diagonal.
   assert.ok(n===76&&length>.84&&pass>2.875);
-  return {pairs:n,minLength:length,minLowSocketOffset:pass};
+  assert.ok(socketError<.00004,'Manufactured socket offset '+socketError);
+  return {pairs:n,minLength:length,minLowSocketOffset:pass,socketError};
+}
+
+// Both shells share a finish. Check the coarse shell at the vertices,
+// then sample its rolled section and parabolic arch between stations.
+function distantProfile(group){
+  const walk=group.getObjectByName('Long footway');
+  const bow=group.getObjectByName('Long span');
+  assert.equal(walk.material,group.getObjectByName('Oiled boards').material);
+  assert.equal(bow.material,group.getObjectByName('Ribs, girders and cap rails').material);
+  const g=walk.geometry.attributes,actual=new T.Vector3();
+  for(let i=0;i<g.position.count;i++){
+    const t=g.millFinish.getX(i),x=g.millFinish.getY(i);
+    assert.equal(g.uv.getX(i),t);assert.equal(g.uv.getY(i),x);
+    assert.ok(actual.fromBufferAttribute(g.position,i).distanceTo(position(t,x))<.00005);
+  }
+  const ray=new T.Raycaster();
+  let grip=0,arch=0;
+  for(const side of [-1,1]){
+    for(let i=0;i<80;i++){
+      const t=(i+.457)*2.5;
+      absolute(t,side*2.697,grade(t)+.951,ray.ray.origin);
+      tangentAt(S+side*2.697,ray.ray.direction).multiplyScalar(side);
+      const hit=ray.intersectObject(bow,false)[0];
+      assert.ok(hit,'Grip absent at '+t);
+      grip=Math.max(grip,Math.abs(toSHZ(hit.point).x-S-side*2.82));
+    }
+    for(let i=0;i<40;i++){
+      const t=46+(i+.5)*2.7,h=ribHeight(t)+.298,x=side*ribOffset(h);
+      absolute(t,x,h+.3,ray.ray.origin);
+      upAt(S+x,ray.ray.direction).negate();
+      const hit=ray.intersectObject(bow,false)[0];
+      assert.ok(hit,'Arch absent at '+t);
+      arch=Math.max(arch,Math.abs(hit.distance-.3));
+    }
+  }
+  assert.ok(grip<.0025&&arch<.008,'Reduced profile '+[grip,arch]);
+  return {grip,arch};
 }
 
 export function geometry(app){
@@ -193,6 +247,6 @@ export function geometry(app){
     lateralError=Math.max(lateralError,Math.abs(q.x-S));
   }
   assert.ok(steep<.083&&step<.000018&&lateralError<1e-7);
-  return {triangles:n,opening,primary,probes:count,heightError,rails,maxRailError,steep,step,lateralError,cables:cableCheck()};
+  return {triangles:n,opening,primary,probes:count,heightError,rails,maxRailError,steep,step,lateralError,cables:cableCheck(app.bridge.group),distant:distantProfile(app.bridge.group)};
 }
 

@@ -2,14 +2,15 @@ import * as T from 'three';
 import {S,Z,sides,profileSteps,grade,absolute} from './route.js';
 import {section} from './form.js';
 import {paint} from './finishes.js';
+import {net,weaveGLSL} from './weave.js';
 import {grateGLSL} from '../ways/pickets.js';
 
-const offset=h=>2.871+.068*h;
-const low=.175,high=1.151;
+const offset=h=>net.foot+net.lean*h;
+const {low,high}=net;
 const foot=.12,top=1.186;
 
 function posts(k,f){
-  const lean=Math.atan(.068);
+  const lean=Math.atan(net.lean);
   for(const side of sides){
     for(let i=0;i<=100;i++){
       const t=i===0?.403:i===100?199.597:i*2;
@@ -36,19 +37,26 @@ function extrude(plates,coarse){
     const sweep=(shape,finish,params=options)=>{
       plates.sweep(rows,t=>section(shape.map(([x,y])=>[side*x,grade(t)+y])),finish,params);
     };
-    if(coarse){
-      sweep([[2.837,1.15],[2.837,1.237],[2.961,1.237],[2.961,1.15],[2.837,1.15]],
-        [paint.brass,paint.cap,paint.brass,paint.light]);
-      sweep([[2.82,.931],[2.82,.979],[2.866,.979],[2.866,.931],[2.82,.931]],paint.brass);
-      continue;
-    }
     // Folded sheet on its powder-coated extrusion. Keep the bright insert
     // behind the inner lip so pedestrians never see the diode at eye height.
     const arc=[[2.839,1.165],[2.839,1.198],[2.841,1.209],[2.846,1.218],
       [2.854,1.225],[2.866,1.231],[2.889,1.237],[2.921,1.239],
       [2.949,1.236],[2.965,1.23],[2.976,1.221],[2.98,1.21],[2.981,1.194],[2.981,1.165]];
     const sheen=arc.map((_,i)=>i>=4&&i<=9?paint.polished:i===0||i===arc.length-1?paint.weather:paint.grip);
+    // A flat substitute reflects the sunrise from its entire width. Retain
+    // the rolled crown and grip, even when the collars no longer resolve.
     sweep(arc,sheen,{...options,smooth:true});
+    const segments=coarse?8:16;
+    const tube=Array.from({length:segments+1},(_,i)=>{
+      const a=i*2*Math.PI/segments;
+      return [2.846+.026*Math.sin(a),.951+.026*Math.cos(a)];
+    });
+    sweep(tube,paint.grip,{...options,smooth:true});
+    if(coarse){
+      sweep([[2.981,1.165],[2.918,1.151],[2.87,1.151],[2.839,1.165]],
+        [paint.grey,paint.light,paint.under],options);
+      continue;
+    }
     const lip=[[2.981,1.165],[2.974,1.15],[2.967,1.15],[2.967,1.142],[2.916,1.142],
       [2.916,1.157],[2.869,1.157],[2.854,1.149],[2.85,1.149],[2.839,1.157],[2.839,1.165]];
     sweep(lip,[paint.grip,paint.weather,paint.base,paint.grey,paint.steel,paint.light,paint.opal,
@@ -59,11 +67,6 @@ function extrude(plates,coarse){
         paint.steel,{...options,smooth:true,caps:paint.grey});
     }
     sweep([[2.85,.151],[2.85,.181],[2.904,.181],[2.904,.151],[2.85,.151]],paint.steel);
-    const tube=Array.from({length:17},(_,i)=>{
-      const a=i*Math.PI/8;
-      return [2.846+.026*Math.sin(a),.951+.026*Math.cos(a)];
-    });
-    sweep(tube,paint.grip,{...options,smooth:true});
   }
 }
 
@@ -71,17 +74,10 @@ function extrude(plates,coarse){
 // angles and integrate their round wire over a pixel. Distant views converge
 // to the projected solid fraction, independently of the number of diamonds.
 const cableFunctions=/*glsl*/`
-varying vec2 vBraid;
-// 0 dithered depth, 1 alpha-to-coverage, 2 analytic blend.
-uniform float uScreenMS;
+centroid varying vec2 vBraid;
+uniform vec2 uCoverNet;
 ${grateGLSL}
-vec2 cableBand(float t,float slope,float viewSlope){
-  float pitch=.101;
-  float normalSpan=.0043*sqrt(1.+slope*slope+viewSlope*viewSlope);
-  float shape=grating(t,pitch,normalSpan,fwidth(t));
-  float offset=(fract(t/pitch+.5)-.5)*pitch;
-  return vec2(shape,clamp(offset*2./normalSpan,-1.,1.));
-}
+${weaveGLSL}
 `;
 const cableShade=/*glsl*/`
   vec3 ax=normalize(dFdx(-vViewPosition)*dFdy(vBraid.y)-dFdy(-vViewPosition)*dFdx(vBraid.y));
@@ -92,29 +88,30 @@ const cableShade=/*glsl*/`
   vec3 sight=normalize(vViewPosition);
   float incidence=dot(plane,sight);
   vec2 slopes=vec2(dot(ax,sight),dot(ay,sight))*sign(incidence)/max(.042,abs(incidence));
-  float slope=.725;
-  vec2 value=vBraid.x+vec2(slope,-slope)*vBraid.y;
-  vec2 advance=slopes.x+vec2(slope,-slope)*slopes.y;
-  vec2 q=value+.0023*advance*vec2(1.,-1.);
-  vec2 u=cableBand(q.x,slope,advance.x),v=cableBand(q.y,slope,advance.y);
-  float hit=1.-(1.-u.x)*(1.-v.x);
-  float attrition=(1.-smoothstep(72.,215.,length(vViewPosition)));
-  hit*=attrition;
-  bool primary=incidence>0.?u.x>0.||v.x==0.:u.x>0.&&v.x==0.;
-  vec2 chosen=primary?u:v;
-  float direction=primary?1.:-1.;
-  vec3 wire=normalize(ay-ax*slope*direction);
+  vec2 advance=slopes.x+winding*slopes.y;
+  vec2 q=vBraid.x+winding*vBraid.y+halfGap*advance*vec2(1.,-1.);
+  vec2 span=wireSpan(advance);
+  vec2 band=wireCoverage(q,span,fwidth(q));
+  float hit=1.-(1.-band.x)*(1.-band.y);
+  bool primary=incidence>0.?band.x>0.||band.y==0.:band.x>0.&&band.y==0.;
+  vec2 off=(fract(q/pitchNet+.5)-.5)*(pitchNet*2./${net.diameter})/span;
+  float shift=clamp(primary?off.x:off.y,-1.,1.);
+  vec3 wire=normalize(ay-ax*(primary?winding.x:winding.y));
   vec3 face=normalize(sight-wire*dot(wire,sight));
   vec3 flank=normalize(cross(wire,face))*sign(incidence);
-  float radius=chosen.y*(1.-smoothstep(.0017,.0087,max(fwidth(q.x),fwidth(q.y))));
+  float radius=shift*(1.-smoothstep(.0017,.0087,max(fwidth(q.x),fwidth(q.y))));
   vec3 braidNormal=normalize(face*sqrt(max(.0001,1.-radius*radius))+flank*radius);
-  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  if(hit<.001||(uScreenMS<.5&&hit<noise))discard;
-  diffuseColor.a=uScreenMS>1.5?hit:uScreenMS>.5?clamp(hit+(noise-.5)*.243,0.,1.):1.;
+  // Allocate integral MSAA samples to the projected wire. Diffuse the
+  // fractional remainder between neighbouring pixels and successive
+  // exposures. Single-sample render targets still write real depth.
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uCoverNet.y);
+  float samples=floor(hit*uCoverNet.x+noise);
+  diffuseColor.a=uCoverNet.x>0.?samples/uCoverNet.x:hit;
+  if(diffuseColor.a<.001)discard;
   diffuseColor.rgb*=.74+.26*abs(incidence);
 `;
 
-function braid(parent){
+function braid(parent,view){
   const rows=profileSteps(),vertices=[],coords=[],index=[];
   for(const side of sides){
     for(let j=0;j<rows.length;++j){
@@ -131,14 +128,14 @@ function braid(parent){
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   geometry.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
   geometry.setIndex(index);geometry.computeVertexNormals();
-  const samples={value:0};
+  const cover={value:new T.Vector2(1,0)};
   const mesh=new T.MeshStandardMaterial({color:0x89857c,roughness:.393,metalness:.631,side:T.DoubleSide});
   mesh.name='Stainless net';
   mesh.alphaToCoverage=true;
-  mesh.customProgramCacheKey=()=>'spindle-mesh-r1';
+  mesh.customProgramCacheKey=()=>'spindle-mesh-r2';
   mesh.onBeforeCompile=sh=>{
-    sh.uniforms.uScreenMS=samples;
-    sh.vertexShader='varying vec2 vBraid;\n'+sh.vertexShader
+    sh.uniforms.uCoverNet=cover;
+    sh.vertexShader='centroid varying vec2 vBraid;\n'+sh.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvBraid=uv;');
     sh.fragmentShader=cableFunctions+sh.fragmentShader
       .replace('#include <color_fragment>','#include <color_fragment>\n'+cableShade)
@@ -148,16 +145,21 @@ function braid(parent){
   };
   const woven=new T.Mesh(geometry,mesh);
   woven.name='Tensioned diamond wire';
-  woven.onBeforeRender=r=>{samples.value=mesh.transparent?2:r.getRenderTarget()?.samples?1:0};
+  woven.onBeforeRender=r=>{
+    const target=r.getRenderTarget();
+    const phase=view?.target===target&&view.emulsion?.enabled?view.emulsion.age:0;
+    const plate=target&&target===view?.field?.targets.frame;
+    cover.value.set(plate?0:target?.samples||1,((phase*3)%8)/8);
+  };
   woven.receiveShadow=true;
   parent.add(woven);
   return woven;
 }
 
-export function parapets({near,plates,low:shell,k,f}){
+export function parapets({app,group,plates,low:shell,k,f}){
   posts(k,f);
   extrude(plates,false);
   extrude(shell,true);
-  return braid(near);
+  return braid(group,app.view);
 }
 

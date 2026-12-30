@@ -112,14 +112,20 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
       renderer.info.reset();
       const record=emulsion.expose(target,quality,dt,snap,focus,gate);
       try{
-        renderer.setRenderTarget(target);renderer.render(scene,camera);
+        renderer.setRenderTarget(target);
+        const thin=record?this.filaments?.prepare(camera,target):null;
+        try{renderer.render(scene,camera)}finally{thin?.restore()}
         ray.update(camera,target);
         if(u.uOcclusion.value>0.)relief.render(target,quality);
         if(!enclosed||!u.uClouds.value)u.uClouds.value=this.clouds.render(camera,target,quality);
         u.uFrame.value=enclosed?target.texture:this.river?.render(camera,target,u.uClouds.value,quality)??target.texture;
         transport.render(u.uFrame.value,target,dt,auto,snap);
         field.render(target,quality,focus);
-        if(record)emulsion.develop(field.plate(target));
+        if(record){
+          const plate=field.plate(target);
+          thin?.draw(renderer,camera,target,plate.renderTarget);
+          emulsion.develop(plate);
+        }
         output.draw(renderer,null);
       }finally{emulsion.close()}
     }

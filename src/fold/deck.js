@@ -68,12 +68,18 @@ function diaphragms(k,m,f){
   }
 }
 
-export function deck({floor,plates,low,k,m,f}){
+export function deck({floor,treads,plates,low,k,m,f}){
   diaphragms(k,m,f);
   planks(floor);
   const near=profileSteps(false,true),far=profileSteps(true),flat=profileSteps();
-  const lowPlank=coat(0xaf9479,1.426,1.52,.022,.0,.14);
-  low.sweep(far,t=>[[-2.844,grade(t)-.009],[0,grade(t)],[2.844,grade(t)-.009]],lowPlank);
+  // Keep the same oak, slope, crossfall and seals on the reduced shell.
+  // Unresolved boards use their mean tint and a continuous metric UV chart.
+  const wash=coat(0xb7b6b8,(.778+1.163)*.5);
+  treads.sweep(far,t=>[-tread,0,tread].map(x=>[x,ground(t,x),x]),wash);
+  for(let i=0;i<treads.uv.length;i+=2){
+    treads.finish[i*2]=treads.uv[i];
+    treads.finish[i*2+1]=treads.uv[i+1];
+  }
   for(const table of [plates,low]){
     const distant=table===low;
     const rows=distant?far:near;
@@ -93,7 +99,13 @@ export function deck({floor,plates,low,k,m,f}){
       },distant?[paint.under,paint.grey,paint.red,paint.red,paint.under,paint.under]:
         [paint.grey,paint.edge,paint.edge,paint.under,paint.red,paint.red,paint.red,
           paint.red,paint.under,paint.under,paint.under,paint.grey,paint.grey],mirror);
-      if(distant)continue;
+      if(distant){
+        // Preserve the metal strip between the oak and the kerb. The
+        // drainage slot is only 21 mm wide and merges with its shadow.
+        table.sweep(rows,t=>[[side*tread,ground(t,tread),0],
+          [side*2.842,ground(t,2.842)+.007,.095]],paint.grey,{reverse:side<0});
+        continue;
+      }
       // Replaceable capping folded around the outside edge. Its lower
       // return throws water clear of the seam below.
       table.sweep(rows,t=>{

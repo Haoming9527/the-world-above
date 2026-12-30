@@ -66,7 +66,7 @@ function scan(a){
   for(const [t,x,yaw,pitch,eye] of views)for(const hour of [6.3,12,17.7,22]){
     look(a,['grazing',S+x,grade(t),Z(t),yaw,pitch,eye],hour);
     frames++;
-    for(const target of [view.target,view.u.uFrame.value.renderTarget,view.u.uScattered.value.renderTarget]){
+    for(const target of [view.target,view.u.uFrame.value.renderTarget,view.u.uScattered.value.renderTarget,view.field.targets.frame]){
       if(!target||target.texture.type!==T.HalfFloatType)continue;
       const {width,height}=target;
       const size=width*height*4;
@@ -82,6 +82,104 @@ function scan(a){
     }
   }
   return {frames,targets};
+}
+
+// Project the manufactured diameter perpendicular to each hanger's
+// apparent axis. Report in final display pixels at the balcony.
+function diameters({camera,bridge,canvas}){
+  let rods;
+  bridge.group.traverse(o=>{if(o.material?.userData.hanger)rods=o});
+  const p=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,rods.matrixWorld);
+  const m=new T.Matrix4();
+  const project=point=>{
+    const {x,y}=point.applyMatrix4(camera.projectionMatrix);
+    return new T.Vector2(.5*x*canvas.width,.5*y*canvas.height);
+  };
+  const values=[];
+  for(let i=0;i<rods.count;i++){
+    rods.getMatrixAt(i,m).premultiply(p);
+    const centre=new T.Vector3().setFromMatrixPosition(m);
+    const along=new T.Vector3().setFromMatrixColumn(m,1);
+    const r=.5*new T.Vector3().setFromMatrixColumn(m,0).length();
+    const offset=centre.clone().cross(along).setLength(r);
+    const line=project(centre.clone().addScaledVector(along,.5)).sub(project(centre.clone())).normalize();
+    const span=project(centre.clone().add(offset)).sub(project(centre.clone().sub(offset)));
+    values.push(Math.abs(line.cross(span)));
+  }
+  if(values.length!==76||!values.every(x=>Number.isFinite(x)&&x>0))throw Error('Invalid hanger projections');
+  return {min:Math.min(...values),max:Math.max(...values)};
+}
+
+// At low sample counts each thin surface still draws exactly once.
+// The light camera keeps access to the physical cylinders. A reset,
+// camera turn or change of quality must not leak a different layer mask,
+// sampler, blending mode or target into the next frame.
+function layers(a){
+  const {renderer,bridge,view}=a;
+  look(a,locations[2]);
+  const wires=[];
+  bridge.group.traverse(o=>{
+    if(o.material?.userData.hanger||o.name==='Tensioned diamond wire')wires.push(o);
+  });
+  if(wires.length!==2)throw Error('Missing hanger or guard surface');
+  const target=view.target,plate=view.field.targets.frame;
+  const source=target.samples,integration=view.emulsion.enabled;
+  const captures=wires.map(o=>({o,layer:o.layers.mask,before:o.onBeforeRender}));
+  const counts=[];
+  // Blending takes place on a plate with axial depth in alpha. Depth
+  // belongs to the background sample used by the next exposure.
+  const layer=view.filaments,draw=layer.draw;
+  let affected=0;
+  layer.draw=function(r,camera,target,plate){
+    const {width,height}=plate;
+    const read=()=>{
+      const data=new Uint16Array(width*height*4);
+      renderer.readRenderTargetPixels(plate,0,0,width,height,data);
+      return data;
+    };
+    const before=read();
+    draw.call(this,r,camera,target,plate);
+    const after=read();
+    for(let i=0;i<after.length;i+=4){
+      if(after[i+3]!==before[i+3])throw Error('Thin surface modified axial depth');
+      if(after[i]!==before[i]||after[i+1]!==before[i+1]||after[i+2]!==before[i+2])affected++;
+    }
+  };
+  function setSamples(n){
+    if(n!==target.samples){target.dispose();target.samples=n}
+  }
+  try{
+    for(const samples of new Set([source,view.samples[0],0]))for(const enabled of [false,true]){
+      setSamples(samples);affected=0;
+      view.emulsion.enabled=enabled;
+      const hits=[];
+      for(const {o,before} of captures){
+        o.onBeforeRender=function(...args){
+          before.apply(this,args);
+          const dest=renderer.getRenderTarget();
+          if(dest===plate||dest===target)hits.push([o,dest]);
+        };
+      }
+      const clear=renderer.autoClear,shadow=renderer.shadowMap.autoUpdate;
+      view.render(.016,false,true,false,null);
+      const after=view.u.uUseFilm.value&&samples<4;
+      if(clear!==renderer.autoClear||shadow!==renderer.shadowMap.autoUpdate)throw Error('Lighting state leaked');
+      for(const {o,layer} of captures){
+        if(o.layers.mask!==layer||o.material.blending!==T.NormalBlending)throw Error('Wire state leaked');
+        const events=hits.filter(entry=>entry[0]===o);
+        if(events.length!==1||events[0][1]!==(after?plate:target))throw Error('Unexpected wire pass '+o.name);
+      }
+      if(renderer.getContext().getError())throw Error('GL error in surface test');
+      if((affected>0)!==after)throw Error('Missing foreground light');
+      counts.push({samples,enabled,after,affected});
+    }
+  }finally{
+    layer.draw=draw;
+    for(const {o,before} of captures)o.onBeforeRender=before;
+    setSamples(source);view.emulsion.enabled=integration;
+    view.emulsion.reset();
+  }
+  return counts;
 }
 
 async function samples(gl,clock,draw){
@@ -124,7 +222,12 @@ async function timing(a){
       renderer.shadowMap.autoUpdate=false;
       for(const [o] of visible)if(o!==bridge.group&&!o.isLight&&o!==a.sun.key.target)o.visible=false;
       renderer.setRenderTarget(view.target);
-      const draw=()=>renderer.render(scene,camera);
+      const draw=()=>{
+        const thin=view.u.uUseFilm.value?view.filaments?.prepare(camera,view.target):null;
+        renderer.setRenderTarget(view.target);
+        try{renderer.render(scene,camera)}finally{thin?.restore()}
+        thin?.draw(renderer,camera,view.target,view.field.targets.frame);
+      };
       bridge.group.visible=false;
       const clear=await samples(gl,clock,draw);
       bridge.group.visible=true;
@@ -140,10 +243,14 @@ async function timing(a){
 
 export async function observe(app,{tier,hdr,gpu}){
   const gl=app.renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
+  // Match the viewer's adaptive-off display density after the frozen
+  // startup frame. This matters on high-density touch emulation.
+  app.settings.freeze=false;app.settings.adaptive=false;
+  app.display.resize();
   const {width,height,samples}=app.view.target;
   const result={
     adapter:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),
-    width,height,samples,tier
+    width,height,samples,tier,reversed:app.renderer.capabilities.reversedDepthBuffer,display:[app.canvas.width,app.canvas.height]
   };
   app.fleet?.depart(0);
   result.walk=crossing(app);
@@ -155,6 +262,8 @@ export async function observe(app,{tier,hdr,gpu}){
     if(deck.draws>=38||balcony.draws>=15||deck.draws<1)throw Error('Unexpected draw count at tier '+n);
     result.tiers.push({n,deck,balcony});
   }
+  result.diameters=diameters(app);
+  result.layers=layers(app);
   if(hdr)result.hdr=scan(app);
   if(gpu)result.gpu=await timing(app);
   return result;

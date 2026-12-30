@@ -12,7 +12,7 @@ import {cutwaters,foundations} from './piers.js';
 import {thresholds} from './threshold.js';
 import {flagstone} from './flags.js';
 import {alignShadows} from './shade.js';
-import {coverage} from './coverage.js';
+import {sampleFinish,filaments} from './coverage.js';
 import {landing} from './landing.js';
 
 const sub=(parent,name)=>{
@@ -31,7 +31,7 @@ export function northBridge(app){
   const m=app.quay.m,f=hardware(m);
   const k=works(app,{parent:group,name:name+' · hardware'});
   const ctx={app,m,k,f,near,far,group};
-  for(const key of ['floor','plates','stone','court','low'])ctx[key]=new Shell();
+  for(const key of ['floor','treads','plates','stone','court','low'])ctx[key]=new Shell();
   registerBridge(app);
   deck(ctx);
   f.rope.userData.hanger=true;
@@ -41,23 +41,30 @@ export function northBridge(app){
   const archive=thresholds(ctx);
   const [soil,benches]=landing(ctx);
   k.commit();
-  const sample=coverage(k,braid);
+  const rods=k.parts.find(part=>part.mesh.material.userData.hanger).mesh;
+  sampleFinish(rods.material);
   const iron=metal(m);
+  sampleFinish(iron);
   const coarse=ctx.low.add(far,iron,'Long span');
   const steel=ctx.plates.add(near,iron,'Ribs, girders and cap rails');
-  const boards=ctx.floor.add(near,timber(m),'Oiled boards',{cast:false});
+  const oak=timber(m);
+  const treads=ctx.treads.add(far,oak,'Long footway',{cast:false});
+  const boards=ctx.floor.add(near,oak,'Oiled boards',{cast:false});
   const stone=ctx.stone.add(group,cutwaters(m),'Forked cutwaters',{finish:false});
   const ground=ctx.court.add(group,flagstone(m),'Paving',{cast:false});
+  sampleFinish(boards.material);
   app.shadows?.add(coarse);
+  app.shadows?.add(treads);
   app.shadows?.add(stone);
   app.quay.light.decorate(group);
+  filaments(app,group,rods,braid);
   alignShadows(steel,boards,ground,stone,benches);
   // Keep only the collars and fasteners which resolve to a visible edge.
   for(const part of k.parts){
     if(part.level===4)part.limit=25;
     if(part.level===3)part.limit=54;
   }
-  const select=fittingReach(k);
+  const select=fittingReach(k,2);
   const p=new T.Vector3();
   let quality=app.settings.tier;
   function update(camera){
@@ -73,6 +80,7 @@ export function northBridge(app){
     soil.visible=benches.visible=courtDistance<furniture[quality];
     benches.castShadow=courtDistance<39;
     k.update(camera);
+    braid.visible=rods.visible;
     select(camera,quality);
     coarse.castShadow=false;
     steel.castShadow=stone.castShadow=d<39;
@@ -80,7 +88,6 @@ export function northBridge(app){
   }
   function setQuality(n){
     quality=n;k.setQuality(n);
-    sample((app.view?.samples?.[n]??(n>=2?app.renderer?.capabilities?.maxSamples:0))<4);
   }
   setQuality(quality);
   update(app.camera);

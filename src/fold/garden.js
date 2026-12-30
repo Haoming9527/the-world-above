@@ -43,6 +43,7 @@ function seating({app,k,f,m},{x,seat:t},plank){
   k.origin(S+x,rest,Z(t));
   const frame=k.frame;
   const width=2.7,tilt=-Math.atan(.067),lean=-Math.atan(.245);
+  // The round tubes share the 20-sided stock of the girder bearing pins.
   // Each support has two spreading legs on a common bolted foot. Sit
   // the saddle directly against the lower plane of all seven boards.
   for(const side of sides){
@@ -50,12 +51,12 @@ function seating({app,k,f,m},{x,seat:t},plank){
     k.box(f.graphite,a,.027,0,.142,.054,.596,{level:2});
     k.box(f.flange,a,.055,0,.13,.012,.569,{level:3});
     for(const sign of sides){
-      k.peg(f.zinc,[a,.051,.209*sign],[a,.366,.157*sign],.049,{seg:8,level:2});
+      k.peg(f.zinc,[a,.051,.209*sign],[a,.366,.157*sign],.049,{seg:20,level:2});
       k.post(f.bronze,a,.061,.269*sign,.013,.011,{level:3,seg:6});
     }
     k.box(f.graphite,a,.367,0,.126,.081,.552,{rot:[tilt,0,0],level:2});
-    k.peg(f.graphite,[a,.326,-.24],[a,.818,-.361],.043,{seg:8,level:2});
-    k.peg(f.bronze,[a,.447,.145],[a,.651,.175],.021,{seg:8,level:2});
+    k.peg(f.graphite,[a,.326,-.24],[a,.818,-.361],.043,{seg:20,level:2});
+    k.peg(f.bronze,[a,.447,.145],[a,.651,.175],.021,{seg:20,level:2});
     k.peg(f.graphite,[a,.461,.147],[a,.487,.15],.031,{seg:8,level:3});
     k.box(f.zinc,a,.664,-.267,.076,.053,.061,{level:3});
     plank(frame,a,.663,-.031,.078,.047,.461,.013,0,.886);

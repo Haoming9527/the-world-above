@@ -1,7 +1,7 @@
 // At the footway the directional map resolves the rail and its projected
 // shadow at roughly 14 mm per texel. The street map must still shade
 // distant receivers and casts from beyond the local light camera.
-const receiver=/*glsl*/`
+const receiver=visibility=>/*glsl*/`
   float bridgeCoverage=0.;
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     if(receiveShadow&&sFoot.z>0.){
@@ -21,7 +21,7 @@ const receiver=/*glsl*/`
     }
   #endif
   float available=1.;
-  if(bridgeCoverage<.9999)available=mix(shadowVisibility(place,wNor),1.,bridgeCoverage);
+  if(bridgeCoverage<.9999)available=mix(${visibility},1.,bridgeCoverage);
 `;
 
 export function alignShadows(...meshes){
@@ -30,10 +30,12 @@ export function alignShadows(...meshes){
   for(const mesh of meshes){
     const mat=mesh.material;
     const key=mat.customProgramCacheKey(),before=mat.onBeforeCompile;
-    mat.customProgramCacheKey=()=>key+'-spindle-shadow-1';
+    mat.customProgramCacheKey=()=>key+'-spindle-shadow-2';
     mat.onBeforeCompile=(sh,r)=>{
       before.call(mat,sh,r);
-      sh.fragmentShader=sh.fragmentShader.replace('float available=shadowVisibility(place,wNor);',receiver);
+      sh.fragmentShader=sh.fragmentShader.replace(/float available=((?:crossingLight|shadowVisibility)\(place,wNor\));/,
+        (_,visibility)=>receiver(visibility));
     };
+    mat.onBeforeCompile.beforeCivic=before.beforeCivic;
   }
 }
