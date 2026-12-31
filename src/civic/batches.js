@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {imprint,groundShade} from './contact.js';
+import {parkedFinish} from './spokes.js';
 
 // Repacking is local to a model and a detail tier. Fixed-capacity pages grow
 // only when a denser street is visited. Placements keep stable identities so
@@ -74,6 +75,7 @@ export function makePools(plan,library,cycles,group,depot){
     pools.push(p);return p;
   }
   const skyline={};
+  let parked;
   for(const name of plan.names){
     if(name==='charger'||name.startsWith('bike')){
       const bay=name==='charger',paint=bay?0:Number(name.slice(4));
@@ -83,7 +85,8 @@ export function makePools(plan,library,cycles,group,depot){
       const far=skyline[extra]??=add(library[extra][2],extra,3);
       byName[name]=[0,1,2].map(i=>{
         const {geometry,material}=layers[i].object;
-        return add({geometry,material},name,i,false);
+        if(!bay)parked??=parkedFinish(material);
+        return add({geometry,material:bay?material:parked},name,i,false);
       });
       byName[name].push(far);
       if(bay)for(let i=0;i<3;i++)layers[i].object.dispose();

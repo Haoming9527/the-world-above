@@ -2,6 +2,8 @@ import {Euler,Matrix4,Quaternion,Vector3,BufferAttribute} from 'three';
 import {clamp,damp,mix,smooth} from '../base/space.js';
 import {lampProjection,seatedPedal,setupRide,toe} from '../residents/pedal.js';
 import {tailor} from './tailor.js';
+import {bellGesture} from './bell.js';
+import {slide,rollGrip} from './thumb.js';
 import {WHEELBASE} from '../cycles/wheels.js';
 
 // Nilo's rig was fitted to a 1:1 frame. Resident +Z points forward and
@@ -99,7 +101,7 @@ function solve(data,fit,i,arm){
   write(data,joints,i+1,mid,orientation);
 }
 
-function reach(data,fit,steer,eye=0){
+function reach(data,fit,steer,eye=0,ring=0){
   const {joints}=fit;
   fork.setFromAxisAngle(axis,steer);
   for(const clavicle of [6,14]){
@@ -113,9 +115,9 @@ function reach(data,fit,steer,eye=0){
       // farther onto its pommel. Rotation about the grip keeps the pad
       // of each palm seated while giving each wrist its own extension.
       grip.set(.089*side,.020,-.099).normalize();
-      brace.setFromAxisAngle(grip,side===1?.061:-.017);
+      brace.setFromAxisAngle(grip,side===1?rollGrip(ring):-.017);
       position.set(.218*side,1.083,.86-.223);
-      end.sub(position).applyQuaternion(brace).add(position).addScaledVector(grip,side===1?-.003:.005);
+      end.sub(position).applyQuaternion(brace).add(position).addScaledVector(grip,side===1?slide(ring):.005);
       q.premultiply(brace);
       end.sub(head).applyQuaternion(fork).add(head);
       write(data,joints,hand,end,q.premultiply(fork));
@@ -185,7 +187,8 @@ function cockpitIndex(model){
 export function createCharacter(app,root,index,vehicle,ground){
   const people=app.crowd?.people;
   const ride=setupRide(),cycle={speed:0,curvature:0};
-  const character={id:0,cycle,ride,tailor,cockpitIndex,sample,update,cockpit,first:false,coverage:1,brake:0};
+  const signal=bellGesture();
+  const character={id:0,cycle,ride,tailor,cockpitIndex,sample,update,cockpit,signal,first:false,coverage:1,brake:0};
   function cockpit(data,model){
     if(!nearEye)return;
     const fit=dimensions(model);
@@ -202,6 +205,9 @@ export function createCharacter(app,root,index,vehicle,ground){
   }
   let steer=0,rest=0,effort=0,thrust=0,bank=0,compression=0,nearEye=0;
   function update(state,dt){
+    // The listener is muted in settings. Hold the spring until both
+    // the hand and its matching sound can resume together.
+    signal.update(state,app.ui?.busy?0:dt,app.time?.elapsed);
     if(!state.riding){
       people?.setCyclist(character,false);
       effort=thrust=bank=compression=character.brake=0;
@@ -245,7 +251,8 @@ export function createCharacter(app,root,index,vehicle,ground){
       joint(data,fit.joints,i,position,q).sub(pivot).applyQuaternion(roll).add(pivot);
       write(data,fit.joints,i,position,q.premultiply(roll));
     }
-    reach(data,fit,steer);
+    tailor(model).thumb(signal,character.brake);
+    reach(data,fit,steer,0,signal.reach);
     if(ride.lamps>0){
       ride.road.multiplyMatrices(ground,rear);
       ride.local.copy(ride.road).invert().multiply(root.matrixWorld).multiply(rear);

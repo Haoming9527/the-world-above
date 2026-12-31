@@ -2,11 +2,15 @@ import * as T from 'three';
 import {joints,movable} from '../civic/articulation.js';
 import {patterns} from '../civic/patterns.js';
 import {chainGeometry,driveChain} from './chain.js';
-import {shutter,withoutWires} from './shutter.js';
+import {fixAxles,replaceTread} from './hardware.js';
+import {replaceSaddle,supportWeights} from './saddle.js';
+import {coarseCurves,matchFramePaint,hoseShare} from './curves.js';
+import {onDome,spindle} from './bell.js';
+import {shutter} from './shutter.js';
 import {smooth,damp} from '../base/space.js';
 
 const brakeL=Object.keys(joints).length,brakeR=brakeL+1,striker=brakeL+2,legL=brakeL+3,legR=brakeL+4;
-const shared=new WeakMap(),controls=new WeakMap(),standShapes=new WeakMap(),spinning=new WeakMap();
+const shared=new WeakMap(),controls=new WeakMap(),standShapes=new WeakMap();
 
 // Share the original paint, baked AO, normals and all positions. The
 // player model adds three lever joints. Never mutate the traffic fleet.
@@ -20,36 +24,48 @@ function variant(g){
 }
 
 function handControls(g,design,level){
-  if(level===2)return g;
   if(shared.has(g))return shared.get(g);
   const out=variant(g);
   if(!controls.has(g.attributes.skinIndex)){
     const {skinIndex,position:p,uv}=g.attributes,ids=skinIndex.clone();
     const {parts}=patterns[design+level];
+    supportWeights(ids,p,parts);
     const k=parts.findIndex(x=>x[1]==='steer');
     // Nickel brake paddles run below the hide grips. Identify them
     // by swatch and the height of the two hinge screws. This avoids
     // depending on the tessellation count of a particular lever.
-    let pad;
-    for(let i=parts[k][0];i<parts[k+1][0];i++){
+    let pad,after;
+    for(let i=parts[k][0];level<2&&i<parts[k+1][0];i++){
       const tile=4*(3-Math.floor(4*uv.getY(i)))+Math.floor(4*uv.getX(i));
       const x=p.getX(i),y=p.getY(i);
       if(tile===6&&Math.abs(x)>.22&&y<1.083)ids.setX(i,x<0?brakeL:brakeR);
+      // At the head tube, both hoses enter fixed rubber grommets. The
+      // spare third index byte stores the fixed share of the bend.
+      if(tile===7&&y<1.071){
+        ids.setZ(i,hoseShare(x,y,p.getZ(i)));
+      }
       if(tile===7&&x>-.19&&x<-.15&&y>1.08){
         if(pad===undefined)pad=i;
-        ids.setX(i,striker);
+        after=i+1;
       }
     }
-    // The thumb pad follows its short steel arm, up to the bell axle.
+    // Keep the steel arm up to the axle. At close range the extension
+    // in bellHardware replaces the short button on the street bikes.
     if(pad!==undefined){
       for(let j=pad-1;j>=parts[k][0]&&p.getY(j)<1.103;j--)ids.setX(j,striker);
     }
     let index=g.index;
     if(level===0){
+      fixAxles(ids,p);
+      const replaced=coarseCurves(g,parts,design==='courier');
+      replaceSaddle(replaced,g,parts);
+      replaceTread(replaced,g,parts,design==='courier');
+      for(let i=parts[k][0];i<parts[k+1][0];i++)if(onDome(p,uv,i))replaced[i]=1;
       const start=parts.find(x=>x[1]==='pulley')[0],end=parts.find(x=>x[1]==='crank')[0];
       // Swap the closed belt and its pulleys for the articulated links
       // and matching roller sprockets at inspection range.
-      index=new T.BufferAttribute(index.array.filter(i=>i<start||i>=end),1);
+      index=new T.BufferAttribute(index.array.filter(i=>!replaced[i]&&(i<start||i>=end)&&
+        (pad===undefined||i<pad||i>=after)),1);
     }
     controls.set(skinIndex,{ids,index});
   }
@@ -102,7 +118,6 @@ export function fittings(vehicle,app,index,load){
   const courier=index%2===1,design=courier?'courier':'market',initial=courier?.68:2.32;
   const lod=vehicle.body.children[0],skeleton=vehicle.skeleton;
   const sweep=skeleton.bones[joints.steer].matrixWorld;
-  const thumb=new T.Vector3(-.133,1.085,.167);
   const brake=[append(skeleton,'left brake'),append(skeleton,'right brake')];
   const hammer=append(skeleton,'bell thumb');
   const arms=[-1,1].map(side=>{
@@ -117,19 +132,13 @@ export function fittings(vehicle,app,index,load){
       fold:new T.Quaternion().setFromUnitVectors(start,end),
       pin:new T.Vector3(side*(.218-.089*.055+.014),1.083-.020*.055-.014,.223-.099*.055-.041)};
   });
-  const roll=driveChain(skeleton),levels=[];
+  const roll=driveChain(skeleton);
   for(let i=0;i<3;i++){
     const layer=lod.levels[i].object,mesh=layer.children[0];
     mesh.geometry=handControls(mesh.geometry,design,i);
-    const solid=mesh.geometry;
-    if(!spinning.has(solid)){
-      const swept=variant(solid);
-      swept.setIndex(withoutWires(solid,i));
-      spinning.set(solid,swept);
-    }
-    levels.push({bike:mesh,solid,swept:spinning.get(solid)});
     if(i===0){
-      const chain=movable(chainGeometry(),mesh.material,skeleton,mesh.customDepthMaterial);
+      matchFramePaint(mesh.material,mesh.geometry);
+      const chain=movable(chainGeometry(courier),mesh.material,skeleton,mesh.customDepthMaterial);
       chain.name='Quay • roller drive';
       // Individual plates are finer than a depth texel. Opaque guards
       // and chainrings still contribute to the sun's moving shadow.
@@ -148,22 +157,16 @@ export function fittings(vehicle,app,index,load){
       layer.add(cargo);
     }
   }
-  const exposure=shutter(vehicle,app,levels);
-  let pull=0,lastBell=0,age=1,folded=0;
-  function update(state,dt){
-    exposure.update(state);
+  const exposure=shutter(vehicle,app.quay.light.u,app.rig.uniforms.uSkylight);
+  let pull=0,folded=0;
+  function update(state,dt,signal,inspect){
+    exposure.update(state,state.riding,inspect);
     roll((state.crank??0)-initial);
     pull=dt?damp(pull,state.braking?1:0,32,dt):Number(!!state.braking);
     // Time the spring to the first half of the mounting motion. Keep
     // its current angle on a zero-delta handoff to or from walking.
     folded=state.riding?Math.max(folded,Math.min(1,(state.mountBlend??1)/.54)):Math.max(0,folded-dt/.24);
-    const bell=state.bell??0;
-    if(!state.riding||bell<lastBell)age=1;
-    else if(bell>lastBell)age=0;
-    lastBell=bell;
-    age+=dt;
-    const tap=age>.4?0:.46*Math.sin(32*age)*Math.exp(-14*age);
-    lever(thumb,tap,hammer,sweep);
+    lever(spindle,signal.turn,hammer,sweep);
     for(let i=0;i<2;i++){
       const arm=arms[i];
       lever(arm.pin,-arm.side*.246*pull,brake[i],sweep);

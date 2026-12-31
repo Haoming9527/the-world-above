@@ -219,6 +219,7 @@ export async function enter(startup,gl,mark){
   if(startup.lost)return;
   const bikes=app.bikes=world.cycling=cycling(app);
   const ui=app.ui=interfaceFor(app);
+  view.cycling={bikes,settings,ui};
   const input=app.input=inputs(app);
   const portals=app.portals=threshold(app);
   function draw(dt=0,opening=false){
@@ -240,6 +241,7 @@ export async function enter(startup,gl,mark){
     banks.update(camera,dt);woods.update(camera);herbs.update(camera);fall.update(camera);
     bikes.update(dt);
     crowd.update(camera,app.transit?.passengers,app.fleet?.passengers);
+    quay.light.detail?.render(bikes,crowd.people,camera.position,settings.tier);
     market.update(camera,dt);minute.update(camera,dt);
     pipit.update();
     shadows.update(camera);
@@ -259,7 +261,10 @@ export async function enter(startup,gl,mark){
   }
   function finish(dt){
     reflection.render(camera);
-    if(camera.position.z>4.18||camera.position.y<52)quay.light.next(camera,time.freeze&&time.snap);
+    if(camera.position.z>4.18||camera.position.y<52){
+      const cockpit=crowd.people.cockpit;
+      quay.light.next(camera,time.freeze&&time.snap,cockpit?.visible?bikes.active?.model?.root:null,cockpit);
+    }
     portals.predraw();
     view.render(dt,!time.freeze||!!time.meter,time.snap||false,portals.stats.enclosed,actions.focus);
     portals.restore();

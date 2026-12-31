@@ -1,5 +1,6 @@
 import { F, PI, TAU, X, Y, Z, sides, shift, between, rectLoop } from './workshop.js';
 import { HUB, WHEELBASE } from './wheels.js';
+import {rearLens} from './guard.js';
 
 function loop(g,material,y,z,w,d,r,wire) {
   const corners=rectLoop(y,z,w,d,r);
@@ -153,7 +154,8 @@ function carrier(g,utility) {
       [.049,.82,.956],[.07,.81,.961],[.079,.75,.99]],.005,g.near?21:11,g.near?8:4);
   } else g.box(utility?F.timber:F.wood,[0,.758,z],[.135,.008,.447]);
   g.box(F.enamel,[0,.74,1.444],[.116,.037,.037],.009);
-  g.box(F.tail,[0,.742,1.462],[.098,.023,.012],.005);
+  if(g.far)g.box(F.tail,[0,.742,1.462],[.098,.023,.012]);
+  else rearLens(g,[0,.742,1.462],PI/2,true);
   if(g.near)for (const s of sides)g.barrel(F.steel,[s*.039,.74,1.467],Z,.0025,.004,8);
 }
 

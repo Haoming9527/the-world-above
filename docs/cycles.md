@@ -2,6 +2,8 @@
 
 The bicycles carry small brass rebuild plates. The market frame has an open step, an oak-floored wire basket and a sprung leather saddle. The courier has paired upper stays and a waxed pannier with a rolled mouth, hooks, stitched straps and adjustment holes. Rounded fork shoulders join the blades to the crown below the steering bearing. The decorative bands follow the taper of the head tube. Both have a rear wheel lock, crossed spokes, twin disc brakes, a belt drive and an internal gear hub. Six paint and upholstery combinations repeat across the fleet.
 
+Both models have a red tail lamp below the rack and a passive prismatic reflector lower on the pressed mudguard. Rolled rubber flaps catch spray below the painted ends. The [rideable models](riding.md#construction) use an articulated chain in place of the fleet belt.
+
 ## References and scale
 
 The [Gazelle Grenoble photographs](https://flyingdutchman.bike/products/gazelle-grenoble) informed the step-through silhouette, battery cover, reflective casing strip and rear lock. The 1,140 mm wheelbase falls inside the [Kona Dew geometry table](https://en-eu.konaworld.com/products/dew). The bicycle has 170 mm cranks and 42–622 tyres. Each loaded tyre has a 350 mm axle height, 353 mm unloaded radius and a flattened contact patch.
@@ -37,15 +39,15 @@ light.decorate(row);
 
 | Assembly | Close triangles | Street triangles | Distant triangles |
 | --- | ---: | ---: | ---: |
-| Market | 85,128 | 17,088 | 3,730 |
-| Courier | 87,204 | 16,122 | 3,330 |
+| Market | 85,448 | 17,216 | 3,730 |
+| Courier | 87,524 | 16,250 | 3,330 |
 | One bay | 6,748 | 888 | 252 |
 
 Desktop switches at 5.9 and 17 m, then hides the object at 86 m. Compact switches at 3.3 and 10 m and hides at 54 m. Three.js hysteresis delays a change back on approach. The browser builds small shapes first and yields to the event loop between construction steps. Matching bicycles share positions, normals, UVs and indices. Only their colour fields differ. Surface dirt accumulates around the running gear and low bag corners. Palm and saddle contact darkens the leather. Dirt on rotating casings follows the full circumference.
 
 The [generator](../scripts/cycles/atlas.py) creates a material atlas with 16 padded swatches. The 1,024 px base colour and 256 px emission are sRGB. The 512 px normal map and 512 px roughness and metalness map use linear data. The latter packs roughness in green and metalness in blue. Disabling mipmaps on the small emission texture avoids glow leaking onto other parts. The baked attenuation uses cosine-weighted visibility rays over 238 mm with ground contact, using 32, 20 and 12 samples per vertex for the three levels. The sun and reflections remain live.
 
-All five runtime files in `public/cycles` total 404,020 bytes. If every level and colour has been drawn, the geometry buffers occupy about 7.81 MiB and the RGBA8 textures about 8.25 MiB including their mip levels. These estimates exclude per-row transforms, CPU storage and driver overhead.
+All five shared runtime files in `public/cycles` total 473,488 bytes. The normal and surface maps include brushed metal, leather pores and directional grain. The fitted riding gloves sample the same scanned leather as the saddle. With every level and colour of the stationary fleet drawn, the geometry buffers occupy about 7.81 MiB and the RGBA8 textures about 8.25 MiB including their mip levels. These estimates exclude the [rideable rig and close shadows](riding.md#construction), per-row transforms, CPU storage and driver overhead.
 
 ## Sources and rights
 

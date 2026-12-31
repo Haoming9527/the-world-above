@@ -19,7 +19,7 @@ function station(t, index) {
   return .001*(b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)-a+d))));
 }
 
-function surface(x,v,lower=0) {
+export function surface(x,v,lower=0) {
   const w=station(v,0), y=station(v,1), drop=station(v,2);
   // Curve the nose and aft rim across their full width so the rolled hide
   // closes around both ends instead of converging to a sharp seam.
@@ -32,10 +32,13 @@ function surface(x,v,lower=0) {
           .711+.260*v+fore-aft,.94+.064*Math.sin(PI*v)];
 }
 
+export const studs=[[.52,.09],[.75,.70],[.66,.89],[.36,.951]];
+export const coverCols=24,coverRows=36;
+
 function cover(g,utility) {
   g.section('leather sling');
   const material = utility ? F.hem:F.hide;
-  const m=g.steps(24,12,6),n=g.steps(36,16,8);
+  const m=g.steps(coverCols,12,6),n=g.steps(coverRows,16,8);
   g.patch(material,m,n,(u,v)=>surface(2*u-1,v),{flip:true});
   g.patch(F.hem,m,n,(u,v)=>surface(2*u-1,v,.005));
   for(const side of sides) {
@@ -48,7 +51,7 @@ function cover(g,utility) {
       const lip=[];
       for(let i=0;i<=m;i++)lip.push(surface(i*2/m-1,(side+1)*.5,.0035).slice(0,3));
       g.wire(F.hem,lip,.00125,m,5);
-      for(const [x,t] of [[.52,.09],[.75,.70],[.66,.89],[.36,.951]]) {
+      for(const [x,t] of studs) {
         const q=surface(side*x,t).slice(0,3);
         const dx=surface(side*x+.002,t).slice(0,3);
         const dz=surface(side*x,t+.001).slice(0,3);

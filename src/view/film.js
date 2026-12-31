@@ -3,6 +3,7 @@ import {createDepthOfField,depthOfFieldGLSL} from '../optics/index.js';
 import {sceneSamples,plateBudget} from './samples.js';
 import {strayTransport,strayGLSL} from '../optics/stray.js';
 import {integration} from '../optics/integration.js';
+import {travelExposure,travelGLSL} from '../optics/travel.js';
 import {lensTransport} from './optics.js';
 import {contacts,contactFilter} from './contact.js';
 import {cloudGLSL} from '../clouds/index.js';
@@ -56,6 +57,8 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
   const field=createDepthOfField({renderer,camera,screenPass,hdrTarget,uniforms:u});
   const emulsion=integration({renderer,screenPass,hdrTarget,camera,uniforms:u});
   const stray=strayTransport({renderer,camera,rig,screenPass,hdrTarget,uniforms:u});
+  const travel=travelExposure();
+  Object.assign(u,travel.u);
   const output=screenPass(u,/*glsl*/`
     uniform sampler2D uFrame;
     uniform float uGain;
@@ -74,8 +77,9 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
     ${contactFilter}
     ${depthOfFieldGLSL}
     ${strayGLSL}
+    ${travelGLSL}
     void main(){
-      vec3 color=uUseFilm?textureLod(uResolved,vT,0.).rgb:throughPupil(vT);
+      vec3 color=uUseFilm?roadLight(vT):throughPupil(vT);
       vec2 d=(vT-.5)*vec2(1.,.77);
       float vignette=1.-.44*dot(d,d);
       float gain=uAuto?exp2(dot(texture2D(uMeter,vec2(.5)).rg,vec2(1.,1./255.))*8.-3.):uGain;
@@ -141,6 +145,8 @@ export function film(renderer,scene,camera,rig,quality=2,rescue=false){
           emulsion.develop(plate);
         }
         stray.render(field.stats);
+        const cycling=record&&!snap&&dt>0&&dt<=.14?this.cycling:null;
+        travel.update(camera,cycling,rig.uniforms.uDay.value);
         output.draw(renderer,null);
       }finally{emulsion.close()}
     }

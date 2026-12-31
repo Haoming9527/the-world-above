@@ -152,7 +152,9 @@ function batch(model,lod,material,depth,occluder=false,capacity=LIMIT){
     expression.setXYZW(i,signals[0],signals[1],signals[2]+Math.round(8192*signals[4]),
       signals[3]+Math.round(8192*signals[5]));
     coat.setXYZW(i,look.coat.r,look.coat.g,look.coat.b,row);
-    pants.setXYZW(i,look.pants.r,look.pants.g,look.pants.b,blink);
+    // A walker and a cyclist in the same clothes use the same hem and
+    // sole measurements. Closure occupies [0,1] of each two-unit slot.
+    pants.setXYZW(i,look.pants.r,look.pants.g,look.pants.b,2*look.type+blink);
   }
   function flush(){
     mesh.visible=mesh.count>0;
@@ -178,7 +180,7 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
   const palette=new T.DataTexture(frames,bones*2,LIMIT,T.RGBAFormat,T.FloatType);
   palette.name='Quay • joint palette';
   const counter=counterProbe(header,rig);
-  const {material,depth,eye,gripMap,fibre,reply,detail}=skinMaterial(data,palette,counter.texture,!!civic);
+  const {material,depth,eye,gripMap,fibre,reply,cuff,detail}=skinMaterial(data,palette,counter.texture,!!civic,cycles?.hide);
   const signals=new Float32Array(6);
   const group=new T.Group();group.name='Tamarind • passers-by';
   const outdoor=streetMaterial(data,palette);
@@ -206,7 +208,7 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
   batches.push(answer);group.add(answer.mesh);
   const study=readingRoom(group,data,counter.reading);
   const glass=spectacles(group,models,eye,!!civic,LIMIT);
-  const vehicles=cycles&&models[0].ride?await fleet(group,cycles,depot,quality):null;
+  const vehicles=cycles&&models[0].ride?await fleet(group,cycles,depot,quality,civic?.u):null;
   civic?.decorate(group);
   const contact=contactShadows(group,rig,shadows,LIMIT,survey);
   const sphere=new T.Sphere(),frustum=new T.Frustum(),mat=new T.Matrix4();
@@ -225,7 +227,12 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
   // One independently controlled cyclist shares the high-detail clothing,
   // hand shapes and sun caster of the street population. Keep the slot
   // independent of the traffic pool so a busy station cannot cull it.
-  let cyclist,cockpit,visitor;
+  let cyclist,cockpit,visitor,riderShadow;
+  function prepareCyclist(fit){
+    // Prepare the visitor's mesh without adding them to the street or
+    // occupying a draw slot. The fitted costume is cached by model.
+    fit(models[retrieve(0).type]);
+  }
   function setCyclist(person,active){
     if(!active){
       if(cyclist===person)cyclist=null;
@@ -239,11 +246,17 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
       cockpit=batch(model,0,material,depth,false,1);
       cockpit.mesh.name='Aster • cockpit';
       cockpit.mesh.geometry.setIndex(person.cockpitIndex(model));
-      batches.push(visitor,cockpit);group.add(visitor.mesh,cockpit.mesh);
+      // The fleet proxy has a thicker sleeve and a closed fist. Cast the
+      // fitted hand and the same cloth folds as the visible cyclist.
+      riderShadow=batch(model,0,material,depth,true,1);
+      riderShadow.mesh.name='Aster • cyclist shadow';
+      batches.push(visitor,cockpit,riderShadow);
+      group.add(visitor.mesh,cockpit.mesh,riderShadow.mesh);
     }
   }
   function drawCyclist(time){
     const look=retrieve(cyclist.id),model=models[look.type];
+    cuff.value.set(cyclist.signal.reach,cyclist.signal.pressure,cyclist.signal.cloth);
     cyclist.sample(pose,model,mat,time);
     const blink=expression(signals,look,time,cyclist,true);
     attend(signals,pose,model,mat,eye,time,look,cyclist,1);
@@ -251,17 +264,20 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
     const mode=3+look.type;
     const {first,coverage,ride,keepHands}=cyclist;
     const row=first&&(coverage>0||keepHands)?1:0;
+    const details=mode+.25*cyclist.brake+(keepHands?.5:0);
     if(coverage>0||keepHands){
       if(first){
         cyclist.cockpit(pose,model);
         frames.set(joints,rowWidth);
+        // Retain the complete head and torso for the shadow. In cockpit
+        // view only, the arms must follow the rider's eye-space reach.
+        for(const start of [7*8,15*8])frames.copyWithin(start,rowWidth+start,rowWidth+start+3*8);
       }
       const target=first?cockpit:visitor;
       const slot=row+(coverage<1?.6875+.25*coverage:0);
-      const details=mode+.25*cyclist.brake+(keepHands?.5:0);
       target.put(look,mat,slot,blink,details,eye,signals);
     }
-    if(contact.keyEdge(mat,1)<15.35)casters[look.type].put(look,mat,0,blink,mode,eye,signals);
+    if(contact.keyEdge(mat,1)<15.35)riderShadow.put(look,mat,0,blink,details,eye,signals);
     contact.headlamp(ride,0);
     return 1+row;
   }
@@ -326,7 +342,7 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
       if(rider){
         rider.lamps=lamps;
         align(rider,time,look,a,model,mat,fade);
-        if(!vehicles.show(a,rider,mat))continue;
+        if(!vehicles.show(a,rider,mat,distance))continue;
         placeRider(mat,rider);
         seatedPedal(pose,rider,model);
       }else{
@@ -396,5 +412,6 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
     vehicles?.setQuality(n);
     for(let i=0;i<casters.length;i++)casters[i].mesh.geometry.setIndex(models[i].indices[n===0?2:1]);
   }
-  return {group,update,describe,dispose,setQuality,setCyclist};
+  return {group,update,describe,dispose,setQuality,setCyclist,prepareCyclist,
+    get cockpit(){return cockpit?.mesh},get cyclistShadow(){return riderShadow?.mesh}};
 }

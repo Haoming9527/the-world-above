@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {denim,mitt,relief,slack,sleeve} from './mitt.js';
+import {pedalCloth,pedalPattern,pedalSurface} from './pedal-cloth.js';
 import {microsurface} from './microsurface.js';
 import {whistleTarget} from './whistle.js';
 
@@ -7,6 +9,7 @@ import {whistleTarget} from './whistle.js';
 const skinning=/*glsl*/`
 uniform sampler2D uResident;
 uniform float uLidScale;
+uniform vec3 uLeftCuff;
 uniform vec3 uResidentEye;
 uniform sampler2D uCounter;
 uniform sampler2D uGrip;
@@ -39,7 +42,7 @@ void joint(inout vec4 q,inout vec4 d,float index,float portion){
 // Move loaded trouser cloth up around the crown and out around the
 // side skirts. The final row of uGrip holds a 2 mm survey of the built
 // saddle, followed by the eight relative rider scales and post heights.
-void settle(inout vec3 p,inout vec3 n,int model){
+void settle(inout vec3 p,inout vec3 n,int model,bool fitted){
   int row=textureSize(uGrip,0).y-1;
   vec2 fit=round(texelFetch(uGrip,ivec2(160+model,row),0).rg*255.);
   float scale=.93+.001*fit.x,drop=.001*fit.y;
@@ -55,7 +58,9 @@ void settle(inout vec3 p,inout vec3 n,int model){
   float q=min(1.,abs(v.x)/w);
   float u=1.-sqrt(max(0.,1.-q*q));
   float top=.85+mix(shape.y,shape.w,u)+4.*u*(1.-u)*(shape.z-.5*(shape.y+shape.w));
-  float side=w+.0015-abs(v.x),press=top-.00065-v.y;
+  // Leave room for the fitted trouser seam over the rolled leather.
+  // The 2 mm survey samples the crown, the cloth spans between samples.
+  float side=w+.0015-abs(v.x),press=top+(fitted?.001:-.00065)-v.y;
   if(press<=0.||side<=0.)return;
   float slide=press/max(side,.0001);
   float response=smoothstep(.716,.813,v.y);
@@ -72,6 +77,7 @@ vec3 dressAxis(int jointIndex,vec3 p){
   vec4 q=normalize(texelFetch(uResident,ivec2(jointIndex*2,int(coat.w)),0));
   return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);
 }
+${pedalCloth}
 float hemDerivative(float a,float b,float v){
   float t=clamp((v-a)/(b-a),0.,1.);
   return 6.*t*(1.-t)/(b-a);
@@ -143,7 +149,43 @@ void pose(out vec3 p,out vec3 n){
     if(blend.x==1.)p+=(ids.yzw-128.)*(fract(saloon.w*2.)/3000.);
   }else if(kind==3.&&mode==13.){
     float tension=dressAxis(position.x>0.?10:18,vec3(0.,1.,0.)).y;
-    p+=lids*(.001*(.4-tension));
+    p+=n*(lids.x*.001*(.4-tension));
+    if(position.x>0.&&lids.y>99.&&uLeftCuff.x+uLeftCuff.z>0.){
+      // The sleeve catches at the wrist as the mitt moves inwards.
+      // Compress the bias folds below the buttoned cuff. This runs in
+      // both depth and beauty passes, in cloth millimetres before IK.
+      vec3 along=vec3(.50703,-.48016,.7158);
+      float t=lids.y-320.,rib=lids.z;
+      float pull=mix(uLeftCuff.z,uLeftCuff.x,smoothstep(-120.,-44.,t))*smoothstep(-204.,-44.,t);
+      float gather=uLeftCuff.z*smoothstep(-209.,-127.,t)*(1.-smoothstep(-47.,-23.,t));
+      float bend=sin(rib/37.);
+      float face=cos(rib/37.);
+      float foldT=t,foldBend=bend,foldFace=face;
+      ${slack}
+      vec3 crestMM=vec3(5.5,3.85,3.34)*gather*exp(-crest*crest);
+      vec3 dipMM=vec3(3.9,2.98,2.39)*gather*exp(-trough*trough);
+      vec3 grade=2.*(crest*crestMM-trough*dipMM)/widthMM;
+      // Roll the overlapping flap with the inside wrist. The side
+      // grazing the mitt stops first, so the hem sits obliquely.
+      const vec3 across=vec3(-.81605,0.,.578);
+      vec3 inside=cross(along,across);
+      vec3 radial=bend*across-face*inside,around=face*across+bend*inside;
+      float drag=pull*(.83+.17*face);
+      float twist=.168*drag;
+      float follow=.0051*uLeftCuff.x*smoothstep(-123.,-22.,t);
+      p-=along*(follow+drag*(.0064*bend-.0013*face));
+      p+=around*(.036*twist)+radial*(drag*(.0023*face-.0028*bend)-.018*twist*twist);
+      // The palm turns inside the bound cuff. Its inside flattens
+      // first, while the button keeps the opposite leaf from rolling.
+      float binding=drag*smoothstep(-11.,19.,t)*(.6+.4*face);
+      float tensionFold=(rib+18.+.21*t-4.*uLeftCuff.y)/8.5;
+      float catchFold=exp(-tensionFold*tensionFold);
+      p+=binding*(radial*(.0017*catchFold-.0033*face)-along*.0034*catchFold);
+      n+=binding*(around*.4*tensionFold*catchFold+along*.09*face);
+      p+=radial*(.001*dot(crestMM-dipMM,vec3(1.)));
+      float biasSlope=dot(grade,(rise*face-bias*bend)/37.);
+      n=normalize(n+around*(twist+.065*drag+biasSlope)+along*dot(grade,vec3(1.)));
+    }
   }else if(riding&&kind==0.&&(ids.x==9.||ids.x==17.)){
     // A tightly opposed grip needs independent phalangeal positions,
     // normals and visibility. The sparse values are indexed by the same
@@ -180,7 +222,7 @@ void pose(out vec3 p,out vec3 n){
   }else if(mode==10.){
     cover=50.*change.y;
   }else{
-    float amount=mode==1.?express.x:mode==2.?express.y:trousers.w;
+    float amount=mode==1.?express.x:mode==2.?express.y:mod(trousers.w,2.);
     // The right corner reaches contact at the very broadest smile.
     // Ease its pull before the lips turn out to make the opening.
     if(mode==1.&&gardener&&uReply>0.)amount=min(amount,1.16)*(1.-smoothstep(0.,.84,uReply));
@@ -226,9 +268,26 @@ void pose(out vec3 p,out vec3 n){
       }
     }
   }
+  vec4 pedal=vec4(0.,0.,1.,0.);
+  float hemWeight=0.;
+  if(riding&&((kind==4.&&(mode==0.||mode==13.))||(kind==5.&&mode==0.))){
+    pedal=pedalFit(p,n,int(saloon.w)-3,kind==5.);
+  }else if(saloon.w>=0.&&saloon.w<.5&&mode==0.&&(kind==4.||kind==5.)){
+    // Someone stepping off the kerb has less flexion than a rider.
+    // Retain the surveyed walk cycle and its exact ground contacts.
+    hemWeight=1.-smoothstep(5.,10.,length(saloon.xyz));
+    if(hemWeight>0.){
+      vec3 point=p,axis=n;
+      pedal=pedalFit(point,axis,int(trousers.w*.5),kind==5.);
+      float pull=.55*hemWeight;
+      p=mix(p,point,pull);
+      n=normalize(mix(n,axis,pull));
+      pedal.z=mix(1.,pedal.z,pull);
+    }
+  }
   n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);
   p+=2.*(cross(q.xyz,cross(q.xyz,p)+q.w*p)+q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
-  if(riding&&kind==4.)settle(p,n,int(saloon.w)-3);
+  if(riding&&kind==4.)settle(p,n,int(saloon.w)-3,mode==13.);
   // Collapse the alternate costume pieces in both colour and shadow
   // passes. The same fitted body can leave work with a satchel.
   if((mode==4.&&(serving||riding))||(mode==5.&&!serving))p=vec3(0.);
@@ -249,6 +308,19 @@ void pose(out vec3 p,out vec3 n){
     ao=mix(ao,ids.w/255.,grip);
   }
   vSurface=vec4(kind,ao,cover,n.y);
+  // Only hair uses the centroid UV for atlas filtering. Reuse that
+  // varying on a rider's legs, leaving the fitted denim coordinates intact.
+  vCoveredUv=pedal.xy;
+  if(kind==4.&&mode==0.)vSurface.w=pedal.w;
+  if(hemWeight>0.)vSurface.z=hemWeight;
+  if(kind==3.&&mode==13.){
+    // Select a single shadow receiver across the whole fitted jacket.
+    // The sleeve chart runs out above the elbow. Its signed distance
+    // must never interpolate a shadow sentinel into the lit side.
+    vSurface.zw=vec2(max(2.,lids.y),lids.z);
+    vCoveredUv=position.x>0.?uLeftCuff.xy:vec2(-1.,0.);
+  }
+  if(kind==4.&&mode==13.)vSurface.zw=1000.*vec2(position.y,abs(position.x)-.156+.094*(position.y-.528));
   vCarriage=riding?0.:saloon.w;
   vCounter=vec3(-1.);
   int station=int(fract(coat.w)*16.);
@@ -281,7 +353,7 @@ void pose(out vec3 p,out vec3 n){
   if(kind==1.)vFabric=vec4(1000.*change.xy,1.,.062);
   if(kind==2.)vFabric=vec4(floor(trousers.rgb)/64.,cover>.5?.587:.646);
   if(kind==3.)vFabric=vec4(fract(coat.rgb)/.5271,.821);
-  if(kind==4.)vFabric=vec4(fract(trousers.rgb)/.5271,.88);
+  if(kind==4.)vFabric=vec4(fract(trousers.rgb)*pedal.z/.5271,.88);
   if(kind==5.)vFabric.w=.53;
   if(kind==7.)vFabric.w=.28;
   if(kind==8.)vFabric.w=.665;
@@ -401,7 +473,7 @@ function skin(shader,shared,shadow,street){
       pose(personP,personN);
   `).replace('#include <beginnormal_vertex>','vec3 objectNormal=personN;')
     .replace('#include <begin_vertex>','vec3 transformed=personP;')
-    .replace('#include <uv_vertex>','#include <uv_vertex>\n vCoveredUv=vMapUv;');
+    .replace('#include <uv_vertex>','#include <uv_vertex>\n if(vSurface.x==2.)vCoveredUv=vMapUv;');
   shader.fragmentShader='centroid varying vec2 vCoveredUv;\ncentroid varying vec4 vSurface;\n'+shader.fragmentShader;
   if(shadow){
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',atlasSample);
@@ -427,7 +499,8 @@ function skin(shader,shared,shadow,street){
     #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF)
       vSkinShade=-1.;
       #if NUM_DIR_LIGHT_SHADOWS > 0
-        if(vSurface.x<1.5&&mvPosition.z> -9.){
+        bool fitted=vSurface.x==13.||((vSurface.x==3.||vSurface.x==4.)&&vSurface.z>1.);
+        if((fitted||vSurface.x<1.5)&&mvPosition.z> -9.){
           DirectionalLightShadow ds=directionalLightShadows[0];
           vSkinShade=residentPCF(directionalShadowMap[0],ds.shadowMapSize,ds.shadowIntensity,
             ds.shadowBias,ds.shadowRadius,vDirectionalShadowCoord[0]);
@@ -455,6 +528,10 @@ function skin(shader,shared,shadow,street){
     varying vec3 vCounter;
     varying float vCarriage;
     uniform sampler2D uFibre;
+    uniform vec3 uLeftCuff;
+    #ifdef RIDING_HIDE
+      uniform sampler2D uHideColour,uHideFinish;
+    #endif
     // Symmetric taps along an undirected strand. An orientation change
     // across the texture wrap cannot reverse the result.
     float brush(vec2 uv,vec2 stepUV,float lod){
@@ -469,6 +546,9 @@ function skin(shader,shared,shadow,street){
   `+shader.fragmentShader.replace('#include <map_fragment>',`
     if(vCarriage< -8.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))>=vCarriage+10.)discard;
     ${atlasSample}
+    float garmentHeight=0.,garmentRough=vFabric.w,exposed=0.;
+    bool pedalFinish=(kind==4.||kind==5.)&&vCoveredUv.x>0.&&
+      (kind==5.||vCoveredUv.x<126.||vCoveredUv.x>201.);
     if(kind==1.){
       // Local mm from the iris centre. Both eyes react to the same
       // daylight schedule or the same fitted light station.
@@ -481,52 +561,32 @@ function skin(shader,shared,shadow,street){
       float reveal=smoothstep(radius-m,radius+m,r);
       diffuseColor.rgb=mix(vec3(.0017,.00121,.00097),diffuseColor.rgb,reveal);
     }else if(kind==13.){
-      // Millimetres measured along and across the diagonal grips.
-      vec2 mitt=vFabric.xy;
-      vec2 grad=max(vec2(.01),fwidth(mitt));
-      float span=max(grad.x,grad.y);
-      float hand=sign(vFabric.z);
-      float seam=abs(mitt.y+46.+(.081+.104*hand)*mitt.x);
-      float dorsal=vFabric.z-256.*hand+.165*mitt.y;
-      float cover=1.-smoothstep(7.,19.,-dorsal);
-      float facing=smoothstep(11.,22.,dorsal);
-      float mesh=facing*smoothstep(7.6,10.,seam)*smoothstep(-56.,-50.,mitt.y);
-      vec2 pitch=mitt/3.6;
-      pitch.y+=.224*sin(.28*mitt.x+.11*mitt.y+hand*1.7);
-      vec2 hole=abs(fract(pitch)-.5);
-      float slub=1.-smoothstep(.85,3.1,span);
-      float light=1.+.13*slub*cos(6.283*pitch.x)*cos(6.283*pitch.y);
-      float open=1.-smoothstep(.12,.24,max(hole.x,hole.y));
-      vec3 leather=vec3(.075,.031,.018);
-      vec3 stitch=vec3(.61,.481,.29);
-      vec3 cloth=mix(vec3(.474,.362,.212)*light,leather,mix(.14,open,slub));
-      float dots=smoothstep(.51,.78,cos(2.52*mitt.x));
-      float thread=1.-smoothstep(.12,.63,abs(seam-5.9));
-      leather=mix(leather,stitch,.69*thread*dots*slub);
-      // Exposed knuckle ridges polish the yarn. Stitch lines surround
-      // the narrow leather gusset and a domed fastening at the wrist.
-      float ridge=cos(.265*(mitt.x-.44*mitt.y-2.*hand));
-      float tension=smoothstep(-44.,-17.,mitt.y)*facing;
-      cloth*=1.+.22*ridge*tension;
-      // A reinforced thumb web wrinkles where each hand bears on the
-      // bar. Compression and the closure vary with the wrist angle.
-      vec2 web=vec2(mitt.x+45.-4.*hand,mitt.y+23.+5.*hand);
-      float gusset=1.-smoothstep(17.,19.+span,length(web*vec2(.86,1.13)));
-      float gather=cos(.82*web.y+.29*web.x+.008*web.x*web.x);
-      leather*=1.+gusset*(.23+.19*slub*gather);
-      mesh*=1.-gusset;
-      float tab=length(vec2(mitt.x-15.+8.*hand,(mitt.y+25.)*3.1));
-      float beam=1.-smoothstep(4.,5.+span,tab);
-      vec3 yarn=mix(leather,cloth,mesh);
-      float eyelet=length(vec2(mitt.x-15.+8.*hand,mitt.y+48.+hand*2.));
-      vec3 stud=mix(vec3(.14,.067,.024),vec3(.59,.409,.175),1.-smoothstep(1.,3.,eyelet));
-      yarn=mix(yarn,stud,1.-smoothstep(2.7,3.3+span,eyelet));
-      if(hand>0.)yarn=mix(yarn,leather,beam*mesh);
-      vec3 wear=texture(uFibre,mitt/36.).rgb-.5;
-      yarn*=1.+.22*wear.x+.092*wear.y;
-      diffuseColor.rgb=mix(diffuseColor.rgb,yarn,cover);
-    }else diffuseColor.rgb*=vFabric.rgb;
-  `).replace('#include <roughnessmap_fragment>','float roughnessFactor=vFabric.w;')
+      ${mitt}
+    }else{
+      diffuseColor.rgb*=vFabric.rgb;
+      if(kind==3.&&vSurface.z>2.){
+        vec3 original=diffuseColor.rgb;
+        ${sleeve}
+        float extent=smoothstep(2.,43.,vSurface.z);
+        diffuseColor.rgb=mix(original,diffuseColor.rgb,extent);
+        garmentHeight*=extent;
+        garmentRough=mix(vFabric.w,garmentRough,extent);
+      }else if(kind==4.&&vSurface.z>1.){
+        ${denim}
+      }
+      if(pedalFinish){
+        vec3 dye=diffuseColor.rgb;
+        float weave=garmentRough;
+        ${pedalSurface}
+        if(vSurface.z>0.&&vSurface.z<=1.){
+          float keep=(kind==5.?.84:.67)*vSurface.z;
+          diffuseColor.rgb=mix(dye,diffuseColor.rgb,keep);
+          garmentRough=mix(weave,garmentRough,keep);
+          garmentHeight*=keep;
+        }
+      }
+    }
+  `).replace('#include <roughnessmap_fragment>','float roughnessFactor=garmentRough;')
     .replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
       if(kind==12.)metalnessFactor=.90;
@@ -565,12 +625,7 @@ function skin(shader,shared,shadow,street){
           normal=normalize(tbn*vec3(across*(.76*weave.y+.251*fibre),1.));
         }else{
           weave.xy*=normalScale;
-          if(kind==13.){
-            vec2 g=vFabric.xy;
-            vec2 width=fwidth(g);
-            float k=1.-smoothstep(.82,2.42,max(width.x,width.y));
-            weave.xy=weave.xy*.32+k*(.087*sin(g*1.848)+.194*(texture(uFibre,g/34.).gb-.5));
-          }
+          if(kind==13.)weave=vec3(.22*exposed*weave.xy,1.);
           if(kind==2.&&fine>0.){
             vec4 loops=textureLod(uFibre,sampleP*(2.54/128.),max(0.,.5*log2(max(.01,span*6.45))))-.5;
             fibre=clamp(2.09*fine*loops.g,-.684,.94);
@@ -584,6 +639,10 @@ function skin(shader,shared,shadow,street){
             // Thread thickness and dye vary with the length of each
             // slub. Reduce contrast once the twist is no longer resolved.
             float pick=1.-smoothstep(.087,1.17,span);
+            // The fitted rider has a separate woven panel. Retire the
+            // street outfit's crosshatch where the panel takes over.
+            if(kind==3.&&vSurface.z>2.)pick*=1.-.88*smoothstep(2.,43.,vSurface.z);
+            if(kind==4.&&vSurface.z>1.)pick*=.15;
             vec2 uv=sampleP/128.;
             float warp=textureLod(uFibre,uv*vec2(2.3,.36),.0).r-.5;
             float weft=textureLod(uFibre,uv*vec2(.22,2.04),.0).r-.5;
@@ -592,9 +651,17 @@ function skin(shader,shared,shadow,street){
             diffuseColor.rgb*=1.+pick*(.138*warp+.106*weft+.152*twist*lift);
             weave.xy+=pick*(vec2(.194*warp,.197*weft)+.119*twist*vec2(lift,-lift));
           }
+          // The cycling sleeve already resolves the height of each
+          // pick on its own panel. Keep the survey's broad slub, without
+          // adding two full-strength weaves at the light terminator.
+          if(kind==3.&&vSurface.z>2.)weave.xy*=1.-.77*smoothstep(2.,43.,vSurface.z);
+          if(kind==4.&&vSurface.z>1.)weave.xy*=.23;
           normal=normalize(tbn*weave);
         }
       #endif
+      if(kind==13.||((kind==3.||kind==4.)&&vSurface.z>1.)||pedalFinish){
+        ${relief}
+      }
     `)
     .replace('#include <lights_physical_fragment>',`
       #include <lights_physical_fragment>
@@ -611,6 +678,15 @@ function skin(shader,shared,shadow,street){
         reflectedLight.indirectDiffuse=material.diffuseColor*vCounter;
       }
       #if NUM_DIR_LIGHTS > 0
+        if(kind==13.){
+          // A thread next to a hole cannot see the whole sun when
+          // it lies behind the tangent of the enclosing hand. Mask
+          // those grazing lobes before mixing in light from the street.
+          float surface=dot(nonPerturbedNormal,directLight.direction);
+          float hidden=(1.-smoothstep(-.13,.16,surface))*(1.-.77*exposed);
+          reflectedLight.directDiffuse*=1.-.94*hidden;
+          reflectedLight.directSpecular*=1.-.79*hidden;
+        }
         if(kind==2.){
           // Longitudinal glints follow the fibres, with a broader lobe
           // tinted by the pigment. The key has already been filtered by
@@ -661,6 +737,19 @@ function skin(shader,shared,shadow,street){
         }
       #endif
       ${street?`
+        // The face of a forward-reaching sleeve sees lit paving that
+        // the district grid averages with walls. Recover its low-frequency
+        // return from the convolved street probe, including the local
+        // colour. Leave creases and the gap at the cuff occluded.
+        if((kind==13.||((kind==3.||kind==4.)&&vSurface.z>1.))&&uMewsConvolved>0.&&uMewsWeight>0.){
+          vec3 up=groundUp(place);
+          float lower=.5-.5*dot(up,wNor);
+          float support=uMewsWeight*(1.-smoothstep(5.,18.,distance(place,uMewsCenter)));
+          vec3 floorLight=textureLod(uMews,normalize(.53*wNor-up),5.).rgb;
+          vec3 grid=reflectedLight.indirectDiffuse;
+          vec3 fill=material.diffuseColor*floorLight;
+          reflectedLight.indirectDiffuse=mix(grid,clamp(fill,grid,3.*grid),.62*support*lower);
+        }
         // Reconstruct a broader lobe on exposed skin. The six directional
         // coefficients in the street light grid miss the oblique light
         // entering under a brim from a sunlit opening or patch of paving.
@@ -705,7 +794,7 @@ function skin(shader,shared,shadow,street){
     `);
 }
 
-export function skinMaterial(data,palette,probes,street){
+export function skinMaterial(data,palette,probes,street,hide){
   const {albedo,weave,header}=data;
   const params={map:albedo,alphaTest:.36,side:T.DoubleSide};
   const eye=new T.Vector3();
@@ -719,6 +808,7 @@ export function skinMaterial(data,palette,probes,street){
   header.models.forEach((m,i)=>{
     if(!m.grip)return;
     grips.set(m.grip,i*4096*8);
+    pedalPattern(m,grips,row,i);
     const offset=row+4*(160+i);
     grips[offset]=Math.round(1000*m.ride.height)-930;
     grips[offset+1]=Math.round(1000*m.ride.drop);
@@ -728,7 +818,8 @@ export function skinMaterial(data,palette,probes,street){
   gripMap.name='Quay • grip and lip targets';
   gripMap.needsUpdate=true;
   const fibre=microsurface();
-  const shared={uReply:reply,uLipPage:{value:page},uFibre:{value:fibre},uGrip:{value:gripMap},uCounter:{value:probes},uResidentEye:{value:eye},uResident:{value:palette},uLidScale:{value:1/header.lids}};
+  const cuff={value:new T.Vector3()};
+  const shared={uLeftCuff:cuff,uReply:reply,uLipPage:{value:page},uFibre:{value:fibre},uGrip:{value:gripMap},uCounter:{value:probes},uResidentEye:{value:eye},uResident:{value:palette},uLidScale:{value:1/header.lids}};
   const material=new T.MeshStandardMaterial({
     name:'The quay • linen, leather and skin',...params,
     normalMap:weave,normalScale:new T.Vector2(.78,-.78),roughness:.66
@@ -737,11 +828,19 @@ export function skinMaterial(data,palette,probes,street){
   // filtered opacity against the lit samples of the street pass. The depth
   // atlas and the opaque clothes keep their original cutout thresholds.
   material.alphaToCoverage=street;
+  material.userData.cycleDetail=true;
+  material.userData.cycleCloth=true;
+  material.defines.CYCLE_CLOTH=1;
+  if(hide){
+    material.defines.RIDING_HIDE=1;
+    shared.uHideColour={value:hide.colour};
+    shared.uHideFinish={value:hide.finish};
+  }
   material.shadowSide=T.DoubleSide;
   material.onBeforeCompile=s=>skin(s,shared,false,street);
-  material.customProgramCacheKey=()=>'residents-skin-10-'+Number(street);
+  material.customProgramCacheKey=()=>'residents-skin-14-'+Number(street);
   const depth=new T.MeshDepthMaterial({...params,depthPacking:T.RGBADepthPacking});
   depth.onBeforeCompile=s=>skin(s,shared,true);
-  depth.customProgramCacheKey=()=>'residents-depth-4';
-  return {material,depth,eye,gripMap,fibre,reply,detail:mouth.detail};
+  depth.customProgramCacheKey=()=>'residents-depth-6';
+  return {material,depth,eye,gripMap,fibre,reply,cuff,detail:mouth.detail};
 }

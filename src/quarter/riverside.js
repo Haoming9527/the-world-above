@@ -1,4 +1,5 @@
 import {rainBeds} from '../harbour/avenue.js';
+import {channelRuns} from '../harbour/channel.js';
 import {COURT} from '../quay/address.js';
 import {rng} from '../base/space.js';
 import {plantAt} from '../quay/street.js';
@@ -49,17 +50,32 @@ export function riverfront(ctx){
   }
   // A wet boot channel drains the promenade to the tank room. Break the
   // channels around the cart routes and place a basket at each low point.
-  for(const [x0,x1] of [[-189.703,-176.733],[-170.398,-123.731],[-114.944,-74.895],
-    [-67.371,-41.447],[-35.682,-7.351],[7.933,27.618],[33.319,77.111],[88.024,106.274]]){
+  const tarnish=rng(15348);
+  for(const [x0,x1] of channelRuns){
     const n=Math.ceil((x1-x0)/2.694);
     const len=(x1-x0)/n;
     for(let i=0;i<n;i++){
       const x=x0+len*(i+.5);
       const frame=landing(x,-124.048);
       K.set(frame);
-      K.box(m.guard,0,.002,0,len-.004,.012,.087,{level:2,tone:.76});
-      K.box(m.seal,0,.008,0,len-.005,.004,.034,{level:3,tone:.39});
-      if(i===0||i>n*.4&&i%5===3){
+      const sump=i===0||i>n*.4&&i%5===3;
+      // The exposed seat is much wider than the opening. A narrow
+      // throat with recessed spacers keeps thin tyres out of the slot.
+      K.box(m.sable,0,-.001,0,len-.004,.008,.088,{level:2,tone:.31});
+      for(const s of side){
+        K.box(m.tread,0,.005,s*.023,len-.008,.006,.033,{
+          level:3,tone:tarnish(.47,.71),color:0xbeb4a3,roundover:.002
+        });
+        K.box(m.satin,0,.007,s*.009,len-.009,.005,.005,{
+          level:4,tone:tarnish(.59,.83)
+        });
+        for(const end of side)K.post(m.sable,end*(len*.5-.033),.0085,s*.025,.0045,.002,{level:4,seg:6});
+      }
+      for(let k=-4;k<=4;k++){
+        if(sump&&k===0)continue;
+        K.box(m.satin,k*len/9,.005,0,.009,.004,.014,{level:4,tone:tarnish(.23,.42)});
+      }
+      if(sump){
         K.box(m.sable,0,.008,0,.419,.009,.382,{level:2});
         K.box(m.seal,0,.013,0,.36,.006,.326,{level:3});
         for(let k=-5;k<=5;k++)K.box(m.rail,0,.016,k*.028,.369,.005,.013,{level:3,tone:.516});

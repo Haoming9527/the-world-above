@@ -2,9 +2,9 @@ import {loadBinary} from '../base/binary.js';
 import * as T from 'three';
 import {assemble,DESIGNS,prepareCycles,yieldTask} from './assembly.js';
 import {PITCH,SLOT} from './dock.js';
+import {wheelDirt,guardDirt,serviceAge} from './service.js';
 
 export {PITCH as CYCLE_PITCH,SLOT as cycleSlot};
-const wear=[.80,.97,.24,.54,.37,.71];
 const silt=[.161,.104,.063];
 
 function paintBook(m) {
@@ -44,7 +44,7 @@ function finishSet(loader,compact) {
   return material;
 }
 
-function paint(source,colors,shade,age) {
+function paint(source,colors,shade,age,level) {
   const geometry=new T.BufferGeometry();
   geometry.setIndex(source.geometry.index);
   for(const [name,attr] of Object.entries(source.geometry.attributes))geometry.setAttribute(name,attr);
@@ -52,19 +52,42 @@ function paint(source,colors,shade,age) {
   geometry.boundingBox=source.geometry.boundingBox;
   const values=new Uint16Array(source.tint.length);
   const xyz=geometry.attributes.position.array, normals=geometry.attributes.normal.array;
+  const uv=geometry.attributes.uv;
   let section=0;
   for(let i=0,k=0;i<source.palette.length;++i) {
     while(source.ranges[section+1]?.[1]<=i)++section;
     const part=source.ranges[section][0],tile=source.coating[i];
     const rgb=colors[source.palette[i]],a=shade ? shade[i]/255 : 1;
     const x=Math.abs(xyz[k]),y=xyz[k+1],z=xyz[k+2],ny=normals[k+1]/32767;
-    let stain=1,dust=0;
+    let stain=1,dust=0,oil=0;
     // Fine grit rotates with the casing. Stationary parts catch more spray
     // near the ground, particularly behind the first wheel.
     if(part==='front tyre' || part==='rear tyre') {
       dust=age*(tile===8?.14:tile===2?.07:0);
+      if(level<2&&tile===2){
+        const rear=part==='rear tyre';
+        const r=Math.hypot(y-.35,z-(rear?1.14:0));
+        const tape=source.tint[k]>.5;
+        const deposit=wheelDirt(r,tape,uv.getX(i),age,rear,xyz[k]>0);
+        if(source.tint[k]<.1)dust+=.21*deposit;
+        else stain-=deposit;
+      }
     } else if(part==='front rim'||part==='rear rim') {
       dust=.035*age;
+    } else if(level<2&&(part==='front fender'||part==='rear fender')&&(tile===0||tile===2)){
+      const rear=part==='rear fender';
+      dust=guardDirt(x,y,tile===2,uv.getX(i),age,rear);
+    } else if(tile===4) {
+      // Re-oiling darkens the oak, especially the protected inside board.
+      // The distant deck is one slab. Give it the mean of all the boards.
+      const rear=part==='rear carrier',board=Math.round(x/(rear?.045:.061));
+      const absorb=level===2?(rear?.98:.92):board?.83:1.28;
+      oil=(rear?.26:.135)*(.63+.68*age)*absorb;
+      stain-=oil+(1-ny)*.076;
+    } else if(part==='drive belt'){
+      // The exposed backing is black. Only the fabric on the tooth
+      // faces is abraded to pale fibres. Keep the moving ribs legible.
+      stain=tile===11?.86:.59+.16*age;
     } else if(y<.55 && (tile===0 || tile===1 || tile===7)) {
       const splash=1-y/.55;
       dust=age*splash*(z>.34&&z<.86?.21:.14)*(.83-ny*.17);
@@ -78,7 +101,7 @@ function paint(source,colors,shade,age) {
       dust=age*(.547-y)*1.55;
     }
     for(let j=0;j<3;++j,++k) {
-      const color=source.tint[k]*rgb[j]*stain*(1-dust)+silt[j]*dust;
+      const color=source.tint[k]*rgb[j]*(stain-.34*j*oil)*(1-dust)+silt[j]*dust;
       values[k]=Math.min(65535,Math.round(color*a*65535));
     }
   }
@@ -125,7 +148,7 @@ export async function createCycles(assets,m={}) {
       // lighting to an edited part while its cache is being regenerated.
       const available=shade?.length===source.palette.length;
       if(shade && !available)console.warn('Refresh cycle lighting for '+key+' with scripts/cycles/bake.mjs.');
-      paints.set(colorKey,paint(source,colors[index],available?shade:null,wear[index]));
+      paints.set(colorKey,paint(source,colors[index],available?shade:null,serviceAge[index],level));
     }
     return paints.get(colorKey);
   }
@@ -185,5 +208,7 @@ export async function createCycles(assets,m={}) {
     }
     models.clear();
   }
-  return {bicycle,rack};
+  // The fitted gloves use the same scanned leather as the saddle. Keep
+  // texture ownership here so residents never re-load or release a map.
+  return {bicycle,rack,hide:{colour:material.map,finish:material.roughnessMap}};
 }

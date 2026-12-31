@@ -17,7 +17,7 @@ function fixture(t){
   const bikes={
     near:null,active:null,summon:mark('summon'),hop:mark('hop'),toggleCamera:mark('view'),ring:mark('bell'),
     look(){if(!bikes.active)return false;calls.push('free look');return true},
-    use(record){calls.push(record?.id??'dismount')},
+    use(record){calls.push(record?.id??(bikes.summoning?'queued':'dismount'))},
     aimed(x,y){return x===220&&y===320?bikes.near:null}
   };
   const ui={vertical:[],home:mark('home'),open:mark('open'),interact(){},stick(){},touch(){},wakePointer(){},locked(){}};
@@ -33,10 +33,11 @@ function fixture(t){
 test('B summons one bicycle per press and E respects other interactions',t=>{
   const {key,bikes,trip,actions,calls}=fixture(t);
   key('KeyB');key('KeyB','keydown',true);key('KeyB','keyup');
+  bikes.summoning=true;key('KeyE');bikes.summoning=false;
   bikes.near={id:'courier'};key('KeyE');
   actions.gaze=()=>({id:'drinking-tap'});key('KeyE');
   trip.active=true;key('KeyE');
-  assert.deepEqual(calls,['summon','courier','action','travel']);
+  assert.deepEqual(calls,['summon','queued','courier','action','travel']);
 });
 
 test('Bike controls have distinct key edges and leave home, flight and walk intact',t=>{

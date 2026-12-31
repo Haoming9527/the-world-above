@@ -1,6 +1,9 @@
 import * as T from 'three';
 import {clamp,fract,smooth,TAU} from '../base/space.js';
 import {createRide,rideDimensions} from '../civic/ride.js';
+import {shutter} from '../riding/shutter.js';
+import {trafficTyres} from '../riding/contact.js';
+import {trafficFinish} from '../riding/road-use.js';
 
 // All dimensions here are in the cycle's local frame. The long axis of a
 // rider is +Z, starting at the projection of the rear axle on the road.
@@ -143,7 +146,7 @@ export function lampProjection(r,{skeleton,headlight}){
 
 // Keep a small rig pool shared between all towns. A vehicle returning
 // to the frustum retains its last rig unless somebody else needed it.
-export async function fleet(group,cycles,depot,tier){
+export async function fleet(group,cycles,depot,tier,light){
   const stock=[];
   for(let j=0;j<16;j++){
     const index=j<12?j%6:[1,2,4,3][j-12],trike=j>=12;
@@ -153,9 +156,11 @@ export async function fleet(group,cycles,depot,tier){
     body.visible=false;
     group.add(body);
     vehicle.setQuality(tier);
-    stock.push({vehicle,index,trike,id:null});
+    const tyres=trike?null:trafficTyres(vehicle);
+    const finish=trike?null:trafficFinish(vehicle,index);
+    stock.push({vehicle,index,trike,id:null,tyres,finish});
   }
-  function show(actor,r,mat){
+  function show(actor,r,mat,distance){
     const index=actor.cycle.index??0;
     let next=null,score=-1;
     for(const s of stock){
@@ -166,15 +171,25 @@ export async function fleet(group,cycles,depot,tier){
     if(!next)return false;
     next.id=actor.id;
     const {body,drive}=next.vehicle;
+    drive(r);
+    if(next.tyres){
+      next.tyres(r);
+      mat.multiplyMatrices(r.road,r.local);
+    }
     body.visible=true;
     body.matrix.copy(mat).multiply(tilt.makeTranslation(0,0,r.wheelbase));
     body.matrix.scale(size.set(-1,1,-1));
     body.matrixWorldNeedsUpdate=true;
-    drive(r);
+    // Resolve the same crossing spokes on nearby passing bicycles as
+    // on the visitor's. Freight tricycles have a separate axle layout.
+    const near=!r.trike&&distance<[0,6,11,15][tier];
+    if(near&&!next.exposure)next.exposure=shutter(next.vehicle,light);
+    // Preserve subpixel coverage through the last turn to a stop.
+    next.exposure?.update(r,near,near);
     if(r.lamps>0.)lampProjection(r,next.vehicle);
     return true;
   }
   return {show,reset(){for(const v of stock)v.vehicle.body.visible=false},
-    setQuality(v){for(const s of stock)s.vehicle.setQuality(v)},
-    dispose(){for(const s of stock)s.vehicle.dispose()}};
+    setQuality(v){tier=v;for(const s of stock)s.vehicle.setQuality(v)},
+    dispose(){for(const s of stock){s.exposure?.dispose();s.finish?.dispose();s.vehicle.dispose()}}};
 }

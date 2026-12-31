@@ -94,14 +94,16 @@ test('Chain meshes have valid normals, indices, and no degenerate stamped faces'
   model.dispose();
 });
 
-test('Rolling wheels replace only wires with a swept surface at the true spoke phase and steering angle',async()=>{
+test('Near and rolling wheels resolve only wires at their true phase and steering angle',async()=>{
   for(const index of [0,1]){
-    const {root,lod,set,bone,model}=await rig(index);
+    const {app,root,lod,set,bone,model}=await rig(index);
     const shell=root.getObjectByName('Aster • swept spokes');
+    set({riding:false});
     assert.ok(!shell.visible&&!shell.castShadow&&!shell.material.depthWrite&&shell.material.forceSinglePass);
     const base=lod.levels.map(level=>level.object.children[0].geometry);
+    assert.equal(base[0],model.caster,'A stationary wheel still casts the solid spoke geometry');
     const steer=.29,spin=-344.2,frontSpin=-363.18;
-    set({steer,spin,frontSpin,speed:8});
+    set({steer,spin,frontSpin,speed:8,riding:true});
     assert.ok(shell.visible);
     const {uFork,uSpin,uSweep}=shell.material.uniforms;
     assert.equal(uFork.value,bone('fork'));
@@ -127,9 +129,18 @@ test('Rolling wheels replace only wires with a swept surface at the true spoke p
       }
     }
     set({speed:0});
+    assert.ok(shell.visible);
+    near(uSweep.value.x,0);
+    near(uSweep.value.y,0);
+    app.camera=new T.PerspectiveCamera();
+    app.camera.position.set(0,1.65,2);
+    set({riding:false});
+    assert.ok(shell.visible,'Nearby parked wires use pixel coverage at zero exposure');
+    app.camera.position.set(0,1.65,9);
+    set({});
     assert.ok(!shell.visible);
     for(const [i,{object}] of lod.levels.entries())assert.equal(object.children[0].geometry,base[i]);
-    set({speed:2});
+    set({speed:2,riding:true});
     assert.ok(shell.visible);
     set({riding:false});
     assert.ok(!shell.visible);
@@ -180,6 +191,8 @@ test('Clamps stay fixed while levers squeeze. The bell striker moves independent
     }
     const hammer=bone('bell thumb');
     set({bell:1},.032);
+    assert.ok(hammer.equals(bone('steer')),'the thumb must reach the paddle before it can turn');
+    set({},.15);
     assert.ok(!hammer.equals(bone('steer')));
     set({},.6);
     assert.ok(hammer.equals(bone('steer')));

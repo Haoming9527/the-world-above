@@ -67,7 +67,7 @@ export function listening(sound,world,user,camera,controls,home,points,time,work
   let state,previousBell=0;
   function update() {
     const {p}=user;
-    const bike=works?.bikes?.active, count=bike?.bell||0;
+    const bike=works?.bikes?.active, count=bike?.strikes??0;
     const ring=count>previousBell;
     previousBell=count;
     const where=world.describe(user);

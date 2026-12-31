@@ -78,6 +78,30 @@ test('Caster samples preserve explicit shadow sides, skinning, maps and instanci
   for(const o of all)assert.equal(o.parent,h.scene);
 });
 
+test('Close bicycle colour and depth programs join the desktop queue without a street instance',async()=>{
+  for(const compact of [false,true]){
+    const h=host(),root=new T.Group(),part=new T.SkinnedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
+    part.customDepthMaterial=new T.MeshDepthMaterial();
+    root.add(part);
+    h.settings={compact};
+    let prepared=0;
+    h.bikes={async prepareWorkshop(){
+      assert.equal(h.renderer.getRenderTarget(),h.start);
+      ++prepared;
+      return root;
+    }};
+    await preflight(h);
+    assert.equal(prepared,compact?0:1);
+    assert.equal(root.parent,null);
+    assert.equal(h.renderer.getRenderTarget(),h.start);
+    if(!compact){
+      assert.equal(h.renderer.casters.length,1);
+      assert.equal(h.renderer.casters[0].material,part.customDepthMaterial);
+      assert.equal(h.renderer.casters[0].isSkinnedMesh,true);
+    }
+  }
+});
+
 test('Public compilation fallback restores the target even on driver failure',async()=>{
   const h=host();
   h.renderer.info.programs=undefined;

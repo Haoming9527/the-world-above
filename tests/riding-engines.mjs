@@ -57,7 +57,7 @@ try{
   async function capture(name){
     const view=await page.evaluate(()=>{
       const {user,bikes,camera,renderer}=app;
-      return {speed:bikes.active?.speed,third:bikes.active?.third,xyz:user.p.toArray(),
+      return {speed:bikes.active?.speed,third:bikes.active?.third,strikes:bikes.active?.strikes,xyz:user.p.toArray(),
         eye:camera.position.toArray(),gl:renderer.getContext().getError(),riding:!!bikes.active,
         personal:bikes.personal?.model?.root.visible};
     });
@@ -80,6 +80,11 @@ try{
   await advance(19,'w');
   const moving=await capture('pedalling');
   assert.ok(moving.speed>1.5&&moving.xyz[2]<start.xyz[2]-1);
+  await command('[data-click="bell"]','r');
+  await advance(2);
+  assert.equal(await page.evaluate(()=>app.bikes.active.strikes),0);
+  await advance(1);
+  assert.equal((await capture('ring')).strikes,1);
   await command('[data-click="camera"]','c');
   await advance(10);
   const chase=await capture('chase');
@@ -98,9 +103,10 @@ try{
   await command('#approach','e');
   await page.waitForFunction(i=>app.bikes.active===app.bikes.parked[i],index);
   await advance(9);
+  await command('[data-click="bell"]','r');
   await advance(11,'w');
   const rack=await capture('rack');
-  assert.ok(rack.speed>.5&&rack.riding);
+  assert.ok(rack.speed>.5&&rack.riding&&rack.strikes===1);
   assert.deepEqual(report.errors,[]);
   report.passed=true;
 }finally{

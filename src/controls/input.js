@@ -43,7 +43,7 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip,bikes}) {
     else {
       const target=actions.gaze();
       if(actions.focus||target)actions.use(target);
-      else if(bikes.near)bikes.use(bikes.near);
+      else if(bikes.near||bikes.summoning)bikes.use(bikes.near);
     }
     ui.interact('use');
   }

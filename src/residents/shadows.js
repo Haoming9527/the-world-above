@@ -3,6 +3,7 @@ import {R,smooth} from '../base/space.js';
 import {shadowGLSL} from '../light/blocks.js';
 import {lightOnQuay} from '../light/quay.js';
 import {groundVertex,clipReceiver,receiverType,solarRatio} from './grade.js';
+import {treadGLSL} from '../riding/contact.js';
 
 // The street depth map handles the sun. Moving feet and bodies also
 // obscure diffuse light from the hemisphere above the paving. A negative
@@ -88,6 +89,7 @@ const closeFragment=/*glsl*/`
     vec2 skirt=p*vec2(8.,4.1);
     return .55*exp2(-1.8*dot(core,core))+.135*exp2(-1.4*dot(skirt,skirt));
   }
+  ${treadGLSL}
   void main(){
     #include <logdepthbuf_fragment>
     float shade;
@@ -109,17 +111,20 @@ const closeFragment=/*glsl*/`
       }
     }else if(attenuation.z>.0){
       float span=attenuation.z;
-      shade=patchShade(local-vec2(0.,span));
       if(span>1.3){
+        shade=patchShade(local-vec2(0.,span));
         shade+=patchShade(vec2(abs(local.x)-.363,local.y));
         vec2 p=local*vec2(2.1,1.58);
         shade+=.132*exp2(-1.45*dot(p,p));
       }else{
-        shade+=patchShade(local);
+        // The front wheel travels and rotates relative to the frame
+        // when the bar turns. Reuse the two idle toe attributes.
+        shade=tread(local,toeL,.00445)+tread(local,toeR,.00493);
         if(attenuation.w>.77)shade+=sole(soleL,1.);
       }
       vec2 q=(local-vec2(.0,span-.633))*vec2(2.1,1.42);
       shade+=.088*exp2(-2.11*dot(q,q));
+      if(span<=1.3)shade=min(shade,.957);
     }else{
       shade=sole(soleL,1.)+sole(soleR,-1.);
       vec2 q=local*vec2(2.6,2.07);
@@ -412,6 +417,11 @@ export function contactShadows(group,rig,shadows,limit,survey){
         if(rider){
           point.fromArray(pose,offset).applyMatrix4(rider.local);
           close.keys[0].setXYZW(i,point.x,point.y,point.z,0.);
+          if(!rider.trike){
+            const a=rider.frontPatch,b=rider.rearPatch;
+            close.keys[3].setXYZW(i,a.x,a.y,a.z,a.w);
+            close.keys[4].setXYZW(i,b.x,b.y,b.z,b.w);
+          }
         }
         close.keys[2].setXYZW(i,amount,1-(actor.seat||0),rider?.wheelbase??0,rider?.rest??0);
       }

@@ -3,6 +3,11 @@ import {Bench,F,TAU,X,shift,sides} from '../cycles/workshop.js';
 import {BB,FRONT,REAR,CENTER,PITCH,DRIVE_LINE,BELT_TEETH} from '../cycles/drive.js';
 import {HUB,WHEELBASE} from '../cycles/wheels.js';
 import {joints} from '../civic/articulation.js';
+import {hardware,pedals} from './hardware.js';
+import {closeSaddle,lowerSeat,springShare} from './saddle.js';
+import {bellHardware} from './bell.js';
+import {trim,basketTrim} from './trim.js';
+import {downTube,steeringCurves,marketCurves,hoseShare} from './curves.js';
 
 // Retain the city's hub drive dimensions. A replaceable roller cassette
 // uses the same pitch, 50:22 ratio and closed pitch path as the fleet.
@@ -140,39 +145,68 @@ function link(g,outer){
 // Generate the two link topologies once, then populate a single skinned
 // draw. Positions, UVs, normals and per-joint indices are shared by all
 // bikes. Only the palette is animated.
-let geometry;
-export function chainGeometry(){
-  if(geometry)return geometry;
-  const g=new Bench(0,true);
+let geometry,courierParts;
+export function chainGeometry(courier=false){
+  if(geometry)return courier?courierParts:geometry;
+  const g=new Bench(0);
+  // Variant-specific tubes straddle the common parts. Both frames
+  // still use one contiguous draw and the same index and vertex buffers.
+  downTube(g,true);
+  pedals(g,true);
+  const marketStart=g.corners;
   g.section(joints.crank);gear(g,false);
   g.section(joints.driven);gear(g,true);
-  const first=g.count,firstFace=g.corners;
+  const first=g.count,firstFace=g.corners,linkRange=g.ranges.length;
   g.section(firstLink);link(g,false);
   g.section(firstLink+1);link(g,true);
   const vertices=g.count-first,indices=g.corners-firstFace;
-  g.reserve(Math.max(first+vertices*BELT_TEETH/2,Math.ceil((firstFace+indices*BELT_TEETH/2)/6)));
   for(let i=2;i<BELT_TEETH;i+=2){
-    for(let j=0;j<2;j++)g.ranges.push([firstLink+i+j,g.ranges[2+j][1]+vertices*i/2]);
+    for(let j=0;j<2;j++)g.ranges.push([firstLink+i+j,g.ranges[linkRange+j][1]+vertices*i/2]);
     for(const [arr,width] of [[g.pos,3],[g.nor,3],[g.uv,2],[g.tint,3]])
       arr.copyWithin(g.count*width,first*width,(first+vertices)*width);
     for(let j=0;j<indices;j++)g.faces[g.corners++]=g.faces[firstFace+j]+g.count-first;
     g.count+=vertices;
   }
+  hardware(g);
+  bellHardware(g,Object.keys(joints).length+2);
+  trim(g);
+  closeSaddle(g);
+  steeringCurves(g);
+  const common=g.corners;
+  downTube(g,false);
+  pedals(g,false);
+  basketTrim(g);
+  marketCurves(g);
   const result=g.finish();
   geometry=result.geometry;
+  geometry.setDrawRange(marketStart,g.corners-marketStart);
   const colors=new Uint16Array(result.tint.length),ids=new Uint8Array(g.count*4),weights=new Uint8Array(ids.length);
   for(let i=0;i<g.ranges.length;i++){
-    const [id,a]=g.ranges[i],b=g.ranges[i+1]?.[1]??g.count;
+    const [part,a]=g.ranges[i],b=g.ranges[i+1]?.[1]??g.count;
+    const id=part===lowerSeat?joints.seat:part;
     // A thin film of oil darkens steel immediately behind the guard.
     const shade=id<firstLink?.86:.73;
     for(let j=a;j<b;j++){
       ids[4*j]=id;weights[4*j]=255;
-      for(let k=3*j;k<3*j+3;k++)colors[k]=Math.round(65535*result.tint[k]*shade);
+      if(part===lowerSeat)ids[4*j+2]=springShare(g.pos[3*j+1]);
+      if(id===joints.steer&&g.coating[j]===F.matte.tile&&g.pos[3*j+1]<1.071)
+        ids[4*j+2]=hoseShare(g.pos[3*j],g.pos[3*j+1],g.pos[3*j+2]);
+      // Flags 1–3 are reserved for the fleet belt. The new frame paint
+      // and sleeve use 4 and 5, while 6 marks the saddle hide. Flag 8
+      // identifies the brushed tube but retains the usual steel tint.
+      const tint=result.palette[j];
+      if(tint)ids[4*j+3]=tint+3;
+      for(let k=3*j;k<3*j+3;k++)colors[k]=Math.min(65535,Math.round(65535*result.tint[k]*(tint&&tint!==5?1:shade)));
     }
   }
   geometry.setAttribute('color',new T.BufferAttribute(colors,3,true));
   geometry.setAttribute('skinIndex',new T.BufferAttribute(ids,4));
   geometry.setAttribute('skinWeight',new T.BufferAttribute(weights,4,true));
-  geometry.boundingSphere=new T.Sphere(new T.Vector3(DRIVE_LINE,.3,.90),.39);
-  return geometry;
+  geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.5,WHEELBASE/2),1.06);
+  courierParts=new T.BufferGeometry();
+  for(const [key,a] of Object.entries(geometry.attributes))courierParts.setAttribute(key,a);
+  courierParts.setIndex(geometry.index);
+  courierParts.setDrawRange(0,common);
+  courierParts.boundingSphere=geometry.boundingSphere;
+  return courier?courierParts:geometry;
 }

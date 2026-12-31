@@ -6,6 +6,7 @@ import {promenade} from '../src/harbour/concourse.js';
 import {stair,ramp} from '../src/harbour/plan.js';
 import {rainBeds} from '../src/harbour/avenue.js';
 import {passageWear} from '../src/harbour/wear.js';
+import {channelFall} from '../src/harbour/channel.js';
 import {quayVerge} from '../src/quarter/nursery.js';
 import {ribbons} from '../src/quay/plinth.js';
 import {COURT} from '../src/quay/address.js';
@@ -21,11 +22,23 @@ test('the paving is continuous with the ferry walk and follows the traffic',()=>
   assert.equal(spans.length,1);
   assert.deepEqual(spans[0].slice(0,5),[-190,110.001,-132,-118,COURT]);
   const a=new T.Vector3(),b=a.clone(),c=a.clone(),mid=a.clone();
+  function deckHeight({x,z}){
+    // Only the bed and two sloping cheeks of the drain leave the
+    // common walking datum. Its seat must support the 88 mm cover.
+    const d=.142-Math.abs(z+124.048);
+    if(d<=0)return COURT;
+    if(d<.0025)return COURT-.0018*d/.0025;
+    if(d<.004)return COURT-.0018;
+    if(d<.008)return COURT-.0018*(.008-d)/.004;
+    return COURT-channelFall(x)*Math.min(1,(d-.008)/.09);
+  }
+  const intrinsic=new T.Vector3();
+  const elevation=p=>deckHeight(toSHZ(p,intrinsic));
   for(const {geometry:g} of p.root.children){
     const {position,color}=g.attributes;
     for(let j=0;j<position.count;j++){
       a.fromBufferAttribute(position,j);
-      assert(Math.abs(toSHZ(a,mid).y-COURT)<.00001);
+      assert(Math.abs(toSHZ(a,mid).y-deckHeight(mid))<.00001);
       for(let k=0;k<3;k++)assert(color.getComponent(j,k)>0);
     }
     for(let j=0;j<g.index.count;j+=3){
@@ -33,7 +46,10 @@ test('the paving is continuous with the ferry walk and follows the traffic',()=>
       b.fromBufferAttribute(position,g.index.getX(j+1));
       c.fromBufferAttribute(position,g.index.getX(j+2));
       mid.copy(a).add(b).add(c).multiplyScalar(1/3);
-      assert(Math.abs(toSHZ(mid).y-COURT)<.00013);
+      // The fall tapers to zero on the last approach to a crossing.
+      // Its chord must still follow the cylinder to submillimetre accuracy.
+      const height=(elevation(a)+elevation(b)+elevation(c))/3;
+      assert(Math.abs(toSHZ(mid).y-height)<.00013);
       assert(b.sub(a).cross(c.sub(a)).y>0);
     }
   }

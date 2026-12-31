@@ -38,7 +38,7 @@ const snapshot=()=>page.evaluate(()=>{
     prompt:document.querySelector('#approach')?.textContent,notice:document.querySelector('#toast')?.textContent,
     nearby:!!b.near,personal:b.personal?.p.toArray(),count:b.moved.length,
     ride:r?{personal:b.personal===r,parked:b.parked.indexOf(r),speed:r.speed,grounded:r.grounded,
-      yaw:r.yaw,steer:r.steer,spin:r.spin,crank:r.crank,lean:r.lean,third:r.third,bell:r.bell,
+      yaw:r.yaw,steer:r.steer,spin:r.spin,crank:r.crank,lean:r.lean,third:r.third,bell:r.bell,strikes:r.strikes,
       pitch:r.pitch,speedometer:document.querySelector('#bike-speed')?.textContent}:null};
 });
 const shot=async name=>{
@@ -173,10 +173,12 @@ async function personalRide(){
   assert.ok(coast.ride.speed>1&&coast.ride.speed<sprint.ride.speed&&coast.ride.spin!==sprint.ride.spin);
   assert.equal(coast.ride.crank,sprint.ride.crank);
   await command('bell','r');
+  assert.equal((await snapshot()).ride.strikes,coast.ride.strikes,'Bell sounded before the rider reached it');
   await command('camera','c');
   await advance(.8);
   const chase=await shot('chase');
   assert.ok(chase.ride.third&&chase.ride.bell>coast.ride.bell);
+  assert.equal(chase.ride.strikes,coast.ride.strikes+1,'Camera toggle interrupted or repeated the strike');
   assert.ok(distance(chase.p,chase.eye)>2.3);
   if(touch){
     await contact('touchStart',250,360);await contact('touchMove',340,358);await contact('touchEnd');
@@ -238,8 +240,10 @@ async function borrow(name,p,yaw,docked){
   const r=await mount();
   assert.equal(r.ride.parked,index);
   assert.ok(await page.evaluate(i=>app.bikes.parked[i].taken,index));
+  await command('bell','r');
   await move(.85,'w');
   const rolling=await shot(name);
+  assert.equal(rolling.ride.strikes,1,'Borrowed bike bell did not strike once');
   assert.ok(distance(rolling.p,r.p)>.2,'Could not ride away at '+name);
   await move(1,'s');await dismount();
   assert.deepEqual((await snapshot()).personal,personal);
@@ -249,6 +253,8 @@ async function borrow(name,p,yaw,docked){
 async function returnHome(){
   await startAt([0,.119,-15]);
   await summon();await mount();
+  await command('bell','r');
+  await advance(.11);
   await command('options','m');
   const menu=page.locator('#teleport');
   await page.locator('#options').waitFor();
@@ -261,8 +267,15 @@ async function returnHome(){
   assert.deepEqual(paused.p,before.p);
   assert.equal(paused.ride?.third,before.ride.third);
   assert.equal(paused.ride?.bell,before.ride.bell);
+  assert.equal(before.ride.strikes,0);
+  assert.equal(paused.ride.strikes,0,'The bell fired in the paused menu');
   assert.equal(paused.count,before.count);
   assert.ok(await page.evaluate(()=>app.ui.busy&&!app.input.pressedKeys.size));
+  await page.getByRole('button',{name:'Close settings',exact:true}).click();
+  await advance(.17);
+  assert.equal((await snapshot()).ride.strikes,1,'Opening settings swallowed the bell');
+  await command('options','m');
+  await page.locator('#options').waitFor();
   if(!await menu.evaluate(d=>d.open))await menu.locator('summary').click();
   await page.locator('[data-place="balcony"]').click();
   await advance(.1);

@@ -70,6 +70,56 @@ def swatch(source, level, contrast, roughness, metal, amount=1):
     return rgb(tint), reflect, metal, bump(n, amount)
 
 
+def relief():
+    """Resolve the polishing direction and mould textures in the packed maps.
+
+    Keep the colour photograph and its mip chain unchanged. The line fields
+    are periodic around a tube and broad enough for the 2:1 normal bake.
+    """
+    tool = np.random.default_rng(642207)
+
+    def field(nx, ny):
+        samples = tool.standard_normal((ny, nx))
+        u, v = X*nx, Y*ny
+        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+        u, v = u-i, v-j
+        u, v = u*u*(3.-2.*u), v*v*(3.-2.*v)
+        def row(y):
+            return samples[y % ny, i % nx]*(1.-u) + samples[y % ny, (i+1) % nx]*u
+        return row(j)*(1.-v) + row(j+1)*v
+
+    def tool_marks(tile, height, roughness):
+        i, j = divmod(tile, 4)
+        area = np.s_[i*N:(i+1)*N, j*N:(j+1)*N]
+        # Add slopes before the final normalisation. The green channel
+        # of the packed surface records scatter from unresolved scratches.
+        dy, dx = np.gradient(height)
+        normal[area][..., :2] += np.stack((-dx, dy), axis=2)*127.5
+        rm[area][..., 1] += 255.*np.clip(roughness, -.105, .105)
+
+    # Drawn tube striations run lengthwise. The spun metal button, bell
+    # and ferrules are polished around the axis on a turning fixture.
+    drawn = field(86, 4) + .36*field(49, 13)
+    turned = field(3, 89) + .28*field(7, 43)
+    tool_marks(1, .068*drawn + .018*field(59, 56), .027*drawn + .018*field(11, 8))
+    tool_marks(6, .029*turned, .013*turned + .009*field(13, 14))
+    # Fine orange peel under clear lacquer, and the matt imprint of the
+    # mould on a casing and on injection-moulded controls.
+    lacquer = field(49, 48)
+    tool_marks(0, .028*lacquer, .008*lacquer)
+    for tile, scale in [(2, .069), (7, .039), (8, .048)]:
+        grain = field(87, 92)
+        tool_marks(tile, scale*grain, .031*grain + .014*field(18, 24))
+    # Preserve the larger pores of the scanned hide and the long oak
+    # fibres while adding the shorter ridges left in the wax finish.
+    pores = field(96, 86)
+    tool_marks(3, .058*pores, .027*pores)
+    cut = field(75, 8)
+    tool_marks(4, .037*cut, .018*cut)
+    canvas = field(94, 16) + field(16, 84)
+    tool_marks(5, .052*canvas, .023*canvas)
+
+
 def labels():
     image = Image.new('RGB', (N*3, N*3), '#e8ddb5')
     draw = ImageDraw.Draw(image)
@@ -162,6 +212,7 @@ def bake(cache):
     gauge = screen()
     cell(14, gauge, .22, .08, light=gauge*.91)
     cell(15, *swatch(reuse('corten', .23, (.56,.5), 'fieldmats'), 197, 1.42, .62, .29))
+    relief()
 
 
 def output(dest):

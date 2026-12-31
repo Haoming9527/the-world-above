@@ -5,6 +5,8 @@ import {C,TAU,toXYZ,toSHZ,upAt,groundQuat,wrap} from '../src/base/space.js';
 import {Barriers,Player} from '../src/controls/physics.js';
 import {defaultFov} from '../src/controls/walk.js';
 import {createBikeCamera} from '../src/riding/camera.js';
+import {paddle,spindle,stroke} from '../src/riding/bell.js';
+import {WHEELBASE} from '../src/cycles/wheels.js';
 
 function rig(aspect=16/9,reduce=false,crowd){
   const camera=new PerspectiveCamera(defaultFov(aspect),aspect,.038,26000);
@@ -42,6 +44,29 @@ test('Cockpit framing keeps both grips and the road in view across phone and des
     state.speed=11;run(240);
     between(camera.fov,defaultFov(aspect),99);
     between(project(0,1.5,-42).y,.21,.48);
+  }
+});
+
+test('The thumb contact, released paddle and brass shell fit the default view without a look input',()=>{
+  const axis=new Vector3(0,1,0);
+  const edge=new Vector3(...paddle);
+  const pressed=edge.clone().sub(spindle).applyAxisAngle(axis,-stroke).add(spindle);
+  for(const aspect of [390/844,9/16,1,4/3,16/9,21/9,32/9]){
+    for(const reduce of [false,true]){
+      const {run,state,camera}=rig(aspect,reduce);
+      for(const speed of [0,4.5,11]){
+        state.speed=speed;
+        run(100);
+        for(const part of [spindle,edge,pressed]){
+          const point=part.clone();
+          point.z-=WHEELBASE/2;
+          point.project(camera);
+          between(point.x,-.91,-.035);
+          between(point.y,-.94,-.27);
+          between(point.z,-1,1);
+        }
+      }
+    }
   }
 });
 

@@ -7,6 +7,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {S,Z,ground} from '../src/fold/route.js';
 const touch=process.argv.includes('--touch'),ultra=process.argv.includes('--ultra');
+const bell=process.argv.includes('--bell');
 const q=touch?0:ultra?3:2;
 const w=touch?390:ultra?1920:1600,h=touch?844:w*9/16;
 const out=resolve(process.env.OUT||'../scratch/cycling',touch?'touch':ultra?'ultra':'desktop');
@@ -33,15 +34,17 @@ try{
  console.log(result);
  const bridge=[[S+.05,ground(71,.05),Z(71)],0,-.3],walk=[[0,.119,-9],0,-.11];
  const sample=async(key,n,skip)=>{
-   const rec=await page.evaluate(async({n,skip})=>{
+   const rec=await page.evaluate(async({n,skip,bell})=>{
     const {renderer,user:u,step,bikes}=app;
     const intervals=[],counts=[],triangles=[],work=[];let last,t;
     const stats=xs=>{const sorted=[...xs].sort((a,b)=>a-b);return {mean:xs.reduce((a,b)=>a+b,0)/xs.length,p50:sorted[Math.floor(.50*xs.length)],p95:sorted[Math.floor(.95*xs.length)],max:sorted.at(-1)}};
     let start;
+    const first=bikes.active?.strikes??0;
     for(let i=0;i<n+skip;i++){
       await new Promise(requestAnimationFrame);
       t=performance.now();if(i===skip)start=u.p.clone();
       const begin=performance.now();
+      if(bell&&bikes.active&&i%48===18)bikes.ring();
       step(1/60);
       if(i>=skip){
         work.push(performance.now()-begin);
@@ -52,8 +55,9 @@ try{
       last=t;
     }
     const times=stats(intervals);
-    return {intervals,times,fps:1000/times.mean,work:stats(work),drawCalls:stats(counts),triangles:stats(triangles),distance:u.p.distanceTo(start),kmh:u.speed*3.6,third:bikes.active?.third,gl:renderer.getContext().getError(),...renderer.info.memory};
-   },{n,skip});
+    return {intervals,times,fps:1000/times.mean,work:stats(work),drawCalls:stats(counts),triangles:stats(triangles),distance:u.p.distanceTo(start),kmh:u.speed*3.6,third:bikes.active?.third,strikes:(bikes.active?.strikes??0)-first,gl:renderer.getContext().getError(),...renderer.info.memory};
+   },{n,skip,bell});
+   if(bell&&rec.third!==undefined&&rec.strikes<4)throw Error('Missing bell strikes');
    if(rec.gl)throw Error('gl '+rec.gl);
    console.log(key,rec.fps.toFixed(2),'fps',rec.times.p95.toFixed(2),'ms p95',rec.distance.toFixed(2),'m',rec.kmh.toFixed(1),'kmh',rec.third,rec.drawCalls.p50,rec.triangles.p50);
    result[key]=rec;
@@ -64,8 +68,19 @@ try{
  const start=performance.now();
  await page.keyboard.press('b');await page.waitForFunction(()=>!!app.bikes.personal);
  result.summon=performance.now()-start;
- await page.evaluate(()=>{for(let j=0;j<30;j++)app.step(1/60)});
+ // Include the first submit separately. A cold shader can stall the
+ // first draw even when the input and subsequent ride are responsive.
+ result.firstDraw=await page.evaluate(()=>{
+   const t=performance.now();
+   app.step(1/60);
+   const draw=performance.now()-t;
+   for(let j=1;j<30;j++)app.step(1/60);
+   return draw;
+ });
+ const mount=performance.now();
  await page.keyboard.press('e');await page.waitForFunction(()=>!!app.bikes.active);
+ result.mount=performance.now()-mount;
+ console.log('First summon, submit and mount (ms)',result.summon,result.firstDraw,result.mount);
  await page.keyboard.down('Shift');await page.keyboard.down('w');
  await sample('handlebars',206,87);
  await page.keyboard.press('c');

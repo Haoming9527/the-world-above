@@ -121,6 +121,18 @@ export async function preflight(app,progress){
     }
   }finally{renderer.setRenderTarget(before)}
 
+  // The close bicycle shader first appears when a visitor summons or
+  // borrows a bike. Link it while the district programs are queued.
+  // Streamed and low-memory boots keep the original on-demand path.
+  if(app.bikes?.prepareWorkshop&&!app.settings?.compact&&!gl.isContextLost()){
+    const bike=await app.bikes.prepareWorkshop();
+    renderer.setRenderTarget(view.target);
+    try{
+      renderer.compile(bike,camera,scene);
+      renderer.compile(casters(bike),camera,scene);
+    }finally{renderer.setRenderTarget(before)}
+  }
+
   // The first KHR completion poll can wait behind queued work on ANGLE.
   // Give that queue time to drain, including the first CPU chart read.
   let release;

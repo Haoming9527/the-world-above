@@ -5,6 +5,7 @@ import {tenancy} from '../quay/tenancy.js';
 import {normalHorizon,leafIncidence} from './lobes.js';
 import {airGLSL} from '../land/haze.js';
 import {shadowGLSL} from './blocks.js';
+import {cycleGLSL,cycleShadow,cycleReceivers} from './cycle-shadow.js';
 import {HOME,clamp} from '../base/space.js';
 
 const lighting=/*glsl*/`
@@ -67,15 +68,19 @@ function hook(material,u){
   const fx=material.userData.transport;
   const plant=material.defines?.GALLERY_LIGHTS;
   const pad=!!material.userData.pavingYard;
+  const lane=!!material.userData.cycleLane||pad;
+  const close=!!u.uCycleDepth&&(lane||!!material.userData.cycleDetail);
+  const cloth=!!material.userData.cycleCloth;
   const occupied=!!material.userData.inhabited&&!!u.uDwLayout;
   // Glazing supplies its own outgoing light. Unused volume samplers can
   // otherwise alias the sun's comparison texture on the first unit.
   const yard=!fx&&!window&&!occupied&&!!u.uYardA;
   const pier=!!u.sBerth&&yard&&!window&&!occupied;
-  material.customProgramCacheKey=()=>key+'-quay07-'+Number(window)+'-'+Number(!!fx)+'-'+Number(occupied)+'-'+Number(yard)+Number(pad);
+  material.customProgramCacheKey=()=>key+'-quay08-'+Number(window)+'-'+Number(!!fx)+'-'+Number(occupied)+'-'+Number(yard)+Number(pad)+(close?lane?'L':'C':'');
   material.onBeforeCompile=function(s,r){
     before.call(this,s,r);
     Object.assign(s.uniforms,u);
+    if(close)s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_begin>',cycleReceivers(lane,cloth));
     s.fragmentShader=s.fragmentShader.replace('#include <lights_pars_begin>',`
       #include <lights_pars_begin>
       ${airGLSL}
@@ -83,17 +88,24 @@ function hook(material,u){
       ${pier?lightOnQuay:''}
       ${lighting}
       ${yard?yardGLSL(pad):''}
+      ${close?cycleGLSL:''}
     `).replace('#include <lights_fragment_end>',`
       vec3 wEye=normalize((vec4(-geometryViewDir,0.)*viewMatrix).xyz);
       vec3 wNor=normalize((vec4(geometryNormal,0.)*viewMatrix).xyz);
       vec3 place=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
       vec3 ray=reflect(wEye,wNor);
       vec3 reflected=sampleLane(place,wNor,ray,material.roughness);
+      float available=${pier?(pad?'crossingLight(place,groundUp(place))':'crossingLight(place,wNor)'):'shadowVisibility(place,wNor)'};
       radiance=reflected;
+      #ifdef CYCLE_MIRROR
+        radiance=reflectBars(reflected,ray,uFlux*available,material.roughness);
+        vec4 fittings=tubeReflection(finishTile,ray,uFlux*available,material.roughness);
+        float contrast=1.-smoothstep(.13,.56,material.roughness);
+        radiance+=contrast*(fittings.rgb-radiance*fittings.a);
+      #endif
       ${plant?leafIncidence:`irradiance=PI*${fx?'irradianceAt()':yard?'receiveYard(place,wNor,ambientAt(place,wNor))':'ambientAt(place,wNor)'};`}
       ${normalHorizon('uLocalKey')}
       #include <lights_fragment_end>
-      float available=${pier?(pad?'crossingLight(place,groundUp(place))':'crossingLight(place,wNor)'):'shadowVisibility(place,wNor)'};
       reflectedLight.directDiffuse*=available;
       reflectedLight.directSpecular*=available;
     `).replace('#include <opaque_fragment>',`
@@ -121,7 +133,8 @@ export function civicLight(scene,rig,shadows,renderer,sun,quality){
   const {uniforms:f}=rig;
   // Borrowed cycles can leave the loaded district and release their finishes.
   const hooked=new WeakSet();
-  const u={...f,...shadows.uniforms,
+  const detail=renderer.capabilities.maxTextures>=16?cycleShadow(renderer,sun):null;
+  const u={...f,...shadows.uniforms,...detail?.u,
     uMews:{value:null},uMewsConvolved:{value:0},uMewsWeight:{value:0},uMewsCenter:{value:new T.Vector3()},
     uLiftH:{value:HOME},uLocalKey:{value:new T.Vector3()}
   };
@@ -153,7 +166,7 @@ export function civicLight(scene,rig,shadows,renderer,sun,quality){
       generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter
     });
   }
-  function next(view,force=false){
+  function next(view,force=false,cycle,arms){
     if(paused)return;
     const t=f.uTime.value,h=f.uHour.value;
     // Only adjacent objects use this glossy component. Six equal cube
@@ -185,16 +198,24 @@ export function civicLight(scene,rig,shadows,renderer,sun,quality){
     const w=u.uMewsWeight.value;
     renderer.shadowMap.autoUpdate=false;u.uMewsWeight.value=0;
     const removed=hidden.filter(g=>g.visible);
+    // The probe takes six frames. In first person the previous hand
+    // position and pieces of the bike would be reflected back into the
+    // same surfaces. Those close reflections follow the live fork.
+    if(cycle?.visible)removed.push(cycle);
+    if(arms?.visible)removed.push(arms);
     for(const g of removed)g.visible=false;
-    do {
-      dst.texture.mipmapsAutoUpdate=phase===5;
-      renderer.setRenderTarget(dst,phase);
-      renderer.render(scene,camera.children[phase++]);
-    }while(force&&phase<6);
-    for(const g of removed)g.visible=true;
-    renderer.setRenderTarget(old,oldFace,oldMip);
-    renderer.shadowMap.autoUpdate=a;
-    u.uMewsWeight.value=w;
+    try{
+      do {
+        dst.texture.mipmapsAutoUpdate=phase===5;
+        renderer.setRenderTarget(dst,phase);
+        renderer.render(scene,camera.children[phase++]);
+      }while(force&&phase<6);
+    }finally{
+      for(const g of removed)g.visible=true;
+      renderer.setRenderTarget(old,oldFace,oldMip);
+      renderer.shadowMap.autoUpdate=a;
+      u.uMewsWeight.value=w;
+    }
     if(phase===6){
       const keep=src;src=dst;dst=keep;
       // Integrate the illuminant over the GGX lobe. A box-filtered
@@ -216,11 +237,12 @@ export function civicLight(scene,rig,shadows,renderer,sun,quality){
     for(const [m,g,start] of lamps)m.emissiveIntensity=g*(start+(1-start)*f.uNight.value);
   }
   function dispose(){
+    detail?.dispose();
     convolve?.dispose();ggx?.dispose();convolve=ggx=null;
     src?.dispose();dst?.dispose();src=dst=null;phase=6;
     u.uMews.value=null;u.uMewsWeight.value=0;
   }
-  return {u,decorate,update,next,hidden,dispose,prepare,extend(fn){extend=fn},setQuality(n){
+  return {u,decorate,update,next,hidden,dispose,prepare,detail,extend(fn){extend=fn},setQuality(n){
     if(n===quality)return;quality=n;dispose();
   },pause(v=true){paused=v}};
 }

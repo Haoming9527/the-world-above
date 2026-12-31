@@ -1,7 +1,9 @@
 import { F, PI, TAU, X, Y, Z, sides, shift, between } from './workshop.js';
+import {mudflap,rearLens} from './guard.js';
 
 export const HUB = .350, RADIUS = .353, WHEELBASE = 1.140;
 export const CONTACT = .094;
+export const valveAngle=rear=>rear?3.93:2.36;
 export const POLAR = (z, r, angle, x=0) => [x,HUB+r*Math.cos(angle),z+r*Math.sin(angle)];
 
 // A loaded 42–622 casing. A 3 mm vertical deflection leaves a small flat patch.
@@ -77,7 +79,7 @@ function rim(g,z,rear,skin) {
     }
   }
   if (g.near) {
-    const valve = rear ? 3.93 : 2.36;
+    const valve=valveAngle(rear);
     g.pipe(F.steel,POLAR(z,.266,valve),POLAR(z,.294,valve),.003,10);
     g.pipe(F.matte,POLAR(z,.263,valve),POLAR(z,.278,valve),.0039,10,.004,true);
   }
@@ -178,8 +180,7 @@ function guard(g,z,rear,paint) {
       }
     }
     // A flexible rubber tongue extends the pressed guard behind the wheel.
-    const p = POLAR(z,.369,last+.105);
-    g.box(F.rubber,p,[.052,.004,.086],.0018,[last+.105,0,0]);
+    mudflap(g,z,last+.105);
     if (g.near) for (const sign of sides) {
       g.barrel(F.nickel,POLAR(z,.371,last-.018,sign*.019),[0,Math.cos(last),Math.sin(last)],.003,.004,8);
     }
@@ -187,7 +188,7 @@ function guard(g,z,rear,paint) {
       for(const s of sides)g.pipe(F.black,[s*.029,.302,.777],[s*.020,.337,.774],.0048,g.near?9:5);
       const t=1.43;
       g.box(F.matte,POLAR(z,.374,t),[.043,.014,.063],.005,[t,0,0]);
-      g.box(F.reflector,POLAR(z,.382,t),[.036,.007,.051],.003,[t,0,0]);
+      rearLens(g,POLAR(z,.382,t),t,false);
     }
   }
 }

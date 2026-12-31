@@ -6,13 +6,14 @@ import {bikeAccess,pullOut,stepOff} from './access.js';
 import {createMotion,indoorTitle} from './motion.js';
 import {createBikeCamera} from './camera.js';
 import {createBikeModel} from './model.js';
+import {tailor,cancelFitting} from './tailor.js';
 
 function atRest(b,site){
   b.p.copy(site.p);
   Object.assign(b,{yaw:wrap(site.yaw,TAU),pitch:site.pitch,lean:0,steer:0,speed:0,
     spin:b.spin??0,frontSpin:b.frontSpin??0,crank:b.crank??0,grounded:true,vy:0,
     pedalling:false,braking:false,hopHeld:false,rest:0,impact:0,distance:0,cadence:0,
-    riding:false,bell:0,lastRing:-Infinity,hideRider:true,pickup:null});
+    riding:false,bell:0,strikes:0,lastRing:-Infinity,hideRider:true,pickup:null});
 }
 
 function pose(b){
@@ -45,17 +46,84 @@ export function cycling(app){
   };
   function refresh(){
     near=walking()&&!user.local?access.find():null;
+    if(deferred&&pending&&(!walking()||user.local||app.ui.busy))pending=null;
   }
   function show(b,dt){
     pose(b);
     b.model.root.visible=true;
     b.model.update(b,dt);
   }
+  // Compile a real close model without parking, ticking or drawing it.
+  // Hand that same model to the first matching pickup. Other finishes
+  // share the program, chain geometry, resident mesh and cloth solver.
+  let stock=null;
+  const deferred=!!(app.settings.compact||app.settings.stream);
+  let firstLink=deferred,fitting=null;
+  async function fitRider(gl){
+    let rider;
+    app.crowd.people.prepareCyclist(model=>{rider=model});
+    if(!rider)return;
+    do{
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(gl.isContextLost()||(!pending&&!moved.length)){
+        cancelFitting(rider);
+        return;
+      }
+    }while(!tailor(rider,performance.now()+6));
+  }
+  // Lite has no stock at boot. Submit only the requested model, with the
+  // same target and lights as the real draw. Keep the renderer available
+  // while the driver links. A cached shader can display the parked bike
+  // immediately, even if the outfit is still being fitted.
+  async function link(model,b){
+    const {renderer,view,camera}=app;
+    if(!renderer?.compile||pending?.bike!==b)return;
+    const gl=renderer.getContext();
+    if(gl.isContextLost())return;
+    const before=renderer.getRenderTarget();
+    const face=renderer.getActiveCubeFace?.(),level=renderer.getActiveMipmapLevel?.();
+    let materials;
+    try{
+      renderer.setRenderTarget(view.target);
+      materials=renderer.compile(model.root,camera,scene);
+    }finally{renderer.setRenderTarget(before,face,level)}
+    gl.flush();
+    if(!fitting)fitting=fitRider(gl)
+      .catch(error=>console.warn('Retrying cyclist fit on mount',error))
+      .finally(()=>{fitting=null});
+    // As in Three's compileAsync, include programs already in flight
+    // after a cancelled pickup. Stop polling on cancellation or GL loss.
+    const links=Array.from(materials,m=>renderer.properties.get(m).currentProgram);
+    while(pending?.bike===b&&!gl.isContextLost()&&links.some(p=>p&&!p.isReady()))
+      await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  async function prepareWorkshop(){
+    if(!stock){
+      app.crowd.people.prepareCyclist(tailor);
+      stock=await createBikeModel(app);
+    }
+    return stock.root;
+  }
+  async function assemble(b){
+    if(stock&&b.index===0&&!b.load){
+      const model=stock;
+      stock=null;
+      return model;
+    }
+    const model=await createBikeModel(app,b.index,b.load);
+    if(firstLink)try{
+      await link(model,b);
+    }catch(error){
+      model.dispose();
+      throw error;
+    }
+    return model;
+  }
   // A bicycle keeps its identity and finish when leaving a batch. Its
   // individual rig is only resident near the visitor, never per city slot.
   function ensure(b){
     if(b.model)return Promise.resolve(b.model);
-    if(!b.loading)b.loading=createBikeModel(app,b.index,b.load).then(model=>{
+    if(!b.loading)b.loading=assemble(b).then(model=>{
       model.root.visible=false;
       scene.add(model.root);
       b.model=model;
@@ -69,16 +137,21 @@ export function cycling(app){
     b.model.dispose?.();
     b.model=null;
   }
-  function prepare(b,finish){
+  function prepare(b,finish,summoning=false){
     // Keep the old slot and its collisions until the detailed mesh is ready.
     // A teleport, change of mode or lost target cancels the pending pickup.
     if(pending||app.ui.busy)return false;
-    if(b.model)return finish()!==false;
-    const request=pending={bike:b};
-    ensure(b).then(()=>{
+    if(b.model&&(summoning||!fitting))return finish()!==false;
+    const request=pending={bike:b,summoning};
+    ensure(b).then(async()=>{
+      if(!summoning&&fitting&&request===pending)await fitting;
       if(request===pending){
         pending=null;
-        if(walking()&&!app.ui.busy)finish();
+        const lost=deferred&&app.renderer?.getContext().isContextLost();
+        if(!lost&&walking()&&!app.ui.busy&&finish()!==false){
+          firstLink=false;
+          if(request.ride)mount(b);
+        }
       }
       if(!b.taken&&b!==personal&&pending?.bike!==b)release(b);
     }).catch(error=>{
@@ -105,7 +178,7 @@ export function cycling(app){
       near=b;
       return true;
     }
-    return prepare(b,position);
+    return prepare(b,position,true);
   }
   function follow(b){
     user.p.copy(b.p);user.yaw=b.yaw;user.pitch=-.285+b.pitch*.9;
@@ -159,6 +232,10 @@ export function cycling(app){
   }
   function use(b=near){
     if(active){leave();return true}
+    if(deferred&&pending?.summoning&&(!b||b===near)){
+      pending.ride=true;
+      return true;
+    }
     return mount(b);
   }
   function reset(){
@@ -199,14 +276,15 @@ export function cycling(app){
     }
   }
   return {
-    parked,moved,summon,use,reset,refresh,advance,update,
+    parked,moved,summon,use,reset,refresh,advance,update,prepareWorkshop,
     get active(){return active},get near(){return near},get personal(){return personal},
+    get summoning(){return !!(deferred&&pending?.summoning)},
     get canSummon(){return canSummon()},
     aimed(x,y){return walking()?access.find(x,y):null},
     camera(dt){lens.update(active,dt)},
     toggleCamera(){if(active)lens.toggle(active)},
     look(dx,dy){if(!active)return false;lens.look(dx,dy);return true},
     hop(){if(active?.grounded)jump=true},
-    ring(){if(active){active.bell++;active.lastRing=app.time.elapsed}}
+    ring(){if(active)active.bell++}
   };
 }

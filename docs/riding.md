@@ -6,6 +6,8 @@ Use **W** to pedal, **Shift** to sprint, **A** and **D** to steer and **S** to b
 
 The first ride opens at handlebar height. **C** switches to the following camera and back. Drag to look around independently of steering. The view recenters while the bicycle is moving. Reduced motion in Settings removes pedal bob, banking of the horizon, landing kick and speed zoom.
 
+Look a little down and left and tap **R**. The left wrist rolls, the thumb presses the knurled paddle and the striker releases. A quick second tap rings again without restarting the reach. The index finger can hold the brake throughout.
+
 On a phone or tablet choose **Enter the world**. Tap a parked bike or the bicycle control, then use **Ride bicycle**. Push the left thumb forward to pedal, farther forward to sprint and back to brake. Steer sideways with that thumb and look with the other. The camera, bell, jump and dismount controls appear during a ride. A large WebGL 2 world can exceed a handheld browser’s memory budget. An ordinary reload returns to the invitation page.
 
 ## Construction
@@ -16,9 +18,29 @@ The [fleet survey](../src/riding/parking.js) indexes both rows at Market Avenue,
 
 The [bicycle](../src/riding/model.js) reuses the original [Aster frames, atlas and materials](cycles.md). Wheel travel drives the 50/22 gear ratio while pedalling. Coasting disengages the crank. The [rider](../src/riding/character.js) follows the moving pedals, grips and brake levers. The bell, hub clicks, drivetrain, braking, landing and tyre sounds follow the [game audio field](../src/audio/riding.js). The camera uses the same world orientation and obstruction data as the ride. A [cycling photograph in Amsterdam](https://timesofindia.indiatimes.com/travel/destinations/cycling-in-amsterdam-is-set-to-get-even-more-fun/articleshow/69232366.cms) informed the handlebar composition. It is a reference only. The feature adds no external media or services.
 
+### Hands and hardware
+
+The [bell mechanism](../src/riding/bell.js) drives the gesture, lever, chime and nearby pedestrians from the same simulation clock. The [thumb](../src/riding/thumb.js) meets the paddle after 125 ms, follows its arc to the strike at 181 ms and relaxes back to the grip by 492 ms. Both cameras use the same deforming mesh. The [gloves](../src/residents/mitt.js) share the fleet’s leather colour and roughness maps. The stitching, open cotton knit and moving folds follow the cloth in its original pose. Photographs of [crocheted riding gloves](https://en.zalando.de/gusti-leder-other-accessories-braun-gug54a000-o11.html) and a [brass thumb bell](https://snapklik.com/en-ca/product/classic-brass-bike-bell-vintage-style-golden-bicycle-ring-bell-for-adult-cruisers-and-beach-bikes-crisp-and-pleg-sound/0I4S4PZ7FJ9P5) informed the details. The game contains no copies of those photographs.
+
+At close range the rolling assembly replaces the fleet belt with a [120-link chain](../src/riding/chain.js) using the same pitch path. A shared 16-bit geometry buffer holds both bicycle styles. The [saddle](../src/riding/saddle.js) moves 24 mm under load, with 17 mm of post travel and 7 mm of spring compression. The [head unit](../src/riding/computer.js) reads battery percentage at rest when parked and speed while mounted. Its cover and the brass dome use the street reflection probe. The bell adds an approximate reflection of nearby hands, controls and stem.
+
+The [local sun pass](../src/light/cycle-shadow.js) covers 2.64 m around the ridden bike or nearest bike the visitor has moved. It uses the same light direction as the district. The two shadow maps share visibility, so the same shadow cannot darken the surface twice. Lite skips this extra pass. At Ultra the single 1536 × 1536 target uses about 6.75 MiB for its red and 16-bit depth attachments, excluding driver overhead.
+
+The [cloth fit](../src/riding/seams.js) joins the cut edges of the glove before posing the thumb. The sleeve takes up excess length above the cuff and the web of the glove folds under pressure. The [woven cuff reference](https://www.blueowl.us/products/herringbone-officers-shirt-in-sage) informed the weave and seam construction. The thumb has its own knit panel cut to the curved surface. Tests measure stitch spacing, seam separation and the distance from the fingertip to the lever through the press.
+
+The left cuff turns with the wrist. The loose sleeve follows with a 41 ms time constant, so it still settles after the thumb returns. A shared fold profile moves the cloth, its shadow and the fine creases in the weave. Pausing holds the gesture. Getting off cancels any queued strike and releases the sleeve.
+
+Each of the six finishes has a consistent [wear pattern](../src/cycles/service.js) across the racks, passing traffic and close model. Look for rubbed tyre tape, spray behind the rear reflector and two worn tracks under the load straps. The [brass reflection](../src/riding/brass.js) combines the environment probe with simplified local shapes for the moving rider, basket and controls. Small details outside those shapes cannot appear in the reflection.
+
+The polished bell uses three samples of [Querry’s optical constants for 70/30 brass](https://refractiveindex.info/?shelf=other&book=Cu-Zn&page=Querry-Cu70Zn30) to approximate red, green and blue reflectance. The screw recess and rolled edge retain their oxide. A separate [surface treatment](../src/riding/patina.js) puts oil between the chain plates and keeps the pins bright, flattens the grain on the saddle and darkens the grips where hands rest.
+
+The [shutter](../src/optics/travel.js) uses the speed of the wheels and direction of travel to integrate movement on the nearby road. The final colour pass samples the existing depth buffer. A depth discontinuity at a hand, kerb or wheel excludes both taps of a sample pair. The effect falls to zero at 12 m from the camera or 14 cm above the road plane. It stays off when stationary, on foot, in reduced motion and on the fallback renderer.
+
+On a full desktop start, [preflight](../src/view/preflight.js) prepares a single reusable close bicycle and fits the cyclist before the first ride. It leaves the scene and rack inventory untouched. Compact and streamed starts [defer this work](../src/riding/index.js) until requested to keep launch memory lower. On a cold graphics driver the first bicycle can take about a second to appear. Pressing **E** during that first summon queues a mount. Teleporting cancels the pickup and leaves the previous parking space intact.
+
 ## Repeating the checks
 
-Run these commands from the repository after installing dependencies. The browser checks use a production build. The last command starts a development server for the full parking inventory and tests the sheltered mill exit with the controls.
+Run these commands from the repository after installing dependencies. The browser checks use a production build, except for `riding-world.mjs` without `dist`. That command starts a development server, checks every parking bay and tests the sheltered mill exit with the controls.
 
 ```sh
 npm run verify
@@ -26,12 +48,13 @@ node tests/riding.mjs
 node tests/riding.mjs --touch
 node tests/riding-world.mjs dist
 node tests/riding-world.mjs
+node scripts/cycles/verify.mjs
+node tests/riding-perf.mjs --bell
 ```
 
 With matching Playwright browser binaries, run `node tests/riding-engines.mjs webkit` and `node tests/riding-engines.mjs firefox`. Set `TEST_BROWSER` to a local launcher if needed. WebKit runs the touch entrance and Firefox runs the desktop path. These are browser tests. Physical phone memory, battery and thermal limits need separate device checks.
 
-
-For frame pacing, run `node tests/riding-perf.mjs` on an idle display. Pass `--ultra` for 1920 × 1080 Ultra or `--touch` for the compact 390 × 844 viewport on the same GPU. The test advances one 1/60 s simulation step per browser animation callback and times the actual intervals between them. It holds adaptive resolution off. It measures the street before and after a ride, with separate 206-frame samples in the cockpit and chase views. The recordings made for review use a fixed frame clock and are unsuitable for measuring live frame rate.
+For frame pacing, run `node tests/riding-perf.mjs --bell` on an idle display. It rings the bell every 48 frames during the ride. Add `--ultra` for 1920 × 1080 Ultra or `--touch` for the compact 390 × 844 viewport on the same GPU. The test advances one 1/60 s simulation step per browser animation callback and times the actual intervals between them. It holds adaptive resolution off. It measures the street before and after a ride, with separate 206-frame samples in the cockpit and chase views. The recordings made for review use a fixed frame clock and are unsuitable for measuring live frame rate.
 
 ### Local frame timing
 
@@ -39,8 +62,8 @@ In Chrome on Linux ARM64 with ANGLE OpenGL and an NVIDIA GB10, each view timed 2
 
 | Quality and drawing buffer | First person, fps | Chase, fps | First person, 95th percentile interval | Chase, 95th percentile interval |
 |---|---:|---:|---:|---:|
-| High · 1600 × 900 | 60.0 | 60.0 | 19.6 ms | 17.6 ms |
-| Ultra · 1920 × 1080 | 57.7 | 54.1 | 23.8 ms | 25.2 ms |
-| Lite · 390 × 844, touch emulation on the same desktop | 59.7 | 60.0 | 17.8 ms | 17.4 ms |
+| High · 1600 × 900 | 59.4 | 60.0 | 20.3 ms | 20.5 ms |
+| Ultra · 1920 × 1080 | 55.1 | 52.4 | 24.8 ms | 26.1 ms |
+| Lite · 390 × 844, touch emulation on the same desktop | 59.7 | 60.0 | 18.2 ms | 17.7 ms |
 
-The compact measurement checks layout and rendering on this GPU. It cannot predict phone performance or iPhone memory use. The first-person stretch covered 24.35 m and the chase stretch covered 35.68 m. The bike finished at 39.6 km/h. All three runs reported zero WebGL errors.
+The compact measurement checks layout and rendering on this GPU. It cannot predict phone performance or iPhone memory use. The first summon took 55 ms on High, 54 ms on Ultra and 1,076 ms on Lite, before submitting the first frame with a bike. The first-person stretch covered 24.35 m and the chase stretch covered 35.68 m. Each stretch, including its warm-up, registered six strikes. The bike finished at 39.6 km/h. All three runs reported zero WebGL errors.

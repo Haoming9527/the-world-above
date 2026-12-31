@@ -26,10 +26,13 @@ export async function createBikeModel(app,index=0,load=false){
   const fork=vehicle.skeleton.bones[joints.fork].matrixWorld;
   const lod=vehicle.body.children[0];
   const bicycle=lod.levels[0].object.children[0];
+  const caster=bicycle.geometry;
   const contact=supportPatches(root,frame,ground,bicycle);
   const hasProbe=!!quay.light.u?.uMews;
+  bicycle.material.userData.cycleBasket=index%2===0;
   const display=instrument(bicycle.material,hasProbe);
   const finish=roadFinish(bicycle.material,hasProbe);
+  bicycle.material.userData.cycleDetail=true;
   quay.light.decorate(root);
   let tier;
   function update(state,dt=0){
@@ -41,15 +44,16 @@ export async function createBikeModel(app,index=0,load=false){
     }
     state.lamps=state.riding?smooth(.024,.66,app.rig.uniforms.uNight.value):0;
     display(state,app.rig.uniforms.uNight.value);
-    finish(state);
     // First resolve the steered fork and both tyre patches, then seat
     // the rider and let ankle pitch drive the two independent pedals.
     vehicle.drive({steer:state.steer});
     contact.align(state,fork,dt);
     character.update(state,dt);
+    finish(state,character.signal);
     if(!state.riding)state.saddleDrop=state.rightPitch=state.leftPitch=0;
     vehicle.drive(state);
-    contact.parked.value=1-adjust.update(state,dt);
+    const inspect=tier>0&&(state.riding||app.camera?.position.distanceToSquared(root.position)<64);
+    contact.parked.value=1-adjust.update(state,dt,character.signal,inspect);
   }
   function dispose(){
     character.update({riding:false},0);
@@ -58,5 +62,5 @@ export async function createBikeModel(app,index=0,load=false){
     adjust.dispose();
     vehicle.dispose();
   }
-  return {root,update,dispose};
+  return {root,update,dispose,shadowLayer:bicycle.parent,caster};
 }

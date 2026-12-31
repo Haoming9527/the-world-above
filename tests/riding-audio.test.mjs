@@ -6,6 +6,7 @@ import { frame, RIM } from '../src/audio/acoustics.js'
 import { bellPoint, createRidingAudio } from '../src/audio/riding.js'
 import { createField } from '../src/audio/field.js'
 import { listening } from '../src/controls/walk.js'
+import { bellGesture } from '../src/riding/bell.js'
 import { mechanism } from '../src/civic/articulation.js'
 import { FRONT, PITCH, REAR } from '../src/cycles/drive.js'
 import { HUB, WHEELBASE } from '../src/cycles/wheels.js'
@@ -13,7 +14,7 @@ import { groundQuat, toXYZ } from '../src/base/space.js'
 
 const tau=2*Math.PI
 const bike=()=>({p:new Vector3(0,.119,6),yaw:0,pitch:0,lean:0,steer:0,spin:0,crank:0,
-  grounded:true,speed:0,pedalling:false,cadence:0,braking:false,impact:0,bell:0})
+  grounded:true,speed:0,pedalling:false,cadence:0,braking:false,impact:0,bell:0,strikes:0})
 const near=(a,b,eps=1e-7)=>assert(Math.abs(a-b)<eps,`${a} should be near ${b}`)
 
 function capture() {
@@ -138,6 +139,8 @@ test('The complete listening path keeps one-frame rings and landings even betwee
   for(const fps of [17,30,60,144]){
     const {ctx,mix,shots}=capture()
     const field=createField(ctx,mix,()=>.213),b=bike()
+    const gesture=bellGesture()
+    b.riding=true
     const app={bikes:{active:b}},cam=new PerspectiveCamera()
     const user={p:b.p,phase:0,distance:.036,speed:2}
     cam.position.copy(toXYZ(0,1.66,6))
@@ -152,8 +155,10 @@ test('The complete listening path keeps one-frame rings and landings even betwee
       b.p.z=6-4*time.elapsed
       cam.position.z=b.p.z
       if(i===1||i===fps+1)b.bell++
+      gesture.update(b,1/fps,time.elapsed)
       b.impact=i===fps+2?2.56:0
       scene.update()
+      assert.equal(shots.filter(s=>s.name==='cycleBell').length,b.strikes,'Strike must sound on the same frame')
     }
     const rings=shots.filter(s=>s.name==='cycleBell')
     assert.equal(rings.length,2)
@@ -161,7 +166,7 @@ test('The complete listening path keeps one-frame rings and landings even betwee
     assert.equal(shots.filter(s=>s.name.startsWith('concrete')).length,0)
     const p={...rings[0].position}
     rings[0].move(p)
-    assert(p.z<rings[0].position.z-7)
+    near(rings[0].position.z-p.z,4*(time.elapsed-Math.ceil(.181*fps)/fps))
     app.bikes.active=null
     for(let i=1;i<36;i++){
       ctx.currentTime=time.elapsed=2+i/fps
