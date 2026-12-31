@@ -103,6 +103,7 @@ export function streetIntegral(roots,definition,cache,rig,{gain=1.13,base=.178}=
       u.mapSky.value=sky;u.mapBeam.value=beam;u.mapLamp.value=lamp;
       stream=null;
     }).catch(error=>{
+      if(app.depot?.signal?.aborted)return;
       console.warn('Retrying shop lighting',error);
       retryAt=performance.now()+delay;delay=Math.min(delay*2,30000);
     }).finally(()=>{inFlight=false});

@@ -28,6 +28,9 @@ async function press(selector){
 }
 try{
   await page.waitForFunction(()=>document.querySelector('#curtain')?.offsetWidth>0);
+  assert.equal(await page.locator('.invitation').count(),0);
+  assert(!await page.locator('#lite-link').isVisible());
+  assert(!await page.locator('#system-note').isVisible());
   await page.evaluate(()=>document.fonts.ready);
   await shot('cover');
   await page.waitForFunction(()=>window.app||document.querySelector('#curtain .problem'),{},{timeout:70000});

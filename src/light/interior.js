@@ -18,7 +18,10 @@ const queues=new WeakMap();
 function queueRoom(depot,path,folder){
   const job=(queues.get(depot)??Promise.resolve()).then(async()=>{
     const maps=[],controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),35000);
+    if(depot.signal?.aborted)throw depot.signal.reason;
+    const cancel=()=>controller.abort();
+    depot.signal?.addEventListener('abort',cancel,{once:true});
+    const timeout=setTimeout(cancel,35000);
     let packed=false;
     try{
       for(const id of ['sky','sun','lamp','aux']){
@@ -37,6 +40,7 @@ function queueRoom(depot,path,folder){
         t.flipY=false;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;
         t.needsUpdate=true;
         maps.push(t);
+        if(controller.signal.aborted)throw controller.signal.reason;
         depot.uploadPlate(t);
       }
       const result=depot.lightComponents(maps,path);
@@ -45,8 +49,9 @@ function queueRoom(depot,path,folder){
       return result;
     }finally{
       clearTimeout(timeout);
+      depot.signal?.removeEventListener('abort',cancel);
       for(const t of maps){
-        if(!packed)t.dispose();
+        if(!packed&&!depot.signal?.aborted)t.dispose();
         t.image?.close?.();
         t.image=null;
       }

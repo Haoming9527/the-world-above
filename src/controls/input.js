@@ -48,6 +48,7 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip,bikes}) {
     ui.interact('use');
   }
   function keydown(e){
+    if(canvas.inert)return;
     const key=e.code;
     if(e.ctrlKey&&key!=='ControlLeft'&&key!=='ControlRight'&&!user.flight||e.metaKey||e.altKey||!bindings.has(key))return;
     if(ui.busy){

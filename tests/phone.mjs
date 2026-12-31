@@ -48,6 +48,8 @@ try{
     await page.locator('#watch').waitFor();
     const enter=page.locator('#enter-world');
     assert.ok(await enter.isVisible());
+    assert.equal((await enter.innerText()).trim(),'Enter the world');
+    assert(!await page.getByText(/Lite|Device requirements/).count());
     assert.equal(await enter.getAttribute('href'),'/?ride=1');
     if(model==='iPhone recovery')assert.equal(page.url(),new URL('/',url).href);
     await page.evaluate(()=>document.fonts.ready);

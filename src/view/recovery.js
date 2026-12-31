@@ -1,85 +1,72 @@
-import {handheld} from '../base/device.js';
-
-// Rebuilding the scene recreates transient fields, packed geometry released
-// after upload and the moving probes as a unit. Keep this retry local to the
-// interrupted tab. A second fault must never trigger a reload loop.
-const key='tamarindRecovery',grace=120000;
-
-export function rescueEntry(state,when=Date.now()){
-  const earlier=state?.[key];
-  return Number.isFinite(earlier)&&when>=earlier&&when-earlier<grace;
-}
-
-export function recovery(canvas,curtain){
-  const retry=rescueEntry(history.state);
-  let lost=false,timer,done=false;
-  const message=(heading,detail,text,action)=>{
-    curtain.classList.remove('ready');
-    const panel=document.createElement('div'),title=document.createElement('h2');
-    const p=document.createElement('p'),button=document.createElement('button');
-    panel.className='problem';
-    title.textContent=heading;p.textContent=detail;button.textContent=text;
-    button.type='button';button.onclick=action;
-    panel.append(title,p,button);
-    curtain.replaceChildren(panel);
-    button.focus({preventScroll:true});
-  };
-  const reload=()=>location.reload();
-  function mark(){
-    try{
-      // Preserve a voluntary game entry for this one retry. The entry
-      // point consumes the flag again before allocating a WebGL context.
-      const address=new URL(location.href);
-      if(handheld())address.searchParams.set('ride','1');
-      history.replaceState({...history.state,[key]:Date.now()},'',address.href);
-      return true;
-    }
-    catch{return false}
+// Context restoration cannot reconstruct the streamed scene. Let the visitor
+// choose a new session. Never re-open a heavy scene on a timer or GL event.
+export function recovery(canvas,curtain,lite,clear){
+  const session=new AbortController();
+  const link=curtain.querySelector('#lite-link');
+  if(lite){
+    link.hidden=true;
+    curtain.querySelector('#delayed p').textContent='Lite is still loading. You can keep waiting or watch the trailer without loading the city.';
   }
-  function stopped(){
-    if(done)return;
-    done=true;
-    clearTimeout(timer);
-    message('The view was interrupted',
-      'Your browser released the graphics memory. You can return to the apartment with lighter graphics.',
-      'Return in Lite mode',()=>{mark();reload()});
-  }
-  function restored(){
-    if(!lost||done)return;
-    clearTimeout(timer);
-    if(!mark()){stopped();return}
-    done=true;reload();
-  }
-  function onLoss(event){
-    event.preventDefault();
-    if(lost||done)return;
-    lost=true;
+  const message=(heading,detail,offerLite)=>{
+    if(session.signal.aborted)return;
+    session.abort();
+    clear?.();
+    canvas.inert=true;
     const app=window.app;
     app?.renderer.setAnimationLoop(null);
     app?.sound.dispose();
     if(document.pointerLockElement)document.exitPointerLock?.();
     document.querySelector('dialog[open]')?.close();
     document.getElementById('hud').hidden=true;
-    if(rescueEntry(history.state)){stopped();return}
-    message('Recovering the view',
-      'The graphics connection was interrupted. This tab will reopen at home in Lite mode.',
-      'Reopen now',restored);
-    timer=setTimeout(stopped,9000);
+    curtain.classList.remove('ready','stalled');
+    const panel=document.createElement('div'),title=document.createElement('h2');
+    const p=document.createElement('p'),button=document.createElement('button');
+    const watch=document.createElement('a'),actions=document.createElement('div');
+    panel.className='problem';
+    actions.className='exit-options';
+    const tag=document.createElement('span');
+    tag.className='caption';tag.textContent='The World Above';
+    title.textContent=heading;p.textContent=detail;
+    button.type='button';
+    const lighter=offerLite&&!lite;
+    button.textContent=lighter?'Start in Lite':'Try again';
+    button.onclick=()=>{
+      const target=new URL('/',location.origin);
+      target.searchParams.set('ride',lighter||lite?'lite':'1');
+      if(new URLSearchParams(location.search).has('freeze'))target.searchParams.set('freeze','');
+      location.replace(target);
+    };
+    watch.href='/?trailer=play';watch.textContent='Watch trailer';
+    actions.append(button,watch);
+    panel.append(tag,title,p,actions,curtain.querySelector('#system-note'));
+    curtain.replaceChildren(panel);
+    button.focus({preventScroll:true});
+  };
+  function interruption(stage){
+    message('Loading was interrupted','The last step was “'+stage+'”. Close unused apps and tabs, then '+
+      (lite?'try again or switch to a computer with more available memory.':'try Lite to use less graphics memory.'),true);
+  }
+  function noGraphics(){
+    message('WebGL 2 is unavailable',
+      'Turn on graphics acceleration in your browser settings and restart the browser. You can also try a different desktop browser.',false);
+  }
+  function onLoss(event){
+    event.preventDefault();
+    message('The view was interrupted',lite?
+      'The browser lost its graphics connection in Lite mode. Close other apps and tabs, or try a computer with more available graphics memory.':
+      'The browser lost its graphics connection. Close other apps and tabs, then try Lite. It uses less graphics memory and starts you back at the apartment.',true);
   }
   canvas.addEventListener('webglcontextlost',onLoss);
-  canvas.addEventListener('webglcontextrestored',restored);
+  // Three normally reinitializes a restored context. This session is over.
+  canvas.addEventListener('webglcontextrestored',e=>{if(session.signal.aborted)e.stopImmediatePropagation()});
   function problem(error){
-    if(lost||done)return;
-    done=true;
+    if(session.signal.aborted)return;
     console.error(error);
-    const gl=error?.message?.includes('WebGL 2');
     const stage=curtain.querySelector('#prelude')?.textContent||'startup';
     const detail=error?.message==='Canvas memory exhausted'?
-      'The browser ran out of canvas memory. Close other tabs and try again.':
-      'Loading stopped during “'+stage+'”. Check your connection and try again.';
-    message('Unable to enter',gl?'This world needs WebGL 2. Try a browser with hardware acceleration enabled.':
-      detail,'Reload in Lite mode',()=>{mark();reload()});
+      'The browser ran out of canvas memory. Close unused tabs and apps, or switch to a computer with more available memory.':
+      'Loading stopped during “'+stage+'”. Check your connection and close unused tabs before trying again.';
+    message('Unable to enter',detail,true);
   }
-  return {retry,problem,get lost(){return lost}};
+  return {lite,problem,noGraphics,interruption,signal:session.signal,get lost(){return session.signal.aborted}};
 }
-

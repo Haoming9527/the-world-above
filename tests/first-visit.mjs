@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 
 const file=resolve(process.argv[2]||'../scratch/startup.json');
 const out=resolve(process.env.DIST||'dist');
-const touch=process.env.TOUCH==='1';
+const touch=process.env.TOUCH==='1',lite=process.env.LITE==='1';
 const rate=Number(process.env.MBPS??100),rtt=Number(process.env.RTT??72);
 const types={'.js':'text/javascript','.html':'text/html','.json':'application/json','.css':'text/css',
   '.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg',
@@ -99,7 +99,7 @@ try{
     });
   });
   const deadline=240000;
-  await page.goto(url,{waitUntil:'domcontentloaded',timeout:deadline});
+  await page.goto(lite?url+'?ride=lite':url,{waitUntil:'domcontentloaded',timeout:deadline});
   await page.waitForFunction(()=>window.app||document.getElementById('curtain')?.innerText?.includes('Unable'),null,{timeout:deadline});
   if(!await page.evaluate(()=>!!window.app)){
     const state=await page.locator('#curtain').innerText();
@@ -123,7 +123,8 @@ try{
   const entry=marks.find(m=>m[1]==='first frame submitted')?.[0]||ready;
   const initial=entries.filter(r=>r.start<=entry&&r.encoded>0);
   const duplicates=Array.from(new Set(initial.filter((v,i,a)=>a.findIndex(e=>e.url===v.url)<i).map(v=>v.url)));
-  const summary={touch,rate,rtt,entries:initial.length,encoded:initial.reduce((a,r)=>a+r.encoded,0),
+  if(lite)assert.equal(result.tier,0);
+  const summary={touch,lite,rate,rtt,entries:initial.length,encoded:initial.reduce((a,r)=>a+r.encoded,0),
     ms:entry,last:Math.max(...initial.map(r=>r.end)),duplicates,marks};
   await mkdir(dirname(file),{recursive:true});
   await writeFile(file,JSON.stringify({summary,requests,result,log,errors},null,2));

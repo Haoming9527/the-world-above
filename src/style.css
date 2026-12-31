@@ -44,9 +44,27 @@ progress{height:2px;display:block;appearance:none;width:100%;border:none;color:v
 progress::-webkit-progress-bar{background:#ffffff1c}
 progress::-webkit-progress-value{background:var(--amber);transition:width .5s}
 progress::-moz-progress-bar{background:var(--amber)}
-.problem{padding:2rem;text-align:center;max-width:42rem;max-height:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
-.problem p{margin:1rem auto 2rem}
-.problem button{background:var(--paper);color:#17302f;padding:.7rem 1.25rem;border-radius:3rem}
+#curtain.stalled{overflow:auto;justify-content:flex-start;padding:var(--top) var(--left) var(--bot);touch-action:pan-y}
+#curtain.stalled .sunwall{display:none}
+#curtain.stalled .folio{margin:auto 0 1.5rem}
+#curtain.stalled .orrery{width:70px;margin:0 0 1.2rem}
+#curtain.stalled h1{font-size:clamp(2.25rem,6vw,4.25rem)}
+#curtain.stalled .register{position:static;transform:none;margin-bottom:2rem}
+.loading-help,.problem{text-align:center;position:relative;max-width:34rem}
+.loading-help{margin-bottom:auto}
+.problem{padding:var(--top) var(--right) var(--bot) var(--left);max-height:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.problem h2,.loading-help h2{font-size:clamp(2rem,5vw,3.36rem);text-wrap:balance}
+.problem .caption{display:block;margin-bottom:1.3rem}
+.loading-help h2{font-size:2rem}
+.problem p,.loading-help p{margin:1rem auto 1.5rem;line-height:1.6;text-wrap:pretty;color:#d7e1dd}
+#system-note{display:block;margin-top:1.6rem;font-size:.85rem;line-height:1.65;color:var(--faint);text-wrap:balance}
+#curtain a{color:var(--paper)}
+.exit-options{display:flex;align-items:center;gap:.65rem;justify-content:center;flex-wrap:wrap}
+.exit-options>*{display:inline-flex;align-items:center;justify-content:center;border:1px solid #fdf5e957;
+  min-height:48px;padding:.63rem 1.3rem;text-decoration:none;font-weight:640;border-radius:3rem}
+#curtain .exit-options>:first-child{background:var(--paper);border-color:transparent;color:#153030}
+#curtain .exit-options>:hover{background:#ffdeb5;color:#12232a}
+#curtain noscript{max-width:28rem;text-align:center;margin:2rem 1rem 0;position:relative}
 #hud{user-select:none;pointer-events:none;-webkit-user-select:none;position:fixed;inset:0;opacity:0;transition:opacity .58s .82s;line-height:1.38}
 #hud.active{opacity:1}
 #hud button,.switchbank,.instrument,.sheet,dialog{pointer-events:auto}

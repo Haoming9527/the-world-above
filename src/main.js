@@ -1,5 +1,4 @@
 import {cycling} from './riding/index.js';
-import {guardedStart} from './view/interrupted.js';
 import {clearStaging} from './intake/staging.js';
 import {drain,rest} from './view/pacing.js';
 import {residentRooms} from './view/resident.js';
@@ -12,7 +11,6 @@ import {lightRig,DAWN} from './base/day.js';
 import {HOME,clamp} from './base/space.js';
 import {threshold} from './view/threshold.js';
 import {getRenderer,film} from './view/film.js';
-import {recovery} from './view/recovery.js';
 import {display,profile} from './view/performance.js';
 import {createClouds} from './clouds/index.js';
 import {createRiver} from './river/index.js';
@@ -76,11 +74,12 @@ function dawn(fraction,message){
 let checkpoint;
 const log=step=>console.info(step,Math.round(performance.now()-start));
 const canvas=document.getElementById('world');
-const startup=recovery(canvas,curtain);
-async function enter(settings){
-  if(startup.retry)Object.assign(settings,{tier:0,compact:true,adaptive:true,stream:true});
+export async function enter(startup,gl,mark){
+  checkpoint=mark;
+  const settings=profile(new URLSearchParams(location.search));
+  if(startup.lite)Object.assign(settings,{tier:0,compact:true,adaptive:true,stream:true,lean:true,parallel:2});
   const quality=settings.tier,scene=new T.Scene();
-  const renderer=getRenderer(canvas),camera=new T.PerspectiveCamera(defaultFov(innerWidth/innerHeight),innerWidth/innerHeight,.038,26000);
+  const renderer=getRenderer(canvas,gl),camera=new T.PerspectiveCamera(defaultFov(innerWidth/innerHeight),innerWidth/innerHeight,.038,26000);
   if(renderer.capabilities.maxTextureSize<4096)settings.compact=true;
   const depot=assets((i,n)=>{
     dawn(.35*i/(n+1),i>18?'Opening the garden':null);
@@ -89,16 +88,20 @@ async function enter(settings){
   // Keep their original uploads in the first probe, before input starts.
   depot.loader.stageShops=quality===0;
   depot.loader.storefrontReady=settings.stream;
-  depot.uploadPlate=t=>renderer.initTexture(t);
-  depot.lightComponents=lightComponents(renderer);
+  // A restore can arrive while a deferred room is still decoding. Never
+  // upload to the new context or recycle handles from the lost one.
+  depot.signal=startup.signal;
+  depot.uploadPlate=t=>{if(!startup.lost)renderer.initTexture(t)};
+  const packLight=lightComponents(renderer);
+  depot.lightComponents=(maps,path)=>startup.lost?maps:packLight(maps,path);
   depot.maxTextures=renderer.capabilities.maxTextures;
   depot.field=createFieldSurfaces(depot.loader,{compact:settings.compact});
-  const rig=lightRig(),view=film(renderer,scene,camera,rig,quality,startup.retry||settings.lean);
+  const rig=lightRig(),view=film(renderer,scene,camera,rig,quality,settings.lean);
   const sun=solar(scene,renderer,rig,quality);
   const time=calendar(settings.freeze);
   const barriers=new Barriers(),user=new Player(camera,barriers);
   const shadows=streetShadow(renderer,rig,quality);
-  const screen=display(settings,camera,view,renderer,[view,sun,shadows]);
+  const screen=display(settings,camera,view,renderer,[view,sun,shadows],startup.signal);
   softenShadows(quality);
   const sound=createAudio({portable:settings.compact});sound.setEnabled(settings.sound);
   const weather=createClouds({renderer,uniforms:rig.uniforms});
@@ -135,6 +138,7 @@ async function enter(settings){
   };
   const listen=app.listen=listening(sound,world,user,camera,actions,home,points,time,app);
   await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,4000))]);
+  if(startup.lost)return;
   const quay=app.quay=createQuay(app,quality,topCache);
   markPromenade(app);
   dawn(.4);
@@ -163,6 +167,7 @@ async function enter(settings){
   visitor.setLightField(indirect.uniforms);
   dawn(.65);
   if(settings.stream)await rest();
+  if(startup.lost)return;
   aheadOfStreet(depot,'trees');
   const finishUploads=firstPass(app,peninsula);
   const releaseRooms=settings.stream&&settings.compact?residentRooms(scene,renderer.getContext()):null;
@@ -276,11 +281,13 @@ async function enter(settings){
   // including its sample count, before a vehicle enters the near tier.
   dawn(.83);
   if(settings.stream)await rest();
+  if(startup.lost)return;
   await preflight(app,n=>dawn(.87+n*.063));
   if(startup.lost)return;
   finishUploads();
   log('compiled');dawn(.94,'First light');
   if(time.freeze)await land.detail(renderer,true);
+  if(startup.lost)return;
   if(settings.stream)await draw(0,true);
   else draw();
   releaseRooms?.();
@@ -298,13 +305,3 @@ async function enter(settings){
   curtain.classList.add('ready');ui.start();
   if(!time.freeze)land.detail(renderer).catch(e=>console.warn('Running with base terrain',e));
 }
-const settings=profile(new URLSearchParams(location.search));
-function launch(mark,clear){
-  checkpoint=mark;
-  enter(settings).then(()=>{if(clear)setTimeout(clear,3500)},error=>{
-    clear?.();
-    startup.problem(error);
-  });
-}
-if(settings.stream&&!startup.retry)guardedStart(curtain,launch);
-else launch();

@@ -1,3 +1,4 @@
+import {worldContext} from './context.js';
 import {createDepthOfField,depthOfFieldGLSL} from '../optics/index.js';
 import {sceneSamples,plateBudget} from './samples.js';
 import {strayTransport,strayGLSL} from '../optics/stray.js';
@@ -12,9 +13,7 @@ import * as T from 'three';
 const fullscreen=new T.BufferGeometry();
 fullscreen.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
 
-export function getRenderer(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:false,powerPreference:'high-performance',antialias:false,depth:true,stencil:false,desynchronized:false});
-  if(!gl)throw Error('WebGL 2 is needed to enter.');
+export function getRenderer(canvas,gl=worldContext(canvas)){
   const reverse=!!gl.getExtension('EXT_clip_control');
   const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:false,antialias:false,reversedDepthBuffer:reverse,logarithmicDepthBuffer:!reverse,powerPreference:'high-performance'});
   renderer.info.autoReset=false;

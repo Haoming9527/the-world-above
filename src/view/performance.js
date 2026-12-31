@@ -30,7 +30,7 @@ export function profile(params){
 // Work in framebuffer pixels, not a reported phone model. A long or
 // interrupted frame is discarded. Adaptation has a dead band and refrains
 // from reallocating targets while the user is moving a lighting control.
-export function display(settings,camera,view,renderer,pipeline){
+export function display(settings,camera,view,renderer,pipeline,signal){
   let ratio=1,automatic=1,elapsed=0,windowStart=0,streak=0,count=0,slow=0,cooldown=2;
   let w=0,h=0,plate=0,changed=0,scaleLimit=1,restoreAfter=0;
   const transitions=[];
@@ -108,7 +108,7 @@ export function display(settings,camera,view,renderer,pipeline){
     }
   }
   resize();
-  addEventListener('resize',resize);
+  addEventListener('resize',resize,{signal});
   return {
     remember,setTier,resize,toggleAdaptive,account,engines,transitions,
     get ratio(){return ratio},get maxRatio(){return scaleLimit},get reallocations(){return changed}

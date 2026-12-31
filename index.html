@@ -24,9 +24,25 @@
     <p class="folio-caption">Tamarind Quay &nbsp; · &nbsp; 22 April 6341</p>
   </div>
   <div class="register"><progress value="0" max="1" aria-label="Loading the world"></progress><p id="prelude">Before first light</p>
-    <a id="retry" hidden style="color:inherit;text-decoration:underline" href="/">Reload the world</a>
   </div>
-  <noscript>JavaScript and WebGL 2 are needed to explore.</noscript>
+  <section id="delayed" class="loading-help" hidden>
+    <h2>Still loading</h2>
+    <p>Loading hasn’t progressed for a minute. You can keep waiting or restart in Lite to use less graphics memory.</p>
+    <div class="exit-options">
+      <a id="lite-link" href="/?ride=lite">Start in Lite</a>
+      <a href="/?trailer=play">Watch trailer</a>
+    </div>
+    <small id="system-note">Requires WebGL 2 with graphics acceleration.<br>We recommend a desktop with 8 GB of RAM.</small>
+  </section>
+  <section id="boot-help" class="loading-help" hidden>
+    <h2>The start page is taking longer than usual</h2>
+    <p>Check your connection and use a current browser with JavaScript and WebGL 2 enabled.</p>
+    <div class="exit-options"><a href="/film/the-world-above.mp4">Watch trailer</a></div>
+  </section>
+  <noscript>
+    <style>.register{display:none}</style>
+    JavaScript and WebGL 2 are required to play. <a href="/film/the-world-above.mp4">Watch trailer</a>
+  </noscript>
 </div>
 <div id="hud" hidden></div>
 <div id="iris" aria-hidden="true"></div>
@@ -35,13 +51,28 @@
   // Remain usable even when the module never downloads or cannot start.
   (function(){
     const curtain=document.getElementById('curtain'),meter=curtain.querySelector('progress');
-    const retry=document.getElementById('retry');
+    const help=document.getElementById('delayed'),boot=document.getElementById('boot-help');
     let last=meter.value,since=Date.now();
+    function reset(){
+      if(!meter.isConnected)return;
+      since=Date.now();
+      last=meter.value;
+      help.hidden=boot.hidden=true;
+      curtain.classList.remove('stalled');
+    }
+    document.addEventListener('visibilitychange',reset);
+    meter.addEventListener('loadstart',reset,{once:true});
     const timer=setInterval(function(){
-      if(!curtain.isConnected||curtain.classList.contains('ready'))return clearInterval(timer);
-      if(!meter.isConnected){since=Date.now();return}
-      if(last!==meter.value){last=meter.value;since=Date.now()}
-      retry.hidden=Date.now()-since<60000;
+      if(!meter.isConnected||curtain.classList.contains('ready')){
+        document.removeEventListener('visibilitychange',reset);
+        clearInterval(timer);
+        return;
+      }
+      if(document.hidden||meter.value!==last){reset();return}
+      if(!help.hidden||!boot.hidden||Date.now()-since<60000)return;
+      const panel=curtain.hasAttribute('data-starting')?help:boot;
+      panel.hidden=false;
+      curtain.classList.add('stalled');
     },1000);
   })();
 </script>

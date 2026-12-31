@@ -1,8 +1,16 @@
 # Browser checks
 
-The live game is desktop-only. Phones and tablets receive the [trailer](https://spacecity.world-execute.chatgpt.site/?trailer). The portrait renderer measurements below document earlier tests on a desktop GPU. Current touch runs exercise a touchscreen computer.
+The desktop game starts loading immediately. Phones and tablets open the [trailer page](https://spacecity.world-execute.chatgpt.site/?trailer) and can choose **Enter the world** in the cycling build. The portrait renderer measurements below use a desktop GPU.
 
 The apartment, river and street share a WebGL 2 renderer. Mobile controls and the compact graphics tier are separate settings. A desktop visitor can select Lite. A touchscreen visitor can select High.
+
+## Loading and recovery
+
+Device guidance stays hidden during normal startup. After a full minute without progress in the foreground, visitors can wait, start in Lite or watch the trailer. Progress hides the prompt. If a load fails or the graphics context is lost, recovery waits for a choice. A recent interrupted load can also be detected if the browser restores the same history entry. A browser that terminates the tab may lose that information.
+
+Lite recovery limits simultaneous requests, loads compact assets and enables adaptive resolution for this visit. It leaves saved settings intact. Both profiles require WebGL 2. We recommend 8 GB RAM on desktop. Actual memory use varies with the browser and hardware.
+
+After building, run `node tests/entrance.mjs chromium` to check the loading and error states. Repeat with `firefox` and `webkit` as the last argument. Use `node tests/visit.mjs ../scratch/entries interface recovery` to enter the game and test graphics interruptions with the browser’s context-loss extension.
 
 ## Run from a fresh build
 

@@ -1,6 +1,6 @@
 import './invitation.css';
 
-export function showFilm({mobile,emblem,title}){
+export function showFilm({mobile,emblem,title,watch}){
   const root=document.createElement('main');
   root.className='invitation';
   root.innerHTML=`
@@ -39,7 +39,7 @@ export function showFilm({mobile,emblem,title}){
   const el=s=>root.querySelector(s);
   el('.dateline').prepend(emblem);
   el('.programme').prepend(title);
-  document.body.append(root);
+  document.body.replaceChildren(root);
   if(mobile){
     const link=new URL('/',location.origin).href,copy=el('#copy'),field=el('input');
     let reset;
@@ -121,4 +121,5 @@ export function showFilm({mobile,emblem,title}){
     };
     request.send();
   };
+  if(watch)el('#watch').click();
 }

@@ -195,7 +195,8 @@ try{
       });
       await page.locator('.problem h2').waitFor();
       await page.evaluate(()=>restoreSignTest());
-      await page.waitForFunction(()=>history.state?.tamarindRecovery&&window.app&&app.settings.tier===0,null,{timeout:90000});
+      await page.getByRole('button',{name:'Start in Lite'}).click();
+      await page.waitForFunction(()=>window.app&&app.settings.tier===0,null,{timeout:90000});
       const test=report.recoveryState=await page.evaluate(()=>{
         const {renderer,studio,time,user}=app;
         studio.refresh(time.elapsed);
