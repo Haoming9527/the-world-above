@@ -56,7 +56,7 @@ export function createAudio({ portable } = {}) {
     }
     wake()
     if (!request || loader.status().missing.length) request = loader.start()
-    if (lastState) update({ ...lastState, distance:0 })
+    if (lastState) update({ ...lastState, distance:0, bikeEvent:null })
     return request
   }
 

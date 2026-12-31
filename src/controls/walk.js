@@ -64,15 +64,19 @@ export function localWorld(land,home){
 
 export function listening(sound,world,user,camera,controls,home,points,time,works=null){
   const forward=new Vector3(),up=new Vector3();
-  let state;
+  let state,previousBell=0;
   function update() {
     const {p}=user;
+    const bike=works?.bikes?.active, count=bike?.bell||0;
+    const ring=count>previousBell;
+    previousBell=count;
     const where=world.describe(user);
     state=where;
     const h=home.state;
     const ground=world.height(p.x,p.z,-Infinity);
     sound.update({
       seconds:time.elapsed,position:camera.position,forward:camera.getWorldDirection(forward),
+      bike:works?.ui?.busy?null:bike,bikeEvent:ring||bike?.impact?{ring,impact:bike.impact}:null,
       up:up.set(0,1,0).applyQuaternion(camera.quaternion),
       ...where,river:world.river,place:where.title,aboard:world.aboard,hour:time.hour,slide:h.slide,bath:h.bath,front:h.front,
       focus:controls.focus,cyclists:works?.crowd?.cycles,gather:h.gather,drawerZ:home.kitchen.drawer.z,

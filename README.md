@@ -16,7 +16,7 @@ I gave Codex one creative brief and used [my Realistic skill](https://github.com
 
 ## Run the world
 
-Phones and tablets open a lightweight trailer and can copy the desktop link. The game and world assets load on computers only. The [trailer production guide](tools/trailer/README.md) covers the 4K camera paths and score.
+Phones and tablets start with the lightweight trailer page. Choose **Enter the world** to try the compact renderer and touch controls, or copy the desktop link. The game loads only after you opt in on a handheld. A computer is recommended for the full landscape. The [trailer production guide](tools/trailer/README.md) covers the 4K camera paths and score.
 
 Use Node 24, npm and a desktop browser with hardware-accelerated WebGL 2. In this directory run
 
@@ -36,19 +36,25 @@ Serve the resulting `dist/` at the root of an HTTP or HTTPS origin. The producti
 
 ## Controls
 
-| Action | Keyboard and mouse | Touchscreen computer |
+| Action | Keyboard and mouse | Touchscreen |
 |---|---|---|
 | Walk, run | W A S D, hold Shift to run | Drag with the left thumb, pull farther to run |
 | Look | Drag, or click to capture the pointer and use Esc to release | Drag elsewhere |
 | Use or finish | Face the object and press E | Tap the object or its action |
+| Call a bicycle | B on clear outdoor ground | Tap the bicycle icon |
+| Ride or dismount | Face a parked bicycle and press E. Press E again to stop and get off. | Tap a bicycle or Ride bicycle, then the walking figure to get off |
+| Pedal, brake, steer | W, S, A / D. Hold Shift with W to sprint. | Push forward, pull back or steer sideways. Push farther to sprint. |
+| Hop, change view, ring the bell | Space, C, R while cycling | Tap the hop, camera or bell control |
 | Inspect | Scroll to zoom during a close look | Pinch |
 | Teleport | Press M and expand Teleport to choose one of 16 places | Tap Settings, then Teleport and a destination |
 | Travel | X changes travel speed, E requests a stop | Use the journey strip |
 | Free flight | F to take off or land, Space to rise, Q to descend, Shift for speed, Z for precision | Open options and select Free flight, then use the vertical buttons |
 | Sun and clock | T cycles the light, M opens the clock | Tap the time |
 | Options | M opens quality, sound, motion and time settings | Tap the settings control |
-| Return to 17D | R | Options → Return to 17D |
+| Return to 17D | R off the bicycle | Options → Return to 17D |
 | Display | V toggles fullscreen where supported, G toggles controls | Tap the fullscreen icon where supported |
+
+On foot you see through the visitor’s eyes. On a bicycle, **C** switches between the handlebars and a following camera. Try the charging racks on Market Avenue, the path through the seed garden or the ascent of Spindle Bridge. [Riding notes](docs/riding.md) cover parking, steering and the controls in detail.
 
 If performance drops, enable adaptive resolution or step down a graphics tier. The full landscape curves around a 2,560 m radius. Ground access is most detailed near Tamarind Quay. Most homes have private interiors. Free flight offers a survey of the full 20.48 km length, including distant regions whose geometry and activity are simulated at a coarser resolution.
 

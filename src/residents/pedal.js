@@ -12,7 +12,7 @@ const bank=new T.Quaternion(),fork=new T.Quaternion(),grade=new T.Quaternion();
 const up=new T.Vector3(),centre=new T.Vector3();
 const tilt=new T.Matrix4(),size=new T.Vector3();
 const rollout=.35*50/22;
-const toe=a=>(8.9-7.5*Math.cos(a-.48)+1.26*Math.sin(2*a+.51))*Math.PI/180;
+export const toe=a=>(8.9-7.5*Math.cos(a-.48)+1.26*Math.sin(2*a+.51))*Math.PI/180;
 export const bicycleLimit=[181,201,230,268];
 
 export function setupRide(){

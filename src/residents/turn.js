@@ -88,6 +88,50 @@ function move(pose,i,rotation,translation){
   unpack(pose,i).applyQuaternion(rotation).add(translation);
   write(pose,i,local.premultiply(rotation),origin);
 }
+
+const hinge=new T.Euler();
+// Rotate a connected region around a posed joint. Both ends of each
+// shared seam see the same transformation even while the gait advances.
+function adjust(pose,joints,i,end,x,y,z){
+  unpack(pose,i);
+  pivot.fromArray(joints[i]).applyQuaternion(local).add(origin);
+  yaw.setFromEuler(hinge.set(x,y,z,'YXZ'));
+  offset.copy(pivot).applyQuaternion(yaw).negate().add(pivot);
+  for(let k=i;k<=end;k++)if(k<10||k>=14)move(pose,k,yaw,offset);
+}
+
+// Balance the sidestep over the planted sole. The arriving shoulder
+// yields first, the near elbow folds and the far arm counterbalances.
+// Do not re-time the baked step or disturb its heel and toe contacts.
+export function passClearance(pose,{joints},actor,look){
+  const side=actor.brace,weight=Math.abs(side);
+  const phase=TAU*(actor.travel/look.stride+look.phase);
+  const stride=Math.cos(phase-.12)*actor.walk;
+  // Some people tuck the forearm high while others chiefly turn the
+  // shoulder. The preference is stable across each resident's encounters.
+  const tuck=.5+.5*Math.sin(TAU*3*look.phase);
+  const energy=weight*(.53+.72*tuck*tuck);
+  adjust(pose,joints,1,17,-.049*weight,.107*weight*stride,.125*side);
+  adjust(pose,joints,4,5,.073*weight,-.107*weight*stride,-.094*side);
+  for(let i=7;i<=15;i+=8){
+    const sign=i===7?1:-1;
+    const near=side*sign>0;
+    const drive=-sign*stride;
+    const flex=energy*(near?1.08-.16*drive:.25+.118*drive);
+    adjust(pose,joints,i,i+2,energy*(near?.029-.164*tuck:.034-.08*drive),0,
+      sign*(near?.025:.129)*weight-.096*side);
+    adjust(pose,joints,i+1,i+2,-flex,-sign*flex*.113,0);
+    adjust(pose,joints,i+2,i+2,.17*flex,-sign*flex*.19,-sign*flex*.14);
+  }
+}
+
+// A brief look over the shoulder. Turn the upper body around the
+// moving thorax, then the head about the transformed base of the neck.
+// The foot locks, pelvis, stride timing and original arm swing survive.
+export function glanceAtRider(pose,{joints},angle){
+  adjust(pose,joints,2,17,0,.27*angle,0);
+  adjust(pose,joints,4,5,0,.73*angle,0);
+}
 function link(pose,joints,i,a,b,angle){
   guide.setFromAxisAngle(Y,angle);
   pivot.fromArray(joints[i]);

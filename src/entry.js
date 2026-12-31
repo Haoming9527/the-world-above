@@ -9,9 +9,16 @@ if(address.searchParams.has('safe')){
   try{history.replaceState(history.state,'',address.href)}catch{}
 }
 
-// Decide before importing Three so a phone only loads the invitation.
+// Do not allocate a 3D context on a phone until the visitor chooses to play.
+// Consume the opt-in on this visit. A memory-pressure reload returns to the
+// small invitation rather than trying the same large allocation in a loop.
 const mobile=handheld();
-const preview=mobile||address.searchParams.has('trailer');
+const play=address.searchParams.get('ride')==='1';
+const preview=mobile&&!play||address.searchParams.has('trailer');
+if(mobile&&play){
+  address.searchParams.delete('ride');
+  try{history.replaceState(history.state,'',address.href)}catch{}
+}
 if(preview){
   const emblem=document.querySelector('.orrery');
   const title=document.querySelector('h1');

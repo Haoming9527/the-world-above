@@ -50,7 +50,7 @@ function pieces(site,names,f){
 // Only the local range around the camera is ever walked. Bins use bent
 // world coordinates so the intrinsic seam does not split a short journey.
 export function civicPlan(sites){
-  const names=new Set(),cells=new Map(),fountains=[];
+  const names=new Set(),cells=new Map(),fountains=[],parking=new Map();
   let count=0;
   for(const site of sites){
     const {kind}=site,shape=civicFootprints[kind];
@@ -61,11 +61,13 @@ export function civicPlan(sites){
     const id=[centre.x,centre.y,centre.z].map(a=>Math.floor(a/78)).join('/');
     let cell=cells.get(id);
     if(!cell)cells.set(id,cell={items:[],box:new Box3()});
+    const cycle=kind==='bicycle'||kind==='rack';
     const item={
-      centre,shim:installation.get(site)?.shim||0,range:kind==='bicycle'||kind==='rack'?1:kind==='bollard'?2:0,
+      centre,shim:installation.get(site)?.shim||0,range:cycle?1:kind==='bollard'?2:0,
       bounds:new Sphere(centre,radius),parts:pieces(site,names,f),tap:kind==='fountain'?site:null,last:-1
     };
     if(item.tap)fountains.push(item);
+    if(cycle)parking.set(site,item);
     // Only the few coherent groups along a major sightline retain their
     // coarsest model. All ordinary street objects keep the local budget.
     if(site.sightline>0){
@@ -80,5 +82,5 @@ export function civicPlan(sites){
     bin.sphere=bin.box.getBoundingSphere(new Sphere(new Vector3()));
     bin.sphere.radius+=2;
   }
-  return {names,bins,count,fountains};
+  return {names,bins,count,fountains,parking};
 }

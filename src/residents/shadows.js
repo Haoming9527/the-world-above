@@ -337,7 +337,7 @@ export function contactShadows(group,rig,shadows,limit,survey){
   const uniforms=terrain?{...shadows.uniforms,uDEM:{value:terrain}}:shadows.uniforms;
   const far=layer(group,'Quay • distant shade',limit,uniforms,groundVertex(!!terrain)+farVertex,farFragment,
     ['rangeXZ','heads','spine','hands','elbows','knees','feet','tint','axles'],6);
-  const beam=layer(group,'Quay • headlamps',16,{},lampVertex,lampFragment,['emitter','aim','lateral'],8);
+  const beam=layer(group,'Quay • headlamps',17,{},lampVertex,lampFragment,['emitter','aim','lateral'],8);
   const q=new Float32Array(24);
   const point=new T.Vector3();
   const light=new T.Vector3(),eye=new T.Vector3(),up=new T.Vector3(),right=new T.Vector3();
@@ -383,17 +383,19 @@ export function contactShadows(group,rig,shadows,limit,survey){
     const x=e[12]+.9*e[4]-eye.x,y=e[13]+.9*e[5]-eye.y,z=e[14]+.9*e[6]-eye.z;
     return Math.max(Math.abs(up.x*x+up.y*y+up.z*z),Math.abs(right.x*x+right.y*y+right.z*z));
   }
+  function headlamp(rider,d){
+    if(!(rider.lamps>0.)||d>=34)return;
+    const i=beam.mesh.count++;
+    beam.mesh.setMatrixAt(i,rider.road);
+    const {lampSource:p,lampAxis:f,lampRight:t}=rider;
+    beam.keys[0].setXYZW(i,p.x,p.y,p.z,rider.lamps*(1-smooth(19,34,d)));
+    beam.keys[1].setXYZW(i,f.x,f.y,f.z,0.);
+    beam.keys[2].setXYZW(i,t.x,t.y,t.z,0.);
+  }
   function put(mat,d,pose,offset,actor,model,edge,visible,rider=null,coverage=1){
     if(rider){
       mat=rider.road;
-      if(rider.lamps>0.&&d<34){
-        const i=beam.mesh.count++;
-        beam.mesh.setMatrixAt(i,mat);
-        const {lampSource:p,lampAxis:f,lampRight:t}=rider;
-        beam.keys[0].setXYZW(i,p.x,p.y,p.z,rider.lamps*(1-smooth(19,34,d)));
-        beam.keys[1].setXYZW(i,f.x,f.y,f.z,0.);
-        beam.keys[2].setXYZW(i,t.x,t.y,t.z,0.);
-      }
+      headlamp(rider,d);
     }
     if(visible&&d<59){
       const i=close.mesh.count++;
@@ -475,5 +477,5 @@ export function contactShadows(group,rig,shadows,limit,survey){
     far.keys[7].setXYZW(i,scale*r/(r+sky.r),scale*g/(g+sky.g),scale*b/(b+sky.b),
       Math.min(.098,.013+.00072*d+.0031/cosine));
   }
-  return {reset,keyEdge,put,flush(){close.flush();far.flush();beam.flush()},dispose(){close.dispose();far.dispose();beam.dispose()}};
+  return {reset,keyEdge,put,headlamp,flush(){close.flush();far.flush();beam.flush()},dispose(){close.dispose();far.dispose();beam.dispose()}};
 }

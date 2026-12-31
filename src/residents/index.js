@@ -8,13 +8,13 @@ import {readingRoom} from './reading.js';
 import {counterProbe} from './counter.js';
 import {spectacles} from './lenses.js';
 import {expression,attend,greeting} from './expression.js';
-import {clearApron,plantFeet,upright} from './turn.js';
+import {clearApron,glanceAtRider,passClearance,plantFeet,upright} from './turn.js';
 import {gradeRotation} from './grade.js';
 import {whistle} from './whistle.js';
 import {fleet,bicycleLimit,align,setupRide,placeRider,seatedPedal} from './pedal.js';
 import {depthLayer} from '../light/rigid.js';
 
-const LIMIT=384;
+const LIMIT=386;
 const looks=[
   ['c5b69d','495157'],['797e72','b0a791'],['546674','3a3732'],
   ['8f4939','6c7171'],['c6c7ba','6d6761'],['333c40','847b6b'],
@@ -122,17 +122,17 @@ export function sample(header,look,target,time,a,hello){
   }
 }
 
-function batch(model,lod,material,depth,occluder=false){
+function batch(model,lod,material,depth,occluder=false,capacity=LIMIT){
   const g=new T.BufferGeometry();
   for(const [name,attr] of Object.entries(model.attributes))g.setAttribute(name,attr);
   g.setIndex(model.indices[lod]);
-  const coat=new T.InstancedBufferAttribute(new Float32Array(LIMIT*4),4).setUsage(T.DynamicDrawUsage);
-  const pants=new T.InstancedBufferAttribute(new Float32Array(LIMIT*4),4).setUsage(T.DynamicDrawUsage);
-  const cabin=new T.InstancedBufferAttribute(new Float32Array(LIMIT*4),4).setUsage(T.DynamicDrawUsage);
-  const expression=new T.InstancedBufferAttribute(new Float32Array(LIMIT*4),4).setUsage(T.DynamicDrawUsage);
+  const coat=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage);
+  const pants=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage);
+  const cabin=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage);
+  const expression=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage);
   g.setAttribute('coat',coat);g.setAttribute('trousers',pants);g.setAttribute('saloon',cabin);
   g.setAttribute('express',expression);
-  const mesh=new T.InstancedMesh(g,material,LIMIT);
+  const mesh=new T.InstancedMesh(g,material,capacity);
   mesh.name=model.style+' • '+lod;
   mesh.count=0;mesh.visible=false;
   mesh.customDepthMaterial=depth;
@@ -222,6 +222,49 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
     const bikeFrame=models[type].ride?.frame??1;
     return {height,stride,phase,speed,style,bikeFrame};
   }
+  // One independently controlled cyclist shares the high-detail clothing,
+  // hand shapes and sun caster of the street population. Keep the slot
+  // independent of the traffic pool so a busy station cannot cull it.
+  let cyclist,cockpit,visitor;
+  function setCyclist(person,active){
+    if(!active){
+      if(cyclist===person)cyclist=null;
+      return;
+    }
+    cyclist=person;
+    if(!cockpit){
+      const model=person.tailor(models[retrieve(person.id).type]);
+      visitor=batch(model,0,material,depth,false,1);
+      visitor.mesh.name='Aster • cyclist';
+      cockpit=batch(model,0,material,depth,false,1);
+      cockpit.mesh.name='Aster • cockpit';
+      cockpit.mesh.geometry.setIndex(person.cockpitIndex(model));
+      batches.push(visitor,cockpit);group.add(visitor.mesh,cockpit.mesh);
+    }
+  }
+  function drawCyclist(time){
+    const look=retrieve(cyclist.id),model=models[look.type];
+    cyclist.sample(pose,model,mat,time);
+    const blink=expression(signals,look,time,cyclist,true);
+    attend(signals,pose,model,mat,eye,time,look,cyclist,1);
+    frames.set(joints,0);
+    const mode=3+look.type;
+    const {first,coverage,ride,keepHands}=cyclist;
+    const row=first&&(coverage>0||keepHands)?1:0;
+    if(coverage>0||keepHands){
+      if(first){
+        cyclist.cockpit(pose,model);
+        frames.set(joints,rowWidth);
+      }
+      const target=first?cockpit:visitor;
+      const slot=row+(coverage<1?.6875+.25*coverage:0);
+      const details=mode+.25*cyclist.brake+(keepHands?.5:0);
+      target.put(look,mat,slot,blink,details,eye,signals);
+    }
+    if(contact.keyEdge(mat,1)<15.35)casters[look.type].put(look,mat,0,blink,mode,eye,signals);
+    contact.headlamp(ride,0);
+    return 1+row;
+  }
   function update(camera,time,actors){
     reply.value=0;
     const radii=range[quality];
@@ -238,6 +281,7 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
     for(const b of batches)b.mesh.count=0;
     for(const b of casters)b.mesh.count=0;
     let row=0;
+    if(cyclist)row=drawCyclist(time);
     for(const a of actors){
       // Time the response at its source, even when the bell ringer still
       // has their back turned or the host is outside the shadow radius.
@@ -287,6 +331,8 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
         seatedPedal(pose,rider,model);
       }else{
         sample(header,look,pose,time,a,hello);
+        if(a.brace)passClearance(pose,model,a,look);
+        if(a.glance)glanceAtRider(pose,model,a.glance);
         if(a.footing){
           gradeRotation(a,tilt);
           if(tilt.w<.99999999){
@@ -311,7 +357,10 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
       const cabin=a.carriage??Boolean(a.matrix&&a.seat===1);
       const open=hello<0?0:smooth(.113,.291,hello)*(1.-smooth(.668,.905,hello));
       const staff=a.id===63?-6-open:a.id===51?-4:a.id===53?-5:look.type===5?-2:-1;
-      const where=rider?3+look.type:cabin?1+clamp(a.bore||0,0,1):a.service?staff:a.converse?-3:0;
+      // The open interval (0, .5) is free below the passenger codes.
+      // Pass the finger closure to both the surface and caster instances.
+      const walker=a.footing?.04+.41*Math.abs(a.brace||0):0;
+      const where=rider?3+look.type:cabin?1+clamp(a.bore||0,0,1):a.service?staff:a.converse?-3:walker;
       // The integral part of coat.w selects the pose palette row.
       // A sixteenth encodes the fixed lighting station for non-riders.
       const slot=row+(fade<1?.6875+.25*fade:counter.code(a));
@@ -347,5 +396,5 @@ export async function createResidents({depot,rig,shadows,civic,cycles,survey,qua
     vehicles?.setQuality(n);
     for(let i=0;i<casters.length;i++)casters[i].mesh.geometry.setIndex(models[i].indices[n===0?2:1]);
   }
-  return {group,update,describe,dispose,setQuality};
+  return {group,update,describe,dispose,setQuality,setCyclist};
 }

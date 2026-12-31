@@ -1,3 +1,5 @@
+import {handheld} from '../base/device.js';
+
 // Rebuilding the scene recreates transient fields, packed geometry released
 // after upload and the moving probes as a unit. Keep this retry local to the
 // interrupted tab. A second fault must never trigger a reload loop.
@@ -24,7 +26,14 @@ export function recovery(canvas,curtain){
   };
   const reload=()=>location.reload();
   function mark(){
-    try{history.replaceState({...history.state,[key]:Date.now()},'');return true}
+    try{
+      // Preserve a voluntary game entry for this one retry. The entry
+      // point consumes the flag again before allocating a WebGL context.
+      const address=new URL(location.href);
+      if(handheld())address.searchParams.set('ride','1');
+      history.replaceState({...history.state,[key]:Date.now()},'',address.href);
+      return true;
+    }
     catch{return false}
   }
   function stopped(){
@@ -69,7 +78,7 @@ export function recovery(canvas,curtain){
       'The browser ran out of canvas memory. Close other tabs and try again.':
       'Loading stopped during “'+stage+'”. Check your connection and try again.';
     message('Unable to enter',gl?'This world needs WebGL 2. Try a browser with hardware acceleration enabled.':
-      detail,'Reload the world',()=>location.replace('/'));
+      detail,'Reload in Lite mode',()=>{mark();reload()});
   }
   return {retry,problem,get lost(){return lost}};
 }

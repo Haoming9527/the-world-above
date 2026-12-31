@@ -25,13 +25,29 @@ function housing(K,m,st,side){
     K.box(m.ribbed,x*1.522,b+3.75,1.297,.119,1.063,2.413);
   }
   K.pane(m.glass,0,mid+1.679,2.677,3,h+3.61);
-  K.box(m.ribbed,0,mid+1.58,.008,3.062,h+3.339,.109);
+  K.box(m.ribbed,0,mid+1.455,-.048,2.957,h-2.915,.178);
+  K.box(m.sable,0,b+3.27,.021,2.922,.897,.233);
   K.box(m.ribbed,0,b+3.733,2.645,3.011,1.125,.157);
   K.box(m.rail,0,b+4.342,1.372,3.322,.229,2.91);
   for(const y of [a,b]){
-    K.box(m.steelBlue,0,y+1.356,-.074,1.623,2.704,.113);
-    K.box(m.rail,0,y+1.148,-.124,1.343,2.346,.046);
-    K.box(m.lamp,0,y+2.707,-.146,2.076,.069,.085);
+    // Keep the broad finishes and actual depth breaks of the landing as
+    // it comes into view at riding speed. Only the moving car, fittings
+    // and lettering require the close assembly in quay/lift.js.
+    K.box(m.sable,0,y+1.151,.048,1.329,2.302,.034);
+    for(const x of sides){
+      K.box(m.limestone,x*1.114,y+1.462,-.072,.924,2.928,.113,{u:1.73*x});
+      K.box(m.steel,x*.319,y+1.145,-.009,.612,2.271,.019);
+      K.box(m.rail,x*.641,y+1.15,-.073,.043,2.31,.125);
+      K.box(m.walnut,x*1.315,y+1.544,-.139,.227,2.797,.027,{tone:.8});
+      K.box(m.cinder,x*1.085,y+.073,-.132,.767,.144,.026);
+    }
+    K.box(m.limestone,0,y+2.624,-.041,1.334,.645,.172);
+    K.box(m.rail,0,y+2.311,-.062,1.334,.036,.164);
+    K.box(m.walnut,0,y+2.83,-.141,2.227,.195,.039,{swap:true});
+    K.box(m.lamp,0,y+2.733,-.142,2.159,.017,.019);
+    K.box(m.sable,0,y+2.488,-.146,.828,.203,.032);
+    K.box(m.sable,.942,y+1.698,-.146,.34,.426,.032);
+    K.box(m.rail,-.886,y+1.158,-.146,.126,.238,.035);
   }
 }
 export function raiseStationLift(app,st,side,root){

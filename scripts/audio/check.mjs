@@ -41,7 +41,7 @@ async function wave(label) {
 const base = new URL('https://local.test/')
 const ensurePath = (url) => {
   if (url.origin !== base.origin) throw new Error(url.href)
-  if (/^\/src\/audio\/[a-z]+\.js$/.test(url.pathname) || ['/src/plummet/measure.js','/src/base/transfer.js'].includes(url.pathname)) {
+  if (/^\/src\/audio\/[a-z]+\.js$/.test(url.pathname) || ['/src/plummet/measure.js','/src/base/transfer.js','/src/land/estate/yards/strand/pool.js'].includes(url.pathname)) {
     return {src:url.pathname, type:'text/javascript'}
   }
   if (/^\/audio\/[a-z]+\.mp3$/.test(url.pathname)) {

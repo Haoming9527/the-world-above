@@ -1,3 +1,4 @@
+import {cycling} from './riding/index.js';
 import {guardedStart} from './view/interrupted.js';
 import {clearStaging} from './intake/staging.js';
 import {drain,rest} from './view/pacing.js';
@@ -211,6 +212,7 @@ async function enter(settings){
   const prepareStreet=streetTransfers(app);
   await depot.ready();
   if(startup.lost)return;
+  const bikes=app.bikes=world.cycling=cycling(app);
   const ui=app.ui=interfaceFor(app);
   const input=app.input=inputs(app);
   const portals=app.portals=threshold(app);
@@ -231,6 +233,7 @@ async function enter(settings){
     bridge.update(camera);pier.update(camera);orchard.update(camera);
     district.update(camera,dt);civic.update(camera,dt);
     banks.update(camera,dt);woods.update(camera);herbs.update(camera);fall.update(camera);
+    bikes.update(dt);
     crowd.update(camera,app.transit?.passengers,app.fleet?.passengers);
     market.update(camera,dt);minute.update(camera,dt);
     pipit.update();
@@ -260,8 +263,10 @@ async function enter(settings){
   const step=app.step=(dt,control=input.poll(dt))=>{
     trip.advance(dt,control);
     world.update(dt);
-    if(!trip.ride)user.tick(dt,control,world,settings.reduce);
-    actions.frame(dt,defaultFov(camera.aspect),settings.reduce);
+    if(!trip.ride&&!bikes.advance(dt,control))user.tick(dt,control,world,settings.reduce);
+    bikes.refresh();
+    actions.frame(dt,bikes.active?camera.fov:defaultFov(camera.aspect),settings.reduce);
+    bikes.camera(dt);
     draw(dt);
     listen.update();ui.frame();
   };

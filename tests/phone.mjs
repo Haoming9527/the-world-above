@@ -1,4 +1,4 @@
-// On phones, even old recovery bookmarks must never launch the 3D game.
+// On phones, even old recovery bookmarks must wait for an explicit opt-in.
 import {chromium,webkit} from 'playwright-core';
 import {preview} from 'vite';
 import assert from 'node:assert/strict';
@@ -46,6 +46,9 @@ try{
     },nativeCopy);
     await page.goto(url+suffix,{timeout:60000});
     await page.locator('#watch').waitFor();
+    const enter=page.locator('#enter-world');
+    assert.ok(await enter.isVisible());
+    assert.equal(await enter.getAttribute('href'),'/?ride=1');
     if(model==='iPhone recovery')assert.equal(page.url(),new URL('/',url).href);
     await page.evaluate(()=>document.fonts.ready);
     const info=await page.evaluate(()=>({contexts,scene:!!window.app,world:!!document.querySelector('#world'),

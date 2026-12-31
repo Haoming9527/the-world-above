@@ -49,5 +49,5 @@ export function civicBarrier(barriers,site){
   const {s=p?.x,z=p?.z,h=p?.y??0,yaw=frame?.a??0}=site;
   const [w,d,height]=civicFootprints[kind];
   if(kind==='bollard')barriers.post(s,z,w*.5,h-.09,h+height);
-  else barriers.box(s,z,w,d,h-.09,h+height,yaw);
+  else return barriers.box(s,z,w,d,h-.09,h+height,yaw);
 }

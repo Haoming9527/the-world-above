@@ -47,7 +47,10 @@ function study(data,light){
       vReading=mix(mix(uReader[i],uReader[i+1],w.x),mix(uReader[i+4],uReader[i+5],w.x),w.y);
     `);
     s.fragmentShader='varying vec3 vReading;\n'+s.fragmentShader.replace('#include <aomap_fragment>',`
-      reflectedLight.indirectDiffuse=material.diffuseColor*vReading;
+      // Fall back to the street probes until the desk has a light sample.
+      // An unconditional override strips the civic samplers and can make
+      // Firefox reject this draw with INVALID_OPERATION.
+      if(any(greaterThan(vReading,vec3(0.))))reflectedLight.indirectDiffuse=material.diffuseColor*vReading;
       #include <aomap_fragment>
     `);
   };

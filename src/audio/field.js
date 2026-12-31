@@ -1,6 +1,7 @@
 import { createTraffic } from './travel.js'
 import { createPlaces } from './places.js'
 import { createCyclists } from './cyclists.js'
+import { createRidingAudio } from './riding.js'
 import { createNeighbors } from './people.js'
 import { createDomestic } from './domestic.js'
 import { createSink } from './sink.js'
@@ -46,6 +47,7 @@ export function createField(ctx, mix, rng = Math.random) {
   const district = createDistrict(mix,rand)
   const neighbors = createNeighbors(mix,rand,(ctx.baseLatency||0)+(ctx.outputLatency||0))
   const cyclists = createCyclists(ctx,mix)
+  const riding = createRidingAudio(ctx,mix)
   const minute = createMinute(ctx,mix)
   const sink = createSink(mix,rand)
   const fittings = createDomestic(ctx,mix)
@@ -111,7 +113,7 @@ export function createField(ctx, mix, rng = Math.random) {
 
   function steps(state) {
     const { distance=0, stride=0, surface='concrete' } = state
-    if (state.flying) return
+    if (state.flying || state.bike) return
     if (Number.isFinite(state.phase)) {
       // Account for the leading sole texture before the impact peak.
       const strike = Math.floor(state.phase/Math.PI + .17)
@@ -172,6 +174,7 @@ export function createField(ctx, mix, rng = Math.random) {
 
   function update(state) {
     steps(state)
+    riding.events(state)
     const now = ctx.currentTime
     const dt = now-prev
     if (dt < 1/47) return view
@@ -206,6 +209,7 @@ export function createField(ctx, mix, rng = Math.random) {
     district(view,state,now)
     neighbors(view,state,now)
     cyclists(view,state,now)
+    riding.update(view,state,now)
     minute.update(view,sceneTime,now,state.plummet)
     const indoor = home ? 1 : balcony ? .12*slide : hall ? .086 : 0
     const appliance = relative(view,appliances)

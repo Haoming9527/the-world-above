@@ -103,7 +103,7 @@ export async function neighborhood(app){
     let i=0;
     for(const item of live){
       if(!present(item.actor))continue;
-      const a=item.advance(current,subject,support,free);
+      const a=item.advance(current,subject,support,free,world.cycling?.active);
       if(subject===missing||Math.abs(subject.y-a.h)>1.72||Math.abs(a.s-subject.x)>3.7||Math.abs(a.z-subject.z)>3.7)continue;
       const body=bodies[i]??(bodies[i]={r:.213});
       body.x=a.s;body.z=a.z;body.low=a.h;body.high=a.h+1.71;

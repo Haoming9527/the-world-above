@@ -1,4 +1,4 @@
-import {mod,clamp,smooth,TAU,wrap,mix} from '../base/space.js';
+import {mod,clamp,smooth,TAU,wrap,mix,damp} from '../base/space.js';
 
 // A tangent-continuous path whose trimmed corners stay inside the
 // control polygon. Parameterise by distance, so a turn does not accelerate
@@ -59,7 +59,7 @@ export class Walking {
     this.style=skin;
     this.current={};this.next={};
   }
-  advance(now,user,footing,free){
+  advance(now,user,footing,free,bike){
     if(this.path.height)footing=this.path.height;
     const base=this.look.speed;
     const a=this.actor;
@@ -73,6 +73,8 @@ export class Walking {
       this.actual=this.distance+now*base;
       this.offset=0;this.speed=base;this.prev=null;
       a.travel=this.actual;
+      a.glance=0;a.brace=0;
+      this.passing=null;
     }
     this.path.adjust?.(this.actual,user,a.h??0,dt,discontinuous);
     const p=this.path.at(this.actual,this.current);
@@ -119,6 +121,63 @@ export class Walking {
       const gap=Math.abs(across-this.offset);
       if(front>-.041&&gap<.631)go=Math.min(go,smooth(.512,1.164,Math.hypot(front,gap)));
     }else this.yieldTo=0;
+    // A fast bicycle closes the ordinary walking clearance in a fraction
+    // of a second. Estimate closest approach in this walker's lane. A
+    // bell can alert somebody facing away before they hear the tyres.
+    let attention=0,brace=0;
+    if(bike&&Math.abs(front)<15&&Math.abs(across)<5&&Math.abs(user.y-(a.h??0))<1.8){
+      const age=now-bike.lastRing-.11-.13*this.look.phase;
+      const bell=age>0&&age<1.65;
+      const vx=-Math.sin(bike.yaw)*bike.speed,vz=-Math.cos(bike.yaw)*bike.speed;
+      const closing=this.speed-vx*p.tx-vz*p.tz;
+      const side=vx*p.tz-vz*p.tx;
+      const ahead=front*closing-(across-this.offset)*side;
+      const until=ahead/Math.max(.01,closing*closing+side*side);
+      const span=Math.hypot(front,across-this.offset);
+      const near=front>=0?8:bell?11:4.2;
+      const sight=front>=0?9.3:near;
+      if(span<sight&&(bike.speed>1.2||bell)){
+        const lateralGap=across-this.offset;
+        // A walker hearing a close pass draws the exposed hand in and
+        // leans away before the front wheel reaches them. Use the closest
+        // point on the incoming trajectory, not just the current range.
+        const gap=Math.abs(lateralGap+side*clamp(until,0,1));
+        const lead=smooth(-.42,-.02,until)*(1-smooth(.79,2.12,until));
+        const closingFast=smooth(1.05,3.81,bike.speed)*lead*(1-smooth(1.34,3.26,gap));
+        const visible=1-smooth(1.8,sight,span);
+        const alert=(1-smooth(sight*.677,sight,span))*closingFast;
+        brace=alert*clamp(lateralGap/.37,-1,1);
+        const bearing=Math.atan2(lateralGap,front);
+        const relative=discontinuous?0:wrap(Math.atan2(p.tx,p.tz)-a.yaw,TAU);
+        const interest=Math.max(visible*(bell?1:.48),.93*alert);
+        attention=clamp(bearing+relative,-1.31,1.31)*interest;
+      }
+      if(bike.speed>1.5&&until>0&&until<(bell?1.41:1.13)&&span<near+1.6&&Math.abs(side)<.72*Math.abs(closing)){
+        const pass=across+until*side;
+        if(Math.abs(pass)<1.04){
+          // Commit to one side for the encounter. Avoid a sudden reversal
+          // if the rider corrects their line as the passer steps aside.
+          const same=this.passing?.end>now;
+          const sign=same?this.passing.sign:pass>.025?-1:1;
+          const offset=clamp(pass+sign*1.01,-.958,.958);
+          if(free(p.x+offset*p.tz,p.z-offset*p.tx)){
+            this.passing={offset,sign,end:now+Math.min(.48,until+.27)};
+          }
+        }
+      }
+    }
+    if(this.passing){
+      if(!bike||this.passing.end<now)this.passing=null;
+      else lateral=this.passing.offset;
+    }
+    if(brace||a.brace){
+      a.brace=damp(a.brace||0,brace,brace?8:4.9,dt);
+      if(Math.abs(a.brace)<.002)a.brace=0;
+    }
+    if(attention||a.glance){
+      a.glance=damp(a.glance||0,attention,attention?6:4.4,dt);
+      if(Math.abs(a.glance)<.002)a.glance=0;
+    }
     if(dt>0){
       this.offset+=clamp(lateral-this.offset,-.853*dt,.853*dt);
       this.speed+=clamp(go*base-this.speed,-dt*3.2,dt*1.737);

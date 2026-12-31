@@ -15,7 +15,15 @@ These photographs informed the original models. The street uses newly built geom
 
 ## Placing objects
 
-`src/civic/index.js` exports `createCivic(app,{sites,cycles})`, `civicFrame`, `civicBarrier`, `civicFootprints`, `civicSeats` and `civicTap`. Await the factory once. The application supplies the shared depot, light rig, barriers, renderer scene, camera and settings. The default cycles factory comes from the garden. `src/quay/common.js` installs the tap and seat interactions on the same local frames. The lockers, bins, cart and parked cycles are scenery.
+`src/civic/index.js` exports `createCivic(app,{sites,cycles})`, `civicFrame`, `civicBarrier`, `civicFootprints`, `civicSeats` and `civicTap`. Await the factory once. The application supplies the shared depot, light rig, barriers, renderer scene, camera and settings. The default cycles factory comes from the garden. `src/quay/common.js` installs the tap and seat interactions on the same local frames. The lockers, bins and cart are scenery.
+
+### Borrowing bicycles
+
+Face a parked bicycle and press **E** to ride it. Press **E** again to leave it where you stop. Each bicycle keeps its paint, cargo and location for the rest of the session. **B** calls a separate personal bicycle.
+
+The current inventory includes 476 docked and 605 freestanding bicycles. [Parking](../src/riding/parking.js) measures each bicycle from its installed front axle, splits the rack collider into charging hardware and occupied bays, and removes a borrowed bicycle from all detail levels. The [exit test](../src/riding/access.js) checks clearance for the visitor and the bicycle. At the mill, the courtyard fence leaves little space behind the rear wheel, so the bicycle turns through a vacant side bay.
+
+### Site dimensions
 
 | Site kind | Reserved width × depth × height, metres |
 | --- | --- |
@@ -31,7 +39,7 @@ These photographs informed the original models. The street uses newly built geom
 
 Each entry can specify `{kind,s,z,h,yaw,seed,slopeX,slopeZ,managed,frame}`. Supply arc distance `s`, axial distance `z` and optional height `h` in metres. Place the origin at the foot of the object, with +Z facing the visitor. Positive yaw turns +Z toward +X. The grade parameters are the derivatives of height along the cylinder’s arc and axis. The frame applies this tangent plane before turning. For raised decks supply the original `Frame` as `frame`. The explicit transform takes precedence over the surveyed slope and preserves the construction plane. Keep the scalar coordinates for site lookup. For a site whose barriers are already registered, pass `managed:true`. Optional `vehicles:[0,null,3]` parks two bicycles in the three-bay stand. The lone courier accepts `load:true` and `direction:1` reverses its parking direction.
 
-Estate placements in `app.land.city.amenities` use the same [terrain sampler](../src/understory/habitat.js) as the plants. At higher elevations the terrain’s half-precision samples may be several centimetres below the full-precision design grade. During installation a least-squares fit aligns the rigid assembly with 4–18 points on its physical supports. A 0.29 mm bedding allowance covers rounding of the instance matrices. The shadow plane follows the top of the bedding. The fitted transform is keyed to the original site object so seat, valve and flow calculations all use the same installed frame. Survey and barrier records retain their original values.
+Estate placements in `app.land.city.amenities` use the same [terrain sampler](../src/understory/habitat.js) as the plants. At higher elevations the terrain’s half-precision samples may be several centimetres below the full-precision design grade. During installation a least-squares fit aligns the rigid assembly with 4–18 points on its physical supports. A 0.29 mm bedding allowance covers rounding of the instance matrices. The shadow plane follows the top of the bedding. The fitted transform is keyed to the original site object so seat, valve and flow calculations all use the same installed frame. The survey retains its original dimensions when a bicycle leaves. The collision grid tracks which bays are occupied.
 
 Use `manager.update(camera,dt)` once per frame and `manager.setQuality(n)` for tiers 0 through 3. `manager.stats` exposes nearby cells, visible installations, instance count, tiers, batches, updated buffers and submitted triangles. A bench or café has two seated anchors in `civicSeats[kind]`, each in `[x,y,z,yaw]` order with the seat 450 mm above the ground. Use `civicFrame(site).offset(...anchor)` for the contact transform.
 
@@ -96,6 +104,7 @@ node scripts/civic/bake.mjs
 PYTHON=../civic-tools/bin/python node scripts/civic/paving.mjs
 node scripts/civic/joints.mjs --check
 node --test tests/civic.test.mjs
+node --test tests/riding-parking.test.mjs
 node scripts/civic/verify.mjs
 node scripts/civic/storage.mjs
 ```
@@ -109,6 +118,8 @@ do
   CIVIC_DIR="../civic-check/$test-touch" node "scripts/civic/$test.mjs" --mobile
 done
 ```
+
+The parking survey runs its own local server. `node tests/riding-world.mjs` checks a walking approach, pickup and dismount space for every bicycle in the loaded city. It then rides the mill bicycle using keyboard input. After `npm run build`, `node tests/riding-world.mjs dist` repeats the mill ride on the production bundle.
 
 ## Credits
 

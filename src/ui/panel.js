@@ -5,6 +5,7 @@ import {places} from '../visitor/places.js';
 const names=['Sunrise','Day','Sunset','Night'];
 const suns=['dawn','day','dusk','night'];
 const key=k=>'<kbd>'+k+'</kbd>';
+const keyList=rows=>rows.map(([label,ks])=>`<div class="twin">${label}<span>${key(ks)}</span></div>`).join('');
 const action=(id,label,glyph,inner='')=>`<button data-click="${id}" aria-label="${label}" title="${label}">${icon(glyph)}${inner}</button>`;
 const text=(id,label,letter)=>`<button data-click="${id}"><span>${label}</span>${letter?key(letter):''}</button>`;
 const pad=v=>String(v).padStart(2,'0');
@@ -26,6 +27,7 @@ function markup(){
     <div class="instrument" role="group" aria-label="Exploration controls">
       ${action('time','Time of day','dawn','<span id="clock"></span>')}
       ${action('sound','Sound','mute')}
+      ${action('summon','Summon bicycle (B)','bike')}
       ${action('full','Fullscreen','full')}
       ${action('options','Settings and controls (M)','instrument')}
     </div>
@@ -53,6 +55,17 @@ function markup(){
       <span class="destination"><strong></strong><span></span></span>
       <button id="tempo" data-click="tempo" title="Change travel speed"><kbd>X</kbd><span></span></button>
       <button id="alight" data-click="alight"><kbd>E</kbd><span></span></button>
+    </div>
+    <div id="bicycle" role="group" aria-label="Cycling" hidden>
+      <div class="ride-buttons">
+        ${action('camera','Switch riding view','camera')}
+        ${action('bell','Ring bell','bell')}
+        ${action('hop','Bunny hop','hop')}
+      </div>
+      <div class="ride-meter">
+        <span><strong id="bike-speed">0</strong> km/h</span>
+        <button data-click="dismount" aria-label="Dismount">${key('E')}${icon('walk')}<span>Dismount</span></button>
+      </div>
     </div>
     <div id="flypad" hidden>
       <button data-vertical="1" aria-label="Ascend">${icon('plus')}</button>
@@ -93,9 +106,14 @@ function markup(){
           <details>
             <summary>Controls</summary>
             <div class="keylist">
-              ${[['Walk','W A S D'],['Run or fly faster','Shift'],['Look around','Drag'],['Capture mouse','Click'],['Release mouse','Esc'],['Interact or finish','E'],['Zoom in close view','Scroll'],['Free flight or land','F'],['Ascend','Space'],['Descend','Q'],['Precision flight','Z'],['Travel speed','X'],['Request stop','E'],['Next light','T'],['Return home','R'],['Show or hide controls','G'],['Fullscreen','V'],['Options','M']].map(([label,ks])=>`<div class="twin">${label}<span>${key(ks)}</span></div>`).join('')}
+              ${keyList([['Walk','W A S D'],['Run or fly faster','Shift'],['Look around','Drag'],['Capture mouse','Click'],['Release mouse','Esc'],['Interact or finish','E'],['Zoom in close view','Scroll'],['Free flight or land','F'],['Ascend','Space'],['Descend','Q'],['Precision flight','Z'],['Travel speed','X'],['Request stop','E'],['Next light','T'],['Return home on foot or in flight','R'],['Show or hide controls','G'],['Fullscreen','V'],['Options','M']])}
             </div>
-            <p>On touchscreens, steer with your left thumb. Pull farther to run. Drag elsewhere to look. Tap an object to use it, then pinch to zoom during a close look.</p>
+            <h3 class="cycling-title">By bicycle</h3>
+            <div class="keylist">
+              ${keyList([['Summon a bicycle','B'],['Ride or dismount','E'],['Pedal','W'],['Sprint','Shift'],['Brake','S'],['Steer','A D'],['Bunny hop','Space'],['Switch view','C'],['Ring bell while riding','R']])}
+            </div>
+            <p>On touchscreens, steer with your left thumb. Pull farther to run or sprint. Drag elsewhere to look. Tap an object to use it, then pinch to zoom during a close look.</p>
+            <p>Walk up to a parked bicycle or tap the bicycle icon outside. Push forward to pedal and pull back to brake. Tap the walking figure to dismount.</p>
             <p>The balcony faces the sunrise. To reach the quay, turn around and take the lift through the front door.</p>
           </details>
           <details>
@@ -111,7 +129,7 @@ function markup(){
 }
 
 export function interfaceFor(app) {
-  const {user,actions,time,sound,world,settings,display,canvas}=app;
+  const {user,actions,time,sound,world,settings,display,canvas,bikes}=app;
   const root=document.getElementById('hud');
   root.innerHTML=markup();
   const one=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
@@ -119,17 +137,20 @@ export function interfaceFor(app) {
   const modal=byId('options'),toast=byId('toast'),help=byId('field-help'),target=byId('approach');
   const point=byId('point'),clock=byId('clock'),zoom=byId('enlarge'),place=byId('where'),padLayer=byId('pad');
   const timeslide=byId('hours'),hours=byId('hoursText'),resolution=byId('pixels'),lockText=byId('lockhint');
+  const bicycle=byId('bicycle'),meter=byId('bike-speed'),summon=one('[data-click="summon"]');
+  const homeKey=one('[data-click="home"] kbd');
   const hand=matchMedia('(pointer:coarse)').matches;
   const touch=enabled=>root.classList.toggle('touch',!!enabled);
   touch(hand);root.classList.toggle('no-motion',!!settings.reduce);
   root.hidden=settings.freeze;
   let lastSector=-1,lastClock='',hadHelp=false,lockedAt=0,noticeTimer,placeTimer,helpTimer,pointerTimer,lastFocus,lastHint,lastPlace,played=0;
-  let locked=false,shown=true,selected=null;
+  let locked=false,shown=true,tip=null;
   const ready=()=>!settings.freeze&&!modal.open;
-  const announce=(s,d=3200)=>{
+  const announce=(s,d=3200,context=null)=>{
     if(!s)return;
+    tip=context;
     clearTimeout(noticeTimer);toast.textContent=s;toast.classList.add('show');
-    noticeTimer=setTimeout(()=>toast.classList.remove('show'),d);
+    noticeTimer=setTimeout(()=>{toast.classList.remove('show');tip=null},d);
   };
   const credit=(s)=>{
     clearTimeout(placeTimer);place.textContent=s;place.classList.add('show');
@@ -231,12 +252,16 @@ export function interfaceFor(app) {
       document.getElementById('iris').style.opacity=String(content);
       return;
     }
+    if(bikes.active){content='';id=undefined}
+    else if(!content&&bikes.near&&!app.trip.active&&!user.flight&&!actions.focus){
+      content='Ride bicycle';id='ride-bicycle';
+    }
     if(lastHint===content&&lastFocus===id)return;
     lastHint=content;lastFocus=id;
     target.hidden=!content;
     target.querySelector('span').textContent=content||'';
     const inspect=id==='leave';
-    point.hidden=!content||inspect;zoom.hidden=!inspect;
+    point.hidden=!content||inspect||id==='ride-bicycle';zoom.hidden=!inspect;
     root.classList.toggle('attending',!!content);
     document.body.classList.toggle('optic',!!actions.focus?.ocular);
     if(!actions.focus?.ocular)document.getElementById('iris').style.opacity='0';
@@ -267,6 +292,9 @@ export function interfaceFor(app) {
   }
   const commands={
     options:()=>open(false),time:()=>open(true),close,full:fullscreen,sound:soundButton,home,fly:flight,
+    summon:()=>{bikes.summon();interact('use')},
+    dismount:()=>{if(bikes.active)bikes.use()},
+    camera:()=>bikes.toggleCamera(),bell:()=>bikes.ring(),hop:()=>bikes.hop(),
     tempo:()=>app.trip.faster(),alight:()=>app.trip.act(),
     in:()=>actions.zoom(.29),out:()=>actions.zoom(-.29),
     auto:()=>display.toggleAdaptive(!settings.adaptive),motion:()=>{settings.reduce=!settings.reduce;display.remember()}
@@ -279,15 +307,17 @@ export function interfaceFor(app) {
     if(s.tier)display.setTier(+s.tier);
     if(s.hour)time.choose(TIMES[+s.hour],settings.reduce?0:.73);
     if(s.rate)time.rate=[0,1,12,120][+s.rate];
-    if(button===target){actions.use(actions.gaze());interact('use')}
+    if(button===target&&!bikes.active)app.input.use();
     if(!modal.open)canvas.focus({preventScroll:true});
     sync();
   }
   // A tap just after a look drag or while the other thumb is steering
   // need not produce a compatibility click. Keep the moving-world
   // controls on the same pointer stream as the camera and joystick.
-  const held=new Map(),nativeClick=new WeakMap();
+  const held=new Map();
+  let handledTap;
   root.addEventListener('pointerdown',e=>{
+    handledTap=null;
     const button=e.target.closest('button');
     if(e.pointerType!=='touch'||!button||modal.open||button.dataset.vertical)return;
     held.set(e.pointerId,{button,x:e.clientX,y:e.clientY});
@@ -298,17 +328,22 @@ export function interfaceFor(app) {
     if(!touch)return;
     held.delete(e.pointerId);
     const {button,x,y}=touch;
-    nativeClick.set(button,performance.now());
+    handledTap={button,x:e.clientX,y:e.clientY,time:performance.now()};
     if(Math.hypot(x-e.clientX,y-e.clientY)>17||button.disabled||modal.open)return;
     if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))activate(button);
   });
   root.addEventListener('click',e=>{
     const button=e.target.closest('button');
-    if(!button){if(e.target===modal&&e.clientX<modal.getBoundingClientRect().left)close();return}
-    const time=nativeClick.get(button);
-    if(time!==undefined&&performance.now()-time<700&&e.detail>0&&(e.pointerType!=='mouse'||e.sourceCapabilities?.firesTouchEvents)){
-      e.preventDefault();nativeClick.delete(button);return;
+    // A new control may now occupy the tap position, e.g. the close
+    // button when opening settings or the ride prompt after dismount.
+    const tap=handledTap;
+    // WebKit may label its compatibility click as a plain mouse click.
+    // A real mouse pointerdown already cleared the tap above.
+    if(tap&&performance.now()-tap.time<700&&e.detail>0
+      &&(button===tap.button||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<12)){
+      e.preventDefault();handledTap=null;return;
     }
+    if(!button){if(e.target===modal&&e.clientX<modal.getBoundingClientRect().left)close();return}
     activate(button);
   });
   timeslide.addEventListener('input',()=>time.scrub(+timeslide.value/60));
@@ -318,6 +353,31 @@ export function interfaceFor(app) {
   const journeyStatus=byId('journey'),travelTitle=one('.destination strong'),travelCaption=one('.destination span');
   const leave=byId('alight'),speed=byId('tempo');
   const speedText=speed.querySelector('span'),leaveText=leave.querySelector('span');
+  let shownRideHint=false,shownSummonHint=false;
+  function renderBike(){
+    const ride=bikes.active;
+    const available=!ride&&!app.trip.active&&!actions.focus&&bikes.canSummon;
+    if(summon.hidden===available)summon.hidden=!available;
+    if(bicycle.hidden===!!ride){
+      bicycle.hidden=!ride;homeKey.hidden=!!ride;
+    }
+    if(ride){
+      const kmh=String(Math.round(Math.abs(ride.speed)*3.6));
+      if(meter.textContent!==kmh)meter.textContent=kmh;
+    }
+    if(tip==='summon'&&(!available||bikes.near)||tip==='ride'&&!ride){
+      toast.classList.remove('show');tip=null;
+    }
+    if(!settings.hints||settings.freeze||modal.open||!shown)return;
+    const mobile=root.classList.contains('touch');
+    if(ride&&!shownRideHint){
+      shownRideHint=shownSummonHint=true;
+      announce(mobile?'Push to pedal  ·  Pull to brake':'C  View   ·   R  Bell   ·   Space  Hop',3800,'ride');
+    }else if(available&&!shownSummonHint&&!bikes.near&&!lastHint&&!toast.classList.contains('show')){
+      shownSummonHint=true;
+      if(!mobile)announce('B  ·  Summon bicycle',2800,'summon');
+    }
+  }
   function renderTrip(){
     const status=app.trip.status();
     if(journeyStatus.hidden===status.active)journeyStatus.hidden=!status.active;
@@ -330,6 +390,7 @@ export function interfaceFor(app) {
   }
   function frame(){
     renderTrip();
+    renderBike();
     if(settings.freeze)return;
     const phase=period(time.hour),str=clockText(time.hour);
     if(lastClock!==str||modal.open){

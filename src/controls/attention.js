@@ -32,7 +32,7 @@ export function attention(user,camera,world,sound) {
   };
   const label=(a)=>typeof a?.label==='function'?a.label():a?.label||'';
   function pick(axis,extra=0){
-    if(user.flight||focus||world.journey?.active)return null;
+    if(user.flight||focus||world.journey?.active||world.cycling?.active)return null;
     let choice=null,score=Infinity;
     const {x,y,z}=camera.position;
     const near=fixed.get(cell(index(x),index(y),index(z)))??empty;
@@ -86,7 +86,7 @@ export function attention(user,camera,world,sound) {
   function use(action=current){
     if(focus)return back();
     if(typeof action==='string')action=all.get(action);
-    if(!action||user.flight||world.journey?.active||!action.enabled(user,world))return false;
+    if(!action||user.flight||world.journey?.active||world.cycling?.active||!action.enabled(user,world))return false;
     if(action.p().distanceToSquared(camera.position)>action.reach**2)return false;
     const result=action.use?.(user,world);
     if(result===false)return false;

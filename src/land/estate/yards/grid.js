@@ -113,14 +113,27 @@ export function readSites(bytes,survey,parcel,barriers,locations,annex=null){
         kind=16+index;tone=0;info=byte(j+7);
         const slopeX=(height(x+.234,z)-height(x-.234,z))/.468;
         const slopeZ=(height(x,z+.234)-height(x,z-.234))/.468;
-        locations.push({kind:name,s:x,z,h,yaw,seed:info,slopeX,slopeZ,managed:true});
+        const site={kind:name,s:x,z,h,yaw,seed:info,slopeX,slopeZ,managed:true};
+        locations.push(site);
         if(barriers){
           if(name==='bollard')barriers.post(x,z,width*.5,h-.09,h+rise);
           else{
             const m=1/(1-h/R)-1;
             const W=width+Math.abs(m)*(width*c*c+depth*Math.abs(s*c));
             const D=depth+Math.abs(m)*(depth*s*s+width*Math.abs(s*c));
-            barriers.box(x,z,W,D,h-.103,h+rise,yaw);
+            const obstacle=barriers.box(x,z,W,D,h-.103,h+rise,yaw);
+            if(name==='bicycle'||name==='rack'){
+              site.parkingBarrier=obstacle;
+              // The unused height component on a furniture record carries
+              // its vacancy. Refresh just this one RGBA texel on collection.
+              const slot=table+8*n+4;
+              site.setVacancy=fraction=>{
+                const map=parcel.u.uLots.value;
+                map.image.data[slot+3]=fraction;
+                map.addUpdateRange(slot,4);
+                map.needsUpdate=true;
+              };
+            }
           }
         }
         w=width+.721;d=depth+1.237;

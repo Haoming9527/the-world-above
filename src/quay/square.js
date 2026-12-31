@@ -11,6 +11,21 @@ import {secondBloom} from './apron.js';
 import {arcades} from './market.js';
 import {gardenHouse} from './house.js';
 
+// Flush cast terrazzo crossing the stone courses. Each replaceable slab
+// has a 5 mm sealed joint and two small ground bevels. Keep the worn lip
+// below the walk surface so a tyre rolls smoothly across the joint.
+const span=6.884/8,course=.416;
+const edgeCuts=d=>[0,.0025,.0055,.016,.046,d-.046,d-.016,d-.0055,d-.0025,d];
+const fromEdge=(x,z)=>Math.min(x,span-x,z,course-z);
+const inset={
+  x:edgeCuts(span),z:edgeCuts(course),
+  relief(x,z){return -.00165*(1-smooth(.0025,.0055,fromEdge(x,z)))}
+};
+function bandWear(x,z){
+  const d=fromEdge(x,z);
+  return (.4+.44*smooth(.0025,.0055,d)+.16*smooth(.0055,.046,d));
+}
+
 function grounds(app,access){
   const m=app.quay.m,p=ribbons(app,access,'Tamarind • market ground');
   const title='Tamarind Quay',f='Tamarind Station';
@@ -52,8 +67,19 @@ function grounds(app,access){
   const gap=(-8.15-z1)/6;
   for(let j=0;j<6;j++){
     const z=z1+j*gap;
-    stone(m.paving,-3.442,3.442,z,z+gap-.416,j%3===0?1.082:.963,{angle:Math.PI*.5,offset:[1.17*j,1.66*j]});
-    stone(m.tread,-3.442,3.442,z+gap-.416,z+gap,.752,{swapped:true});
+    stone(m.paving,-3.442,3.442,z,z+gap-course,j%3===0?1.082:.963,{angle:Math.PI*.5,offset:[1.17*j,1.66*j]});
+    const top=z+gap-course;
+    // Bedding is visible at the outside edges where the bevel meets
+    // the adjacent pavement. Stop sunlight leaking through that slit.
+    p.rect(m.tread,-3.442,3.442,top-.002,z+gap+.002,
+      (x,z)=>yard(x,z)-.0026,{swapped:true,tone:.29,walk:false});
+    access.rect(-3.442,3.442,top,z+gap,yard,title);
+    for(let i=0;i<8;i++){
+      const left=-3.442+i*span;
+      const batch=.752+.039*Math.sin(11.68*i+41.7*j);
+      stone(m.tread,left,left+span,top,z+gap,batch,{swapped:true,walk:false,profile:inset,
+        offset:[.43*i,.51*j],wear:(x,z)=>bandWear(x-left,z-top)});
+    }
   }
   stone(m.paving,-65.375,68.21,-58.275,-37.764,.917,{title:f});
   stone(m.paving,-7.064,7.064,-118,-58.275,1.027,{step:.512,depthStep:1.719,wear:passageWear});

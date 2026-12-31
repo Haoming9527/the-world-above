@@ -2,6 +2,7 @@ import {layOut} from './courtyard.js';
 import {plantBeds} from './gardens.js';
 import {sunShades} from './canvas.js';
 import {civicFootprints,civicFrame,civicSeats} from '../../../../civic/sites.js';
+import {parkingShade} from './page.js';
 
 // Siting is in the tangent frame of each licence. The existing inventory
 // handles alignment to the rendered heightfield, steering around supports,
@@ -47,6 +48,7 @@ export function placeCourts(survey,plan){
     Object.assign(q,{kind,seed:5574+i,id:'river-court-'+i,neighbours:[]});
     places.push(q);
     panel(6,q.s,q.z,w*.852,d*.81,q.yaw,.081);
+    if(kind==='rack'||kind==='bicycle')parkingShade(q,plan.surface.at(-1));
   }
   for(const [type,x,z,r,a,color] of shades){
     const q=site(type,x,z,a);

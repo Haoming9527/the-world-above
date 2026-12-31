@@ -121,6 +121,10 @@ void courtSurface(vec2 loc,float dist,vec2 px,vec3 U,vec3 L,inout vec3 base,inou
       vec2 halfSpan=max(vec2(.02),bounds-vec2(.361,.619));
       float d=courtD(abs(st)-halfSpan);
       float weight=kind==16?.283:kind==24?.32:kind==22?.464:.685;
+      // A removed bicycle no longer occludes the sky. Dock shoes
+      // remain beneath the handlebars even when every bay is empty.
+      if(kind==16)weight*=1.-height;
+      if(kind==17)weight*=1.-height*smoothstep(-.89,-.33,st.y);
       occlusion=weight*exp(-4.85*max(.0,d));
     }
     occlusion*=1.-smoothstep(1.467,2.493,gap);

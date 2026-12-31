@@ -1,6 +1,6 @@
 # Playback and loading
 
-The live game is desktop-only. Phones and tablets receive the [trailer](https://spacecity.world-execute.chatgpt.site/?trailer). The portrait renderer measurements below document earlier tests on a desktop GPU. Current touch runs exercise a touchscreen computer.
+The published release tested below offered phones and tablets the [trailer](https://spacecity.world-execute.chatgpt.site/?trailer). The [cycling build](riding.md) also offers an optional compact 3D session. The portrait measurements below were collected on a desktop GPU.
 
 The measurements below use the shipping WebGL 2 renderer on Linux ARM64 and an NVIDIA GB10. The desktop target is 60 frames per second. Portrait tests use touch emulation and the same physical GPU. They verify input, layout and this GPU’s cost at the smaller resolution. They cannot establish the 30 FPS phone target, memory pressure or thermal limits on a handset.
 

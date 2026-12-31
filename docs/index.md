@@ -20,7 +20,7 @@ The day starts in 17D. Beyond the apartment the documents contain spoilers. Foll
 | --- | --- |
 | Tamarind Terrace | [Walks](quarter.md), [stairs](stairs.md), [canopy and ground cover](grove.md), [fallen leaves](fall.md) and [Pine Prospect](plummet.md) |
 | Shops | [Window displays](windows.md), [traders](cabinets.md), [Swift House](flowers.md), [Second Bloom](cafe.md) and [Loop Wheel Works](workshop.md) |
-| The working quay | [Residents](residents.md), [morning traffic](citylife.md), [Aster Works](civic.md), [cycles](cycles.md), [Quay Works](intake.md) and [the landing](harbour.md) |
+| The working quay | [Residents](residents.md), [morning traffic](citylife.md), [Aster Works](civic.md), [cycles](cycles.md), [riding a bicycle](riding.md), [Quay Works](intake.md) and [the landing](harbour.md) |
 | The orchard | [Old Seed Garden](orchard.md), [the archive](archive.md), [Amberfall](pear.md), [the grafting room](grafts.md) and [Snyder 47](snyder.md) |
 | The water | [Canal](river.md), [ferries](flotilla.md), [bow waves and wakes](wash.md), [East Lido](lido.md), [Spindle Bridge](bridge.md), [willows](north-bank.md), [reed beds](riparian.md) and [meadow](understory.md) |
 | North Strand | [Mill gardens](strand.md), [public entrances](frontcourt.md), [bridge approaches](strand-cut.md), [terraces](strand-terraces.md), [reservoir](waterworks.md), [planting](terrace-shrubs.md) and [Conduit Lane](conduit-steps.md) |

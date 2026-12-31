@@ -62,7 +62,7 @@ export function cycleSamples() {
   return {tread,belt}
 }
 
-function prime(ctx,mix) {
+export function primeCycles(ctx,mix) {
   if (mix.ready('tread')||ctx.state==='closed') return
   for(const [name,pcm] of Object.entries(cycleSamples())) {
     const buffer=ctx.createBuffer(1,pcm.length,rate)
@@ -153,10 +153,10 @@ export function createCyclists(ctx,mix) {
       }
       if (!prepared && approach && globalThis.requestIdleCallback) {
         prepared=true
-        globalThis.requestIdleCallback(()=>prime(ctx,mix),{timeout:1732})
+        globalThis.requestIdleCallback(()=>primeCycles(ctx,mix),{timeout:1732})
       }
       if(first) {
-        prime(ctx,mix)
+        primeCycles(ctx,mix)
         emit(first,view,now,state.seconds??now)
         if(second)emit(second,view,now,state.seconds??now)
       }

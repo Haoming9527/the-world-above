@@ -2,6 +2,7 @@ import {mast} from './sleeve.js';
 import {boatStand} from './wherry.js';
 import {Frame} from '../../../../quay/works.js';
 import {civicFootprints} from '../../../../civic/sites.js';
+import {parkingShade} from './page.js';
 
 // Offset the planted side of the public walk. Each licence is in metres,
 // with its own orientation, frame, paving footprint and service approach.
@@ -26,6 +27,7 @@ export function layOut(survey,plan,places,parasols){
     const rack=kind==='rack',chair=kind==='cafe';
     panel(8+(chair?.814:1.09),s,z,w*.91,d*(rack?.873:.67),yaw,.116);
     plan.surface.at(-1).cast=rack?.453:chair?.287:.238;
+    if(!chair)parkingShade(places.at(-1),plan.surface.at(-2),plan.surface.at(-1));
   }
   const rails=sites.map(([type,s,z,a,w,d,paint],j)=>{
     const frame=inPlace(type,s,z,a,w,d);

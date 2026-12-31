@@ -119,7 +119,8 @@ function hook(material,u){
 
 export function civicLight(scene,rig,shadows,renderer,sun,quality){
   const {uniforms:f}=rig;
-  const hooked=new Set();
+  // Borrowed cycles can leave the loaded district and release their finishes.
+  const hooked=new WeakSet();
   const u={...f,...shadows.uniforms,
     uMews:{value:null},uMewsConvolved:{value:0},uMewsWeight:{value:0},uMewsCenter:{value:new T.Vector3()},
     uLiftH:{value:HOME},uLocalKey:{value:new T.Vector3()}

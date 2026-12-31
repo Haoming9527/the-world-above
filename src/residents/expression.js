@@ -45,6 +45,14 @@ export function expression(out,look,time,actor,close,pressure=0){
   out[1]=.91*emphasis-.18+.145*Math.sin(6.283*beat+.79*seed);
   out[2]=(converse ? .047 : .083)*side+.003*Math.sin(time*17.+seed);
   out[3]=.032*alt-.018+(actor.service ? -.036 : 0);
+  if(actor.brace){
+    const notice=Math.abs(actor.brace);
+    // Eyes lead the neck and stay on the incoming shoulder, rather than
+    // continuing to scan shop fronts through the close pass.
+    out[1]+=.18*notice;
+    out[2]+=.093*actor.brace-.93*notice*out[2];
+    out[3]+=notice*(-.037-.77*out[3]);
+  }
   if(actor.cycle){
     const effort=smooth(1.3,6.2,actor.cycle.speed);
     out[0]=.69*out[0]+(.057+.079*effort)*Math.sin(beat*8.34+seed);
@@ -213,7 +221,7 @@ export function attend(signals,pose,model,view,eye,time,look,actor,d2){
     focus=aim(view,eye,time,phase,look,actor);
     if(focus<0.)return;
   }else{
-    const w=walk*(1.-smooth(196,484,d2));
+    const w=walk*(1.-smooth(196,484,d2))*(1-.93*Math.abs(actor.brace||0));
     const glance=Math.sin(.73*phase+.31*Math.cos(2.94*phase));
     yaw=w*(.039*Math.sin(phase)+.141*glance**5);
     pitch=w*(.014*Math.cos(phase*1.6)+.047*Math.sin(phase*.89)**4);

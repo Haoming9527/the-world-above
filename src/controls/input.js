@@ -1,10 +1,10 @@
 import {clamp,smooth} from '../base/space.js';
 
-const bindings=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyF','KeyX','KeyH','KeyM','KeyR','KeyT','KeyG','KeyV',
+const bindings=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyF','KeyX','KeyH','KeyM','KeyR','KeyT','KeyG','KeyV','KeyB',
   'ArrowUp','ArrowLeft','ArrowRight','ArrowDown','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyC','KeyZ','Space','Escape']);
 const pressed=(modes,...keys)=>keys.some(k=>modes.has(k))?1:0;
 
-export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
+export function inputs({canvas,actions,ui,settings,sound,user,trip,bikes}) {
   const pressedKeys=new Set();
   const input={x:0,z:0,vertical:0,run:false,slow:false};
   const drags=new Map();
@@ -16,6 +16,7 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
   }
   function reset(){
     stick=look=vertical=null;pinch=0;
+    canvas.classList.remove('looking','hot');
     pressedKeys.clear();drags.clear();ui.stick(null);
   }
   function lock(){
@@ -30,8 +31,22 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
   }
   const moveLook=(dx,dy,rate)=>{
     if(Math.abs(dx)>800||Math.abs(dy)>800)return;
-    if(dx||dy){actions.look(dx*rate,dy*rate);ui.interact('look')}
+    if(!dx&&!dy)return;
+    if(!bikes.look(dx*rate,dy*rate))actions.look(dx*rate,dy*rate);
+    ui.interact('look');
   };
+  // Resolve the same action for E and the floating prompt. A valve, seat,
+  // or other control under the crosshair takes priority over a nearby bike.
+  function use(){
+    if(trip.active)trip.act();
+    else if(bikes.active)bikes.use();
+    else {
+      const target=actions.gaze();
+      if(actions.focus||target)actions.use(target);
+      else if(bikes.near)bikes.use(bikes.near);
+    }
+    ui.interact('use');
+  }
   function keydown(e){
     const key=e.code;
     if(e.ctrlKey&&key!=='ControlLeft'&&key!=='ControlRight'&&!user.flight||e.metaKey||e.altKey||!bindings.has(key))return;
@@ -48,12 +63,15 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
     }
     unlockedSound();
     pressedKeys.add(key);
-    if(key==='KeyE'){if(trip.active)trip.act();else actions.use(actions.gaze());ui.interact('use')}
+    if(key==='KeyE')use();
+    if(key==='KeyB'){bikes.summon();ui.interact('use')}
+    if(bikes.active&&key==='Space')bikes.hop();
+    if(bikes.active&&key==='KeyC')bikes.toggleCamera();
     if(key==='KeyX')trip.faster();
     if(key==='KeyM'||key==='KeyH'){release();ui.open()}
     if(key==='KeyT')ui.nextLight();
     if(key==='KeyF')ui.flight();
-    if(key==='KeyR')ui.home();
+    if(key==='KeyR'){if(bikes.active)bikes.ring();else ui.home()}
     if(key==='KeyG')ui.unclutter();
     if(key==='KeyV')ui.fullscreen();
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown'].includes(key))ui.interact('walk');
@@ -65,7 +83,9 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
     const touch=e.pointerType!=='mouse';
     if(touch)ui.touch(true);
     if(document.pointerLockElement===canvas){
-      actions.use(actions.gaze());return;
+      // Turning with the captured mouse shouldn't put the rider back on foot.
+      if(!bikes.active&&!trip.active)use();
+      return;
     }
     const {pointerId:id,clientX:x,clientY:y}=e;
     const rec={id,x,y,ox:x,oy:y,t:performance.now(),moving:false,touch,dx:0,dy:0};
@@ -88,7 +108,7 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
     const rec=drags.get(e.pointerId);
     if(!rec){
       if(e.pointerType==='mouse'){
-        const active=actions.focus||actions.projected(e.clientX,e.clientY);
+        const active=!bikes.active&&(actions.focus||actions.projected(e.clientX,e.clientY)||bikes.aimed(e.clientX,e.clientY));
         canvas.classList.toggle('hot',!!active);
         ui.wakePointer();
       }
@@ -121,8 +141,10 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
     const rec=drags.get(e.pointerId);
     if(!rec)return;
     if(e.type==='pointerup'&&!ui.busy&&!rec.moving&&performance.now()-rec.t<420&&rec.mode!=='pinch'){
-      const target=actions.projected(rec.x,rec.y,rec.touch?.05:.006);
+      const target=!bikes.active&&actions.projected(rec.x,rec.y,rec.touch?.05:.006);
+      const bike=!target&&!actions.focus&&!bikes.active&&bikes.aimed(rec.x,rec.y);
       if(actions.focus||target){actions.use(target);ui.interact('use')}
+      else if(bike){bikes.use(bike);ui.interact('use')}
       else if(!rec.touch)lock();
     }
     if(rec===stick){stick=null;ui.stick(null)}
@@ -158,16 +180,18 @@ export function inputs({canvas,actions,ui,settings,sound,user,trip}) {
   },{passive:false});
   function poll(dt){
     const key=(...k)=>pressed(pressedKeys,...k);
-    input.x=clamp(key('KeyD')-key('KeyA')+(stick?.dx||0),-1,1);
-    input.z=clamp(key('KeyS','ArrowDown')-key('KeyW','ArrowUp')+(stick?.dy||0),-1,1);
-    input.vertical=clamp(key('Space')-key('KeyQ','KeyC','ControlLeft','ControlRight')+(vertical?.sign||0),-1,1);
+    const turn=key('ArrowRight')-key('ArrowLeft');
+    input.x=clamp(key('KeyD')-key('KeyA')+(stick?.dx||0)+(bikes.active?turn:0),-1,1);
+    const brake=key('KeyS','ArrowDown');
+    // Brake immediately even when the player hasn't released the pedal.
+    input.z=bikes.active&&brake?1:clamp(brake-key('KeyW','ArrowUp')+(stick?.dy||0),-1,1);
+    input.vertical=bikes.active?0:clamp(key('Space')-key('KeyQ','KeyC','ControlLeft','ControlRight')+(vertical?.sign||0),-1,1);
     input.slow=!!key('KeyZ');
     input.run=!!(key('ShiftLeft','ShiftRight')||stick?.run);
-    const turn=key('ArrowRight')-key('ArrowLeft');
-    if(turn)actions.look(turn*dt*1.92,0);
+    if(turn&&!bikes.active)actions.look(turn*dt*1.92,0);
     if(actions.focus&&(input.x||input.z||input.vertical))actions.back();
     if(ui.busy||actions.focus)input.x=input.z=input.vertical=0;
     return input;
   }
-  return {poll,reset,release,lock,pressedKeys,unlockedSound};
+  return {poll,reset,release,lock,use,pressedKeys,unlockedSound};
 }

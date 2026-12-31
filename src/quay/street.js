@@ -120,23 +120,25 @@ export function avenue(app,pad,seed,name){
   }
   function locking(frame,count,occupied,cycles){
     const row=cycles.rack(count);
-    const wheels=[];
+    const wheels=[],bikes=[];
     row.userData.slots.forEach((slot,i)=>{
       const kind=occupied[i];
       if(kind==null||kind<0)return;
       const bicycle=cycles.bicycle(kind);
       bicycle.position.fromArray(slot);
       row.add(bicycle);wheels.push(slot);
+      bikes.push({bicycle,index:kind,slot});
     });
     frame.align(row);row.name='LOOP • '+wheels.length+' parked cycles';
     app.scene.add(row);
     app.quay.light.decorate(row);
     K.set(frame);
-    K.block(0,.491,.546,.82*count,1.16,1.99);
+    const p=frame.intrinsic(0,.491,.546);
+    const barrier=app.barriers.box(p.x,p.z,.82*count,1.99,p.y-.58,p.y+.58,frame.a);
     for(const s of sides){
       K.box(m.cinder,s*(.41*count-.04),.009,.552,.068,.019,1.938,{level:3});
     }
-    anchors.push({frame,row,wheels});
+    anchors.push({frame,row,wheels,bikes,barrier});
     return row;
   }
   function litter(frame){

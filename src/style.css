@@ -50,7 +50,7 @@ progress::-moz-progress-bar{background:var(--amber)}
 #hud{user-select:none;pointer-events:none;-webkit-user-select:none;position:fixed;inset:0;opacity:0;transition:opacity .58s .82s;line-height:1.38}
 #hud.active{opacity:1}
 #hud button,.switchbank,.instrument,.sheet,dialog{pointer-events:auto}
-.instrument,.hints,#toast,#approach,.corner-signal,#land,#flypad button,#enlarge{
+.instrument,.hints,#toast,#approach,.corner-signal,#land,#flypad button,#enlarge,.ride-meter,.ride-buttons{
   background:linear-gradient(130deg,#1a2524a8,#111b1b8f);border:1px solid #fff3;color:#fffdf7;
   box-shadow:0 5px 19px #0d161815,inset 0 1px #fffbeb0a;backdrop-filter:blur(16px) saturate(110%);
   -webkit-backdrop-filter:blur(16px) saturate(110%);text-shadow:0 1px 3px #0b17193b;border-radius:50px;
@@ -91,6 +91,18 @@ kbd{font:600 .8125rem/1 var(--ui);min-width:1.42rem;height:1.5rem;border-radius:
 #flypad button{touch-action:none;width:51px;height:51px}
 #land{position:absolute;left:var(--left);top:var(--top);padding:10px 16px;gap:9px;font-size:.875rem}
 .touch #flypad{display:flex}
+#bicycle{position:absolute;bottom:var(--bot);right:var(--right);display:grid;justify-items:end;gap:8px}
+.ride-meter,.ride-buttons{display:flex;align-items:center;padding:3px}
+.ride-meter{font-size:.8rem;font-weight:570;gap:12px;padding-left:17px}
+.ride-meter>span{color:#f4ecdd;white-space:nowrap}
+#bike-speed{display:inline-block;text-align:right;min-width:2ch;font-weight:650;font-variant-numeric:tabular-nums;font-size:1.09rem;color:var(--paper);margin-right:.15em}
+.ride-meter button{padding:6px 14px;min-height:39px;font-size:.875rem;gap:8px;background:#e8f3e616;border-radius:50px}
+.ride-meter button:hover{background:#e8f3e62e}
+.ride-buttons,.ride-meter .glyph,.touch .ride-meter button :is(kbd,span){display:none}
+.touch .ride-buttons,.touch .ride-meter .glyph{display:flex}
+.touch .ride-meter{padding-left:15px;gap:9px}
+.touch .ride-meter button,.ride-buttons button{width:46px;height:46px;padding:0;touch-action:none}
+.ride-buttons [data-click="hop"],.instrument [data-click="summon"]{color:var(--amber)}
 .quiet>:not(dialog,#toast),.captured #land,.optic .instrument{opacity:0;visibility:hidden}
 #iris{position:fixed;inset:0;background:#02080a;opacity:0;pointer-events:none}
 body.optic #world{mask-image:radial-gradient(ellipse min(87vw,106vh) min(87vw,106vh) at 50% 50%,black 39%,#000e 43%,#0007 46%,transparent 48.2%);background:#000}
@@ -149,6 +161,7 @@ details[open] summary:after{content:'−'}
 .details p{font-size:1rem;color:#dbe0dc;margin:.88rem 0;line-height:1.58}
 .keylist{padding:.45rem 0}
 .keylist div{font-weight:460;font-size:.875rem;padding:.25rem 0;color:var(--faint)}
+.sheet .cycling-title{margin-top:.6rem;color:var(--amber)}
 .details p.credit{font-size:.865rem;color:var(--faint)}
 .sheet a{color:var(--amber)}
 .continue{width:100%;font-weight:660;border-radius:.79rem;color:#132220;background:var(--paper);padding:1rem}
@@ -156,6 +169,10 @@ details[open] summary:after{content:'−'}
 .no-motion *{transition:none!important;animation:none!important}
 @media (max-width:900px){
   #toast{top:calc(var(--top) + 52px);width:max-content}
+  /* Both messages use the same row. Hide the district immediately and
+     wait for the notice to finish fading before bringing it back. */
+  #toast.show~.small-title{opacity:0;transition:none}
+  .small-title.show{transition-delay:.38s}
   .small-title{top:calc(var(--top) + 55px)}
 }
 @media (max-width:540px){

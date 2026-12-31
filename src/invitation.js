@@ -12,7 +12,12 @@ export function showFilm({mobile,emblem,title}){
           <svg aria-hidden="true" viewBox="0 0 20 20" width="17" height="17"><path d="M4 2.8Q4 1 5.6 2L18 9Q19.7 10 18 11L5.6 18Q4 19 4 17.2Z" fill="currentColor"/></svg>
           Watch trailer <span>1:22</span>
         </button>
-        ${mobile?`<p>Play on a desktop or laptop.</p>
+        ${mobile?`<a id="enter-world" class="enter" href="/?ride=1">
+            <svg aria-hidden="true" viewBox="0 0 32 22" width="24" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">
+              <circle cx="6.5" cy="14.5" r="5.3"/><circle cx="25.5" cy="14.5" r="5.3"/>
+              <path d="M6.5 14.5 12 6.3h10l-7.3 8.2H6.5m8.2 0L10.8 3M8 3h6m11.5 11.5L21 2h3.5"/>
+            </svg>Enter the world</a>
+          <p>Large 3D world · Desktop recommended</p>
           <button id="copy">
             <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
               <path d="M10 13a4.7 4.7 0 0 0 7 .3l3-3a4.7 4.7 0 0 0-6.6-6.7l-1.8 1.8M14 11a4.7 4.7 0 0 0-7-.3l-3 3a4.7 4.7 0 0 0 6.6 6.7l1.8-1.8"/>

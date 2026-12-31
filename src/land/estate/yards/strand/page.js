@@ -32,6 +32,7 @@ function block(data,at,x,z,active,planes){
   const cover=6*size,tread=7*size,quarry=8*size;
   planes.fill(0,cover,quarry);
   for(const p of active){
+    if(p.parking?.remaining===0)continue;
     const spread=p.kind>7?4.72:p.kind>5?2.641:2.01;
     const a=.5*(Math.abs(p.c)*p.w+Math.abs(p.si)*p.d)+spread;
     const b=.5*(Math.abs(p.si)*p.w+Math.abs(p.c)*p.d)+spread;
@@ -54,7 +55,7 @@ function block(data,at,x,z,active,planes){
         }
       }else if(d<4.711){
         const r=Math.max(0,d);
-        const stray=(1-ease(2.24,4.71,r))*(p.kind>=100?.227*Math.exp(-.715*r):
+        const stray=(p.parking?.remaining??1)*(1-ease(2.24,4.71,r))*(p.kind>=100?.227*Math.exp(-.715*r):
           .391*Math.exp(-.962*r)+.313*Math.exp(-5.95*r));
         if(stray>planes[index])planes[index]=stray;
       }
@@ -78,6 +79,35 @@ function block(data,at,x,z,active,planes){
     data[at+i*2+1]=Math.round(shade*63)+pitching+(w<<7)+(h<<12)+(g<<16)+(wear<<20);
   }
 }
+
+// A North Strand bay is also present in the distant solar occlusion
+// records and the overlapping ground charts. Repaint just the affected
+// tiles, preserving any shadow cast there by a neighbouring installation.
+export function parkingShade(site,...panels){
+  const state={remaining:1,tiles:new Map(),rays:[]};
+  for(const p of panels)Object.defineProperty(p,'parking',{value:state});
+  site.setVacancy=(fraction,map)=>{
+    state.remaining=1-fraction*(site.kind==='rack'?.8:1);
+    if(!map)return;
+    const {data,width}=map.image;
+    const planes=new Float32Array(size*9);
+    for(const [at,{x,z,list}] of state.tiles){
+      block(data,at,x,z,list,planes);
+      // Three.js partial texture uploads must stay within a single row.
+      for(let j=at;j<at+words;){
+        const len=Math.min(at+words-j,4*width-j%(4*width));
+        map.addUpdateRange(j,len);
+        j+=len;
+      }
+    }
+    for(const [at,weight] of state.rays){
+      data[at+2]=weight*state.remaining;
+      map.addUpdateRange(at,4);
+    }
+    map.needsUpdate=true;
+  };
+}
+
 export function buildGrid(items){
   const n=columns*rows,chart=Array.from({length:n},()=>[]),rays=Array.from({length:n},()=>[]);
   let count=0,max=0,refs=0;
@@ -106,7 +136,9 @@ export function buildGrid(items){
     let at=base+2*n;
     for(let i=0;i<n;i++)if(chart[i].length){
       data[base+i]=at;
-      block(data,at,cell*(i%columns)-tx,cell*Math.floor(i/columns)-tz,chart[i],planes);
+      const x=cell*(i%columns)-tx,z=cell*Math.floor(i/columns)-tz,list=chart[i];
+      block(data,at,x,z,list,planes);
+      for(const p of list)p.parking?.tiles.set(at,{x,z,list});
       at+=words;
     }
     for(let i=0;i<n;i++)if(rays[i].length){
@@ -114,6 +146,7 @@ export function buildGrid(items){
       data[base+n+i]=casterHeader(at-base,list.length);
       for(const p of list){
         data.set([p.s,p.z,p.c,p.si,.5*p.w,.5*p.d,p.cast||p.r,p.kind],at);
+        p.parking?.rays.push([at+4,p.cast]);
         at+=8;
       }
     }

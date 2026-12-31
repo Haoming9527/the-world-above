@@ -31,6 +31,7 @@ export function journey(app){
   // Leave any vehicle or pending service before moving the eye. Otherwise
   // the next traffic update can put the visitor back in the carriage.
   function teleport(pose){
+    app.bikes?.reset();
     stop();resetControl();
     if(pose){
       user.pose(...pose);
@@ -42,6 +43,7 @@ export function journey(app){
   // Free flight is also an exit from a vehicle. Resolve the world aim
   // against the nearest radial frame before releasing the moving socket.
   function flight(on){
+    app.bikes?.reset();
     if(waiting){stop();resetControl()}
     if(journey&&on){
       stop();resetControl();

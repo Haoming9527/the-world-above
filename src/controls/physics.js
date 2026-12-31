@@ -30,6 +30,24 @@ export class Barriers{
       }
     }
   }
+  // A parked vehicle can leave its original cell. Remove every reference
+  // before changing its transform, including the overlapping border bins.
+  remove(rec){
+    const erase=list=>{
+      if(!list)return;
+      const i=list.lastIndexOf(rec);
+      if(i>=0)list.splice(i,1);
+    };
+    erase(this.items);erase(this.huge);
+    const r=(rec.r??Math.hypot(rec.a,rec.b))+BODY+.1;
+    for(let i=Math.floor((rec.x-r)/8);i<=Math.floor((rec.x+r)/8);i++){
+      for(let k=Math.floor((rec.z-r)/8);k<=Math.floor((rec.z+r)/8);k++){
+        const key=i*65536+k,bin=this.grid.get(key);
+        erase(bin);
+        if(!bin?.length)this.grid.delete(key);
+      }
+    }
+  }
   // Circle against a vertical prism, with a stable escape normal inside the core.
   resolve(p,extra=[]){
     for(let k=0;k<5;k++){

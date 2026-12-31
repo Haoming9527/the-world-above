@@ -139,6 +139,7 @@ export function stream(group,plan,pools,tier){
       if(cell.sphere.center.distanceToSquared(cameraPos)>reach*reach)continue;
       ++stats.activeCells;
       for(const site of cell.items){
+        if(!site.parts.length)continue;
         const d2=site.centre.distanceToSquared(cameraPos),steps=limits[site.range];
         const retention=site.sightline?site.sightline*horizon*horizon:0;
         if(d2>steps[steps.length-1]*1.24&&d2>retention*1.21)continue;
@@ -166,5 +167,5 @@ export function stream(group,plan,pools,tier){
     for(const pool of pools)pool.finish(stats);
     return stats;
   }
-  return {group,stats,update,setQuality};
+  return {group,stats,update,setQuality,invalidate(){valid=false}};
 }

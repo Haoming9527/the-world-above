@@ -31,10 +31,17 @@ export async function createCivic(app,{sites=app.land?.city?.amenities??[],cycle
   const manager=stream(group,plan,pools,app.settings?.tier??(app.depot.compact?1:2));
   const {pour,step}=timedTap(plan,group,app.quay?.light?.u?.uMews),refresh=manager.update;
   manager.pour=pour;
+  manager.parking=plan.parking;
+  manager.cycleStand=library.stand;
+  manager.cycleLoad=library.load;
   manager.update=(camera,dt)=>refresh(camera,step(dt));
   app.quay?.light?.decorate(group);
   app.scene?.add(group);
-  for(const site of points)civicBarrier(app.barriers,site);
+  for(const site of points){
+    const obstacle=civicBarrier(app.barriers,site);
+    const bay=plan.parking.get(site);
+    if(bay)bay.barrier=obstacle??site.parkingBarrier;
+  }
   if(app.camera)manager.update(app.camera);
   return manager;
 }
