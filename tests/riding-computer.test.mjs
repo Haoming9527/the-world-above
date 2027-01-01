@@ -6,7 +6,7 @@ import {createCycles} from '../src/cycles/index.js';
 import {createRide} from '../src/civic/ride.js';
 import {joints} from '../src/civic/articulation.js';
 import {createBikeModel} from '../src/riding/model.js';
-import {paddle} from '../src/riding/bell.js';
+import {paddle,touch,trip,returnAt,release,rearm,end} from '../src/riding/bell.js';
 import {instrument,meterGlass} from '../src/riding/computer.js';
 import {roadFinish} from '../src/riding/patina.js';
 import {skinMaterial} from '../src/residents/material.js';
@@ -36,6 +36,15 @@ test('The gloves borrow both saddle swatches without allocating or releasing a d
       assert.equal(uniforms.uHideFinish?.value,hide&&frame.roughnessMap);
       assert.equal(uniforms.uFibre.value,fibre);
       assert.ok(material.userData.cycleCloth);
+      // The glove's metric chart crosses transparent areas in the hair
+      // atlas. Never discard a triangle in either the lit or shadow pass.
+      for(const pass of [material,depth]){
+        const {vertexShader,fragmentShader}=compile(pass);
+        assert.match(vertexShader,/vSurface\.x==13\.&&lids\.z>0\.&&uv\.x<\.8/);
+        const guard=fragmentShader.indexOf('if(kind==13.)texel.a=1.;');
+        assert.ok(guard>fragmentShader.indexOf('texel=textureGrad(map,atlasUv'));
+        assert.ok(guard<fragmentShader.indexOf('diffuseColor*=texel;'));
+      }
       for(const item of [material,depth,fibre,gripMap])item.dispose();
     }
   }finally{
@@ -74,6 +83,9 @@ test('Probe and fallback shaders share the moving frame atlas and keep separate 
     assert.equal(material.map,cycles.bicycle(0).children[0].levels[0].object.material.map);
     assert.equal(fragmentShader.includes('sampleLane('),probe);
     assert.match(fragmentShader,/readMeter\(p,aa\)/);
+    const standby=fragmentShader.split('if(parked){')[1].split('}else{')[0];
+    assert.match(standby,/chargeGauge/);
+    assert.doesNotMatch(standby,/speedDigits|unitMark/);
     assert.doesNotMatch(fragmentShader,/uniform sampler\w+ uCycle/);
     assert.equal(fragmentShader.includes('lightAtMask'),probe);
     assert.match(fragmentShader,/mask-=intoGlass\(sight\)/);
@@ -142,12 +154,16 @@ test('The mirror tracks the fitted paddle, and only the market fork carries a ba
   for(const index of [0,1]){
     const model=await createBikeModel(app,index);
     const mesh=model.shadowLayer.children[0],{material,skeleton}=mesh;
-    const {uBasket,uStrikerTip,uRingMotion,uLeftKnee,uRightKnee}=compile(material).uniforms;
+    const {uBasket,uStrikerTip,uRingMotion,uLeftKnee,uRightKnee,uThumbBase,uThumbPad}=compile(material).uniforms;
     assert.equal(uBasket.value.x,index===0?1:0);
     const state={riding:true,lean:0,steer:0,crank:0,spin:0,speed:2,grounded:true,bell:0};
-    for(const [steer,dt] of [[0,.1],[-.56,.142],[.54,.049],[.15,.072],[0,.26]]){
+    let elapsed=0;
+    for(const [steer,time,reach,pressure] of [[0,0,0,0],[-.21,touch/2,.5,0],
+      [-.56,(touch+trip)/2,1,.5],[.54,trip,1,1],[.15,(returnAt+release)/2,1,.5],
+      [.37,rearm,.5,0],[0,end,0,0]]){
       state.steer=steer;
-      model.update(state,dt);
+      model.update(state,time-elapsed);
+      elapsed=time;
       model.root.updateMatrixWorld(true);
       material.onBeforeRender(null,null,null,null,mesh);
       const bars=skeleton.bones[joints.steer].matrixWorld,fold=skeleton.bones[joints.fork].matrixWorld;
@@ -157,7 +173,22 @@ test('The mirror tracks the fitted paddle, and only the market fork carries a ba
       const rail=new T.Vector3(.154,.974,-.233);
       const proxy=rail.clone().add(new T.Vector3(0,uBasket.value.y,uBasket.value.z));
       assert.ok(proxy.applyMatrix4(bars).distanceTo(rail.applyMatrix4(fold))<1e-7);
-      if(dt===.049)assert.equal(uRingMotion.value.z,1);
+      assert.ok(Math.abs(uRingMotion.value.y-reach)<1e-12);
+      assert.ok(Math.abs(uRingMotion.value.z-pressure)<1e-12);
+      // Millimetres in the steering frame, independent of lean and
+      // steering. The reflected pad passes the lever before pressing.
+      const pad=uThumbPad.value.clone().multiplyScalar(1000);
+      const base=uThumbBase.value.clone().multiplyScalar(1000);
+      // Centres of the 11.2 and 43.8 mm mesh sections lie closer
+      // together in a curled grip than when reaching over the bar.
+      assert.ok(Math.abs(pad.distanceTo(base)-(reach===0?29.4:reach===.5?32.8:31.7))<.9);
+      if(!reach)assert.ok(pad.y<1062&&pad.x< -219);
+      else if(reach===.5)assert.ok(pad.x> -153&&pad.z>205);
+      else{
+        assert.ok(Math.abs(pad.y-1094)<1);
+        assert.ok(Math.abs(pad.x+157.2+5.6*pressure)<1);
+        assert.ok(Math.abs(pad.z-202.5+2.2*pressure)<1);
+      }
       state.bell=1;
     }
     // The same resting knee positions should trade sides after half

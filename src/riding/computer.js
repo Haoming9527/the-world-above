@@ -60,9 +60,14 @@ float unitMark(vec2 p){
   float h=min(screenBox(vec2(abs(p.x)-3.26,p.y),vec2(.91,4.8)),screenBox(p,vec2(3.26,.89)));
   return min(min(k,m),min(slash,h));
 }
-vec3 readMeter(vec2 p,float aa){
-  bool parked=uCycleLCD.x<0.;
-  int speed=parked?750:int(uCycleLCD.x);
+float chargeGauge(vec2 power){
+  vec2 corner=abs(power)-vec2(10.8,4.2);
+  float border=abs(length(max(corner,0.))+min(max(corner.x,corner.y),0.)-1.2)-.88;
+  float tip=screenBox(power-vec2(14.,0.),vec2(1.34,2.81));
+  float bars=screenBox(vec2(mod(power.x+10.,5.)-2.5,power.y),vec2(1.83,3.26));
+  return min(min(border,tip),max(bars,abs(power.x+2.5)-7.5));
+}
+vec2 speedDigits(vec2 p,int speed){
   // Keep the columns fixed when the tens digit blanks at 9.9 km/h.
   // The smaller decimal digit sits on the same baseline as the units.
   vec2 q=p-vec2(21.,51.);
@@ -71,21 +76,22 @@ vec3 readMeter(vec2 p,float aa){
   q.x-=30.;
   digits=min(digits,numeral(q,(speed/10)%10));
   q.x-=31.;
+  digits=min(digits,numeral((q+vec2(0.,7.2))/.68,speed%10)*.68);
+  digits.x=min(digits.x,length(q+vec2(13.5,19.5))-2.84);
+  return digits;
+}
+vec3 readMeter(vec2 p,float aa){
+  // In standby the large speed digits and unit mark go dark. Keep
+  // just the three filled bars, readable from beside a parked bike.
+  bool parked=uCycleLCD.x<0.;
+  vec2 digits;
+  float status=99.;
   if(parked){
-    float slash=screenBox(vec2(q.x-q.y*.54,q.y),vec2(1.42,12.));
-    vec2 dotPos=q.y>0.?vec2(-5.,8.):vec2(5.,-8.);
-    digits.x=min(digits.x,min(slash,abs(length(q-dotPos)-2.8)-1.32));
+    digits=vec2(2.17*chargeGauge((p-vec2(47.,51.))/2.17),99.);
   }else{
-    digits=min(digits,numeral((q+vec2(0.,7.2))/.68,speed%10)*.68);
-    digits.x=min(digits.x,length(q+vec2(13.5,19.5))-2.84);
+    digits=speedDigits(p,int(uCycleLCD.x));
+    status=min(chargeGauge(p-vec2(49.,85.)),unitMark(p-vec2(33.,15.)));
   }
-  vec2 power=p-vec2(49.,85.);
-  vec2 corner=abs(power)-vec2(10.8,4.2);
-  float border=abs(length(max(corner,0.))+min(max(corner.x,corner.y),0.)-1.2)-.88;
-  float tip=screenBox(power-vec2(14.,0.),vec2(1.34,2.81));
-  float bars=screenBox(vec2(mod(power.x+10.,5.)-2.5,power.y),vec2(1.83,3.26));
-  float status=min(min(border,tip),max(bars,abs(power.x+2.5)-7.5));
-  if(!parked)status=min(status,unitMark(p-vec2(33.,15.)));
   // The diffuser under the segments softens the luminous edge before
   // the lens resolves it. Keep the unlit electrodes less distinct.
   vec2 traces=1.-smoothstep(-aa,aa,digits);
@@ -152,7 +158,7 @@ export function instrument(material,hasProbe){
     outgoingLight=mix(lens,grit,dust);
   `:'outgoingLight=image+reflectedLight.indirectSpecular;';
   const key=material.customProgramCacheKey(),before=material.onBeforeCompile;
-  material.customProgramCacheKey=()=>key+'-road-reader-5-'+Number(hasProbe);
+  material.customProgramCacheKey=()=>key+'-road-reader-7-'+Number(hasProbe);
   material.onBeforeCompile=function(shader,renderer){
     before.call(this,shader,renderer);
     shader.uniforms.uCycleLCD=meter;
@@ -166,18 +172,13 @@ export function instrument(material,hasProbe){
         vec2 footprint=fwidth(vMapUv)*(1024./232.);
         if(all(equal(finishTile,vec2(2.,2.)))){
           roughnessFactor*=.72;
-          // Across the spun brass, the turned tool marks follow the
-          // lathe profile. Filter them before they shimmer in motion.
+          // Preserve the fleet bell's original satin brass finish. Only
+          // the rolled lip and the recess at the screw trap moisture.
           if(vColor.r>1.75*vColor.b){
             float height=(1024.*vMapUv.y-524.)/232.;
-            float turns=height*59.;
-            float score=(abs(fract(turns)-.5)-.25)*(1.-smoothstep(.19,.53,59.*footprint.y));
-            // Rolled lip and central screw trap water. The raised
-            // shoulder is wiped clean whenever the bell is polished.
-            float rim=1.-smoothstep(.20,.49,height)+.91*smoothstep(.81,.91,height);
-            float lip=1.-smoothstep(.009,.062,abs(height-.33));
-            diffuseColor.rgb*=1.-rim*vec3(.35,.39,.43)+.09*lip+.073*score;
-            roughnessFactor+=.15*rim-.04*lip+.066*score-.043;
+            float rim=1.-smoothstep(.12,.48,height)+.62*smoothstep(.8,.97,height);
+            diffuseColor.rgb*=1.-rim*vec3(.254,.291,.33);
+            roughnessFactor+=.129*rim;
           }
         }
         bool reader=all(equal(finishTile,vec2(2.,0.)));

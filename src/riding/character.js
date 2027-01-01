@@ -115,7 +115,7 @@ function reach(data,fit,steer,eye=0,ring=0){
       // farther onto its pommel. Rotation about the grip keeps the pad
       // of each palm seated while giving each wrist its own extension.
       grip.set(.089*side,.020,-.099).normalize();
-      brace.setFromAxisAngle(grip,side===1?rollGrip(ring):-.017);
+      brace.setFromAxisAngle(grip,side===1?rollGrip:-.017);
       position.set(.218*side,1.083,.86-.223);
       end.sub(position).applyQuaternion(brace).add(position).addScaledVector(grip,side===1?slide(ring):.005);
       q.premultiply(brace);

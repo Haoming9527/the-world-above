@@ -36,6 +36,27 @@ const station=/*glsl*/`
   }
 `;
 
+// A distant fleet bike has no per-bicycle service chart. Only upgrade
+// the averaged deposit once the near material has installed that chart.
+const average='float silt=land*(.047+.213*stripe)*(1.+.39*noise);';
+export function coatTread(code){
+  return code.replace(average,/*glsl*/`
+      // Use wheel-space coordinates across the eight tread islands.
+      // A dry run picks up brick fines on the crown. Darker splashes
+      // dry against the raised edges of the reflective sidewall strip.
+      vec2 wheel=vWorkshop.yz-vec2(.35,vWorkshop.w>2.5?1.14:0.);
+      vec2 trail=wheel*vec2(7.1,6.1)+vec2(-19.,34.)*vCasing.y;
+      vec2 gritUV=(vec2(780.,12.)+232.*abs(fract(trail)*2.-1.))/1024.;
+      float grit=clamp((textureLod(map,gritUV,clamp(.83*length(vViewPosition),0.,4.)).r-.562)*5.8,-1.,1.);
+      float film=clamp(.55+.39*grit+.26*noise,.0,1.)*(.56+.67*uServiceAge);
+      float silt=land*(.047+.213*stripe)*(.34+1.32*film);
+      float tape=smoothstep(.3247,.3255,r)*(1.-smoothstep(.3289,.3296,r));
+      float spray=film*smoothstep(.316,.323,r)*(1.-smoothstep(.33,.335,r));
+      diffuseColor.rgb*=1.-spray*(.22+.43*tape);
+      roughnessFactor+=.092*spray;
+  `);
+}
+
 const boot=/*glsl*/`
   float tyreSky=1.;
   if(vCasing.x>.30){
@@ -65,7 +86,7 @@ const boot=/*glsl*/`
     diffuseColor.rgb*=1.-.48*seam;
     // The narrow running strip receives dry paving dust. Recessed
     // channels retain the dark compound beneath it.
-    float silt=land*(.016+.124*stripe)*(1.+.39*noise);
+    ${average}
     vec3 rubber=vec3(.018,.018,.017)*(.5+.5*land+.09*noise+.35*edge);
     rubber=mix(rubber,vec3(.167,.131,.092),silt)*vCasing.z;
     diffuseColor.rgb=mix(diffuseColor.rgb,rubber,max(cap,.71*bead));

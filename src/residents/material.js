@@ -162,8 +162,8 @@ void pose(out vec3 p,out vec3 n){
       float face=cos(rib/37.);
       float foldT=t,foldBend=bend,foldFace=face;
       ${slack}
-      vec3 crestMM=vec3(5.5,3.85,3.34)*gather*exp(-crest*crest);
-      vec3 dipMM=vec3(3.9,2.98,2.39)*gather*exp(-trough*trough);
+      vec3 crestMM=vec3(4.42,3.66,3.21)*gather*exp(-crest*crest);
+      vec3 dipMM=vec3(3.06,2.67,2.21)*gather*exp(-trough*trough);
       vec3 grade=2.*(crest*crestMM-trough*dipMM)/widthMM;
       // Roll the overlapping flap with the inside wrist. The side
       // grazing the mitt stops first, so the hem sits obliquely.
@@ -362,7 +362,16 @@ void pose(out vec3 p,out vec3 n){
     else vFabric=vec4(1.46,1.085,.896,.604);
   }
   if(kind==12.)vFabric.w=.315;
-  if(kind==13.)vFabric=vec4(lids,.60);
+  if(kind==13.){
+    vFabric=vec4(lids,.60);
+    // The thumb has its own metric chart. These UVs live outside the
+    // resident hand islands, which stay on the right of the atlas.
+    if(lids.z>0.){
+      if(uv.x<.05)vCoveredUv=vec2(uv.x*1100.,(uv.y-.5)*83.2);
+      else if(uv.x<.8)vCoveredUv=(uv-.5)*160.;
+      else vCoveredUv=vec2(-42.,0.);
+    }
+  }
   if(gardener&&mode==5.&&kind==6.)vFabric.rgb=vec3(1.76,1.82,1.38);
   if(mechanic){
     if(kind==2.)vFabric.rgb=vec3(.183,.234,.290);
@@ -463,7 +472,10 @@ const atlasSample=/*glsl*/`
       atlasX*=guard;
       atlasY*=guard;
     }
-    diffuseColor*=textureGrad(map,atlasUv,atlasX,atlasY);
+    vec4 texel=textureGrad(map,atlasUv,atlasX,atlasY);
+    // No part of a cycling mitt uses the atlas's cutout channel.
+    if(kind==13.)texel.a=1.;
+    diffuseColor*=texel;
 `;
 function skin(shader,shared,shadow,street){
   Object.assign(shader.uniforms,shared);
@@ -473,7 +485,19 @@ function skin(shader,shared,shadow,street){
       pose(personP,personN);
   `).replace('#include <beginnormal_vertex>','vec3 objectNormal=personN;')
     .replace('#include <begin_vertex>','vec3 transformed=personP;')
-    .replace('#include <uv_vertex>','#include <uv_vertex>\n if(vSurface.x==2.)vCoveredUv=vMapUv;');
+    .replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      if(vSurface.x==2.)vCoveredUv=vMapUv;
+      // Material coordinates in the gusset and thumb are millimetres.
+      // Restore an opaque skin UV *before* interpolation. Otherwise
+      // a seam can cross the alpha-cut hair cards in colour and depth.
+      if(vSurface.x==13.&&lids.z>0.&&uv.x<.8){
+        vMapUv=vec2(.983,.623)+vec2(.000061,.000071)*vec2(vCoveredUv.y,vCoveredUv.x-26.);
+        #ifdef USE_NORMALMAP
+          vNormalMapUv=vMapUv;
+        #endif
+      }
+    `);
   shader.fragmentShader='centroid varying vec2 vCoveredUv;\ncentroid varying vec4 vSurface;\n'+shader.fragmentShader;
   if(shadow){
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',atlasSample);
@@ -546,7 +570,7 @@ function skin(shader,shared,shadow,street){
   `+shader.fragmentShader.replace('#include <map_fragment>',`
     if(vCarriage< -8.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))>=vCarriage+10.)discard;
     ${atlasSample}
-    float garmentHeight=0.,garmentRough=vFabric.w,exposed=0.;
+    float garmentHeight=0.,garmentRough=vFabric.w,exposed=0.,unresolvedKnit=0.;
     bool pedalFinish=(kind==4.||kind==5.)&&vCoveredUv.x>0.&&
       (kind==5.||vCoveredUv.x<126.||vCoveredUv.x>201.);
     if(kind==1.){
@@ -667,6 +691,13 @@ function skin(shader,shared,shadow,street){
       #include <lights_physical_fragment>
       if(kind==1.||(kind==10.&&vFabric.w<.2))material.specularColor*=.526;
       if(kind==0.)material.specularColor*=.614;
+      if(kind==13.){
+        // Match the surrounding skin response. The smoother keratin
+        // plate keeps its own dielectric highlight.
+        float flesh=exposed*smoothstep(.414,.54,garmentRough);
+        material.specularColor*=1.-.386*flesh;
+        material.specularColorBlended=material.specularColor;
+      }
       if(kind==2.)material.specularColor*=.293;
       // Three uses the metal-blended field for direct GGX and the
       // dielectric field for split-sum radiance at the same interface.
@@ -683,7 +714,7 @@ function skin(shader,shared,shadow,street){
           // it lies behind the tangent of the enclosing hand. Mask
           // those grazing lobes before mixing in light from the street.
           float surface=dot(nonPerturbedNormal,directLight.direction);
-          float hidden=(1.-smoothstep(-.13,.16,surface))*(1.-.77*exposed);
+          float hidden=(1.-smoothstep(-.13,.16,surface))*(1.-exposed);
           reflectedLight.directDiffuse*=1.-.94*hidden;
           reflectedLight.directSpecular*=1.-.79*hidden;
         }
@@ -709,11 +740,12 @@ function skin(shader,shared,shadow,street){
           reflectedLight.directSpecular=mix(broad,satin,.86*alignment)*(1.+.61*fibre);
           reflectedLight.indirectSpecular*=.74+.315*fibre;
         }
-        if(kind==0.&&vSurface.z<.0){
+        if((kind==0.&&vSurface.z<.0)||(kind==13.&&exposed>0.)){
           // Integrate a positive cosine over a short symmetric arc on
           // the skin. The red channel travels further across a curved
           // edge. The area correction keeps the white furnace neutral.
-          vec3 w=clamp(-vSurface.z*vec3(.00286,.00129,.00082),.0001,.46);
+          // The thumb has about a centimetre of local radius.
+          vec3 w=kind==13.?vec3(.32,.15,.105):clamp(-vSurface.z*vec3(.00286,.00129,.00082),.0001,.46);
           vec3 L=directLight.direction;
           float c=dot(geometryNormal,L);
           float g=dot(nonPerturbedNormal,L);
@@ -725,6 +757,10 @@ function skin(shader,shared,shadow,street){
           ${street?`#if defined(USE_NORMALMAP) && defined(OPAQUE)
             base*=outward;
           #endif`:''}
+          if(kind==13.){
+            base*=1.-.94*(1.-smoothstep(-.13,.16,g))*(1.-exposed);
+            e*=exposed;
+          }
           reflectedLight.directDiffuse=max(vec3(0.),reflectedLight.directDiffuse+e*(diffuse-base));
         }
         if(kind==0.&&vSurface.z>.0){
@@ -838,9 +874,9 @@ export function skinMaterial(data,palette,probes,street,hide){
   }
   material.shadowSide=T.DoubleSide;
   material.onBeforeCompile=s=>skin(s,shared,false,street);
-  material.customProgramCacheKey=()=>'residents-skin-14-'+Number(street);
+  material.customProgramCacheKey=()=>'residents-skin-17-'+Number(street);
   const depth=new T.MeshDepthMaterial({...params,depthPacking:T.RGBADepthPacking});
   depth.onBeforeCompile=s=>skin(s,shared,true);
-  depth.customProgramCacheKey=()=>'residents-depth-6';
+  depth.customProgramCacheKey=()=>'residents-depth-7';
   return {material,depth,eye,gripMap,fibre,reply,cuff,detail:mouth.detail};
 }

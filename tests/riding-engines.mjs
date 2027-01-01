@@ -5,6 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {firefox,webkit} from 'playwright-core';
 import {preview} from 'vite';
+import {trip} from '../src/riding/bell.js';
 
 const engine=process.argv[2]||'webkit',mobile=engine==='webkit';
 assert(mobile||engine==='firefox','Use webkit or firefox');
@@ -49,9 +50,10 @@ try{
   assert.equal(report.ready.mobile,mobile);
   await page.locator('#curtain').waitFor({state:'hidden'});
   const command=(selector,key)=>mobile?page.locator(selector).tap():page.keyboard.press(key);
+  const frame=.075;
   const advance=async(n,key)=>{
     if(key)await page.keyboard.down(key);
-    try{await page.evaluate(n=>{for(let i=0;i<n;i++)app.step(.075)},n)}
+    try{await page.evaluate(([n,dt])=>{for(let i=0;i<n;i++)app.step(dt)},[n,frame])}
     finally{if(key)await page.keyboard.up(key)}
   };
   async function capture(name){
@@ -81,7 +83,7 @@ try{
   const moving=await capture('pedalling');
   assert.ok(moving.speed>1.5&&moving.xyz[2]<start.xyz[2]-1);
   await command('[data-click="bell"]','r');
-  await advance(2);
+  await advance(Math.ceil(trip/frame)-1);
   assert.equal(await page.evaluate(()=>app.bikes.active.strikes),0);
   await advance(1);
   assert.equal((await capture('ring')).strikes,1);

@@ -6,7 +6,7 @@ import { frame, RIM } from '../src/audio/acoustics.js'
 import { bellPoint, createRidingAudio } from '../src/audio/riding.js'
 import { createField } from '../src/audio/field.js'
 import { listening } from '../src/controls/walk.js'
-import { bellGesture } from '../src/riding/bell.js'
+import { bellGesture, touch, trip, rearm } from '../src/riding/bell.js'
 import { mechanism } from '../src/civic/articulation.js'
 import { FRONT, PITCH, REAR } from '../src/cycles/drive.js'
 import { HUB, WHEELBASE } from '../src/cycles/wheels.js'
@@ -136,7 +136,7 @@ test('Tyre texture follows the rolling contact while the camera orbits and wind 
 })
 
 test('The complete listening path keeps one-frame rings and landings even between ambient ticks',()=>{
-  for(const fps of [17,30,60,144]){
+  for(const fps of [17,30,60,144])for(const queued of [false,true]){
     const {ctx,mix,shots}=capture()
     const field=createField(ctx,mix,()=>.213),b=bike()
     const gesture=bellGesture()
@@ -148,25 +148,29 @@ test('The complete listening path keeps one-frame rings and landings even betwee
     const home={kitchen:{drawer:{z:0}},state:{slide:0,front:0,bath:0}}
     const time={elapsed:0,hour:10}
     const scene=listening(field,world,user,cam,{},home,{},time,app)
+    const frames=[trip,trip+(queued?rearm-touch/2:1)].map(t=>Math.ceil(t*fps))
     for(let i=0;i<2*fps;i++){
       ctx.currentTime=time.elapsed=i/fps
       user.phase=i*.21
       b.speed=4
       b.p.z=6-4*time.elapsed
       cam.position.z=b.p.z
-      if(i===1||i===fps+1)b.bell++
+      if(i===1||i===(queued?2:fps+1))b.bell++
       gesture.update(b,1/fps,time.elapsed)
       b.impact=i===fps+2?2.56:0
       scene.update()
+      assert.equal(b.strikes,frames.filter(t=>i>=t).length)
       assert.equal(shots.filter(s=>s.name==='cycleBell').length,b.strikes,'Strike must sound on the same frame')
     }
     const rings=shots.filter(s=>s.name==='cycleBell')
     assert.equal(rings.length,2)
     assert.equal(shots.filter(s=>s.name==='cycleLand').length,1)
     assert.equal(shots.filter(s=>s.name.startsWith('concrete')).length,0)
-    const p={...rings[0].position}
-    rings[0].move(p)
-    near(rings[0].position.z-p.z,4*(time.elapsed-Math.ceil(.181*fps)/fps))
+    for(const [i,ring] of rings.entries()){
+      const p={...ring.position}
+      ring.move(p)
+      near(ring.position.z-p.z,4*(time.elapsed-frames[i]/fps))
+    }
     app.bikes.active=null
     for(let i=1;i<36;i++){
       ctx.currentTime=time.elapsed=2+i/fps

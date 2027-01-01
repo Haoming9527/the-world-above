@@ -5,7 +5,7 @@ import {chainGeometry,driveChain} from './chain.js';
 import {fixAxles,replaceTread} from './hardware.js';
 import {replaceSaddle,supportWeights} from './saddle.js';
 import {coarseCurves,matchFramePaint,hoseShare} from './curves.js';
-import {onDome,spindle} from './bell.js';
+import {spindle} from './bell.js';
 import {shutter} from './shutter.js';
 import {smooth,damp} from '../base/space.js';
 
@@ -34,7 +34,7 @@ function handControls(g,design,level){
     // Nickel brake paddles run below the hide grips. Identify them
     // by swatch and the height of the two hinge screws. This avoids
     // depending on the tessellation count of a particular lever.
-    let pad,after;
+    let pad;
     for(let i=parts[k][0];level<2&&i<parts[k+1][0];i++){
       const tile=4*(3-Math.floor(4*uv.getY(i)))+Math.floor(4*uv.getX(i));
       const x=p.getX(i),y=p.getY(i);
@@ -44,13 +44,13 @@ function handControls(g,design,level){
       if(tile===7&&y<1.071){
         ids.setZ(i,hoseShare(x,y,p.getZ(i)));
       }
-      if(tile===7&&x>-.19&&x<-.15&&y>1.08){
+      if(level===0&&tile===7&&x>-.19&&x<-.15&&y>1.08){
         if(pad===undefined)pad=i;
-        after=i+1;
+        ids.setX(i,striker);
       }
     }
-    // Keep the steel arm up to the axle. At close range the extension
-    // in bellHardware replaces the short button on the street bikes.
+    // The original short arm runs from the bell axle to the oval button.
+    // Both swing together. The higher screw and dome stay on the bars.
     if(pad!==undefined){
       for(let j=pad-1;j>=parts[k][0]&&p.getY(j)<1.103;j--)ids.setX(j,striker);
     }
@@ -60,12 +60,10 @@ function handControls(g,design,level){
       const replaced=coarseCurves(g,parts,design==='courier');
       replaceSaddle(replaced,g,parts);
       replaceTread(replaced,g,parts,design==='courier');
-      for(let i=parts[k][0];i<parts[k+1][0];i++)if(onDome(p,uv,i))replaced[i]=1;
       const start=parts.find(x=>x[1]==='pulley')[0],end=parts.find(x=>x[1]==='crank')[0];
       // Swap the closed belt and its pulleys for the articulated links
       // and matching roller sprockets at inspection range.
-      index=new T.BufferAttribute(index.array.filter(i=>!replaced[i]&&(i<start||i>=end)&&
-        (pad===undefined||i<pad||i>=after)),1);
+      index=new T.BufferAttribute(index.array.filter(i=>!replaced[i]&&(i<start||i>=end)),1);
     }
     controls.set(skinIndex,{ids,index});
   }

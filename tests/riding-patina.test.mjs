@@ -56,6 +56,19 @@ test('Leather relief and chain occlusion coexist with tyre shading on both light
   }
 });
 
+test('Distant tyres can shade their tread without a close-up service chart',()=>{
+  const distant={...ShaderLib.standard,uniforms:{}};
+  treadCap(distant);
+  const far=distant.fragmentShader;
+  assert.doesNotMatch(far,/vWorkshop|uServiceAge/);
+  assert.match(far,/float silt=/);
+  for(const probe of [false,true]){
+    const {fragmentShader:near}=finish(probe);
+    assert.equal((near.match(/float silt=land/g)||[]).length,1);
+    assert.match(near,/vec2 wheel=vWorkshop/);
+  }
+});
+
 test('Only the moving plates and rollers bypass the lacquer on both utility frames',()=>{
   const {fragmentShader}=finish(true);
   for(const courier of [false,true]){

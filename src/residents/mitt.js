@@ -12,9 +12,16 @@ const courseTerms=thumbCourses.map(([linear,cross,squares])=>
 // Reuse the rider's fibre field for variations in yarn twist and hide grain.
 export const mitt=/*glsl*/`
   float hand=sign(vFabric.z);
+  float distanceMM=vCoveredUv.x,arcMM=vCoveredUv.y;
+  float fitted=smoothstep(2.,5.4,distanceMM);
   float y=vFabric.z-256.*hand,z=vFabric.y-4.*hand;
   float x=vFabric.x+74.-.44*z;
   vec2 cloth=vec2(x+.21*z-.12*y,z+.25*y-.13*x);
+  vec2 band=vec2(-distanceMM+40.,arcMM-48.);
+  float saddle=step(.0,hand)*smoothstep(-27.,-12.,distanceMM)*
+    (1.-smoothstep(5.,20.,x-58.))*(1.-smoothstep(-29.,-14.,z));
+  if(distanceMM>0.)saddle=1.;
+  if(saddle>.28)cloth=band;
   float pixel=max(.06,max(fwidth(cloth.x),fwidth(cloth.y)));
   float fine=1.-smoothstep(.61,2.48,pixel);
   // Turn the grain with the pattern around the lower thumb. A single
@@ -22,6 +29,16 @@ export const mitt=/*glsl*/`
   float returnPanel=(1.-smoothstep(52.,78.,x))*(1.-smoothstep(4.,39.,y));
   vec2 chart=mix(vec2(x-.38*y+.23*z,z+.54*y),
     vec2(33.+.84*y+.26*x,z-.42*x+27.),returnPanel);
+  // The finger resting on the brake spans a much longer arc than it
+  // did round the grip. Run the grain along that arc so it does not
+  // smear across the knuckle where the old projection turns edge-on.
+  if(x<44.&&z>0.&&saddle<.28){
+    float finger=(1.-smoothstep(36.,44.,x))*smoothstep(.0,13.,z);
+    float travel=atan(z,y)*26.;
+    vec2 cutFinger=vec2(x+.24*length(vec2(y,z))+.12*travel,travel+.18*x);
+    chart=mix(chart,cutFinger,finger);
+  }
+  if(saddle>.28)chart=band;
   vec4 grain=texture(uFibre,chart/39.)-.5;
   vec2 dye=texture(uFibre,chart/277.).rg-.5;
   float vein=texture(uFibre,chart/vec2(94.,27.)).g-.5;
@@ -60,6 +77,10 @@ export const mitt=/*glsl*/`
   float thumbBack=48.1-.021*y-x-.009*(z+56.)*(z+56.);
   float root=min(z+67.3-.16*y,-y+.7-.14*(z+53.));
   float insert=min(.5*(root+thumbBack-length(vec2(root-thumbBack,6.))),-z-37.);
+  float stitchEnd=distanceMM-10.76-.27*cos(.092*arcMM);
+  float tongue=abs(arcMM+.15*distanceMM);
+  float panel=min(11.26-tongue,distanceMM+8.27-.042*tongue*tongue);
+  insert=mix(insert,panel,saddle);
   float thumbKnit=smoothstep(-.02,1.28+.17*pixel,insert);
   fabric=max(fabric,thumbKnit);
   float crossSeam=abs(edge+2.95);
@@ -88,8 +109,13 @@ export const mitt=/*glsl*/`
   // solid angle falls off over the width of the small gap to the cloth.
   float gap=z+88.-.39*(x-100.)+4.*reach;
   float overhang=smoothstep(36.,57.,y)*smoothstep(66.,86.,x)*(1.-smoothstep(-4.,17.,gap));
-  float shiny=1.-smoothstep(53.,92.,y-.41*z);
-  vec3 hide=vec3(.104,.041,.019)*(1.+.20*grain.y+.32*dye.g+.09*grain.r+.16*vein+1.68*pore);
+  // The rolled edge takes most of the abrasion. The web between it
+  // and the knuckle bends freely, with a broader, less oily lobe.
+  float webbing=step(.0,hand)*smoothstep(-78.,-53.,z)*
+    (1.-smoothstep(-33.,-13.,z))*(1.-smoothstep(48.,82.,x));
+  webbing=max(webbing,saddle);
+  float shiny=(1.-smoothstep(53.,92.,y-.41*z))*(1.-.72*webbing);
+  vec3 hide=vec3(.104,.041,.019)*(1.+.20*grain.y+.32*dye.g+.09*grain.r+.16*vein+(1.68-.47*webbing)*pore);
   hide*=1.+.098*welt-.21*lip-.16*crease-.16*groove-.59*vent-.31*pierce;
   hide*=mix(vec3(1.),vec3(.64,.521,.39),.91*cuff+.18*shiny);
   hide=mix(hide,vec3(.384,.254,.143),.74*thread);
@@ -106,6 +132,7 @@ export const mitt=/*glsl*/`
     vec3 crossTerms=t.xxy*t.yzz;
     course=vec2(${courseTerms.join(',')});
   }
+  if(saddle>.28)course=vec2(arcMM,distanceMM);
   vec2 loop=course/vec2(4.34,3.89);
   // Average the yarn lobes as their cross sections go below two
   // samples. A strand should darken into the weave, never sparkle.
@@ -113,8 +140,8 @@ export const mitt=/*glsl*/`
   loop.y+=.17*sin(.18*cloth.x+.092*cloth.y)+.185*dye.r;
   vec2 du=dFdx(loop),dv=dFdy(loop);
   float yarnWidth=sqrt(max(dot(du,du),dot(dv,dv)));
-  float loops=1.-smoothstep(.22,.59,yarnWidth);
-  float fibres=1.-smoothstep(.085,.31,yarnWidth);
+  float loops=1.-smoothstep(.16,.47,yarnWidth);
+  float fibres=1.-smoothstep(.076,.274,yarnWidth);
   vec2 stitch=abs(fract(loop)-.5);
   // Integrate the opening over four positions on the projected yarn
   // instead of snapping its dark centre to a single screen pixel.
@@ -143,22 +170,36 @@ export const mitt=/*glsl*/`
   float opening=.5*(side+base+length(vec2(side-base,5.)));
   float cover=mix(smoothstep(-16.,-10.,y+.165*(z+4.*hand)),
       smoothstep(-17.6,-16.2,opening),thumb);
+  opening=mix(opening,-17.-stitchEnd,fitted);
+  cover=mix(cover,1.-smoothstep(-.46,.26+.18*pixel,stitchEnd),fitted);
   float piping=(1.-smoothstep(.17,1.51+.22*pixel,abs(opening+15.5)))*thumb;
   float seamDots=(1.-smoothstep(.14,.46+.2*pixel,abs(opening+13.)))*thumb*
       smoothstep(-.49,.49,cos(1.84*(x+(base>side?y:.87*z))))*fine;
+  seamDots=mix(seamDots,(1.-smoothstep(.13,.47+.2*pixel,abs(stitchEnd+2.7)))*
+    smoothstep(-.5,.4,cos(1.86*arcMM))*fine,fitted);
   float tuckEdge=1.-smoothstep(.43,1.37+.31*pixel,abs(insert+.4));
-  float tack=1.-smoothstep(.16,.54+.13*pixel,abs(insert+2.52));
-  tack*=smoothstep(-.72,.43,cos(1.78*(y+.34*z-.17*x)))*fine;
+  float tack=1.-smoothstep(.12,.47+.13*pixel,abs(insert+2.34));
+  // Stitch direction follows the edge of the cream insert, crossing
+  // the grain at its rounded end. The outer stitch pulls in the hide.
+  float curved=1.-smoothstep(.0,4.8,11.26-tongue-(distanceMM+8.27-.042*tongue*tongue));
+  float arc=arcMM+.15*distanceMM;
+  float turn=mix(arc*(1.+.00114*arc*arc),sign(arc)*(15.6+distanceMM),curved);
+  float alongPatch=mix(y+.34*z-.17*x,turn,saddle);
+  tack*=smoothstep(-.78,.33,cos(1.94*alongPatch+.21*vein))*fine;
+  float tension=saddle*(1.-smoothstep(.0,6.,abs(insert+2.34)))*fine;
+  float pucker=sin(1.94*alongPatch+.17*insert+.45*grain.g)*tension;
+  fabric=mix(fabric,thumbKnit,fitted);
   fabric*=1.-thumb*(1.-smoothstep(-14.8,-12.8,opening));
   vec3 yarn=mix(hide,knit,fabric);
   yarn*=1.-.38*piping;
   yarn*=1.-.28*tuckEdge;
-  yarn=mix(yarn,vec3(.348,.215,.122),(.76*seamDots+.53*tack)*(1.-fabric));
+  yarn=mix(yarn,vec3(.348,.215,.122),(.76*seamDots+.72*tack)*(1.-fabric));
   // Bound saddle-cut gusset. The grain runs across the thumb root,
   // changing direction at the corded join. A pair of short, bent
   // folds open as the pad pushes the striker away from the grip.
   float gusset=smoothstep(-33.,-15.,y)*(1.-smoothstep(23.,44.,y))*
     smoothstep(-92.,-77.,z)*(1.-smoothstep(-57.,-28.,z))*(1.-fabric);
+  gusset*=1.-saddle;
   float arch=x-52.-.012*(y+1.)*(y+1.)+.11*(z+66.);
   float gussetLip=1.-smoothstep(.29,1.52+.28*pixel,abs(arch));
   float stitchAlong=y+.39*z;
@@ -170,38 +211,140 @@ export const mitt=/*glsl*/`
   float wrinkle=gusset*(1.-smoothstep(.24,2.+.34*pixel,buckle))*(.34+.67*reach);
   float roll=gusset*gussetLip;
   yarn*=1.-.21*roll-.18*wrinkle;
+  // The index side is drawn straight during opposition. On the
+  // other side the excess leather buckles along two oblique folds,
+  // spaced farther apart as they fan out towards the wrist seam.
+  vec2 creaseAxis=vec2(-15.4,-10.3)-vec2(.41,.22)*arcMM-.011*arcMM*arcMM;
+  vec2 run=vec2(distanceMM)-creaseAxis+vec2(.54,.76)*vein+vec2(.9,-.54)*load;
+  vec2 depth=(vec2(.73,.47)*reach+vec2(.33,.52)*load)*saddle*
+    smoothstep(-18.,-9.,arcMM)*(1.-smoothstep(5.,14.,arcMM))*
+    (1.-smoothstep(-.02,.91,insert))*(1.-smoothstep(1.1,3.4,pixel));
+  float gathered=dot(depth,exp(-.54*run*run));
+  float raised=dot(depth,exp(-.26*(run-2.3)*(run-2.3)));
+  yarn*=1.-.236*gathered+.046*raised;
   float draw=(.34*reach+.66*load)*smoothstep(1.,21.,y)*(1.-smoothstep(77.,94.,x))*
     smoothstep(36.,54.,x)*(1.-fabric);
   float crimp=z+67.+.36*(x-57.)+.12*(y-24.)+.49*vein;
   float stack=draw*(1.-smoothstep(.21,3.79+.32*pixel,abs(crimp)));
   float weltPull=draw*(1.-smoothstep(.48,5.81,abs(crimp+7.66)));
-  yarn*=1.-.24*stack+.073*weltPull;
+  yarn*=1.-.32*stack+.087*weltPull;
   yarn*=mix(vec3(1.),vec3(.69,.62,.54)*(1.+.18*grain.b),gusset*smoothstep(-.62,.58,-arch));
   yarn=mix(yarn,vec3(.321,.203,.115),.75*gusset*saddleThread);
+  // Millimetres across and along the nail. The tissue under the root
+  // is rounder than the clipped end. Keep the nail on the dorsal side.
   vec2 bed=vec2(y+32.9+.18*(z+29.),z+29.5);
-  float nailD=length(max(abs(bed)-vec2(2.6-.13*bed.y,2.4),0.))-3.77;
-  float plate=thumb*(1.-smoothstep(43.,45.,x));
-  float nail=(1.-smoothstep(-.42,.42,nailD))*plate;
-  float cuticle=plate*(1.-smoothstep(.0,.98+.12*pixel,abs(nailD-.21)));
-  float tip=smoothstep(4.,5.22,bed.y+.034*bed.x*bed.x);
-  float lunula=1.-smoothstep(6.22,7.1,length(bed+vec2(0.,10.6)));
-  float fold=z+41.-.15*(y+28.)+.38*dye.r+.72*sin(.33*y);
-  float joint=thumb*(1.-smoothstep(.08,1.17,min(abs(fold),abs(fold+2.12+.7*sin(y)))))*fine;
-  float knuckle=thumb*(1.-smoothstep(.5,6.75,abs(fold)));
+  // The left insert carries measured distances instead of the generic
+  // resident hand projection. Match the curved surface in phalanges.
+  vec2 plateMM=vec2(y+32.9+.18*(distanceMM-42.55),distanceMM-44.47);
+  plateMM.x+=.13-.035*plateMM.y;
+  bed=mix(bed,plateMM,fitted);
+  float span=max(fwidth(bed.x),fwidth(bed.y));
+  float dorsal=thumb*(1.-smoothstep(43.2,46.7,x));
+  dorsal=mix(dorsal,1.-smoothstep(46.,47.37,x),fitted);
+  vec2 shape=(bed+vec2(.17*dye.g,.19*vein+.22*dye.r))/
+    mix(vec2(6.24-.032*bed.y,6.45),vec2(6.39,7.04),fitted);
+  vec2 sq=shape*shape;
+  float curve=mix(.61+.29*smoothstep(-4.,4.,bed.y),.515,fitted);
+  float nailD=6.34*(sqrt(sqrt(dot(sq,sq)+2.*(1.-curve)*sq.x*sq.y))-1.);
+  float aa=.22+.29*min(2.4,span);
+  float nail=dorsal*(1.-smoothstep(-aa,aa,nailD));
+  // The side walls roll over the plate. The free edge clears the skin.
+  float distal=smoothstep(3.47,5.96,bed.y);
+  float rim=dorsal*(1.-distal);
+  float cuticle=rim*(1.-smoothstep(.04,.49+.25*span,abs(nailD-.16)));
+  float bank=rim*(1.-smoothstep(.04,1.6,abs(nailD-1.18)));
+  float nailFilm=rim*(1.-smoothstep(.0,.36+.21*span,abs(nailD+.24)));
+  // A narrow crescent of dry keratin becomes lighter beyond the nail bed.
+  float tip=distal*smoothstep(-.92-aa,-.61+aa,nailD+.24*vein+.21*dye.r);
+  float lunula=1.-smoothstep(5.77,6.89,length(bed+vec2(.23,11.52)));
+  // Small irregularities in the skin follow the hand through flexion.
+  // Use separate scales for the pigment, skin furrows and pore relief.
+  vec2 tissue=bed+vec2(.71*clamp(.14*bed.x,-1.,1.),-.19)*(x-41.);
+  float around=.75519*arcMM+.54;
+  tissue=mix(tissue,vec2(around*(1.-.008*bed.y),distanceMM),fitted);
+  vec2 freckle=texture(uFibre,tissue/94.).rg-.5;
+  vec2 pores=texture(uFibre,tissue/24.).rg-.5;
+  vec2 striae=tissue+vec2(.34,-.31)*tissue.yx;
+  vec2 grainLine=texture(uFibre,striae/vec2(62.,31.)).rg-.5;
+  float relief=pores.x-.62*pores.y+.33*grainLine.y;
+  float poresD=smoothstep(.14,.43,pores.x+.32*grainLine.y);
+  // Uneven folds taper across the interphalangeal joint. The outer
+  // folds merge into the main one where the thumb bends in the mitt.
+  float t=y+30.8;
+  float fold=z+41.31-.072*t+.008*t*t+.21*sin(.58*t)+.31*freckle.x;
+  vec3 furrows=vec3(fold,fold+2.53-.061*t+.44*sin(.47*t),fold-1.49+.09*t-.23*sin(.37*t));
+  vec3 extent=1.-smoothstep(vec3(4.,3.,1.4),vec3(14.,10.,7.8),abs(t+vec3(.7,3.8,-1.9)));
+  vec3 weight=extent*vec3(1.,.86,.64)*dorsal*(1.-.12*reach)*fine;
+  float joint=dot(weight,exp(-6.11*furrows*furrows));
+  float narrow=dot(weight,exp(-26.2*furrows*furrows))*(1.-smoothstep(.15,.5,span));
+  // Short secondary creases fork from the wider central one.
+  vec2 branch=vec2(fold+.52+.27*t,fold-1.11+.24*t);
+  vec2 fade=1.-smoothstep(vec2(1.),vec2(4.,3.4),abs(t-vec2(2.,-3.)));
+  float crinkle=dot(exp(-11.3*branch*branch),fade);
+  crinkle*=fine*dorsal*(1.-smoothstep(.15,.68,span));
+  float knuckle=thumb*(1.-smoothstep(.41,6.37,abs(fold)));
+  float axialWidth=max(.03,fwidth(distanceMM));
+  if(distanceMM>0.){
+    float g=around;
+    vec2 line=vec2(distanceMM)-vec2(23.85,28.89)+vec2(-.15,-.16)*g+
+      vec2(-.009,.017)*g*g+vec2(-.18,.23)*sin(vec2(.63,.58)*g+vec2(.0,.15));
+    line+=.28*grainLine+.45*freckle;
+    // The deeper distal fold branches on the outside of the hinge.
+    // It draws taut when flexing around the paddle. The shallower
+    // proximal one ends sooner, leaving the sides of the pad smooth.
+    vec2 strength=(1.-smoothstep(vec2(3.4,4.4),vec2(8.5,9.7),abs(g-vec2(2.05,3.04))))*
+      vec2(.88-.09*load,1.23-.11*load);
+    // Integrate across each fold using the footprint transverse to
+    // it. Foreshortening around the thumb does not blur a crease
+    // running along that direction.
+    float radius=sqrt(.316+.31*axialWidth*axialWidth);
+    strength*=(1.-smoothstep(1.12,3.66,axialWidth))*min(1.,.87/radius);
+    joint=dot(strength,exp(-line*line/(radius*radius)));
+    narrow=dot(strength,exp(-18.7*line*line))*(1.-smoothstep(.11,.48,pixel));
+    vec3 fork=line.xyx+vec3(.44*g-2.86,-.46*g+3.27,1.72-.18*g);
+    vec3 life=1.-smoothstep(vec3(1.),vec3(3.6,4.1,4.4),abs(g-vec3(4.8,6.2,1.1)));
+    crinkle=dot(life,exp(-4.7*fork*fork))*(1.-smoothstep(.24,1.04,pixel));
+    float foldBed=distanceMM-26.2-.16*g;
+    crinkle+=.46*(1.-smoothstep(.32,1.62,pixel))*exp(-.038*g*g-1.63*foldBed*foldBed);
+    knuckle=1.-smoothstep(.54,7.27,abs(distanceMM-27.76-.11*g));
+  }
   float pinch=thumb*(1.-smoothstep(.0,4.4,abs(opening+16.)));
-  vec3 skin=diffuseColor.rgb*(1.+.135*grain.r+.21*dye.g+.115*vein-.185*joint-.26*cuticle-.36*pinch);
-  skin*=mix(vec3(1.),vec3(.78,.622,.529)-vec3(.015,.117,.079)*knuckle,thumb);
-  vec3 polish=skin*vec3(1.05,.86,1.12)+vec3(.051,.017,.014);
-  polish=mix(polish,vec3(.659,.423,.32),.32*lunula+.69*tip);
-  // Pressure pushes colour out of the distal nail bed first.
-  float pressure=load*(1.-smoothstep(2.26,7.03,length(bed-vec2(.85,2.1))));
-  polish=mix(polish,vec3(.707,.476,.361),.51*pressure);
-  skin=mix(skin,polish,nail);
-  // The 20 mm button screens the underside of the tip. Let the
-  // contact darken over the pressure stroke without covering the nail.
-  float padRadius=length(vec2(x-43.3,z+25.3));
-  float occluded=thumb*smoothstep(34.,43.,-y)*(1.-smoothstep(4.,12.,padRadius));
-  skin*=1.-(.31*reach+.28*load)*occluded;
+  float flush=dorsal*(1.-smoothstep(.39,3.69,abs(nailD)));
+  vec3 skin=diffuseColor.rgb*mix(vec3(1.),vec3(.694,.569,.614),thumb);
+  skin*=mix(vec3(1.),vec3(.894,.847,.703),fitted);
+  skin*=1.+.06*grain.r+.139*freckle.x+.141*freckle.y+.089*relief-.102*poresD-.32*pinch;
+  skin*=1.-vec3(.075,.201,.153)*(.68*knuckle+1.25*flush+.41*grainLine.y+.24*dye.r);
+  // Fine creases merge into the broader joint fold at riding distance.
+  // Conserve the shaded width when the slit itself is subpixel.
+  float contactFold=fitted*smoothstep(.27,.92,pixel);
+  skin*=1.-(.18+.12*contactFold)*joint-.21*narrow-.198*crinkle-.46*cuticle+.047*bank;
+  // Longitudinal ridges in translucent keratin. The lunula stays pale
+  // as the thumb presses against the lever and the nail bed blanches.
+  float ridge=texture(uFibre,vec2(bed.x+.006*bed.x*bed.y,bed.y)/vec2(21.,326.)).r-.5;
+  float pressure=load*(1.-smoothstep(1.36,6.79,length(bed-vec2(.64,2.08))));
+  vec3 plate=mix(vec3(.191,.064,.049),skin,.19);
+  plate*=1.+.053*ridge+.057*freckle.x+.042*dye.g;
+  plate=mix(plate,vec3(.487,.237,.167),.154*pressure+.213*lunula+.076*nailFilm);
+  plate=mix(plate,vec3(.512,.35,.247),.68*tip);
+  skin=mix(skin,plate,nail);
+  // The cuticle overlaps the sides. Let the gloss die away before
+  // the colour boundary so a grazing reflection has no white rim.
+  float gloss=dorsal*(1.-smoothstep(-1.9,.41,nailD));
+  float skinRough=mix(.537+.069*fitted+.064*relief+.076*grainLine.y+.038*joint,
+      .362+.038*ridge+.05*tip,gloss);
+  float skinHeight=mix(.010*relief+.005*grainLine.x-.062*joint-.016*narrow-
+      .022*crinkle+.049*knuckle,.004*ridge,nail);
+  skinHeight+=.018*bank-.009*cuticle+.013*tip*nail;
+  // Only the fleshy side facing the trigger loses its skylight. The
+  // patch migrates toward the tip as the striker sweeps beneath it.
+  float tangent=abs(arcMM-32.9);
+  // A millimetre along the pattern spans less skin around the
+  // tapered pad than it does around the wider glove binding.
+  float rollScale=mix(.73,.32,smoothstep(38.,53.,distanceMM));
+  float padRadius=length(vec2(distanceMM-45.4-2.9*load,rollScale*min(tangent,83.2-tangent)));
+  float occluded=1.-smoothstep(2.+load,11.1,padRadius);
+  float under=1.-smoothstep(2.78,15.8,padRadius);
+  skin*=1.-(.38*smoothstep(.62,1.,reach)+.23*load)*occluded-.16*under*smoothstep(.72,1.,reach);
   float inset=1.-smoothstep(.16,3.9,-openingD);
   float tendon=sin(.39*x+.083*z+.13*vein+.8*reach);
   float vessel=1.-smoothstep(.22,1.89,abs(x-90.+.40*cut.y+.74*sin(.48*z)));
@@ -213,15 +356,19 @@ export const mitt=/*glsl*/`
       vessel*vec3(.16,.075,.021)-.37*grain.r);
   cover*=1.-key;
   diffuseColor.rgb=mix(skin,yarn,cover);
-  garmentRough=mix(.554-.234*nail,mix(.545+.115*dye.g+.058*vein+.86*oil-.115*shiny+
+  garmentRough=mix(skinRough,mix(.558+.106*dye.g+.05*vein+(.78-.39*webbing)*oil-.106*shiny+.081*webbing+
     .065*crease+.086*cuff,.814,fabric),cover);
-  garmentHeight=mix(-.155*joint+.26*nail-.146*cuticle+.31*knuckle+.028*grain.g,
-    .42*welt-.29*lip+.26*thread-.16*pierce-.28*vent-.38*crease+.11*grain.y+.092*vein+
-    .19*piping+.18*seamDots-.32*tuckEdge+.183*tack+.56*pore*(1.-fabric)+
-    fabric*((.051*twist+.057*braid)*fibres-(.185*aperture+.052*valleys)*loops),cover);
+  garmentHeight=mix(skinHeight,
+    .42*welt-.29*lip+.26*thread-.16*pierce-.28*vent-.38*crease+(.11*grain.y+.092*vein)*(1.-.36*webbing)+
+    .19*piping+.18*seamDots-.32*tuckEdge+.149*tack+.053*pucker+(.46-.24*webbing)*pore*(1.-fabric)+
+    fabric*((.051*twist+.057*braid)*fibres-(.155*aperture+.043*valleys)*loops),cover);
   garmentHeight+=.42*cover+key*(.18*vessel-.27*tendon-.106*dimple-.21*shade)+
     .24*weltPull-.27*stack+
-    cover*(.36*roll+.135*gusset*saddleThread-.26*wrinkle);
+    cover*(.36*roll+.135*gusset*saddleThread-.26*wrinkle-.41*gathered+.194*raised);
+  // Average out the thread slopes before a single pixel covers the
+  // two sides of a loop. Keep the underlying curved hand, seam and
+  // integrated colour aperture. The button and exposed skin stay sharp.
+  unresolvedKnit=cover*fabric*smoothstep(.053,.145,yarnWidth);
   exposed=1.-cover;
 `;
 
@@ -230,7 +377,7 @@ export const mitt=/*glsl*/`
 export const slack=/*glsl*/`
   vec3 rise=vec3(22.,-14.,17.);
   vec3 bias=vec3(7.,8.,-6.);
-  vec3 widthMM=vec3(10.,12.,11.);
+  vec3 widthMM=vec3(12.6,13.4,12.8);
   vec3 offset=vec3(72.,115.,157.)+rise*foldBend+bias*foldFace+
     vec3(5.,-1.6,1.2)*uLeftCuff.y+vec3(0.,-5.,4.)*uLeftCuff.z;
   vec3 crest=(foldT+offset)/widthMM;
@@ -366,5 +513,5 @@ export const relief=/*glsl*/`
   vec3 a=cross(dy,normal),b=cross(normal,dx);
   float area=dot(dx,a);
   vec3 slope=.001*(a*dFdx(garmentHeight)+b*dFdy(garmentHeight))*sign(area)/max(1e-12,abs(area));
-  normal=normalize(normal-slope*inversesqrt(1.+dot(slope,slope)*5.));
+  normal=normalize(normal-slope*((1.-.87*unresolvedKnit)*inversesqrt(1.+dot(slope,slope)*5.)));
 `;

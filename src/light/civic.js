@@ -98,7 +98,6 @@ function hook(material,u){
       float available=${pier?(pad?'crossingLight(place,groundUp(place))':'crossingLight(place,wNor)'):'shadowVisibility(place,wNor)'};
       radiance=reflected;
       #ifdef CYCLE_MIRROR
-        radiance=reflectBars(reflected,ray,uFlux*available,material.roughness);
         vec4 fittings=tubeReflection(finishTile,ray,uFlux*available,material.roughness);
         float contrast=1.-smoothstep(.13,.56,material.roughness);
         radiance+=contrast*(fittings.rgb-radiance*fittings.a);

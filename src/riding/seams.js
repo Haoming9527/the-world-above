@@ -1,184 +1,139 @@
 import {Vector3} from 'three';
-import {clamp} from '../base/space.js';
+import {smooth} from '../base/space.js';
 
-// Fit the two end poses once when making the personal rider. Stretch can
-// travel along the binding but cannot pull the pads off the brake, grip
-// or bell. The running simulation only interpolates the fitted offsets.
-export function* fitSeams(position,index,lids,entries,pose,stroke){
-  yield;
-  const live=entries.filter(e=>e.give>0&&!e.stay);
-  // UV islands duplicate vertices along the glove's cut lines. A pair
-  // sewn to the same point must share one displacement and one normal
-  // correction. Use exact bind coordinates, never a proximity weld
-  // (the two sides of a pinched fold may be very close to each other).
-  const slot=new Uint16Array(position.count),joined=new Map();
-  const src=position.array,indices=index.array,source=[],m=[],f=[];
-  for(const e of live){
-    const {x,y,z}=e.point,key=x+' '+y+' '+z;
-    if(!joined.has(key)){
-      joined.set(key,source.length+1);
-      source.push(3*e.i);
-      m.push(e.give);
-    }
-    slot[e.i]=joined.get(key);
+// Fit the web once. Solve for the coefficients of the joint transform,
+// including its rotation, so the same surface follows every intermediate
+// turn. Keep the fingers, the cuff, and the first row around the thumb
+// fixed. Treat UV splits as a single point on the material.
+export function* fitSeams(entries,index,ring){
+  const slot=new Map(),weld=new Map(),points=[],values=[];
+  for(const e of entries){
+    const {x,y,z,point,root}=e;
+    const key=x+' '+y+' '+z;
+    const k=slot.set(e.i,weld.get(key)??points.length).get(e.i);
+    e.slot=k;
+    if(k<points.length)continue;
+    weld.set(key,k);
+    const a=point.clone();
+    a.x+=e.extend;
+    a.multiplyScalar(1-root);
+    a.y-=4.5*e.heel-1.35*e.lift;
+    a.z-=6.5*e.heel-1.3*e.lift;
+    a.x+=-2.35*e.bulge;
+    a.y+=5*e.bulge;
+    a.z+=-7*e.bulge;
+    const relative=new Vector3(x-51,y-1.2,z+50.9).multiplyScalar(root);
+    values.push(a.x,a.y,a.z,e.grasp*2*(1-root)+8.19*e.bulge,root,relative.x,relative.y,relative.z);
+    const edge=Math.hypot(.86*(x-51),z+50.9,.71*(y-1.2));
+    const flex=smooth(-6,0,y)*smooth(-12,-27,z)*(1-smooth(35,52,edge))*(1-smooth(29,48,y));
+    points.push({x,y,z,flex,neighbours:new Set()});
   }
-  // Only the mobile panel and its pinned boundary enter the solver.
-  const moving=source.length;
-  for(let j=0;j<indices.length;j+=3){
-    const a=slot[indices[j]],b=slot[indices[j+1]],c=slot[indices[j+2]];
-    if(!(a&&a<=moving||b&&b<=moving||c&&c<=moving))continue;
-    for(let k=j;k<j+3;k++){
-      const i=indices[k];
-      if(!slot[i]){
-        slot[i]=source.length+1;
-        source.push(3*i);m.push(0);
-      }
-      f.push(slot[i]-1);
-    }
+  for(const {i,depth,side} of ring){
+    slot.set(i,points.length);
+    const x=-depth,y=-3.2,z=side;
+    points.push({x:x+51,y:y+1.2,z:z-50.9,flex:0});
+    values.push(0,0,0,0,1,x,y,z);
   }
-  function read(){
-    const v=new Float32Array(source.length*3);
-    for(let i=0;i<source.length;i++){
-      const k=source[i];
-      v[3*i]=src[k];v[3*i+1]=src[k+1];v[3*i+2]=src[k+2];
-    }
-    return v;
-  }
-  const v=read(),edges=[],threads=[],area=[],reference=[];
-  // Distance in millimetres to the two rows of stitches (mitt.js).
-  // Thread stretches less along the seam than the panels across it.
-  const binding=source.map(k=>{
-    const i=k/3,y=lids.getZ(i)-256,z=lids.getY(i)-4,x=lids.getX(i)+74-.44*z;
-    if(x<56&&z< -16){
-      const side=y-5+.28*(z+44),base=-z-65.2+.14*(y+28);
-      return .5*(side+base+Math.hypot(side-base,5))+13;
-    }
-    if(y>32){
-      const off=x-94;
-      return Math.hypot(.58*off,z+70+off*(.135+.011*off))-7.88;
-    }
-    return NaN;
-  });
-  const x=new Vector3(),y=new Vector3(),z=new Vector3();
+  const f=index.array;
   for(let j=0;j<f.length;j+=3){
-    if(j%12288===0)yield;
-    const a=f[j],b=f[j+1],c=f[j+2];
-    x.fromArray(v,3*a);y.fromArray(v,3*b).sub(x);z.fromArray(v,3*c).sub(x);
-    const s=binding[a],t=binding[b],u=binding[c];
-    if(Math.min(s,t,u)<0&&Math.max(s,t,u)>=0){
-      // Gradient perpendicular in barycentric coordinates. This is
-      // tangent to the seam even on a long, oblique triangle.
-      const da=t-u,db=u-s,dc=s-t;
-      const denom=m[a]*da*da+m[b]*db*db+m[c]*dc*dc;
-      if(denom>.0001){
-        const r=x.copy(y).multiplyScalar(db).addScaledVector(z,dc).length();
-        threads.push({a,b,c,da,db,dc,r,denom});
+    if(!slot.has(f[j]))continue;
+    const a=slot.get(f[j]),b=slot.get(f[j+1]),c=slot.get(f[j+2]);
+    if(b===undefined||c===undefined)continue;
+    if(points[a].flex)points[a].neighbours.add(b).add(c);
+    if(points[b].flex)points[b].neighbours.add(c).add(a);
+    if(points[c].flex)points[c].neighbours.add(a).add(b);
+  }
+  yield;
+  const live=[],weights=[],to=[];
+  for(let k=0;k<points.length;k++){
+    const p=points[k];
+    if(!p.flex)continue;
+    const first=to.length;
+    let sum=0;
+    for(const j of p.neighbours){
+      const n=points[j];
+      const gain=1/Math.sqrt(2+(p.x-n.x)**2+(p.y-n.y)**2+(p.z-n.z)**2);
+      weights.push(gain);to.push(8*j);sum+=gain;
+    }
+    if(!sum)continue;
+    const strength=.6*p.flex;
+    for(let j=first;j<to.length;j++)weights[j]*=strength/sum;
+    live.push({k:8*k,first,last:to.length,strength});
+  }
+  let a=Float64Array.from(values),b=a.slice();
+  for(let j=0;j<36;j++){
+    if(j%8===0)yield;
+    for(const {k,first,last,strength} of live){
+      for(let i=k;i<k+8;i++)b[i]=(1-strength)*a[i];
+      for(let m=first;m<last;m++){
+        const w=weights[m],offset=to[m]-k;
+        for(let i=k;i<k+8;i++)b[i]+=w*a[i+offset];
       }
     }
-    y.cross(z);
-    area.push(y.length());
-    y.normalize().toArray(reference,reference.length);
-    for(let k=0;k<3;k++){
-      const a=3*f[j+k],b=3*f[j+(k+1)%3];
-      if(a>=b)continue;
-      const ma=m[a/3],mb=m[b/3];
-      if(!(ma+mb))continue;
-      const length=Math.hypot(v[a]-v[b],v[a+1]-v[b+1],v[a+2]-v[b+2]);
-      if(length<.0001)continue;
-      const gain=.65/Math.max(.65,ma+mb);
-      edges.push(a,b,length,ma*gain,mb*gain);
-    }
+    [a,b]=[b,a];
   }
-  function stitch(p){
-    for(const {a,b,c,da,db,dc,r,denom} of threads){
-      x.fromArray(p,3*a);y.fromArray(p,3*b);z.fromArray(p,3*c);
-      const d=n.copy(x).multiplyScalar(da).addScaledVector(y,db).addScaledVector(z,dc).length();
-      if(d<1e-8)continue;
-      const k=.94*(clamp(d,.964*r,1.036*r)/d-1)/denom;
-      x.addScaledVector(n,k*da*m[a]).toArray(p,3*a);
-      y.addScaledVector(n,k*db*m[b]).toArray(p,3*b);
-      z.addScaledVector(n,k*dc*m[c]).toArray(p,3*c);
-    }
+  for(const e of entries){
+    const k=8*e.slot;
+    e.point.fromArray(a,k);
+    e.grasp=a[k+3];e.root=a[k+4];e.out=new Vector3().fromArray(a,k+5);
   }
-  // Thin triangles near the web can collapse even when their long edges
-  // hold their lengths. Project area separately on both sides of the hem.
-  const n=new Vector3(),a=new Vector3(),b=new Vector3(),c=new Vector3();
-  function tension(p){
-    for(let h=0;h<area.length;h++){
-      const j=3*h,i=f[j],k=f[j+1],l=f[j+2];
-      x.fromArray(p,3*i);y.fromArray(p,3*k);z.fromArray(p,3*l);
-      n.crossVectors(a.subVectors(y,x),b.subVectors(z,x));
-      const d=n.length(),base=area[h];
-      const forward=n.dot(a.fromArray(reference,h*3));
-      if(base<1e-10)continue;
-      let error;
-      if(forward<.49*base){
-        n.copy(a);error=.49*base-forward;
-      }else{
-        if(d>.74*base&&d<1.3*base)continue;
-        n.multiplyScalar(1/d);
-        error=(d>base?1.3:.74)*base-d;
-      }
-      a.subVectors(y,z).cross(n);b.subVectors(z,x).cross(n);c.subVectors(x,y).cross(n);
-      const norm=m[i]*a.lengthSq()+m[k]*b.lengthSq()+m[l]*c.lengthSq();
-      const scale=.91*error/Math.max(1e-9,norm);
-      x.addScaledVector(a,m[i]*scale).toArray(p,3*i);
-      y.addScaledVector(b,m[k]*scale).toArray(p,3*k);
-      z.addScaledVector(c,m[l]*scale).toArray(p,3*l);
-    }
+}
+
+// Unroll the leather between the wrist and the cut edge against both
+// hand shapes. The boundary is fixed to the metric crochet courses.
+// Interior springs seek the mean of their lengths at rest and under load.
+export function* cutGusset(attrs,index,entries,ring,pose){
+  const {position,uv}=attrs,ids=new Map(),points=[],shared=[];
+  function add(i,u,v,fixed){
+    const p={i,u,v,fixed,du:0,dv:0,weight:0};
+    ids.set(i,p);points.push(p);
+    return p;
   }
-  function normals(points){
-    const sum=new Float32Array(points.length);
-    for(let j=0;j<f.length;j+=3){
-      const a=3*f[j],b=3*f[j+1],c=3*f[j+2];
-      x.fromArray(points,a);y.fromArray(points,b).sub(x);z.fromArray(points,c).sub(x);
-      y.cross(z);
-      for(let k=0;k<3;k++){
-        const i=3*f[j+k];
-        sum[i]+=y.x;sum[i+1]+=y.y;sum[i+2]+=y.z;
-      }
-    }
-    return sum;
+  for(const {i,x,y,z,slot} of entries){
+    if(y<0||y>28||x>=79||z>=-17||z< -88)continue;
+    const a=Math.atan2((z+50.9)/15,(51-x)/12.5);
+    if(Math.abs(a)>2.39)continue;
+    const radius=Math.hypot(.98*(51-x),z+50.9);
+    const s=1.45-Math.hypot(y,Math.max(0,radius-14));
+    const u=a*(13.24+.33*Math.max(0,radius-14))-.71;
+    if(shared[slot])ids.set(i,shared[slot]);
+    else shared[slot]=add(i,u,s,false);
   }
-  function* drape(turn,shift,bend){
+  for(const {i} of ring)add(i,(uv.getY(i)-.5)*83.2,3.2,true);
+  const f=index.array,edges=[];
+  function link(a,b){
+    if(a===b||a.fixed&&b.fixed||Math.abs(a.u-b.u)>18)return;
+    edges.push({a,b,length:0});
+    a.weight++;b.weight++;
+  }
+  for(let j=0;j<f.length;j+=3){
+    const a=ids.get(f[j]);
+    if(!a)continue;
+    const b=ids.get(f[j+1]),c=ids.get(f[j+2]);
+    if(b&&c){link(a,b);link(b,c);link(c,a)}
+  }
+  yield;
+  const v=new Vector3(),d=new Vector3();
+  for(const reach of [0,1]){
+    pose(reach);
+    for(const edge of edges){
+      v.fromBufferAttribute(position,edge.a.i);
+      d.fromBufferAttribute(position,edge.b.i);
+      edge.length+=500*v.distanceTo(d);
+    }
     yield;
-    pose(1,turn,0);
-    const start=read(),fitted=start.slice();
-    // Alternate sweep direction so constraint order doesn't drag the
-    // panel to one side. A small allowance leaves room for the weave.
-    for(let pass=0;pass<14;pass++){
-      if(pass%2===0)yield;
-      for(let k=0;k<edges.length;k+=5){
-        const j=pass%2?k:edges.length-5-k;
-        const a=edges[j],b=edges[j+1],rest=edges[j+2];
-        const dx=fitted[a]-fitted[b],dy=fitted[a+1]-fitted[b+1],dz=fitted[a+2]-fitted[b+2];
-        const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
-        if(d<.00001)continue;
-        const stretch=Math.abs(d-rest)<.054*rest?0:1-(d>rest?1.054:.946)*rest/d;
-        // Bending resistance. Diffuse the *correction* along the seam
-        // rather than smoothing the actual shape of the bones beneath.
-        const l=edges[j+3],r=edges[j+4];
-        for(let h=0;h<3;h++){
-          const delta=fitted[a+h]-fitted[b+h];
-          const move=delta*stretch+.135*(delta-start[a+h]+start[b+h]);
-          fitted[a+h]-=l*move;fitted[b+h]+=r*move;
-        }
-      }
-      stitch(fitted);
-      if(pass%2)tension(fitted);
+  }
+  for(let step=0;step<32;step++){
+    if(step%12===0)yield;
+    for(const {a,b,length} of edges){
+      const x=b.u-a.u,y=b.v-a.v;
+      const gain=1-length/Math.sqrt(.0001+x*x+y*y);
+      a.du+=gain*x;a.dv+=gain*y;b.du-=gain*x;b.dv-=gain*y;
     }
-    for(let k=0;k<9;k++){
-      stitch(fitted);
-      if(k%3===2)tension(fitted);
-    }
-    const before=normals(start),after=normals(fitted);
-    for(const e of live){
-      const i=3*(slot[e.i]-1);
-      e[shift]=new Vector3().fromArray(fitted,i).sub(x.fromArray(start,i));
-      e[bend]=new Vector3().fromArray(after,i).normalize().sub(x.fromArray(before,i).normalize());
+    for(const p of points)if(!p.fixed&&p.weight){
+      p.u+=.86*p.du/p.weight;p.v+=.86*p.dv/p.weight;
+      p.du=p.dv=0;
     }
   }
-  yield* drape(-stroke,'press','bend');
-  yield* drape(0,'ease','lift');
-  pose(0,0,0);
+  for(const [i,{u,v,fixed}] of ids)if(!fixed)uv.setXY(i,.5+v/160,.5+u/160);
 }

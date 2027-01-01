@@ -8,6 +8,7 @@ import {joints} from '../src/civic/articulation.js';
 import {createRide} from '../src/civic/ride.js';
 import {catalogue} from '../src/civic/models.js';
 import {createBikeModel} from '../src/riding/model.js';
+import {touch,trip,release,spindle,paddle} from '../src/riding/bell.js';
 
 const depot={loader:{load:()=>new T.Texture()}},cycles=await createCycles(depot);
 const {stand,load}=await catalogue(depot,['stand','load']);
@@ -177,7 +178,7 @@ test('Each link closes on the next pin and travels 50 pitches per revolution. Co
 
 test('Clamps stay fixed while levers squeeze. The bell striker moves independently of steering',async()=>{
   for(const index of [0,1]){
-    const {model,bone,set}=await rig(index);
+    const {model,bone,set,state}=await rig(index);
     for(const side of [-1,1]){
       set({steer:-.41,braking:false});
       const lever=bone(side===-1?'left brake':'right brake');
@@ -190,12 +191,17 @@ test('Clamps stay fixed while levers squeeze. The bell striker moves independent
       assert.ok(tip.applyMatrix4(lever).distanceTo(grip)<before.distanceTo(grip)-.012);
     }
     const hammer=bone('bell thumb');
-    set({bell:1},.032);
+    set({bell:1},touch);
     assert.ok(hammer.equals(bone('steer')),'the thumb must reach the paddle before it can turn');
-    set({},.15);
-    assert.ok(!hammer.equals(bone('steer')));
-    set({},.6);
+    assert.equal(state.strikes??0,0);
+    set({steer:.31},trip-touch);
+    assert.equal(state.strikes,1);
+    near(spindle.clone().applyMatrix4(hammer).distanceTo(spindle.clone().applyMatrix4(bone('steer'))),0);
+    const throwMm=1000*v(...paddle).applyMatrix4(hammer).distanceTo(v(...paddle).applyMatrix4(bone('steer')));
+    assert.ok(throwMm>4&&throwMm<5);
+    set({},release-trip);
     assert.ok(hammer.equals(bone('steer')));
+    assert.equal(state.strikes,1);
     model.dispose();
   }
 });
@@ -286,7 +292,7 @@ test('The market display follows speed to a tenth of a km/h and dims at night. T
 });
 
 test('Stand clears the tilted road through handoff. Resetting the bell counter is silent',async()=>{
-  const {legs,model,bone,set}=await rig();
+  const {legs,model,bone,set,state}=await rig();
   const {position,skinIndex}=legs.geometry.attributes;
   const p=v();
   function lift(){
@@ -308,7 +314,8 @@ test('Stand clears the tilted road through handoff. Resetting the bell counter i
     h=lift();
   }
   assert.ok(h>.18);
-  set({bell:1,mountBlend:1},.03);
+  set({bell:1,mountBlend:1},(touch+trip)/2);
+  assert.ok(!bone('bell thumb').equals(bone('steer')));
   const raised=bone('stand -1').clone();
   set({riding:false,lean:0,mountBlend:0,bell:0},0);
   assert.ok(bone('stand -1').equals(raised));
@@ -317,6 +324,7 @@ test('Stand clears the tilted road through handoff. Resetting the bell counter i
   assert.ok(lift()>.05&&lift()<.15);
   set({},.12);
   near(lift(),0);
+  assert.equal(state.strikes,0);
   model.dispose();
 });
 

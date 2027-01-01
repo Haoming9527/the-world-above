@@ -49,6 +49,8 @@ function* refine(model,attrs,selected){
   }
   // Cloth is initially cut to the length in the flat sleeve chart.
   // It is independent of the precision of the resident normal array.
+  const cuff=new Vector3(...model.joints[9]);
+  const length=cuff.clone().sub(new Vector3(...model.joints[8])).normalize();
   function span(a,b){
     p.fromBufferAttribute(lids,a);
     q.fromBufferAttribute(lids,b);
@@ -56,8 +58,13 @@ function* refine(model,attrs,selected){
     // Bias sampling to the outer elbow and rolled cuff, where the
     // short radius of a gather makes a long chord break the outline.
     const elbow=smooth(1.25,1.315,y)*(1-smooth(1.341,1.373,y))*smooth(.235,.25,x)*(1-smooth(.324,.36,x))*(1-smooth(.23,.30,p.z+q.z));
-    const wrist=smooth(1.091,1.137,y)*(1-smooth(1.216,1.245,y))*(1-smooth(.157,.212,(p.z+q.z)*.5));
-    return p.distanceToSquared(q)*(.76+2.43*elbow+.64*wrist);
+    // A gather bends more sharply along the sleeve than around it.
+    // Bisect chords crossing a gather before cutting along its rim.
+    const side=p.x>0?1:-1;
+    const t=(x-cuff.x)*length.x+(y-cuff.y)*length.y+(.5*(p.z+q.z)-cuff.z)*length.z;
+    const wrist=smooth(-.14,-.087,t)*(1-smooth(-.037,-.008,t));
+    const axial=(p.x-q.x)*length.x*side+(p.y-q.y)*length.y+(p.z-q.z)*length.z;
+    return p.distanceToSquared(q)*(.667+1.775*elbow+.47*wrist)+1.95*wrist*axial*axial;
   }
   const edgeKey=(a,b)=>Math.min(a,b)*65536+Math.max(a,b);
   function* split(faces,mask,spacing=0){
@@ -67,8 +74,13 @@ function* refine(model,attrs,selected){
         if(j%24576===0)yield;
         for(let k=0;k<3;k++){
           const a=faces[j+k],b=faces[j+(k+1)%3];
-          if(mask[a]&&mask[b]&&(finish.getX(a)!==3||span(a,b)>spacing*spacing))
-            cuts.add(edgeKey(a,b));
+          if(!mask[a]||!mask[b])continue;
+          if(finish.getX(a)===3&&span(a,b)<=spacing*spacing)continue;
+          if(finish.getX(a)===13&&position.getX(a)<-.485&&position.getX(b)<-.485){
+            p.fromBufferAttribute(position,a);q.fromBufferAttribute(position,b);
+            if(p.distanceToSquared(q)<.0035**2)continue;
+          }
+          cuts.add(edgeKey(a,b));
         }
       }
       // Never subdivide only one side of a shared seam to make it fit.
@@ -111,9 +123,12 @@ function* refine(model,attrs,selected){
     const b=ids.getX(i),part=finish.getX(i);
     const x=position.getX(i);
     const elbow=(b===7||b===15)&&lids.getY(i)<1.372;
+    // The extended index finger spans the brake lever. Subdivide
+    // before straightening its short chords around the knuckle.
+    const brake=x<-.495&&position.getZ(i)>.302&&position.getY(i)<1.062;
     if((part===3&&(b===8||b===9||b===16||b===17||elbow))||
        (part===4&&Math.abs(position.getY(i)-model.joints[11][1])<.046&&position.getZ(i)>.025)||
-       (part===13&&(x<0?-x<.485:x<.495)))detail[i]=1;
+       (part===13&&(x<0?-x<.485||brake:x<.495)))detail[i]=1;
   }
   let dst=yield* split(first,detail,.0083);
   yield;
@@ -229,10 +244,18 @@ function* gloves({joints,ride,motion},m,index){
       if(knuckles){
         let lift=0,sx=0,sz=0;
         for(let k=0;k<4;k++){
-          const a=(x-.035-k*.0225-.003*side+.31*z)/.0094;
-          const b=(z+.042+.003*k-.002*side)/.021;
-          const bulge=(.0043-.00034*k)*Math.exp(-a*a-b*b);
-          lift+=bulge;sx+=2*bulge*a/.0094;sz+=2*bulge*(b/.021+.31*a/.0094);
+          // The middle metacarpal sits farther forward than the
+          // little one. The leather spans the hollows between them.
+          const a=(x-.035-k*.0225-.003*side+.31*z)/.0086;
+          const b=(z+.037+.002*k*k-.002*side)/.018;
+          const bulge=(.0051-.00021*k*k)*Math.exp(-a*a-b*b);
+          lift+=bulge;sx+=2*bulge*a/.0086;sz+=2*bulge*(b/.018+.31*a/.0086);
+          // Low ridges continue over each flexed finger toward the
+          // brake lever. Leave the palm side of the grip untouched.
+          const c=(x-.035-k*.0225-.002*side+.16*z)/.0078;
+          const d=(z-.001+.002*k)/.015;
+          const tendon=(.0029-.00015*k)*Math.exp(-c*c-d*d);
+          lift+=tendon;sx+=2*tendon*c/.0078;sz+=2*tendon*(d/.015+.16*c/.0078);
         }
         p.addScaledVector(up,(lift-.0012)*knuckles);
         n.addScaledVector(across,sx*knuckles).addScaledVector(forward,sz*knuckles).normalize();
@@ -302,7 +325,7 @@ function* gloves({joints,ride,motion},m,index){
       p.addScaledVector(n,(.00114+.00036*heel-.00053*knit)*thickness);
       p.toArray(position.array,i*3);normal.setXYZ(i,n.x,n.y,n.z);
     }
-    if(side===1)thumbMotion=yield* fitThumb(m,index,origin,inv,lateral,across,up,forward);
+    if(side===1)thumbMotion=yield* fitThumb(m,index,origin,inv,across,up,forward);
   }
   return thumbMotion;
 }
@@ -328,9 +351,9 @@ function shirring(t,angle,side){
   const brake=side===-1?Math.pow(.5+.5*Math.cos(angle+1.64),4):0;
   return .001*smooth(-.333,-.258,t)*(1-smooth(-.054,-.032,t))*(
     brake*(dart(-63+14*b-5*a,10,4.52)+dart(-89-18*b,11,2.81))+
-    dart(-55-12*a+4*b,8,4.31*outer)+
-    dart(-82+25*a-6*b+5*side,10,1.45+4.01*inner)+
-    dart(-99-13*a+16*b,8,4.47*outer)+
+    dart(-56-12*a+4*b,10.3,3.68*outer)+
+    dart(-82+25*a-6*b+5*side,11.7,1.21+3.65*inner)+
+    dart(-99-13*a+16*b,10.2,3.93*outer)+
     dart(-138-34*a+4*b*side,12,5.25*(1-inner))+
     dart(-174+23*a+16*b,13,1.53+3.57*inner)+
     dart(-207-38*a*side+12*b,12,4.82*elbow)+
@@ -499,7 +522,7 @@ function* rollSleeves({position,normal,finish,lids},index){
     if(!j){
       j=use.push(i);
       next[j]=joined[key];joined[key]=j;
-      scale.push(smooth(-390,-285,t)*(1-smooth(-73,-35,t)));
+      scale.push(smooth(-390,-285,t)*(1-smooth(-51,-18,t)));
     }
     slot[i]=j;
   }

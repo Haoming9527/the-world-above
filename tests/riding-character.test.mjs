@@ -1,15 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {BufferAttribute,CatmullRomCurve3,Group,Matrix4,Quaternion,Triangle,Vector3} from 'three';
+import {BufferAttribute,CatmullRomCurve3,Group,Matrix4,Plane,Quaternion,Texture,Triangle,Vector3} from 'three';
 import {decodeResidents} from '../src/residents/load.js';
 import {mechanism,joints} from '../src/civic/articulation.js';
 import {BB} from '../src/cycles/drive.js';
 import {createCharacter} from '../src/riding/character.js';
 import {tailor} from '../src/riding/tailor.js';
-import {chainGeometry} from '../src/riding/chain.js';
-import {bellGesture,face} from '../src/riding/bell.js';
-import {thumbCourses} from '../src/residents/mitt.js';
+import {createCycles} from '../src/cycles/index.js';
+import {createBikeModel} from '../src/riding/model.js';
+import {bellGesture,touch,trip,returnAt,release,end} from '../src/riding/bell.js';
 
 const {models,bones}=await decodeResidents(await readFile(new URL('../public/residents/quay.bin',import.meta.url)));
 const model=models[0],costume=tailor(model);
@@ -162,7 +162,7 @@ test('Both palms wrap the moving grips in cockpit and chase views at full steeri
   range(coverage,5,8,'angular coverage');
 });
 
-test('The left thumb bears against the inner collar, the right curls under the grip',()=>{
+test('Both thumbs curl beneath the grip, with the left resting on the inner collar',()=>{
   const {frame,vehicle,c}=scene();
   const bar=vehicle.skeleton.bones[joints.steer].matrixWorld;
   const {lids}=costume.attributes;
@@ -171,6 +171,10 @@ test('The left thumb bears against the inner collar, the right curls under the g
     // Identify the distal pads in pre-fit glove coordinates (millimetres)
     // so moving the thumbs away from their target actually fails the test.
     const pad=hands[side].filter(i=>{
+      if(!side){
+        const u=costume.attributes.uv.getX(i);
+        return u<.05&&1100*u>=29.5;
+      }
       const y=lids.getZ(i)+sign*256,z=lids.getY(i)+4*sign;
       const x=lids.getX(i)+74-.44*z;
       return y< -27&&x>=38&&x<=56&&z>=-45&&z<=-18;
@@ -195,7 +199,7 @@ test('The left thumb bears against the inner collar, the right curls under the g
         if(distance<.0015)area++;
       }
       range(lowest,-.001,.001,'thumb pad contact');
-      range(height/pad.length,side?-.031:-.007,side?-.018:.007,'thumb height');
+      range(height/pad.length,-.031,-.018,'thumb height');
       assert.ok(area>=5,'contact should extend beyond a single vertex');
     }
   }
@@ -280,10 +284,34 @@ test('The turned edge of the buttoned sleeve fits over the glove at the bar',()=
   }
 });
 
+test('The rolled sleeve resolves the folds drawn up against the wrist',()=>{
+  const {lids}=costume.attributes,tri=costume.indices[0].array;
+  const a=new Vector3(),b=new Vector3();
+  for(const arm of [8,16]){
+    const lengths=[];
+    for(let j=0;j<tri.length;j++){
+      const u=tri[j],v=tri[j%3===2?j-2:j+1];
+      if(u>=v||finish.getX(u)!==211||ids.getX(u)!==arm)continue;
+      const t=.5*(lids.getY(u)+lids.getY(v))-320;
+      if(t< -100||t> -38)continue;
+      a.fromBufferAttribute(position,u);b.fromBufferAttribute(position,v);
+      lengths.push(1000*a.distanceTo(b));
+    }
+    assert.ok(lengths.length>1000);
+    lengths.sort((a,b)=>a-b);
+    // The narrowest folds turn over in about 10 mm.
+    assert.ok(lengths[Math.floor(.9*lengths.length)]<5.5);
+  }
+});
+
 test('The thumb web stays open and the binding moves with the reaching hand',()=>{
   const {lids}=costume.attributes,faces=costume.indices[0].array;
   const ref=position.array.slice(),a=new Vector3(),b=new Vector3(),c=new Vector3();
-  const prior=new Vector3(),current=new Vector3();
+  // The thumb swings from underneath to the top of the grip. A normal
+  // can turn through more than a right angle over the whole sweep.
+  // Check for local inversions from frame to frame and absolute area
+  // changes against the same unpressed mesh throughout.
+  const previous=ref.slice(),prior=new Vector3(),current=new Vector3();
   function triangle(out,array,i){
     a.fromArray(array,3*faces[i]);
     b.fromArray(array,3*faces[i+1]);
@@ -291,7 +319,7 @@ test('The thumb web stays open and the binding moves with the reaching hand',()=
     return out.crossVectors(b.sub(a),c.sub(a));
   }
   try{
-    const sweep=Array.from({length:25},(_,i)=>[Math.min(i/12,1),-.115*Math.max(0,i/12-1)]);
+    const sweep=Array.from({length:49},(_,i)=>[Math.min(i/32,1),-.115*Math.max(0,(i-32)/16)]);
     for(const [reach,turn] of sweep){
       costume.thumb({reach,turn},0);
       let count=0,min=1,low=1,high=1;
@@ -303,26 +331,100 @@ test('The thumb web stays open and the binding moves with the reaching hand',()=
         triangle(current,position.array,j);
         const area=current.length()/prior.length();
         low=Math.min(low,area);high=Math.max(high,area);
+        triangle(prior,previous,j);
         min=Math.min(min,current.normalize().dot(prior.normalize()));
         count++;
       }
       assert.ok(count>16000);
-      assert.ok(min>.36,`triangle turned over, minimum normal dot ${min}`);
-      assert.ok(low>.32&&high<1.9,`area ratio range ${low}–${high}`);
+      previous.set(position.array);
+      assert.ok(min>.82,`triangle turned over, minimum normal dot ${min}`);
+      assert.ok(low>.32&&high<1.9,`area ratio range ${low}–${high} at ${reach}, ${turn}`);
     }
-    const displacements=[];
-    for(const i of hands[0]){
+    // Measure on the mounted rider, including wrist motion. The thumb
+    // binding sweeps around the bar while the back strap barely slides.
+    const {frame}=scene(),{uv}=costume.attributes;
+    frame({third:false,bell:0},.7);
+    const rest=hands[0].map(i=>vertex(i).clone());
+    frame({third:false,bell:1},trip);
+    const strap=[],edge=[];
+    for(const [k,i] of hands[0].entries()){
       const y=lids.getZ(i)-256,z=lids.getY(i)-4,x=lids.getX(i)+74-.44*z;
-      if(y<34||x<43||x>110||Math.abs(z+.16*y+.12*(x-74)+68)>3)continue;
-      displacements.push(a.fromArray(ref,i*3).distanceTo(b.fromBufferAttribute(position,i)));
+      const distance=uv.getX(i)*1100,travel=rest[k].distanceTo(vertex(i));
+      if(y>=34&&x>=43&&x<=110&&Math.abs(z+.16*y+.12*(x-74)+68)<=3)strap.push(travel);
+      if(distance>=9&&distance<11)edge.push(travel);
     }
-    assert.ok(displacements.length>30);
-    displacements.sort((a,b)=>a-b);
-    range(displacements[displacements.length>>1],.005,.011,'leather binding displacement');
+    assert.ok(strap.length>60&&edge.length>140);
+    strap.sort((a,b)=>a-b);
+    range(strap[strap.length>>1],.001,.004,'wrist strap displacement');
+    range(Math.min(...edge),.034,.046,'inside binding displacement');
+    range(Math.max(...edge),.055,.066,'outside binding displacement');
   }finally{
     costume.thumb({reach:0,turn:0},0);
   }
   assert.deepEqual(position.array,ref);
+});
+
+test('The exposed thumb tapers through the hinge before the nail bed',()=>{
+  const {uv}=costume.attributes,sections=new Map();
+  // Measure opposing points across the skin itself. The bent bone
+  // changes direction during a stroke, so a world AABB is misleading.
+  for(const i of hands[0]){
+    const s=1100*uv.getX(i);
+    if(s<18||s>37||uv.getY(i)===1)continue;
+    if(!sections.has(s))sections.set(s,[]);
+    sections.get(s).push(i);
+  }
+  const rings=[...sections].sort(([a],[b])=>a-b).map(([,ids])=>ids.sort((a,b)=>uv.getY(a)-uv.getY(b)));
+  assert.ok(rings.length>=10);
+  try{
+    for(const [reach,turn] of [[0,0],[.5,0],[1,0],[1,-.115]]){
+      costume.thumb({reach,turn},0);
+      const a=new Vector3(),b=new Vector3();
+      let smallest=Infinity;
+      for(const ring of rings){
+        const n=ring.length/2;
+        assert.ok(Number.isInteger(n)&&n>=12);
+        let diameter=0;
+        for(let j=0;j<n;j++){
+          a.fromBufferAttribute(position,ring[j]);
+          b.fromBufferAttribute(position,ring[j+n]);
+          diameter=Math.max(diameter,1000*a.distanceTo(b));
+        }
+        range(diameter,16,21,'thumb diameter (mm)');
+        assert.ok(diameter<=smallest+.2,'joint projects beyond the shaft');
+        smallest=Math.min(smallest,diameter);
+      }
+    }
+  }finally{costume.thumb({reach:0,turn:0},0)}
+});
+
+test('The thumb and adjoining leather have no open or reversed edges',()=>{
+  // Weld UV splits in the actual indexed hand. A puncture or an
+  // inside-out triangle leaves a directed edge without its opposite.
+  const {uv}=costume.attributes,faces=costume.indices[0].array;
+  const hand=new Set(hands[0]),point=new Map(),id=new Map();
+  for(const i of hand){
+    const key=[position.getX(i),position.getY(i),position.getZ(i)].join(',');
+    if(!point.has(key))point.set(key,point.size);
+    id.set(i,point.get(key));
+  }
+  const count=new Map(),required=[];
+  const edge=(a,b)=>id.get(a)*point.size+id.get(b);
+  for(let j=0;j<faces.length;j+=3){
+    const a=faces[j],b=faces[j+1],c=faces[j+2];
+    if(!hand.has(a)||!hand.has(b)||!hand.has(c))continue;
+    const insert=Math.min(uv.getX(a),uv.getX(b),uv.getX(c))<.8;
+    for(const [u,v] of [[a,b],[b,c],[c,a]]){
+      const key=edge(u,v);
+      count.set(key,(count.get(key)??0)+1);
+      if(insert){
+        assert.notEqual(id.get(u),id.get(v));
+        required.push(key,edge(v,u));
+      }
+    }
+  }
+  assert.ok(required.length>27000);
+  for(const key of required)assert.equal(count.get(key),1,'unpaired thumb edge');
 });
 
 test('The glove stays sewn across UV islands during two bell strokes under braking',()=>{
@@ -332,13 +434,17 @@ test('The glove stays sewn across UV islands during two bell strokes under braki
     if(vertices.has(key))joins.push([vertices.get(key),i]);
     else vertices.set(key,i);
   }
-  assert.ok(joins.length>470);
+  // The new inset replaces several donor islands with one seam
+  // along its length. Count every welded pair, including the inset.
+  assert.ok(joins.length>420);
+  assert.equal(joins.filter(([i,j])=>costume.attributes.uv.getX(i)<.05&&
+    costume.attributes.uv.getX(j)<.05).length,40);
   const hand=bellGesture(),bike={riding:true,bell:0};
   try{
-    for(let step=0;step<=120;step++){
+    for(let step=0;step<=156;step++){
       if(step===1||step===21)bike.bell++;
       hand.update(bike,1/120,step/120);
-      costume.thumb(hand,Math.sin(Math.PI*step/120));
+      costume.thumb(hand,Math.sin(Math.PI*step/156));
       for(const [i,j] of joins)for(let k=0;k<3;k++){
         assert.equal(position.getComponent(i,k),position.getComponent(j,k));
         assert.equal(normal.getComponent(i,k),normal.getComponent(j,k));
@@ -357,7 +463,7 @@ test('The rolled vent and thumb binding retain their lengths at full reach',()=>
     const height=new Float64Array(position.count).fill(NaN),segments=[];
     for(const i of hands[0]){
       const y=lids.getZ(i)-256,z=lids.getY(i)-4,x=lids.getX(i)+74-.44*z;
-      height[i]=pattern(x,y,z);
+      height[i]=pattern(x,y,z,i);
     }
     for(let j=0;j<faces.length;j+=3){
       const h=[faces[j],faces[j+1],faces[j+2]];
@@ -376,10 +482,11 @@ test('The rolled vent and thumb binding retain their lengths at full reach',()=>
     }
     return ()=>segments.reduce((sum,[a,b])=>sum+point(a).distanceTo(point(b)),0);
   }
-  const thumb=trace((x,y,z)=>{
-    if(x>=56||z>=-16)return NaN;
-    const side=y-5+.28*(z+44),base=-z-65.2+.14*(y+28);
-    return .5*(side+base+Math.hypot(side-base,5))+13;
+  const thumb=trace((x,y,z,i)=>{
+    const {uv}=costume.attributes;
+    if(uv.getX(i)>=.05)return NaN;
+    const distance=uv.getX(i)*1100,arc=83.2*(uv.getY(i)-.5);
+    return distance-10.76-.27*Math.cos(.092*arc)+2.7;
   });
   const vent=trace((x,y,z)=>y>32?Math.hypot(.58*(x-94),z+70+(x-94)*(.135+.011*(x-94)))-7.88:NaN);
   const open=thumb(),rim=vent();
@@ -392,21 +499,17 @@ test('The rolled vent and thumb binding retain their lengths at full reach',()=>
   }finally{costume.thumb({reach:0,turn:0},0)}
 });
 
-test('Cotton courses stay close to the physical length of the curved thumb insert',()=>{
-  const {lids}=costume.attributes,faces=costume.indices[0].array;
+test('Cotton courses follow the metric inset across the thumb seam',()=>{
+  const {uv}=costume.attributes,faces=costume.indices[0].array;
   const courses=new Map(),edges=[];
   for(const i of hands[0]){
-    const y=lids.getZ(i)-256,z=lids.getY(i)-4,x=lids.getX(i)+74-.44*z;
-    const seam=48.1-.021*y-x-.009*(z+56)**2;
-    const root=Math.min(z+67.3-.16*y,-y+.7-.14*(z+53));
-    const side=y-5+.28*(z+44),base=-z-65.2+.14*(y+28);
-    if(seam+root-Math.hypot(seam-root,6)< -2||y>0||z> -37||
-      side+base+Math.hypot(side-base,5)< -34)continue;
-    const t=new Vector3(x-40,y+21,z+53);
-    const cross=new Vector3(t.x*t.y,t.x*t.z,t.y*t.z);
-    const square=t.clone().multiply(t);
-    courses.set(i,thumbCourses.map(([a,b,c])=>t.dot(new Vector3(...a))+
-      cross.dot(new Vector3(...b))+square.dot(new Vector3(...c))));
+    const u=uv.getX(i),v=uv.getY(i);
+    if(u>=.8)continue;
+    const distance=u<.05?1100*u:160*(u-.5);
+    const arc=(u<.05?83.2:160)*(v-.5);
+    const side=Math.abs(arc+.15*distance);
+    if(distance>10.9||Math.min(11.26-side,distance+8.27-.042*side*side)<-1.5)continue;
+    courses.set(i,[arc,distance]);
   }
   for(let j=0;j<faces.length;j+=3){
     if(!courses.has(faces[j])||!courses.has(faces[j+1])||!courses.has(faces[j+2]))continue;
@@ -417,7 +520,7 @@ test('Cotton courses stay close to the physical length of the curved thumb inser
   }
   const a=new Vector3(),b=new Vector3();
   try{
-    for(const [reach,turn,max] of [[0,0,.105],[1,-.115,.18]]){
+    for(const [reach,turn,max] of [[0,0,.105],[.5,0,.105],[1,-.115,.105]]){
       costume.thumb({reach,turn},0);
       let sum=0,n=0;
       for(const [i,k,mm] of edges){
@@ -425,84 +528,144 @@ test('Cotton courses stay close to the physical length of the curved thumb inser
         if(length<=.4)continue;
         sum+=(mm/length-1)**2;n++;
       }
-      assert.ok(n>1400);
+      assert.ok(n>=700);
+      assert.ok(edges.some(([i,k])=>uv.getX(i)<.05&&uv.getX(k)>.05),'courses cross the seam');
       range(Math.sqrt(sum/n),0,max,'RMS relative course length error');
     }
   }finally{costume.thumb({reach:0,turn:0},0)}
 });
 
-test('The left thumb meets the actual moving paddle, including under braking and steering lock',()=>{
-  const {frame,vehicle,c}=scene();
-  // Compare transformed finger samples with triangles from the same
-  // indexed draw used in the game, not just a target point on the bar.
-  const parts=chainGeometry(),p=parts.attributes.position,ids=parts.attributes.skinIndex;
-  const anchor=new Vector3(-.133,1.085,.167),triangles=[],closest=new Vector3();
-  for(let i=0;i<parts.index.count;i+=3){
-    const j=parts.index.getX(i);
-    if(ids.getX(j)!==Object.keys(joints).length+2||p.getZ(j)<.21)continue;
-    triangles.push(new Triangle(...[0,1,2].map(k=>new Vector3().fromBufferAttribute(p,parts.index.getX(i+k)))));
+test('The left thumb meets the actual moving paddle, including under braking and steering lock',async t=>{
+  const depot={loader:{load:()=>new Texture()}},cycles=await createCycles(depot);
+  const people={setCyclist(person){this.rider=person}};
+  const rig=await createBikeModel({depot,ward:{garden:{cycles}},crowd:{people},quay:{light:{decorate(){}}},
+    settings:{tier:3},rig:{uniforms:{uNight:{value:0}}}});
+  t.after(()=>rig.dispose());
+
+  // Recover the moving button's convex hull in millimetres from the
+  // indexed draw. The dark connecting rod belongs to a different tile.
+  const mesh=rig.shadowLayer.children[0],{skeleton}=mesh;
+  const hammer=skeleton.getBoneByName('bell thumb');
+  const {index,attributes:{position:p,skinIndex,uv}}=rig.caster,planes=[];
+  const tile=i=>4*(3-Math.floor(4*uv.getY(i)))+Math.floor(4*uv.getX(i));
+  for(let j=0;j<index.count;j+=3){
+    const i=index.getX(j);
+    if(skeleton.bones[skinIndex.getX(i)]!==hammer||tile(i)!==7)continue;
+    const corners=[0,1,2].map(k=>new Vector3().fromBufferAttribute(p,index.getX(j+k)).multiplyScalar(1000));
+    planes.push(new Triangle(...corners).getPlane(new Plane()));
   }
-  assert.ok(triangles.length>200);
-  const {lids,normal}=costume.attributes;
-  const thumb=hands[0].filter(i=>lids.getZ(i)-256< -27&&lids.getY(i)-4< -18&&lids.getY(i)-4> -43);
-  const base=position.array.slice(),directions=normal.array.slice();
-  const inverse=new Matrix4(),finger=new Vector3();
-  const grip=new Vector3(-.089,.020,.099).normalize(),end=new Vector3(-.218,1.083,.223);
-  const local=new Vector3();
-  const transverse=new Vector3().crossVectors(face,yAxis).normalize();
-  const longitudinal=new Vector3().crossVectors(face,transverse);
-  function clearance(){
-    inverse.copy(vehicle.skeleton.bones[joints.steer].matrixWorld).invert();
-    let nearest=Infinity,area=0,collar=Infinity;
-    let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
-    for(const i of thumb){
-      const v=vertex(i,c.brake);
-      finger.set(-v.x,v.y,.86-v.z).applyMatrix4(inverse);
-      const t=local.subVectors(finger,end).dot(grip);
-      if(t>=-.019&&t<.0108){
-        const radius=.018-.001*(t+.019)/.0298;
-        collar=Math.min(collar,local.addScaledVector(grip,-t).length()-radius);
+  assert.equal(planes.length,100);
+  const {uv:skin,normal}=costume.attributes,indices=costume.indices[0].array;
+  const thumb=hands[0].filter(i=>skin.getX(i)<.05),points=[],faces=[];
+  for(const i of thumb)points[i]=new Vector3();
+  for(let j=0;j<indices.length;j+=3){
+    const a=indices[j],b=indices[j+1],c=indices[j+2];
+    if(points[a]&&points[b]&&points[c])faces.push([a,b,c]);
+  }
+  assert.ok(faces.length>3000);
+  // Skin vertices can clear a facet while their triangle cuts a ridge.
+  // Clip the entire triangle to the button's supporting half spaces.
+  function clip(polygon,margin){
+    for(const plane of planes){
+      const next=[];
+      let a=polygon.at(-1),da=plane.distanceToPoint(a)-margin;
+      for(const b of polygon){
+        const db=plane.distanceToPoint(b)-margin;
+        if((da<=0)!==(db<=0))next.push(a.clone().lerp(b,da/(da-db)));
+        if(db<=0)next.push(b);
+        a=b;da=db;
       }
-      finger.sub(anchor).applyAxisAngle(yAxis,-c.signal.turn).add(anchor);
-      let d=Infinity;
-      for(const t of triangles)d=Math.min(d,t.closestPointToPoint(finger,closest).distanceToSquared(finger));
-      if(d<.00085**2){
-        area++;
-        const a=finger.dot(transverse),b=finger.dot(longitudinal);
-        left=Math.min(left,a);right=Math.max(right,a);
-        bottom=Math.min(bottom,b);top=Math.max(top,b);
-      }
-      nearest=Math.min(nearest,d);
+      if(!next.length)return next;
+      polygon=next;
     }
-    return {gap:Math.sqrt(nearest),area,collar,span:[right-left,top-bottom]};
+    return polygon;
+  }
+  const triangle=new Triangle(),along=new Vector3(-.65,0,.76).normalize();
+  function patch(time){
+    // Area inside a 0.35 mm shell is independent of vertex density.
+    let area=0,lo=Infinity,hi=-Infinity,bottom=Infinity,top=-Infinity;
+    for(const ids of faces){
+      const poly=clip(ids.map(i=>points[i]),.35);
+      if(!poly.length)continue;
+      assert.equal(clip(poly,-.01).length,0,`skin through the button at ${time} s`);
+      for(const i of ids){
+        range(skin.getX(i)*1100,36,53.2,'distal pad (mm)');
+        range(skin.getY(i),.75,1,'pad side opposite the nail');
+      }
+      for(let j=2;j<poly.length;j++)area+=triangle.set(poly[0],poly[j-1],poly[j]).getArea();
+      for(const a of poly){
+        lo=Math.min(lo,a.dot(along));hi=Math.max(hi,a.dot(along));
+        bottom=Math.min(bottom,a.y);top=Math.max(top,a.y);
+      }
+    }
+    return {area,width:hi-lo,height:top-bottom};
+  }
+  const seat=new Matrix4(),bike=new Matrix4(),bar=new Matrix4(),button=new Matrix4(),local=new Vector3();
+  const axis=new Vector3(-89,20,99),origin=new Vector3(-218,1083,223);
+  const length=axis.length();axis.normalize();
+  const base=position.array.slice(),directions=normal.array.slice();
+  function sample(state,dt){
+    rig.root.rotation.z=state.lean;
+    rig.update(state,dt);
+    rig.root.updateMatrixWorld(true);
+    const rider=people.rider;
+    rider.sample(pose,model,seat,1);
+    if(rider.first)rider.cockpit(pose,model);
+    bike.copy(mesh.matrixWorld).invert().multiply(seat);
+    bar.copy(skeleton.bones[joints.steer].matrixWorld).invert().multiply(bike);
+    button.copy(hammer.matrixWorld).invert().multiply(bike);
+    let gap=Infinity,collar=Infinity,height=-Infinity;
+    for(const i of thumb){
+      const v=vertex(i,rider.brake);
+      local.copy(v).applyMatrix4(bar).multiplyScalar(1000).sub(origin);
+      const t=local.dot(axis)/length;
+      local.addScaledVector(axis,-t*length);
+      if(t>=-.14&&t<.08){
+        const radius=18-(t+.14)/.22;
+        collar=Math.min(collar,local.length()-radius);
+      }
+      if(skin.getX(i)*1100>30)height=Math.max(height,local.y);
+      const pt=points[i].copy(v).applyMatrix4(button).multiplyScalar(1000);
+      let d=-Infinity;
+      for(const plane of planes)d=Math.max(d,plane.distanceToPoint(pt));
+      gap=Math.min(gap,d);
+    }
+    assert.ok(collar>-.2,'thumb rolled through the lock ring');
+    return {gap,collar,height};
   }
   for(const third of [false,true])for(const steer of [-.65,0,.65]){
-    const riding={third,steer,lean:steer*.43,crank:-3.71,braking:steer!==0,bell:0};
-    frame(riding,.7);
-    assert.ok(clearance().gap>.012);
-    let t=0,initialArea,initialSpan;
-    for(const time of [.125,.152,.19,.248,.277]){
-      frame({...riding,bell:1},time-t);
-      const {area,gap,collar,span}=clearance();
-      range(gap,0,.0006,'button contact');
-      assert.ok(collar>-.0002,'Thumb rolled through the lock ring');
-      assert.ok(area>=6,'the contact patch should extend beyond one vertex');
-      if(time===.125){initialArea=area;initialSpan=span}
-      if(time===.19){
-        range(c.signal.turn,-.12,-.109,'downstroke angle');
-        assert.ok(area>initialArea*1.5,'Thumb pad should flatten against the knurl');
-        // A denser cluster of vertices alone cannot demonstrate that
-        // the pressure patch has spread in both directions on the lever.
-        for(let i=0;i<2;i++)range(span[i],Math.max(.0045,1.18*initialSpan[i]),.016,'loaded thumb span');
+    const state={third,steer,riding:true,speed:7,grounded:true,lean:steer*.43,crank:-3.71,spin:-5,
+      braking:steer!==0,bell:0};
+    const rest=sample(state,.7);
+    assert.ok(rest.height< -10&&rest.gap>35,'thumb starts curled under the bar');
+    range(rest.collar,-.2,.8,'resting contact with grip (mm)');
+    state.bell=1;
+    assert.ok(sample(state,touch/2).gap>3,'thumb clears the lever on the way out');
+    let previous=touch/2,initial;
+    const down=Array.from({length:8},(_,j)=>touch+(trip-touch)*j/8);
+    for(const time of [...down,trip,returnAt,(returnAt+release)/2,release]){
+      const {gap}=sample(state,time-previous);
+      previous=time;
+      range(gap,-.01,.35,'thumb to moving button (mm)');
+      const pressed=patch(time);
+      assert.ok(pressed.area>4,'a patch of skin bears against the button');
+      if(time===touch)initial=pressed;
+      if(time===release)range(pressed.area/initial.area,.99,1.01,'contact after the spring returns');
+      if(time===trip){
+        range(people.rider.signal.turn,-.12,-.109,'downstroke angle');
+        assert.ok(pressed.area>initial.area*1.2,'thumb pad spreads under load');
+        range(pressed.width,Math.max(4.5,initial.width*.95),12,'loaded width (mm)');
+        range(pressed.height,Math.max(3.2,initial.height*1.1),9,'loaded height (mm)');
       }
-      t=time;
     }
-    frame({...riding,bell:1},.32);
-    assert.equal(c.signal.reach,0);
+    assert.ok(sample(state,(end-release)/2).gap>3,'thumb clears the returning lever');
+    const returned=sample(state,(end-release)/2);
+    assert.ok(returned.height< -10&&returned.gap>35);
+    assert.equal(people.rider.signal.reach,0);
     assert.deepEqual(position.array,base);
     assert.deepEqual(normal.array,directions);
     const version=position.version;
-    frame({...riding,bell:1},1/60);
+    sample(state,1/60);
     assert.equal(position.version,version,'resting hands do not stream vertices');
   }
 });

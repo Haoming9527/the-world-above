@@ -5,6 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {preview} from 'vite';
 import {launch} from './browser.mjs';
 import {S,HALF,Z,ground} from '../src/fold/route.js';
+import {touch as bellTouch,trip,returnAt} from '../src/riding/bell.js';
 
 const touch=process.argv.includes('--touch');
 const out=(process.env.OUT||'../private/checks/riding')+(touch?'/touch':'/desktop');
@@ -254,7 +255,8 @@ async function returnHome(){
   await startAt([0,.119,-15]);
   await summon();await mount();
   await command('bell','r');
-  await advance(.11);
+  const pauseAt=(bellTouch+trip)/2;
+  await advance(pauseAt);
   await command('options','m');
   const menu=page.locator('#teleport');
   await page.locator('#options').waitFor();
@@ -272,7 +274,7 @@ async function returnHome(){
   assert.equal(paused.count,before.count);
   assert.ok(await page.evaluate(()=>app.ui.busy&&!app.input.pressedKeys.size));
   await page.getByRole('button',{name:'Close settings',exact:true}).click();
-  await advance(.17);
+  await advance((trip+returnAt)/2-pauseAt);
   assert.equal((await snapshot()).ride.strikes,1,'Opening settings swallowed the bell');
   await command('options','m');
   await page.locator('#options').waitFor();

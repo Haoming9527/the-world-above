@@ -5,7 +5,6 @@ import {HUB,WHEELBASE} from '../cycles/wheels.js';
 import {joints} from '../civic/articulation.js';
 import {hardware,pedals} from './hardware.js';
 import {closeSaddle,lowerSeat,springShare} from './saddle.js';
-import {bellHardware} from './bell.js';
 import {trim,basketTrim} from './trim.js';
 import {downTube,steeringCurves,marketCurves,hoseShare} from './curves.js';
 
@@ -168,7 +167,6 @@ export function chainGeometry(courier=false){
     g.count+=vertices;
   }
   hardware(g);
-  bellHardware(g,Object.keys(joints).length+2);
   trim(g);
   closeSaddle(g);
   steeringCurves(g);

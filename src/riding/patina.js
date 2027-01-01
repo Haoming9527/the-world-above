@@ -437,7 +437,7 @@ export function roadFinish(material,hasProbe){
   const wear={value:1},age={value:serviceAge[0]};
   const mirror=hasProbe?brassReflection(material):null;
   const key=material.customProgramCacheKey(),before=material.onBeforeCompile;
-  material.customProgramCacheKey=()=>key+'-patina-12-'+Number(hasProbe);
+  material.customProgramCacheKey=()=>key+'-patina-14-'+Number(hasProbe);
   material.onBeforeCompile=function(shader,renderer){
     before.call(this,shader,renderer);
     shader.uniforms.uWear=wear;
@@ -463,6 +463,14 @@ export function roadFinish(material,hasProbe){
       .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+finish);
     if(hasProbe)shader.fragmentShader=shader.fragmentShader
       .replace('#include <lights_pars_begin>','#include <lights_pars_begin>\n'+closeBrass)
+      .replace('#include <aomap_fragment>',`
+        #include <aomap_fragment>
+        vec2 cover=thumbShade(vWorkshop.xyz,uWorldToBars*wNor,uWorldToBars*uLocalKey);
+        reflectedLight.indirectDiffuse*=1.-cover.x;
+        reflectedLight.indirectSpecular*=1.-.47*cover.x;
+        reflectedLight.directDiffuse*=1.-cover.y;
+        reflectedLight.directSpecular*=1.-cover.y;
+      `)
       .replace('#include <opaque_fragment>',varnish+'#include <opaque_fragment>');
     // At an MSAA silhouette the pixel centre can miss the tube. Sample
     // its normal inside the covered portion to avoid grazing-angle sparks.

@@ -1,3 +1,4 @@
+import {coatTread} from './rubber.js';
 import {serviceAge} from '../cycles/service.js';
 import {cycleCentroids} from '../civic/spokes.js';
 
@@ -153,7 +154,7 @@ const ends=/*glsl*/`
 `;
 
 export function guardFinish(shader){
-  shader.fragmentShader=shader.fragmentShader
+  shader.fragmentShader=coatTread(shader.fragmentShader)
     .replace('#include <lights_physical_fragment>',ends+'#include <lights_physical_fragment>')
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.directDiffuse*=1.+returnCone;');
 }

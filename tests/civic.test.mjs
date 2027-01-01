@@ -151,6 +151,27 @@ test('one press moves the plunger, emits and retracts, even with a static view',
   assert.equal(m.pour(site),true);
 });
 
+test('cycle lane shadows use only fixed fittings in the quay footprint',async()=>{
+  const a={kind:'bollard',s:-7.714,z:-128.517,h:.119,managed:true};
+  const b={...a,s:-6.174,slopeZ:.033};
+  const c={...a,kind:'recycle',s:-9.911,z:-129.741,yaw:Math.PI};
+  const sites=[a,b,c,{...a,z:-11},{...c,s:-162},{...b,kind:'cart'}];
+  const casters=[];
+  const m=await createCivic({depot,shadows:{add:mesh=>casters.push(mesh)}},{sites});
+  assert.equal(casters.length,2);
+  for(const [i,placements] of [[0,[a,b]],[1,[c]]]){
+    const mesh=casters[i];
+    assert.ok(mesh.isInstancedMesh&&mesh.boundingSphere.radius>0);
+    assert.equal(mesh.count,placements.length);
+    assert.ok(m.group.children.some(o=>o.geometry===mesh.geometry));
+    for(const [j,site] of placements.entries()){
+      const mat=new T.Matrix4();
+      mesh.getMatrixAt(j,mat);
+      assert.deepEqual(mat.elements,Array.from(civicFrame(site).mat.elements,Math.fround));
+    }
+  }
+});
+
 test('the instance pages expand, hold still, cull, and react to quality changes',async()=>{
   const points=Array.from({length:52},(_,i)=>({kind:'bench',s:(i%8-4)*2.1,z:-Math.floor(i/8)*1.8,seed:i,managed:true}));
   for(let i=0;i<3500;i++)points.push({kind:'bollard',s:200+i*.6,z:i%277+210,managed:true});
